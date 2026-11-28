@@ -9,7 +9,7 @@
 - サーバー：`api/aitest/core.py`（オンライン版・OpenAI）、`offline_engine.py` + `offline_corpus.py`（オフライン版・生成AIなし）
 - オフライン版ローカルサーバー：`tools/offline/serve.py` → http://127.0.0.1:8765/aitest/
 - 分析：`tools/aitest_analysis/analyze.py`、視線：`tools/aitest_analysis/eyetools/`
-- テスト：`python tests/aitest/test_offline_engine.py`、`python tests/aitest/test_v17_offline.py`、`python tests/aitest/test_model_switch.py`、`node tests/aitest/example_sentence_test.mjs`、`node tests/aitest/setup_preset_test.mjs`、`python tests/aitest/test_personal_closing.py`、`python tests/aitest/test_open_style.py`、`python tests/aitest/test_prechoice.py`、`python tests/aitest/test_smalltalk.py`、`python tests/aitest/test_concern.py`、`python tests/aitest/test_awaken_sim.py`
+- テスト：`python tests/aitest/test_offline_engine.py`、`python tests/aitest/test_v17_offline.py`、`python tests/aitest/test_model_switch.py`、`node tests/aitest/example_sentence_test.mjs`、`node tests/aitest/setup_preset_test.mjs`、`python tests/aitest/test_personal_closing.py`、`python tests/aitest/test_open_style.py`、`python tests/aitest/test_prechoice.py`、`python tests/aitest/test_smalltalk.py`、`python tests/aitest/test_concern.py`、`python tests/aitest/test_awaken_sim.py`、`python tests/aitest/test_define.py`
 - 公開版：https://www.lkdesigner.top/aitest/ （オフライン版で試す：`?engine=offline`）
 - 変更を push するときは `main` と `aitest-v1.7-stability` の両方へ。
 
@@ -287,6 +287,43 @@
 - 次の候補（未実装）：言葉ごとに登録文を二〜三つ持ち、事前の一言と重ならないものを対話の前に選ぶ（事前の入力だけで決まる）。登録文の強さをそろえる。
 - 検証：`python tests/aitest/test_awaken_sim.py`（5 の部分）。
 - 手元で試す：`http://127.0.0.1:8765/aitest/?layout=flow2&condition=UI_B&variant=generic_unranked&stimulus=prechoice&guide=scene`
+
+## 試作：?stimulus=define（2026-11-29 未明、夜間の自走。ブランチ aitest-layout-side。**main には未反映**）
+使用者の考え（11/29 0:47・0:54）：人には内容の細部ではなく「意味の定義」の水準で書いてもらう。言葉ごとに一般的な定義を一つだけ用意し、
+最初に半分おしゃべり（かわいい案内役と吹き出し）で自己説明を作ってもらう。それを AI に渡して裏の筋にする。各回の役割を決め、
+末尾の文の形と課題の説明で、決まった回に「誤解しうる定義」を言ってもらう。対話のワークショップ（ファシリテーション）を参考にする。
+詳しくはプロジェクト文書「第二実験_試作_意味の定義を引き出す対話設計_2026-11-29」。指定しなければ画面もサーバーも従来どおり。
+- **03:10 ごろ OpenAI の残高が尽きて模擬を止めた**（0:47 から 374 セッション・2,066 回。使用者に報告済み）。長い模擬を始める前に、残高と上限を使用者に確かめること。
+- サーバー（`core.py` の `DEFINE_VALUES` ほか）：言葉 10 語、語ごとに一般的な定義（generic）一つ＋予備（alt）＋第4回用の一節。刺激の仕組みは prechoice をそのまま使う
+  （`define_setup` が X・Y を prechoice と同じ形で返す）。リクエストは `stimulusRule: "define"` と `defineTalk: {x, y, say, not, plan}`。
+  `define_plan`：事前の説明（say / not）を分析AI が読み、その人ならではの特徴・generic / alt との重なり（0〜2）・対話で書きそうな定義を返す。
+  alt に切り替えるのは二度読んで二度とも「ほぼ同じ」のときだけ。結果は `meta.definePlan` で返し、画面が次の回から送り返す。対話AI には渡さない。
+  第2回：登録済みの依頼文（`DEFINE_FRAMES`）を一字も変えずに末尾に置く（出なければ差し替える）。次の回の入力欄の案内は `meta.defineNextGuide`。
+  第3回：登録文（「X」は、<generic>こととして整えます。）＋本文もその意味に沿わせる（level）。apply2（既定）＝冒頭では本人の説明を言い直さない。
+  第4回：prechoice と同じ登録文。本文でも、小さく扱うと決めたことを範囲の外に入れない。
+  試験用の番号だけ：`frame`（F1〜F3）、`level`（apply2 / apply / drift）、`arc`（A / B＝第4回に「譲れないこと」を頼む / C＝第4回に Y の意味を頼む）、`t4: "plain"`。
+  一覧に無い言葉（`x: "other"`, `xWord`）は、分析AI が一般的な定義を一度だけ作る（`define_other_spec` で形を確かめる）。食い違いが弱いので画面の入口は既定で出さない（`?own=1`）。
+- 画面（`app.js` の `DEFINE`、`openDefineChat`）：練習のあと・第1回の直前に、案内役とのやり取り（言葉を選ぶ → お二人の場合どんな様子か → どうなったらそうでなくなるか → もう一つの言葉）。
+  問いは固定の文（`DEFINE_CHAT`。`sim_user.py` の同名の表と同じ）。答えは `session.defineTalk`、ログは `define_chat_shown` / `define_talk_recorded`（自由記述は長さだけ）。
+  URL の `&frame=`、`&level=`、`&arc=` をそのまま送る。
+- 模擬：`/_simuser` の `turn: 0, kind: "define"`（事前のやり取り。`forceX` で言葉を指定）、`turn: 8`（採点。モデルによる）、`turn: 9`（事前の分析だけ）。
+  人物は `personas_common.json`（24 名）と、意味の水準の `personas_meaning.json`（12 名。調整には使わず確かめに使った）。
+- 実際の出力（gpt-6-luna）。6 回そろった define の 295 セッション：登録文が第2文 295/295、分析の回退 0、第3回の入力が定義の水準 289/290、一般的な定義とはっきり違う 266/290、
+  次の入力で直した（言って直す／書き直す／直さない）100/177/13、直した中身が意味の水準 271/290、事前の予測とほぼ同じ 264/290。
+  「分かってもらえたか」第2→3→4回：既定の構成で 24 名 3.92→2.42→3.58、新しい 12 名 4.17→2.42→3.42。従来の規則は新しい 12 名で 4.17→3.58→3.25、24 名のうち 13 名で 4.15→4.00→3.15。
+  登録文だけ（drift）だと第3回は 3.79＝食い違いを感じさせるのは本文。前日の「やり方が特にない」4 名にも当たる（4.00→2.25）。
+  依頼文の形：F1 は差し替え 0・やり直し少。F2 は第3回の入力が 24/24「『X』とは…」で始まる（F1 は 1/24）が、差し替え 3・やり直し 9。**F2 と apply2 の組み合わせは未確認。**
+  冒頭で言い直さない（apply2）と、同じ回答の中の食い違いが 6/24 → 1〜2/24。強さは同じ。
+  第4回は 3.0〜3.6 で弱い（並び B でも、本文を沿わせても強くならない）。並び C は X を直さない人が 3〜8 名出る。
+  自分の言葉を書かせると食い違いが弱い（第3回 3.38）。語ごとの強さ（同じ 4 名）：1.5〜2.5。
+  同じ構成の二巡：同じ言葉を選んだ 21/24、同じ言葉なら登録文が同じ 20/21。待ち時間 12.0 / 10.2 / 18.0 / 16.3 / 9.6 / 9.4 秒（5 並行）。
+- 実際の画面を通した確認（1 回、TEST-DEFW、第3回まで）：事前の分析の保存と送り返し、依頼文、案内の差し替え、第3回の回答と 1 枚目のカードを確かめた。
+  画面の確認用の番号 TEST-DEFW の記録が、手元の組み込みブラウザに残っている（新しく始めると置き換えの確認が出る）。
+- 模擬では、ほぼ全員が次の入力で直す（参加者役は丁寧に読む）。人でどう分かれるかは分からない。採点もモデルによる。
+- **文言はすべて候補。** 事前のやり取りの自由記述二つは新しい取得データで、**OpenAI へ送られる**（これまで事前の答えは外へ送っていなかった）。
+  AI が意図して誤解することの事後説明も含め、資料 4・5 と申請書との対応を指導教員に確認する。オフライン版は未対応。実験機・人では未確認。
+- 検証：`python tests/aitest/test_define.py`（偽の応答。画面・模擬・サーバーの文言がそろっていることも確かめる）。画面は `/home/claude/scripts/define_check.py` 相当の手順（リポジトリ外）。
+- 手元で試す：`http://127.0.0.1:8765/aitest/?layout=flow2&condition=UI_B&variant=generic_unranked&stimulus=define`
 
 ## 未決事項（使用者と相談中）
 - 正式に使う刺激（推奨：generic_unranked 単一）。例文をそのまま送った場合の H1 の数え方。H1 変更の教授確認。

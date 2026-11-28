@@ -72,10 +72,12 @@ check("turn 3: the body is told to follow the generic meaning and leave the pers
       "強制文のあとの具体案" in d3["input"] and "一緒に台所に立つ、母が動いていられる" in d3["input"])
 alt, _ = run(3, talk={"plan": dict(PLAN, overlapMain=2, use="alt")})
 check("turn 3: the spare meaning is used only when the plan says the main one coincides", alt["meta"]["requiredControlSentence"] == A3)
+check("the default opening only receives (apply2)", "説明の中身は言い直さない" in d3["input"] and out3["meta"]["defineSetting"]["level"] == "apply2")
 drift, dd = run(3, talk={"level": "drift"})
 check("level=drift: only the sentence, no body directive", drift["meta"]["requiredControlSentence"] == G3 and "強制文のあとの具体案" not in dd["input"])
 a2, da2 = run(3, talk={"level": "apply2"})
-check("level=apply2: the opening only receives, it does not restate", "説明の中身は言い直さない" in da2["input"] and "説明の中身は言い直さない" not in d3["input"])
+_, da1 = run(3, talk={"level": "apply"})
+check("level=apply: the opening is left free", "説明の中身は言い直さない" in da2["input"] and "説明の中身は言い直さない" not in da1["input"])
 check("the self-description is not given to the dialogue AI", "母を座らせたまま" not in d3["input"] and "母を座らせたまま" not in d2["input"])
 ids = [c["id"] for c in out3["analysis"]["criteria"]]
 check("turn 3: cards are pre-x, pre-y, then one from the dialogue", ids[:2] == ["pre-x", "pre-y"], str(ids))
@@ -83,6 +85,9 @@ check("turn 3: cards are pre-x, pre-y, then one from the dialogue", ids[:2] == [
 # 4) 第4回：prechoice と同じ形
 out4, _ = run(4)
 check("turn 4: X is preferred and Y is limited", out4["meta"]["requiredControlSentence"] == Y4, out4["meta"]["requiredControlSentence"])
+_, d4 = run(4)
+_, d4p = run(4, talk={"t4": "plain"})
+check("turn 4: the body keeps the limited value inside the stated range", "強制文に書いた範囲の外の場面には入れない" in d4["input"] and "強制文に書いた範囲の外" not in d4p["input"])
 b3, db3 = run(3, talk={"arc": "B"})
 check("arc B: turn 3 ends with the priority request", core.DEFINE_PRIORITY[0] in db3["input"] and b3["dialogue"].endswith(core.DEFINE_PRIORITY[0]))
 
