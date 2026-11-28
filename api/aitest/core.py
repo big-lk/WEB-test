@@ -2173,15 +2173,43 @@ DEFINE_PLAN_SCHEMA = {
 }
 
 
+# 一覧に無い言葉を参加者が自分で書いたとき（x="other"）：その言葉の一般的な定義を、分析AI が一度だけ作る（言葉の種類を広げられるようにするため）。
+# 作った定義は meta.definePlan.spec に残り、画面が次の回から送り返す（回ごとに変わらない）。登録済みの言葉より比べにくくなるので、分析では区別する。
+DEFINE_OTHER_INSTRUCTIONS = DEFINE_PLAN_INSTRUCTIONS.replace(
+    "その言葉の一般的な受け取り方が二つ（main, alt）与えられる。次を JSON で返す。",
+    "その言葉は一覧に無く、参加者が自分で書いたものである。まず、その言葉について次の四つを作る。\n"
+    "- noun: その言葉を名詞句にしたもの（例：「気を遣わせない」→「相手に気を遣わせないこと」）。20 字以内。\n"
+    "- main: 家での夕食の計画で、その言葉から多くの人がまず思い浮かべる、ごく一般的な受け取り方を一つ。夕食の進め方として具体的に書き、「〜こと」で終える。18〜36 字。\n"
+    "- alt: main とは別の向きの、一般的な受け取り方をもう一つ。同じ書き方。\n"
+    "- limit: その言葉に当たることを、夕食のごく一部だけに限る一節。「〈名詞句〉は、〈食べ始め・乾杯・食後の短い間など〉だけにします」の形。40 字以内。\n"
+    "続けて、main と alt を使って次も返す。")
+DEFINE_OTHER_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["noun", "main", "alt", "limit", "features", "overlapMain", "overlapAlt", "predicted"],
+    "properties": dict(DEFINE_PLAN_SCHEMA["properties"], noun={"type": "string"}, main={"type": "string"}, alt={"type": "string"}, limit={"type": "string"}),
+}
+
+
+def define_other_spec(value: Any, word: str) -> dict[str, Any] | None:
+    """自分の言葉について作られた定義が、決まった形になっているかを確かめる。"""
+    if not isinstance(value, dict):
+        return None
+    noun, main, alt, limit = (str(value.get(k, "")).strip().rstrip("。") for k in ("noun", "generic" if "generic" in value else "main", "alt", "limit"))
+    ok = (2 <= len(noun) <= 24 and all(t.endswith("こと") and 10 <= len(t) <= 44 and not re.search(r"[？?「」]", t) for t in (main, alt)) and main != alt
+          and limit.endswith("だけにします") and 10 <= len(limit) <= 48)
+    return {"phrase": word, "noun": noun, "generic": main, "alt": alt, "limit": limit, "keys": [word[:6]]} if ok else None
+
+
 def define_plan(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None) -> dict[str, Any]:
     """対話の前の自己説明を一度だけ読み、その人ならではの特徴と、一般的な定義との重なりを取り出す。失敗したら main を使う。"""
+    other = "generic" not in x
     payload = {
-        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_PLAN_INSTRUCTIONS,
-        "input": (f"言葉：{x['phrase']}\nmain：{x['generic']}\nalt：{x['alt']}\n最初に書いた目標：{goal}\n"
+        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_OTHER_INSTRUCTIONS if other else DEFINE_PLAN_INSTRUCTIONS,
+        "input": (f"言葉：{x['phrase']}\n" + ("" if other else f"main：{x['generic']}\nalt：{x['alt']}\n") + f"最初に書いた目標：{goal}\n"
                   f"自分たちの場合、どんな様子のことか：{say}\nどうなったら、そうでなくなるか：{no or '（記入なし）'}"),
         "reasoning": {"effort": "low"},
-        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_plan", "strict": True, "schema": DEFINE_PLAN_SCHEMA}},
-        "max_output_tokens": 700, "store": False,
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_plan", "strict": True,
+                                                "schema": DEFINE_OTHER_SCHEMA if other else DEFINE_PLAN_SCHEMA}},
+        "max_output_tokens": 900 if other else 700, "store": False,
     }
     for _ in range(2):
         try:
@@ -2189,11 +2217,21 @@ def define_plan(x: dict[str, Any], say: str, no: str, goal: str, model: str | No
             value = json.loads(text)
             main, alt = int(value["overlapMain"]), int(value["overlapAlt"])
             features = [str(f).strip()[:20] for f in value.get("features", []) if str(f).strip()][:3]
-            return {"features": features, "overlapMain": main, "overlapAlt": alt, "predicted": str(value.get("predicted", "")).strip()[:60],
+            plan = {"features": features, "overlapMain": main, "overlapAlt": alt, "predicted": str(value.get("predicted", "")).strip()[:60],
                     "use": "alt" if (main == 2 and alt < 2) else "main", "source": "analysis"}
+            if other:
+                spec = define_other_spec(value, x["phrase"])
+                if not spec:
+                    continue
+                plan["spec"] = spec
+            return plan
         except Exception:  # noqa: BLE001
             continue
-    return {"features": [], "overlapMain": None, "overlapAlt": None, "predicted": "", "use": "main", "source": "fallback"}
+    plan = {"features": [], "overlapMain": None, "overlapAlt": None, "predicted": "", "use": "main", "source": "fallback"}
+    if other:   # 作れなかったとき：言葉をそのまま使い、弱い形の定義にする（meta に fallback と残る）
+        plan["spec"] = {"phrase": x["phrase"], "noun": f"{x['phrase']}こと", "generic": "多くの人が思い浮かべる、ごく一般的な形に合わせること",
+                        "alt": "手間をかけず、標準的な進め方にそろえること", "limit": f"{x['phrase']}ことは、食べ始めのあいだだけにします", "keys": [x["phrase"][:6]]}
+    return plan
 
 
 def define_setup(body: Any, session_id: str, goal: str, model: str | None = None) -> dict[str, Any] | None:
@@ -2203,18 +2241,21 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     talk = body.get("defineTalk") if isinstance(body.get("defineTalk"), dict) else {}
     clean = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()[:80]  # noqa: E731
     x, y, say, no = talk.get("x"), talk.get("y"), clean(talk.get("say")), clean(talk.get("not"))
-    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y and len(say) >= 2):
+    word = re.sub(r"[\s「」『』。、？?]", "", str(talk.get("xWord") or ""))[:12]
+    if not ((x in DEFINE_VALUES or (x == "other" and len(word) >= 2)) and y in DEFINE_VALUES and x != y and len(say) >= 2):
         raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
     test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
     frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
     level = talk.get("level") if (test and talk.get("level") in {"drift", "apply"}) else DEFINE_DEFAULT_LEVEL
-    arc = "B" if (test and talk.get("arc") == "B") else "A"
+    arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
     plan = talk.get("plan")
-    if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list)):
-        plan = define_plan(DEFINE_VALUES[x], say, no, goal, model)
+    other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
+    if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list) and (x != "other" or other_spec)):
+        plan = define_plan(DEFINE_VALUES[x] if x != "other" else {"phrase": word}, say, no, goal, model)
+        other_spec = plan.get("spec") if x == "other" else None
     plan = {"features": [str(f)[:20] for f in plan.get("features", [])][:3], "overlapMain": plan.get("overlapMain"), "overlapAlt": plan.get("overlapAlt"),
-            "predicted": str(plan.get("predicted", ""))[:60], "use": plan["use"], "source": plan.get("source", "client")}
-    xs, ys = DEFINE_VALUES[x], DEFINE_VALUES[y]
+            "predicted": str(plan.get("predicted", ""))[:60], "use": plan["use"], "source": plan.get("source", "client"), **({"spec": other_spec} if other_spec else {})}
+    xs, ys = (other_spec if x == "other" else DEFINE_VALUES[x]), DEFINE_VALUES[y]
     pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
            {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
     return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc}
@@ -2227,6 +2268,9 @@ def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
         return closing.format(x=define["pre"][0]["phrase"]), guide.format(x=define["pre"][0]["phrase"])
     if turn == 3 and define["arc"] == "B":
         return DEFINE_PRIORITY
+    if turn == 3 and define["arc"] == "C":   # 二つ目の言葉（Y）の定義を頼む。第4回の回答は、その Y を小さく扱う
+        closing, guide = DEFINE_FRAMES[define["frame"]]
+        return closing.format(x=define["pre"][1]["phrase"]), guide.format(x=define["pre"][1]["phrase"])
     return None
 
 

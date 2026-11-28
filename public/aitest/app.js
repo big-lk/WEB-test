@@ -72,6 +72,7 @@ const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "
 const DEFINE_CHAT = {
   hello: "こんにちは。対話の前に、少しだけおしゃべりさせてください。正解はないので、思い浮かんだままで大丈夫です。",
   pick: "この夕食で、いちばん大切にしたい空気に近い言葉を、一つ選んでください。",
+  own: "どんな言葉ですか。短い言葉で書いてください。",
   say: "「{x}」、いいですね。お二人の場合、それはどんな様子のことですか。思い浮かぶ場面を、ひとことで。",
   not: "なるほど。では反対に、どうなったら「{x}」ではなくなってしまいますか。",
   second: "ありがとうございます。もう一つ大切にしたい言葉を選ぶなら、どれですか。",
@@ -93,7 +94,8 @@ function openDefineChat(onDone) {
   document.body.append(overlay);
   const log = overlay.querySelector(".prechat-log");
   const input = overlay.querySelector(".prechat-input");
-  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+  let ownWord = "";
+  const labelOf = (id) => (id === "other" ? ownWord : DEFINE_WORDS.find(([v]) => v === id)[1]);
   const stamps = {};
   const scroll = () => { log.scrollTop = log.scrollHeight; };
   const guide = async (text) => {
@@ -113,11 +115,11 @@ function openDefineChat(onDone) {
     bubble.className = "prechat-bubble"; bubble.textContent = text;
     row.append(bubble); log.append(row); scroll();
   };
-  const askWord = (exclude) => new Promise((resolve) => {
+  const askWord = (exclude, allowOwn = false) => new Promise((resolve) => {
     input.innerHTML = "";
     const box = document.createElement("div");
     box.className = "prechat-words";
-    DEFINE_WORDS.filter(([id]) => id !== exclude).forEach(([id, label]) => {
+    DEFINE_WORDS.concat(allowOwn ? [["other", "ほかの言葉で書く"]] : []).filter(([id]) => id !== exclude).forEach(([id, label]) => {
       const button = document.createElement("button");
       button.type = "button"; button.textContent = label; button.dataset.value = id;
       button.addEventListener("click", () => { input.innerHTML = ""; resolve(id); });
@@ -125,16 +127,16 @@ function openDefineChat(onDone) {
     });
     input.append(box);
   });
-  const askText = (name, skipLabel) => new Promise((resolve) => {
+  const askText = (name, skipLabel, max = 60, min = 4) => new Promise((resolve) => {
     input.innerHTML = "";
     const form = document.createElement("form");
     form.className = "prechat-text";
-    form.innerHTML = `<input type="text" name="${name}" maxlength="60" autocomplete="off" placeholder="ここに書いて、送るを押してください" /><button type="submit">送る</button>`
+    form.innerHTML = `<input type="text" name="${name}" maxlength="${max}" autocomplete="off" placeholder="ここに書いて、送るを押してください" /><button type="submit">送る</button>`
       + (skipLabel ? `<button type="button" class="prechat-skip">${skipLabel}</button>` : "");
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const value = form.querySelector("input").value.trim();
-      if (value.length < 4) { showToast("もう少しだけ、様子が分かるように書いてください。"); return; }
+      if (value.length < min) { showToast(min > 2 ? "もう少しだけ、様子が分かるように書いてください。" : "言葉を書いてください。"); return; }
       input.innerHTML = ""; resolve(value);
     });
     form.querySelector(".prechat-skip")?.addEventListener("click", () => { input.innerHTML = ""; resolve(""); });
@@ -145,7 +147,13 @@ function openDefineChat(onDone) {
     logEvent("define_chat_shown");
     await guide(DEFINE_CHAT.hello);
     await guide(DEFINE_CHAT.pick);
-    const x = await askWord(null); stamps.x = isoNow(); me(labelOf(x));
+    const x = await askWord(null, true); stamps.x = isoNow();
+    if (x === "other") {
+      me("ほかの言葉で書く");
+      await guide(DEFINE_CHAT.own);
+      ownWord = (await askText("define_word", null, 12, 2)).replace(/[\s「」『』。、？?]/g, "");
+    }
+    me(labelOf(x));
     await guide(DEFINE_CHAT.say.replace("{x}", labelOf(x)));
     const say = await askText("define_say"); stamps.say = isoNow(); me(say);
     await guide(DEFINE_CHAT.not.replace("{x}", labelOf(x)));
@@ -160,8 +168,8 @@ function openDefineChat(onDone) {
     card.append(line); log.append(card); scroll();
     input.innerHTML = '<button type="button" class="prechat-go">対話へ進む</button>';
     input.querySelector(".prechat-go").addEventListener("click", () => {
-      session.defineTalk = { x, y, say, not, labels: [labelOf(x), labelOf(y)] };
-      logEvent("define_talk_recorded", { x, y, sayLength: say.length, notLength: not.length, stamps });
+      session.defineTalk = { x, y, say, not, labels: [labelOf(x), labelOf(y)], ...(x === "other" ? { xWord: ownWord } : {}) };
+      logEvent("define_talk_recorded", { x, y, sayLength: say.length, notLength: not.length, ownWordLength: ownWord.length, stamps });
       saveSession();
       overlay.remove();
       onDone();
@@ -1097,6 +1105,7 @@ async function submitTurn() {
         ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
         ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
         ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
+          ...(session.defineTalk.xWord ? { xWord: session.defineTalk.xWord } : {}),
           ...(session.defineTalk.plan ? { plan: session.defineTalk.plan } : {}),
           ...(QUERY.get("frame") ? { frame: QUERY.get("frame") } : {}), ...(QUERY.get("level") ? { level: QUERY.get("level") } : {}), ...(QUERY.get("arc") ? { arc: QUERY.get("arc") } : {}) } } : {}),
         ...(SMALLTALK && session.smallTalk ? { stimulusRule: "smalltalk", smallTalk: { prep: session.smallTalk.prep, keep: session.smallTalk.keep } } : {}),

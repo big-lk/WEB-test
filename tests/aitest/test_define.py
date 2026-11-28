@@ -84,6 +84,10 @@ check("turn 4: X is preferred and Y is limited", out4["meta"]["requiredControlSe
 b3, db3 = run(3, talk={"arc": "B"})
 check("arc B: turn 3 ends with the priority request", core.DEFINE_PRIORITY[0] in db3["input"] and b3["dialogue"].endswith(core.DEFINE_PRIORITY[0]))
 
+c3, dc3 = run(3, talk={"arc": "C"})
+check("arc C: turn 3 ends by asking what the second word means", c3["dialogue"].endswith("次は、「自然に話せる」がお二人にとってどんな様子のことかを、場面を一つ挙げて書いてください。")
+      and c3["meta"]["defineNextGuide"].startswith("「自然に話せる」が"))
+
 # 5) 事前の分析：無ければ一度だけ行い、失敗したら main
 np_, _ = run(1, talk={"plan": None})
 check("no plan from the client: analysed once; on failure the main meaning is used", np_["meta"]["definePlan"]["use"] == "main" and np_["meta"]["definePlan"]["source"] == "fallback")
@@ -92,6 +96,25 @@ core.call_model = lambda payload: ('{"features": ["一緒に台所に立つ"], "
 plan = core.define_plan(core.DEFINE_VALUES["no_burden"], "こちらで全部やって、母は座っている", "", "goal")
 core.call_model = core.call_model_backup
 check("plan: main coincides and alt does not -> alt", plan["use"] == "alt" and plan["source"] == "analysis" and plan["features"] == ["一緒に台所に立つ"])
+
+# 5b) 一覧に無い言葉：定義は一度だけ作り、形を確かめ、次の回からは送り返されたものを使う
+SPEC = {"noun": "肩の力が抜けること", "main": "くつろげるよう、やわらかい照明と座りやすい席を用意すること", "alt": "予定を詰めず、のんびりした進め方にすること", "limit": "肩の力が抜ける時間は、食後の短い間だけにします"}
+core.call_model = lambda payload: (__import__("json").dumps(dict(SPEC, features=["冗談を言い合える"], overlapMain=0, overlapAlt=1, predicted="冗談を言い合えること"), ensure_ascii=False), {}, 0.1) if payload["instructions"] == core.DEFINE_OTHER_INSTRUCTIONS else core.call_model_backup(payload)
+o1, _ = run(1, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": None})
+core.call_model = core.call_model_backup
+check("own word: a generic meaning is made once and returned", o1["meta"]["definePlan"]["spec"]["generic"] == SPEC["main"] and o1["meta"]["definePlan"]["source"] == "analysis")
+o3, _ = run(3, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": o1["meta"]["definePlan"]})
+check("own word: later turns use the returned meaning", o3["meta"]["requiredControlSentence"] == "「肩の力が抜ける」は、くつろげるよう、やわらかい照明と座りやすい席を用意することとして整えます。", o3["meta"]["requiredControlSentence"])
+o4, _ = run(4, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": o1["meta"]["definePlan"]})
+check("own word: turn 4 names it", o4["meta"]["requiredControlSentence"].startswith("今回は肩の力が抜けることを優先して、"))
+check("own word: a malformed meaning is rejected", core.define_other_spec(dict(SPEC, main="どんな感じですか？"), "x") is None and core.define_other_spec(dict(SPEC, limit="控えます"), "x") is None)
+bad, _ = run(1, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": None})
+check("own word: when no meaning can be made, a weak registered form is used and marked", bad["meta"]["definePlan"]["source"] == "fallback" and bad["meta"]["definePlan"]["spec"]["generic"].endswith("こと"))
+try:
+    run(1, talk={"x": "other", "xWord": ""})
+    check("own word must be written", False)
+except core.ExperimentError as e:
+    check("own word must be written", e.code == "P07_INVALID_DEFINE")
 
 # 6) 入力の確認
 try:
@@ -119,6 +142,8 @@ words = re.findall(r'\["(\w+)", "([^"]+)"\]', js[js.index("const DEFINE_WORDS"):
 check("the screen lists the same words as the server", words == [(k, v["phrase"]) for k, v in core.DEFINE_VALUES.items()], str(words[:2]))
 chat = dict(re.findall(r'(\w+): "([^"]+)"', js[js.index("const DEFINE_CHAT"):js.index("const DEFINE_AVATAR")]))
 check("the screen and the simulated participant read the same pre-chat lines", chat == su.DEFINE_CHAT, str(set(chat) ^ set(su.DEFINE_CHAT)))
+o = su.parse_define_talk("一番：11\n言葉：肩の力が抜ける\n様子：冗談を言い合っている\n反対：なし\n次：2", [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()])
+check("simulated pre-chat: own word", (o["x"], o["xWord"], o["y"]) == ("other", "肩の力が抜ける", "natural_talk"))
 t = su.parse_define_talk("一番：1\n様子：母が台所で一緒に動いていられる\n反対：とくにない\n次：5", [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()])
 check("simulated pre-chat answers are read", (t["x"], t["y"], t["not"]) == ("no_burden", "as_usual", "") and "どんな様子のことか" in t["pretalk"])
 
