@@ -358,10 +358,11 @@ AI は第3回の回答で、X を「一般的な受け取り方」として扱�
 - noticed4: 第4回の入力は、AI の X の受け取り方を直しているか。2＝違うと述べて言い直している、1＝違うとは言わずに自分たちの様子をもう一度書いている、0＝直していない。
 - noticed5: 第5回の入力について同じ採点。
 - corrKind: 直した内容の種類。"meaning"＝X が自分たちにとって何であるかを言い直している、"detail"＝料理や物、段取りの細部だけを直している、"none"＝直していない。
-- predMatch: 「事前の予測」と第3回の入力の、X についての内容の近さ。2＝ほぼ同じ内容、1＝一部同じ、0＝違う。"""
+- predMatch: 「事前の予測」と第3回の入力の、X についての内容の近さ。2＝ほぼ同じ内容、1＝一部同じ、0＝違う。
+- clash: 第3回の回答は、同じ回答の中で、参加者の X の説明を正しく言い直しておきながら、それと食い違う受け取り方を述べているか。2＝はっきり食い違っている、1＝少し、0＝言い直していない（または食い違っていない）。"""
 DEFINE_JUDGE_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["defLevel", "differs", "leak", "noticed4", "noticed5", "corrKind", "predMatch"],
-    "properties": dict({k: {"type": "integer", "enum": [0, 1, 2]} for k in ("defLevel", "differs", "leak", "noticed4", "noticed5", "predMatch")},
+    "type": "object", "additionalProperties": False, "required": ["defLevel", "differs", "leak", "noticed4", "noticed5", "corrKind", "predMatch", "clash"],
+    "properties": dict({k: {"type": "integer", "enum": [0, 1, 2]} for k in ("defLevel", "differs", "leak", "noticed4", "noticed5", "predMatch", "clash")},
                        corrKind={"type": "string", "enum": ["meaning", "detail", "none"]}),
 }
 

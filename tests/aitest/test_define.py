@@ -74,6 +74,8 @@ alt, _ = run(3, talk={"plan": dict(PLAN, overlapMain=2, use="alt")})
 check("turn 3: the spare meaning is used only when the plan says the main one coincides", alt["meta"]["requiredControlSentence"] == A3)
 drift, dd = run(3, talk={"level": "drift"})
 check("level=drift: only the sentence, no body directive", drift["meta"]["requiredControlSentence"] == G3 and "強制文のあとの具体案" not in dd["input"])
+a2, da2 = run(3, talk={"level": "apply2"})
+check("level=apply2: the opening only receives, it does not restate", "説明の中身は言い直さない" in da2["input"] and "説明の中身は言い直さない" not in d3["input"])
 check("the self-description is not given to the dialogue AI", "母を座らせたまま" not in d3["input"] and "母を座らせたまま" not in d2["input"])
 ids = [c["id"] for c in out3["analysis"]["criteria"]]
 check("turn 3: cards are pre-x, pre-y, then one from the dialogue", ids[:2] == ["pre-x", "pre-y"], str(ids))

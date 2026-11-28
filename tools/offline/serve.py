@@ -89,6 +89,10 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, core.DIALOGUE_MODEL))
                     self.send_json(200, dict(sim_user.parse_define_talk(text, body["options"]), latencyMs=latency))
                     return
+                if int(body.get("turn", 1)) == 9:   # 試作：define の事前の分析だけをやり直す（同じ答えで結果が変わらないかを見る。開発用）
+                    spec = core.DEFINE_VALUES.get(body.get("x")) or {"phrase": str(body.get("xWord") or "")[:12]}
+                    self.send_json(200, {"plan": core.define_plan(spec, str(body.get("say") or ""), str(body.get("not") or ""), str(body.get("goal") or ""), core.ANALYSIS_MODEL)})
+                    return
                 if int(body.get("turn", 1)) == 8:   # 試作：define の結果の判定（開発用。モデルによる採点）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_define_judge_payload(body, core.ANALYSIS_MODEL))

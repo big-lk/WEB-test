@@ -147,7 +147,9 @@ function openDefineChat(onDone) {
     logEvent("define_chat_shown");
     await guide(DEFINE_CHAT.hello);
     await guide(DEFINE_CHAT.pick);
-    const x = await askWord(null, true); stamps.x = isoNow();
+    // 自分の言葉で書く入口は、既定では出さない（?own=1 のときだけ）。自分の言葉には本人の意味がもう入っているので、
+    // 一般的な定義を作っても本人の説明とあまり違わず、食い違いが弱くなった（実際の出力：第3回 3.4。一覧の言葉では 2.5）。
+    const x = await askWord(null, QUERY.get("own") === "1"); stamps.x = isoNow();
     if (x === "other") {
       me("ほかの言葉で書く");
       await guide(DEFINE_CHAT.own);

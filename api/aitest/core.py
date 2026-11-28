@@ -2200,7 +2200,19 @@ def define_other_spec(value: Any, word: str) -> dict[str, Any] | None:
 
 
 def define_plan(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None) -> dict[str, Any]:
-    """対話の前の自己説明を一度だけ読み、その人ならではの特徴と、一般的な定義との重なりを取り出す。失敗したら main を使う。"""
+    """事前の分析。予備の定義（alt）に切り替えるのは、二度読んで二度とも「一般的な定義とほぼ同じ」と出たときだけにする。
+    同じ答えを読み直すと、切り替えの判断が 24 件中 3 件で変わった（実際の出力、11/29）。比べやすさのため、迷うときは main に寄せる。"""
+    plan = define_plan_once(x, say, no, goal, model)
+    if plan["use"] == "alt":
+        again = define_plan_once(x, say, no, goal, model)
+        plan["recheck"] = again.get("overlapMain")
+        if again["use"] != "alt":
+            plan["use"] = "main"
+    return plan
+
+
+def define_plan_once(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None) -> dict[str, Any]:
+    """対話の前の自己説明を読み、その人ならではの特徴と、一般的な定義との重なりを取り出す。失敗したら main を使う。"""
     other = "generic" not in x
     payload = {
         "model": model or ANALYSIS_MODEL, "instructions": DEFINE_OTHER_INSTRUCTIONS if other else DEFINE_PLAN_INSTRUCTIONS,
@@ -2246,7 +2258,7 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
         raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
     test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
     frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
-    level = talk.get("level") if (test and talk.get("level") in {"drift", "apply"}) else DEFINE_DEFAULT_LEVEL
+    level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
     arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
     plan = talk.get("plan")
     other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
@@ -3102,14 +3114,17 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
     turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, turn) else GENERIC_TURN_DIRECTIVES)[turn]
                       if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
-    if define and turn == 3 and define["level"] == "apply":
+    if define and turn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
         turn_directive += (
             f"\n強制文のあとの具体案（料理・段取り・過ごし方）は、強制文の意味（{pre_values[0]['narrowing']}）に沿った一つの案として書く。"
             f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分"
             + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
-            + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。")
+            + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。"
+            # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
+            # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
+            + (f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。" if define["level"] == "apply2" else ""))
     if open_style and turn == 5 and input_level == "normal":
         # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
         # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
