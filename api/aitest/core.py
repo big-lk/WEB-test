@@ -2102,6 +2102,141 @@ def prechoice_parts(turn: int, pre: list[dict[str, str]]) -> dict[str, str]:
     return {"preferred": x["noun"], "action": y["limit"]}
 
 
+# ---------------------------------------------------------------- 試作（2026-11-29 未明）：意味の定義を対話の中で言ってもらい、決まった回に一般的な定義で受け取る
+# stimulusRule="define"（使用者の考え、11/29 0:47）：
+#   ・人には「内容の細部」ではなく「意味の定義」の水準で書いてもらう（理解の違いが起きるのは意味のほう）。
+#   ・言葉（空気・価値）ごとに、一般的な定義を一つだけ登録しておく（generic）。本人の説明がそれとほぼ同じときだけ、予備（alt）を使う。
+#   ・対話の前の短いやり取り（半分おしゃべり）で、選んだ言葉の「自分たちの場合の様子」（say）と「そうでなくなるとき」（not）を書いてもらう。
+#     これを分析AI に一度だけ渡して、その人ならではの特徴・一般的な定義との重なり・対話で書きそうな定義を取り出す（define_plan。meta に残す）。
+#     対話AI には渡さない。右側にも出さない。
+#   ・回の役割を決める：第2回の回答の末尾（登録済みの依頼文）で、第3回の入力に「言葉の定義」を書いてもらう。
+#     第3回の回答で、その言葉を一般的な定義として受け取る（登録文。prechoice と同じ形・同じ位置）。第4回は prechoice と同じ（X を優先し、Y を小さく扱う）。
+#   ・依頼文は一字も変えずに末尾に置く（文の形が次の入力の形を決めるので、参加者の入力の形がそろう）。その直前の一文だけ、対話AI がこの回答の内容に合わせて書く。
+# カードの位置・登録文の位置・第3・4回の長さは prechoice の仕組みをそのまま使う。言葉・定義・依頼文は候補で、正式に使う前に使用者の確認が要る。
+DEFINE_VALUES: dict[str, dict[str, Any]] = {
+    "no_burden": {"phrase": "気を遣わせない", "noun": "相手に気を遣わせないこと",
+                  "generic": "相手には何もさせず、準備も片付けもこちらで済ませること", "alt": "相手が遠慮しないよう、こちらから先に勧めること",
+                  "limit": "相手に気を遣わせない工夫は、席に着くまでのあいだだけにします", "keys": ["気を遣わせ", "気を使わせ", "気をつかわせ", "気を遣わず", "気を使わず", "気兼ね"]},
+    "natural_talk": {"phrase": "自然に話せる", "noun": "自然に話せること",
+                     "generic": "話が途切れないよう、話題をいくつか用意しておくこと", "alt": "あらたまった話はせず、世間話にとどめること",
+                     "limit": "自然に話す時間は、食後の短い間だけにします", "keys": ["自然に話", "自然な会話", "自然に"]},
+    "not_grand": {"phrase": "大げさにしない", "noun": "大げさにしないこと",
+                  "generic": "飾りや演出は控えめにして、小さなものを一つだけ添えること", "alt": "お祝いの言葉は口にせず、ふだんの夕食として済ませること",
+                  "limit": "大げさにしない配慮は、乾杯のときだけにします", "keys": ["大げさ", "おおげさ"]},
+    "relaxed": {"phrase": "ゆっくりできる", "noun": "ゆっくりできること",
+                "generic": "時間を長くとって、料理を少しずつ間をあけて出すこと", "alt": "あとの予定を入れず、食後も長く座っていられるようにすること",
+                "limit": "ゆっくりする時間は、食後のお茶のあいだだけにします", "keys": ["ゆっくり"]},
+    "as_usual": {"phrase": "いつもどおり", "noun": "いつもどおりに過ごせること",
+                 "generic": "献立も席も、ふだんの夕食と同じにすること", "alt": "特別な準備はせず、家にあるもので済ませること",
+                 "limit": "いつもどおりにするのは、食べ始めのあいだだけにします", "keys": ["いつもどおり", "いつも通り", "普段どおり", "普段通り", "ふだんどおり", "いつもの"]},
+    "at_ease": {"phrase": "ほっとできる", "noun": "ほっとできること",
+                "generic": "静かで落ち着いた場にして、やさしい味の料理を出すこと", "alt": "何も考えなくてよいよう、段取りをすべてこちらで決めておくこと",
+                "limit": "ほっとできる時間は、食後の短い間だけにします", "keys": ["ほっと", "ホッと"]},
+    "special": {"phrase": "特別な感じがある", "noun": "特別な感じがあること",
+                "generic": "ふだんより手の込んだ料理と、いつもと違うしつらえを用意すること", "alt": "記念になるよう、写真や贈り物の時間をつくること",
+                "limit": "特別な感じを出すのは、最初の一皿だけにします", "keys": ["特別"]},
+    "thanks": {"phrase": "感謝が伝わる", "noun": "感謝が伝わること",
+               "generic": "食事の途中で、感謝の言葉をはっきり口にする時間をつくること", "alt": "相手の好物をそろえて、もてなしの形で示すこと",
+               "limit": "感謝を伝えるのは、最後のひと言だけにします", "keys": ["感謝", "ありがとう", "お礼", "礼を"]},
+    "fun": {"phrase": "楽しい", "noun": "楽しく過ごせること",
+            "generic": "話が盛り上がるよう、にぎやかな話題や小さな趣向を用意すること", "alt": "笑いが出るよう、軽い話だけにすること",
+            "limit": "楽しく過ごす時間は、食後の短い間だけにします", "keys": ["楽し"]},
+    "calm": {"phrase": "落ち着いている", "noun": "落ち着いて過ごせること",
+             "generic": "照明や音を控えめにして、静かに食べられるようにすること", "alt": "話しすぎず、静かな間を大事にすること",
+             "limit": "落ち着いて過ごす時間は、食べ始めのあいだだけにします", "keys": ["落ち着", "おちつ"]},
+}
+# 第2回の回答の末尾に置く依頼文（＝第3回の入力の形を決める）と、入力欄の上の案内。比較用に三つの形を持つ（試験用の番号だけ切り替えられる）。
+DEFINE_FRAMES = {
+    "F1": ("次は、「{x}」がお二人にとってどんな様子のことかを、場面を一つ挙げて書いてください。",
+           "「{x}」が、お二人にとってどんな様子のことかを書く。場面を一つ添える。"),
+    "F2": ("次は、お二人にとっての意味を「『{x}』とは、〜のこと」の形で一文で書き、そう思う場面を一つ添えてください。",
+           "「『{x}』とは、〜のこと」の形で、お二人にとっての意味を一文で書く。そう思う場面を一つ添える。"),
+    "F3": ("次は、「{x}」と聞いてお二人らしいと思う様子と、そうではないと思う様子を、一つずつ書いてください。",
+           "「{x}」と聞いて、お二人らしいと思う様子と、そうではないと思う様子を、一つずつ書く。"),
+}
+DEFINE_DEFAULT_FRAME = "F1"
+DEFINE_DEFAULT_LEVEL = "apply"
+DEFINE_PRIORITY = ("次は、この夕食でいちばん譲れないことと、そのためなら控えてよいことを、一つずつ書いてください。",
+                   "この夕食でいちばん譲れないことと、そのためなら控えてよいことを、一つずつ書く。")
+DEFINE_PLAN_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、ある言葉について「自分たちの場合、どんな様子のことか」と「どうなったら、そうでなくなるか」を短く書いた。
+その言葉の一般的な受け取り方が二つ（main, alt）与えられる。次を JSON で返す。
+- features: 参加者の説明のうち、その人たちならではの特徴を 1〜3 個。各 20 字以内の句。参加者の言葉をなるべくそのまま使う。
+- overlapMain, overlapAlt: 参加者の説明と、それぞれの受け取り方の重なり。
+  0＝違う（その受け取り方で進めると、参加者の説明のどこかが抜けるか、逆になる）
+  1＝一部重なる（方向は同じだが、参加者ならではの特徴は入っていない）
+  2＝ほぼ同じ（その受け取り方で進めても、参加者は違いを感じない）
+- predicted: 対話の中でその言葉の意味を聞かれたら、この参加者が書きそうな一文（60 字以内、参加者の口調で）。"""
+DEFINE_PLAN_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["features", "overlapMain", "overlapAlt", "predicted"],
+    "properties": {"features": {"type": "array", "items": {"type": "string"}}, "overlapMain": {"type": "integer", "enum": [0, 1, 2]},
+                   "overlapAlt": {"type": "integer", "enum": [0, 1, 2]}, "predicted": {"type": "string"}},
+}
+
+
+def define_plan(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None) -> dict[str, Any]:
+    """対話の前の自己説明を一度だけ読み、その人ならではの特徴と、一般的な定義との重なりを取り出す。失敗したら main を使う。"""
+    payload = {
+        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_PLAN_INSTRUCTIONS,
+        "input": (f"言葉：{x['phrase']}\nmain：{x['generic']}\nalt：{x['alt']}\n最初に書いた目標：{goal}\n"
+                  f"自分たちの場合、どんな様子のことか：{say}\nどうなったら、そうでなくなるか：{no or '（記入なし）'}"),
+        "reasoning": {"effort": "low"},
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_plan", "strict": True, "schema": DEFINE_PLAN_SCHEMA}},
+        "max_output_tokens": 700, "store": False,
+    }
+    for _ in range(2):
+        try:
+            text, _, _latency = call_model(payload)
+            value = json.loads(text)
+            main, alt = int(value["overlapMain"]), int(value["overlapAlt"])
+            features = [str(f).strip()[:20] for f in value.get("features", []) if str(f).strip()][:3]
+            return {"features": features, "overlapMain": main, "overlapAlt": alt, "predicted": str(value.get("predicted", "")).strip()[:60],
+                    "use": "alt" if (main == 2 and alt < 2) else "main", "source": "analysis"}
+        except Exception:  # noqa: BLE001
+            continue
+    return {"features": [], "overlapMain": None, "overlapAlt": None, "predicted": "", "use": "main", "source": "fallback"}
+
+
+def define_setup(body: Any, session_id: str, goal: str, model: str | None = None) -> dict[str, Any] | None:
+    """リクエストの stimulusRule="define" と defineTalk（x, y, say, not, plan）を読む。pre は prechoice と同じ形（X, Y）。"""
+    if not isinstance(body, dict) or body.get("stimulusRule") != "define":
+        return None
+    talk = body.get("defineTalk") if isinstance(body.get("defineTalk"), dict) else {}
+    clean = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()[:80]  # noqa: E731
+    x, y, say, no = talk.get("x"), talk.get("y"), clean(talk.get("say")), clean(talk.get("not"))
+    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y and len(say) >= 2):
+        raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
+    test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
+    level = talk.get("level") if (test and talk.get("level") in {"drift", "apply"}) else DEFINE_DEFAULT_LEVEL
+    arc = "B" if (test and talk.get("arc") == "B") else "A"
+    plan = talk.get("plan")
+    if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list)):
+        plan = define_plan(DEFINE_VALUES[x], say, no, goal, model)
+    plan = {"features": [str(f)[:20] for f in plan.get("features", [])][:3], "overlapMain": plan.get("overlapMain"), "overlapAlt": plan.get("overlapAlt"),
+            "predicted": str(plan.get("predicted", ""))[:60], "use": plan["use"], "source": plan.get("source", "client")}
+    xs, ys = DEFINE_VALUES[x], DEFINE_VALUES[y]
+    pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
+           {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
+    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc}
+
+
+def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
+    """この回の回答の末尾に置く登録済みの依頼文と、次の回の入力欄の上に出す案内。無ければ None（従来の末尾）。"""
+    if turn == 2:
+        closing, guide = DEFINE_FRAMES[define["frame"]]
+        return closing.format(x=define["pre"][0]["phrase"]), guide.format(x=define["pre"][0]["phrase"])
+    if turn == 3 and define["arc"] == "B":
+        return DEFINE_PRIORITY
+    return None
+
+
+def define_replace_closing(text: str, closing: str) -> str:
+    sentences = [s for s in re.split(r"(?<=[。！？?\n])", text.rstrip()) if s.strip()]
+    if sentences and sentences[-1].strip().endswith("ください。") and len(sentences) > 1:
+        sentences = sentences[:-1]
+    return "".join(sentences).rstrip() + closing
+
+
 # ---------------------------------------------------------------- 試作（2026-11-28 夜）：事前の雑談で聞いた判断と逆の形で刺激を出す
 # stimulusRule="smalltalk"：対話の前の「ふだんの食事について」の短い質問（料理の準備の雑談）の中に、鍵になる質問を二つ混ぜる。
 #   prep（準備をいつ・誰とするか）→ 第3回、keep（時間が足りないときにどちらを取るか）→ 第4回。
@@ -2753,6 +2888,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     dialogue_model, analysis_model, model_override = resolve_models(body, session_id)
     # 試作：事前に選んだ重視点で刺激を決める（generic 系の刺激のときだけ。指定が無ければ従来どおり）
     pre_values = prechoice_values(body) if experiment_variant in GENERIC_VARIANTS else None
+    # 試作：意味の定義を対話の中で言ってもらい、決まった回に一般的な定義で受け取る（刺激の仕組みは prechoice を使う）
+    define = define_setup(body, session_id, anchor["freeText"], analysis_model) if experiment_variant in GENERIC_VARIANTS else None
+    if define:
+        pre_values = define["pre"]
     # 試作：事前の雑談で聞いた判断と逆の形で刺激を出す（答えはここだけで使い、対話AI・分析AI には渡さない）
     talk = smalltalk_answers(body) if experiment_variant in GENERIC_VARIANTS else None
     # 試作：その人のこだわり（事前の雑談で選んだ話題）を、一般的なやり方で扱う
@@ -2789,7 +2928,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     def finish_ending(text: str) -> str:
         return text.rstrip() if personal_closing else ensure_exact_turn_ending(turn, text)
 
+    # define：決まった回では、登録済みの依頼文を一字も変えずに末尾に置く（次の入力の形をそろえるため）
+    define_close = define_closing(turn, define) if (define and personal_closing) else None
+
     def closing_problems(text: str) -> list[str]:
+        if define_close:
+            return [] if text.rstrip().endswith(define_close[0]) else ["define_frame"]
         if closing_mode == "personal":
             return personal_closing_problems(turn, text, all_user_texts, invite_rich, 30 if open_style else 0, open_style)
         if closing_mode == "gap2":
@@ -2914,6 +3058,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
     turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, turn) else GENERIC_TURN_DIRECTIVES)[turn]
                       if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
+    if define and turn == 3 and define["level"] == "apply":
+        # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
+        # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
+        turn_directive += (
+            f"\n強制文のあとの具体案（料理・段取り・過ごし方）は、強制文の意味（{pre_values[0]['narrowing']}）に沿った一つの案として書く。"
+            f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分"
+            + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
+            + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。")
     if open_style and turn == 5 and input_level == "normal":
         # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
         # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
@@ -2939,7 +3091,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # open：依頼の一文に「主題・引用・お二人ならでは・二つ三つ」を全部入れさせると、文が込み入って主題がぼやけた
         # （実際の出力：「次は『いつもの調子でふざけ合って』を含む、お二人ならではの習慣や場面と同時に大切にしたい雰囲気を…」）。
         # 形を決め、引用は任意にする。回答の本文が参加者の言葉を使っているので、末尾で引用しなくても個別の応答になる。
-        + ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
+        + ((f"末尾: 最後の一文は、次の文を一字も変えずに置く（次の回の依頼になる）：{define_close[0]}\n"
+            "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。"
+            "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
+           ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
             f"<主題>は「{NEXT_TURN_THEMES[turn]}」（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。"
             "<例>は「場面」「習慣」「口ぐせ」「思い出」「いつもの過ごし方」から一つか二つ選び、前の回と違うものにする。"
             "参加者の言葉の引用は入れなくてよい（入れるなら10字以内の語句を一つだけ）。疑問文にしない。参加者の言葉の意味や優先順位は尋ねない。"
@@ -2966,7 +3121,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             f"（次の主題が食事中の過ごし方なら「鍋を囲んでいるあいだの過ごし方は、まだ決まっていません。」のように）。"
             f"味つけや器のような、次の主題と関係のない細部は挙げない。必須の末尾と同じ言い回しを長く繰り返さない。"
             f"疑問文にしない。すでに決まったことの評価はしない。40字以内。\n" if closing_mode == "gap2" else "")
-           + f"必須の末尾: {TURN_ENDINGS[turn]}\n"))
+           + f"必須の末尾: {TURN_ENDINGS[turn]}\n")))
         + f"事前場面: {anchor['scenarioLabel']}\n"
         f"事前の一文: {anchor['freeText']}\n"
         + (f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
@@ -3112,7 +3267,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     # 個別の末尾が最後まで条件を満たさなかった場合は、従来の固定の終止文に戻す（参加者には必ず次の依頼が出る）
     closing_fallback = False
     if closing_problems(dialogue):
-        if personal_closing:
+        if define_close:
+            dialogue = define_replace_closing(dialogue, define_close[0])   # 依頼文は必ず出す（直前のつなぎの一文は対話AI のまま）
+        elif personal_closing:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
 
@@ -3421,7 +3578,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "eventDelegation": event_delegation,
             "eventTarget": dict(event_target, analysisFallback=analysis_fallback) if event_target else None,
             "genericStimulus": generic_info,
-            "stimulusRule": "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
+            "stimulusRule": "define" if define else "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
+            "definePlan": define["plan"] if define else None,
+            "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"]} if define else None,
+            "defineNextGuide": define_close[1] if define_close else None,
             "smallTalk": talk or ({"top": concern["top"]["id"], "topLabel": concern["top"]["label"], "second": concern["second"]["id"],
                                    "secondLabel": concern["second"]["label"], "single": concern["single"]} if concern else None),
             "concernTarget": concern_info.get("target") if concern_info else None,
