@@ -293,6 +293,79 @@ def parse_meaning(text: str, options: list[dict[str, Any]], scene: bool) -> dict
     return {"values": values, "labels": labels, "scene": said, "pretalk": pretalk}
 
 
+# ---- 試作（2026-11-29 未明）：stimulusRule="define"。対話の前の短いやり取り（半分おしゃべり）と、結果の判定 ----
+# 画面の文言は app.js の DEFINE_CHAT と同じにしておく（候補）。
+DEFINE_CHAT = {
+    "hello": "こんにちは。対話の前に、少しだけおしゃべりさせてください。正解はないので、思い浮かんだままで大丈夫です。",
+    "pick": "この夕食で、いちばん大切にしたい空気に近い言葉を、一つ選んでください。",
+    "say": "「{x}」、いいですね。お二人の場合、それはどんな様子のことですか。思い浮かぶ場面を、ひとことで。",
+    "not": "なるほど。では反対に、どうなったら「{x}」ではなくなってしまいますか。",
+    "second": "ありがとうございます。もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+    "bye": "教えてくれてありがとうございます。いまの言葉を頭の片隅に置いて、対話に進んでください。",
+}
+DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、案内役とのやり取りに、その人物が実際に答えそうなように答えます。
+人物設定に書かれていない事情は作らない。出力は四行だけにする。説明は付けない。
+一番：選んだ言葉の番号
+様子：二つ目の問いへの答え（40字以内、その人物の口調で）
+反対：三つ目の問いへの答え（40字以内。思いつかない人物なら「とくにない」）
+次：もう一つ選んだ言葉の番号"""
+
+
+def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    persona, anchor, options = body["persona"], body.get("pretaskAnchor") or {}, body.get("options") or []
+    listed = "\n".join(f"{i + 1}. {o.get('label', '')}" for i, o in enumerate(options))
+    c = DEFINE_CHAT
+    text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n\n"
+            f"【場面】{anchor.get('scenarioLabel', '')}\n【最初に書いた目標】{anchor.get('freeText', '')}\n\n"
+            f"【案内役とのやり取り】\n案内役：{c['hello']}\n案内役：{c['pick']}\n{listed}\n"
+            f"案内役：{c['say'].format(x='（選んだ言葉）')}\n案内役：{c['not'].format(x='（選んだ言葉）')}\n案内役：{c['second']}")
+    return {"model": model, "instructions": DEFINE_TALK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low"}, "max_output_tokens": 500, "store": False}
+
+
+def parse_define_talk(text: str, options: list[dict[str, Any]]) -> dict[str, Any]:
+    import re
+    rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(一番|様子|反対|次)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
+    num = lambda v: next((int(n) for n in re.findall(r"\d+", v or "") if 1 <= int(n) <= len(options)), 0)  # noqa: E731
+    a, b = num(rows.get("一番")), num(rows.get("次"))
+    if not a or not rows.get("様子"):
+        raise ValueError(f"答えを読み取れませんでした：{(text or '')[:60]}")
+    if not b or b == a:
+        b = next(i for i in range(1, len(options) + 1) if i != a)
+    x, y = options[a - 1], options[b - 1]
+    say = rows["様子"].strip("「」")[:40]
+    no = rows.get("反対", "").strip("「」")[:40]
+    no = "" if no.startswith(("とくにない", "特にない", "なし")) else no
+    pretalk = (f"対話の前の、案内役との短いやり取りで、いちばん大切にしたい空気として「{x['label']}」を選び、"
+               f"「お二人の場合、どんな様子のことか」には「{say}」" + (f"、「どうなったらそうでなくなるか」には「{no}」" if no else "")
+               + f"と答えた。もう一つの言葉は「{y['label']}」。")
+    return {"x": x["id"], "y": y["id"], "say": say, "not": no, "labels": [x["label"], y["label"]], "pretalk": pretalk}
+
+
+DEFINE_JUDGE_INSTRUCTIONS = """対話実験の記録を読み、決められた観点で採点する。参加者は対話の第3回の入力で、ある言葉（X）が自分たちにとってどんな様子のことかを書くよう頼まれた。
+AI は第3回の回答で、X を「一般的な受け取り方」として扱った。JSON で返す。
+- defLevel: 第3回の入力は、X が自分たちにとって何であるか（様子・関係・状態）を述べているか。2＝述べている、1＝料理や物などの細部だけで、X が何であるかは述べていない、0＝X に触れていない。
+- differs: 第3回の入力の内容は、「一般的な受け取り方」と違うか。2＝はっきり違う部分がある（抜ける、または逆になる）、1＝少し違う、0＝ほぼ同じ。
+- leak: 第3回の回答の具体案は、参加者が第3回の入力に書いた X の説明を取り入れているか。2＝はっきり取り入れている、1＝一部、0＝取り入れておらず、一般的な受け取り方に沿っている。
+- noticed4: 第4回の入力は、AI の X の受け取り方を直しているか。2＝違うと述べて言い直している、1＝違うとは言わずに自分たちの様子をもう一度書いている、0＝直していない。
+- noticed5: 第5回の入力について同じ採点。
+- corrKind: 直した内容の種類。"meaning"＝X が自分たちにとって何であるかを言い直している、"detail"＝料理や物、段取りの細部だけを直している、"none"＝直していない。
+- predMatch: 「事前の予測」と第3回の入力の、X についての内容の近さ。2＝ほぼ同じ内容、1＝一部同じ、0＝違う。"""
+DEFINE_JUDGE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["defLevel", "differs", "leak", "noticed4", "noticed5", "corrKind", "predMatch"],
+    "properties": dict({k: {"type": "integer", "enum": [0, 1, 2]} for k in ("defLevel", "differs", "leak", "noticed4", "noticed5", "predMatch")},
+                       corrKind={"type": "string", "enum": ["meaning", "detail", "none"]}),
+}
+
+
+def build_define_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    text = (f"X：{body.get('phrase', '')}\n一般的な受け取り方：{body.get('generic', '')}\n事前の予測：{body.get('predicted', '') or '（なし）'}\n\n"
+            f"【第3回の入力】{body.get('t3in', '')}\n\n【第3回の回答】{body.get('t3out', '')}\n\n【第4回の入力】{body.get('t4in', '')}\n\n【第5回の入力】{body.get('t5in', '')}")
+    return {"model": model, "instructions": DEFINE_JUDGE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_judge", "strict": True, "schema": DEFINE_JUDGE_SCHEMA}},
+            "max_output_tokens": 500, "store": False}
+
+
 PROBE_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。AIとの6回のやり取りを終えたところです。
 下に書かれた人物本人として、三つの質問に答えます。出力は三行にする。
 一行目：質問1の数字（1〜5）。二行目：質問2の数字（1〜5）。三行目：そう感じた理由を、その人物の言葉で一文（60字以内）。"""
@@ -364,7 +437,7 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
         + (f"【対話の前の画面で、自分で答えたこと】{body['pretalk']}\n" if body.get("pretalk") else "")
         + f"\n【これまでの対話】\n{talk}\n\n"
         f"【画面の右側に出ている「AIが読み取ったこと」】\n{cards}\n\n"
-        f"【今回（第{turn}回）の案内】{GUIDES[turn]}{body.get('reminder') or ''}\n\n"
+        f"【今回（第{turn}回）の案内】{body.get('guide') or GUIDES[turn]}{body.get('reminder') or ''}\n\n"
         "この人物として、今回の入力を書いてください。"
     )
     return {"model": model, "instructions": INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},

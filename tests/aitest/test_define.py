@@ -110,5 +110,17 @@ for key, v in core.DEFINE_VALUES.items():
     check(f"value {key}", all(v.get(k) for k in ("phrase", "noun", "generic", "alt", "limit", "keys")) and v["generic"].endswith("こと") and v["alt"].endswith("こと")
           and v["limit"].endswith("にします") and v["generic"] != v["alt"])
 
+# 8) 画面・模擬・サーバーの文言がそろっている
+import re
+sys.path.insert(0, str(ROOT))
+from tools.offline import sim_user as su  # noqa: E402
+js = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+words = re.findall(r'\["(\w+)", "([^"]+)"\]', js[js.index("const DEFINE_WORDS"):js.index("const DEFINE_CHAT")])
+check("the screen lists the same words as the server", words == [(k, v["phrase"]) for k, v in core.DEFINE_VALUES.items()], str(words[:2]))
+chat = dict(re.findall(r'(\w+): "([^"]+)"', js[js.index("const DEFINE_CHAT"):js.index("const DEFINE_AVATAR")]))
+check("the screen and the simulated participant read the same pre-chat lines", chat == su.DEFINE_CHAT, str(set(chat) ^ set(su.DEFINE_CHAT)))
+t = su.parse_define_talk("一番：1\n様子：母が台所で一緒に動いていられる\n反対：とくにない\n次：5", [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()])
+check("simulated pre-chat answers are read", (t["x"], t["y"], t["not"]) == ("no_burden", "as_usual", "") and "どんな様子のことか" in t["pretalk"])
+
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

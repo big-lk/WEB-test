@@ -84,6 +84,16 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_meaning_payload(body, core.DIALOGUE_MODEL))
                     self.send_json(200, dict(sim_user.parse_meaning(text, body["options"], bool(body.get("scene"))), latencyMs=latency))
                     return
+                if int(body.get("turn", 1)) == 0 and body.get("kind") == "define":   # 試作：対話の前の短いやり取り（言葉を選び、自分たちの場合の様子を書く）
+                    body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
+                    text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, core.DIALOGUE_MODEL))
+                    self.send_json(200, dict(sim_user.parse_define_talk(text, body["options"]), latencyMs=latency))
+                    return
+                if int(body.get("turn", 1)) == 8:   # 試作：define の結果の判定（開発用。モデルによる採点）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_define_judge_payload(body, core.ANALYSIS_MODEL))
+                    self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 7:   # 対話のあとの感想（模擬）
                     text, _raw, latency = core.call_model(sim_user.build_probe_payload(body, core.DIALOGUE_MODEL))
                     self.send_json(200, {"probe": sim_user.parse_probe(text), "latencyMs": latency})

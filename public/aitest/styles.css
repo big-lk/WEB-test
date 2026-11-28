@@ -630,3 +630,35 @@ html[data-flow2] .send-confirm-note { position: absolute; top: 17px; left: 46px;
 .value-scene { display: grid; gap: 6px; margin-top: 14px; color: #364258; font-weight: 800; }
 .value-scene.hidden { display: none; }
 .value-scene input { height: 42px; padding: 0 14px; border: 2px solid #d7dde7; border-radius: 12px; font: inherit; font-weight: 400; }
+
+/* 試作 ?stimulus=define：対話の前の、案内役との短いやり取り */
+.prechat { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #eef3fa; }
+.prechat-card { width: min(780px, 92vw); height: min(820px, 88vh); display: grid; grid-template-rows: auto 1fr auto; border-radius: 26px; background: #fff; box-shadow: 0 24px 60px rgba(31, 49, 84, .16); overflow: hidden; }
+.prechat-head { display: flex; align-items: center; gap: 14px; padding: 18px 26px; border-bottom: 1px solid var(--line); }
+.prechat-head strong { display: block; font-size: 19px; color: var(--ink); }
+.prechat-head small { color: #667085; font-size: 13px; }
+.prechat-face { width: 52px; height: 52px; flex: none; display: inline-grid; }
+.prechat-face.small { width: 40px; height: 40px; align-self: flex-end; }
+.prechat-face svg { width: 100%; height: 100%; }
+.prechat-log { padding: 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; background: #fbfcfe; }
+.prechat-row { display: flex; gap: 10px; max-width: 86%; }
+.prechat-row.me { align-self: flex-end; }
+.prechat-bubble { margin: 0; padding: 12px 16px; border-radius: 18px 18px 18px 6px; background: #fff; border: 1px solid var(--line); font-size: 16.5px; line-height: 1.7; color: var(--ink); }
+.prechat-row.me .prechat-bubble { border-radius: 18px 18px 6px 18px; background: var(--blue); border-color: var(--blue); color: #fff; }
+.prechat-bubble.typing { display: inline-flex; gap: 5px; align-items: center; min-height: 28px; }
+.prechat-bubble.typing i { width: 7px; height: 7px; border-radius: 50%; background: #b7c0cf; animation: prechat-dot 1s infinite ease-in-out; }
+.prechat-bubble.typing i:nth-child(2) { animation-delay: .15s; }
+.prechat-bubble.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes prechat-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.prechat-input { padding: 16px 26px 22px; border-top: 1px solid var(--line); min-height: 96px; background: #fff; }
+.prechat-words { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.prechat-words button, .prechat-skip { min-height: 46px; border: 2px solid #d7dde7; border-radius: 14px; background: #fff; font: inherit; font-size: 15.5px; font-weight: 700; color: #364258; cursor: pointer; }
+.prechat-words button:hover, .prechat-words button:focus-visible, .prechat-skip:hover { border-color: var(--blue); background: var(--blue-soft); color: #1f3b6e; }
+.prechat-text { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; }
+.prechat-text input { height: 50px; padding: 0 16px; border: 2px solid #d7dde7; border-radius: 14px; font: inherit; font-size: 16.5px; }
+.prechat-text input:focus { outline: none; border-color: var(--blue); }
+.prechat-text button[type="submit"], .prechat-go { height: 50px; padding: 0 26px; border: 0; border-radius: 14px; background: var(--blue); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.prechat-skip { padding: 0 16px; font-weight: 400; }
+.prechat-go { width: 100%; }
+.prechat-keep { align-self: stretch; padding: 12px 18px; border-left: 4px solid var(--blue); border-radius: 10px; background: var(--blue-soft); }
+.prechat-keep p { margin: 0; color: #1f3b6e; font-weight: 800; line-height: 1.7; }

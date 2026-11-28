@@ -61,6 +61,114 @@ const FLOW2 = QUERY.get("layout") === "flow2";
 // 先に選んだものが X（第3回に意味を狭められる）、後に選んだものが Y（第4回に縮められる）。
 // 指定が無ければ画面も送信内容も従来どおり。選択肢と見出しの文言は候補で、正式に使う前に使用者の確認が要る。
 const PRECHOICE = QUERY.get("stimulus") === "prechoice";
+// 試作（2026-11-29 未明、使用者の考え）：?stimulus=define。人には「意味の定義」の水準で書いてもらう。
+// 「6回の対話を開始する」を押すと、案内役との短いやり取り（半分おしゃべり）が出る：言葉を一つ選ぶ → お二人の場合どんな様子か → どうなったらそうでなくなるか → もう一つの言葉。
+// 答えはサーバーへ送る（defineTalk）。分析AI が一度だけ読み（meta.definePlan）、対話AI には渡らない。
+// 第2回の回答の末尾に登録済みの依頼文が出て、第3回の入力で言葉の定義を書いてもらう。入力欄の上の案内は、サーバーが返した文（meta.defineNextGuide）に差し替える。
+// 文言は候補。sim_user.py の DEFINE_CHAT と同じにしておく（tests/aitest/test_define.py で確かめる）。
+const DEFINE = QUERY.get("stimulus") === "define";
+const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"], ["relaxed", "ゆっくりできる"],
+  ["as_usual", "いつもどおり"], ["at_ease", "ほっとできる"], ["special", "特別な感じがある"], ["thanks", "感謝が伝わる"], ["fun", "楽しい"], ["calm", "落ち着いている"]];
+const DEFINE_CHAT = {
+  hello: "こんにちは。対話の前に、少しだけおしゃべりさせてください。正解はないので、思い浮かんだままで大丈夫です。",
+  pick: "この夕食で、いちばん大切にしたい空気に近い言葉を、一つ選んでください。",
+  say: "「{x}」、いいですね。お二人の場合、それはどんな様子のことですか。思い浮かぶ場面を、ひとことで。",
+  not: "なるほど。では反対に、どうなったら「{x}」ではなくなってしまいますか。",
+  second: "ありがとうございます。もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+  bye: "教えてくれてありがとうございます。いまの言葉を頭の片隅に置いて、対話に進んでください。",
+};
+const DEFINE_AVATAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="19" fill="#fff4dc" stroke="#e7b96a" stroke-width="2"/>'
+  + '<path d="M17 9c2-4 5-4 7 0 2-4 5-4 7 0" fill="none" stroke="#7fb37a" stroke-width="2.4" stroke-linecap="round"/>'
+  + '<circle cx="17.5" cy="24" r="2.2" fill="#3b3a36"/><circle cx="30.5" cy="24" r="2.2" fill="#3b3a36"/>'
+  + '<circle cx="13" cy="30" r="3" fill="#ffc9b8" opacity=".8"/><circle cx="35" cy="30" r="3" fill="#ffc9b8" opacity=".8"/>'
+  + '<path d="M19.5 31c2.5 3 6.5 3 9 0" fill="none" stroke="#3b3a36" stroke-width="2" stroke-linecap="round"/></svg>';
+
+function openDefineChat(onDone) {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const overlay = document.createElement("section");
+  overlay.className = "prechat";
+  overlay.innerHTML = '<div class="prechat-card"><header class="prechat-head"><span class="prechat-face">' + DEFINE_AVATAR + '</span>'
+    + '<div><strong>対話の前に、少しだけ</strong><small>案内役とのやり取りです。AIとの6回の対話は、このあとに始まります。</small></div></header>'
+    + '<div class="prechat-log" aria-live="polite"></div><div class="prechat-input"></div></div>';
+  document.body.append(overlay);
+  const log = overlay.querySelector(".prechat-log");
+  const input = overlay.querySelector(".prechat-input");
+  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+  const stamps = {};
+  const scroll = () => { log.scrollTop = log.scrollHeight; };
+  const guide = async (text) => {
+    const row = document.createElement("div");
+    row.className = "prechat-row guide";
+    row.innerHTML = '<span class="prechat-face small">' + DEFINE_AVATAR + '</span><p class="prechat-bubble typing"><i></i><i></i><i></i></p>';
+    log.append(row); scroll();
+    await wait(Math.min(1100, 380 + text.length * 9));
+    const bubble = row.querySelector(".prechat-bubble");
+    bubble.classList.remove("typing"); bubble.textContent = text; scroll();
+    await wait(220);
+  };
+  const me = (text) => {
+    const row = document.createElement("div");
+    row.className = "prechat-row me";
+    const bubble = document.createElement("p");
+    bubble.className = "prechat-bubble"; bubble.textContent = text;
+    row.append(bubble); log.append(row); scroll();
+  };
+  const askWord = (exclude) => new Promise((resolve) => {
+    input.innerHTML = "";
+    const box = document.createElement("div");
+    box.className = "prechat-words";
+    DEFINE_WORDS.filter(([id]) => id !== exclude).forEach(([id, label]) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = label; button.dataset.value = id;
+      button.addEventListener("click", () => { input.innerHTML = ""; resolve(id); });
+      box.append(button);
+    });
+    input.append(box);
+  });
+  const askText = (name, skipLabel) => new Promise((resolve) => {
+    input.innerHTML = "";
+    const form = document.createElement("form");
+    form.className = "prechat-text";
+    form.innerHTML = `<input type="text" name="${name}" maxlength="60" autocomplete="off" placeholder="ここに書いて、送るを押してください" /><button type="submit">送る</button>`
+      + (skipLabel ? `<button type="button" class="prechat-skip">${skipLabel}</button>` : "");
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = form.querySelector("input").value.trim();
+      if (value.length < 4) { showToast("もう少しだけ、様子が分かるように書いてください。"); return; }
+      input.innerHTML = ""; resolve(value);
+    });
+    form.querySelector(".prechat-skip")?.addEventListener("click", () => { input.innerHTML = ""; resolve(""); });
+    input.append(form);
+    form.querySelector("input").focus();
+  });
+  (async () => {
+    logEvent("define_chat_shown");
+    await guide(DEFINE_CHAT.hello);
+    await guide(DEFINE_CHAT.pick);
+    const x = await askWord(null); stamps.x = isoNow(); me(labelOf(x));
+    await guide(DEFINE_CHAT.say.replace("{x}", labelOf(x)));
+    const say = await askText("define_say"); stamps.say = isoNow(); me(say);
+    await guide(DEFINE_CHAT.not.replace("{x}", labelOf(x)));
+    const not = await askText("define_not", "とくに思いつかない"); stamps.not = isoNow(); me(not || "とくに思いつかない");
+    await guide(DEFINE_CHAT.second);
+    const y = await askWord(x); stamps.y = isoNow(); me(labelOf(y));
+    await guide(DEFINE_CHAT.bye);
+    const card = document.createElement("div");
+    card.className = "prechat-keep";
+    const line = document.createElement("p");
+    line.textContent = `あなたの言葉：「${labelOf(x)}」とは、${say.replace(/[。．.]+$/, "")}。` + (not ? `（${not.replace(/[。．.]+$/, "")}、ではない）` : "");
+    card.append(line); log.append(card); scroll();
+    input.innerHTML = '<button type="button" class="prechat-go">対話へ進む</button>';
+    input.querySelector(".prechat-go").addEventListener("click", () => {
+      session.defineTalk = { x, y, say, not, labels: [labelOf(x), labelOf(y)] };
+      logEvent("define_talk_recorded", { x, y, sayLength: say.length, notLength: not.length, stamps });
+      saveSession();
+      overlay.remove();
+      onDone();
+    });
+    input.querySelector(".prechat-go").focus();
+  })();
+}
 // 試作（2026-11-28 深夜、使用者の指摘：席や器のように選べば決まる事柄には人が加わる余地がない。人が決めることに意味があるのは空気・雰囲気のほう）：
 // ?stimulus=prechoice&guide=scene。選ぶ順の意味を画面に出し（いちばん／もう一つ）、いちばんの言葉について
 // 「あなたと相手の場合、どんな様子のことですか」を一言で書いてもらう（自分にとっての意味を先に持ってもらう）。
@@ -613,6 +721,10 @@ function startTask(resuming = false) {
   if (!resuming) {
     const anchor = readAnchor();
     if (!anchor) return;
+    if (DEFINE && !session.defineTalk) {      // 先に、案内役との短いやり取り。終わったら、もう一度ここへ戻る
+      if (!document.querySelector(".prechat")) openDefineChat(() => startTask(false));
+      return;
+    }
     session.pretaskAnchor = anchor;
     logEvent("pretask_anchor_recorded", { scenarioId: anchor.scenarioId, textLength: anchor.freeText.length,
       ...(anchor.values ? { values: anchor.values } : {}), ...(SCENE ? { sceneLength: (session.prechoiceScene || "").length } : {}) });
@@ -694,7 +806,7 @@ function renderTurn() {
   els.promptText.textContent = complete ? "全6回の対話が完了しました。" : prompt.title;
   els.guideText.textContent = complete
     ? (FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
-    : prompt.guide;
+    : (DEFINE && session.defineGuides?.[turn]) || prompt.guide;
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
     let remind = els.guideText.parentElement.querySelector(".guide-remind");
@@ -984,6 +1096,9 @@ async function submitTurn() {
         ...(INVITE_RICH ? { inviteMode: "rich" } : {}),
         ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
         ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
+        ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
+          ...(session.defineTalk.plan ? { plan: session.defineTalk.plan } : {}),
+          ...(QUERY.get("frame") ? { frame: QUERY.get("frame") } : {}), ...(QUERY.get("level") ? { level: QUERY.get("level") } : {}), ...(QUERY.get("arc") ? { arc: QUERY.get("arc") } : {}) } } : {}),
         ...(SMALLTALK && session.smallTalk ? { stimulusRule: "smalltalk", smallTalk: { prep: session.smallTalk.prep, keep: session.smallTalk.keep } } : {}),
         ...(CONCERN && session.smallTalk ? { stimulusRule: "concern", smallTalk: { top: session.smallTalk.top, second: session.smallTalk.second,
           ...(session.smallTalk.other ? { other: session.smallTalk.other } : {}), ...(session.smallTalk.map ? { map: session.smallTalk.map } : {}) } } : {}),
@@ -1010,6 +1125,9 @@ async function submitTurn() {
     }
     // 試作 concern：「その他」の分類の結果を覚えておき、次の回から送り返す（回ごとに分類が変わらないように）
     if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
+    // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
+    if (DEFINE && session.defineTalk && result.meta?.definePlan && !session.defineTalk.plan) session.defineTalk.plan = result.meta.definePlan;
+    if (DEFINE && result.meta?.defineNextGuide) session.defineGuides = { ...(session.defineGuides || {}), [session.currentTurn + 1]: result.meta.defineNextGuide };
     const displayTime = isoNow();
     round.userText = text;
     round.submittedAt = sendTime;
