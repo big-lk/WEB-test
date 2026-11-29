@@ -291,6 +291,13 @@ for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4
     check(f"interview turn {t}: the card AI is not told the X phrase before its turn={hide_x}", ("言葉が自然に重なる" not in ai["input"]) == hide_x)
     check(f"interview turn {t}: the card AI is not told the Y phrase before its turn={hide_y}", ("ふだんどおりでいられる" not in ai["input"]) == hide_y)
 
+# 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
+
+_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+_block = _app[_app.index("const INTERVIEW_TEXT"):_app.index("short:", _app.index("const INTERVIEW_TEXT")) + 200]
+check("interview: the page and the server ask the same six questions", all(q in _block for q in core.INTERVIEW_QUESTIONS))
+check("interview: the page and the server use the same short labels", all(f'"{k}"' in _block for k in core.INTERVIEW_SHORT))
+
 # 対話の前に答える版では、短すぎる第1回の入力に「最初に書いた目標」と言わせない（その欄が無いため）
 o, dd = run(1, talk=IV_TALK, user="うん")
 check("interview: very thin turn 1 refers to what was answered first, not a goal sentence", "最初に答えてもらったこと" in dd["input"] and "「最初に書いた目標」と言う" not in dd["input"])
