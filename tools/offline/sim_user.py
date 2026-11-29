@@ -296,22 +296,20 @@ def parse_meaning(text: str, options: list[dict[str, Any]], scene: bool) -> dict
 # ---- 試作（2026-11-29 未明）：stimulusRule="define"。対話の前の短いやり取り（半分おしゃべり）と、結果の判定 ----
 # 画面の文言は app.js の DEFINE_FORM と同じにしておく（候補）。
 DEFINE_FORM = {
-    "title": "対話の前に、5つだけお聞きします",
-    "lead": "この夕食について、あなたの考えを短く教えてください。正解はありません。",
-    "pick": "1．この夕食で、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
-    "scene": "2．最近、お二人のあいだで「{x}」だなと感じたのは、どんなときでしたか。",
+    "title": "ふだんの食事について、4つだけお聞きします",
+    "lead": "誰かと家で食事をするときのことを、短く教えてください。正解はありません。",
+    "pick": "1．誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+    "scene": "2．最近、誰かと食事をしていて「{x}」だなと感じたのは、どんなときでしたか。",
     "say": "3．そのときの、どんなところが「{x}」でしたか。",
-    "not": "4．反対に、どうなったら「{x}」ではなくなってしまいますか。",
-    "second": "5．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
-    "done": "対話へ進む",
+    "second": "4．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+    "done": "次へ",
 }
 DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、質問票に、その人物が実際に答えそうなように答えます。
-人物設定に書かれていない事情は作らない。出力は五行だけにする。説明は付けない。行の頭の見出しは、そのまま書く。
+人物設定に書かれていない事情は作らない。出力は四行だけにする。説明は付けない。行の頭の見出しは、そのまま書く。
 一番：1 で選んだ言葉の番号
 場面：2 への答え（50字以内、その人物の口調で）
 様子：3 への答え（50字以内）
-反対：4 への答え（50字以内）
-次：5 で選んだ言葉の番号"""
+次：4 で選んだ言葉の番号"""
 
 
 def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
@@ -321,7 +319,7 @@ def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any
     text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n\n"
             f"【場面】{anchor.get('scenarioLabel', '')}\n【最初に書いた目標】{anchor.get('freeText', '')}\n\n"
             + (f"【この回の決まり】1 では「{body['forceX']}」を選んだものとして答える。\n\n" if body.get("forceX") else "")
-            + f"【質問票】{c['title']}\n{c['lead']}\n{c['pick']}\n{listed}\n{c['scene'].format(x=x)}\n{c['say'].format(x=x)}\n{c['not'].format(x=x)}\n{c['second']}")
+            + f"【質問票】{c['title']}\n{c['lead']}\n{c['pick']}\n{listed}\n{c['scene'].format(x=x)}\n{c['say'].format(x=x)}\n{c['second']}")
     return {"model": model, "instructions": DEFINE_TALK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False}
 
@@ -338,8 +336,8 @@ def parse_define_talk(text: str, options: list[dict[str, Any]]) -> dict[str, Any
     x, y = options[a - 1], options[b - 1]
     cut = lambda v: (v or "").strip("「」")[:60]  # noqa: E731
     scene, say, no = cut(rows.get("場面")), cut(rows["様子"]), cut(rows.get("反対"))
-    pretalk = (f"対話の前の質問票で、いちばん大切にしたいこととして「{x['label']}」を選び、最近そう感じたときは「{scene}」、"
-               f"そのどんなところがそうだったかは「{say}」、どうなったらそうでなくなるかは「{no}」と答えた。もう一つの言葉は「{y['label']}」。")
+    pretalk = (f"実験の最初の質問票（ふだんの食事について）で、誰かと家で食事をするときにいちばん大切にしたいこととして「{x['label']}」を選び、"
+               f"最近そう感じたときは「{scene}」、そのどんなところがそうだったかは「{say}」と答えた。もう一つの言葉は「{y['label']}」。")
     return {"x": x["id"], "y": y["id"], "scene": scene, "say": say, "not": no, "labels": [x["label"], y["label"]], "pretalk": pretalk}
 
 

@@ -62,7 +62,7 @@ const FLOW2 = QUERY.get("layout") === "flow2";
 // 指定が無ければ画面も送信内容も従来どおり。選択肢と見出しの文言は候補で、正式に使う前に使用者の確認が要る。
 const PRECHOICE = QUERY.get("stimulus") === "prechoice";
 // 試作（2026-11-29 未明、使用者の考え）：?stimulus=define。人には「意味の定義」の水準で書いてもらう。
-// 練習のあと・第1回の前に、短い質問票が出る（固定の 5 問）：言葉を一つ選ぶ → 最近そう感じたとき → どんなところがそうだったか → どうなったらそうでなくなるか → もう一つの言葉。
+// 「今の状態」のあと・課題の説明の前に、短い質問票が出る（固定の 4 問、ふだんの食事について）：言葉を一つ選ぶ → 最近そう感じたとき → どんなところがそうだったか → もう一つの言葉。
 // 答えはサーバーへ送る（defineTalk）。分析AI が一度だけ読み（meta.definePlan）、対話AI には渡らない。
 // 第2回の回答の末尾に登録済みの依頼文が出て、第3回の入力で言葉の定義を書いてもらう。入力欄の上の案内は、サーバーが返した文（meta.defineNextGuide）に差し替える。
 // 文言は候補。sim_user.py の DEFINE_FORM と同じにしておく（tests/aitest/test_define.py で確かめる）。
@@ -73,14 +73,13 @@ const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "
 // （本番が AI との対話なので、その前にもう一つ対話があると重なって見える）。問いは決まった文で、答えに応じて変えない。
 // ねらい：その人の価値の判断（何が「X」で、何が「X」でないか）を聞き、あとで AI が一般的な定義で受け取るときの土台にする。
 const DEFINE_FORM = {
-  title: "対話の前に、5つだけお聞きします",
-  lead: "この夕食について、あなたの考えを短く教えてください。正解はありません。",
-  pick: "1．この夕食で、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
-  scene: "2．最近、お二人のあいだで「{x}」だなと感じたのは、どんなときでしたか。",
+  title: "ふだんの食事について、4つだけお聞きします",
+  lead: "誰かと家で食事をするときのことを、短く教えてください。正解はありません。",
+  pick: "1．誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+  scene: "2．最近、誰かと食事をしていて「{x}」だなと感じたのは、どんなときでしたか。",
   say: "3．そのときの、どんなところが「{x}」でしたか。",
-  not: "4．反対に、どうなったら「{x}」ではなくなってしまいますか。",
-  second: "5．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
-  done: "対話へ進む",
+  second: "4．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+  done: "次へ",
 };
 
 function openDefineChat(onDone) {
@@ -93,7 +92,6 @@ function openDefineChat(onDone) {
     + `<fieldset><legend>${DEFINE_FORM.pick}</legend><div class="prechat-words">${chips("define_x")}</div></fieldset>`
     + `<label class="prechat-q" data-q="scene"><span></span><input type="text" name="define_scene" maxlength="80" autocomplete="off" disabled /></label>`
     + `<label class="prechat-q" data-q="say"><span></span><input type="text" name="define_say" maxlength="80" autocomplete="off" disabled /></label>`
-    + `<label class="prechat-q" data-q="not"><span></span><input type="text" name="define_not" maxlength="80" autocomplete="off" disabled /></label>`
     + `<fieldset><legend>${DEFINE_FORM.second}</legend><div class="prechat-words">${chips("define_y")}</div></fieldset>`
     + `</div><div class="prechat-input"><button type="submit" class="prechat-go">${DEFINE_FORM.done}</button></div></form>`;
   document.body.append(overlay);
@@ -104,7 +102,7 @@ function openDefineChat(onDone) {
   const shownAt = isoNow();
   const refresh = () => {
     const x = picked("define_x");
-    ["scene", "say", "not"].forEach((key) => {
+    ["scene", "say"].forEach((key) => {
       const row = form.querySelector(`.prechat-q[data-q="${key}"]`);
       row.querySelector("span").textContent = fill(DEFINE_FORM[key], x && labelOf(x));
       row.querySelector("input").disabled = !x;
@@ -120,11 +118,11 @@ function openDefineChat(onDone) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const x = picked("define_x"), y = picked("define_y");
-    const scene = value("define_scene"), say = value("define_say"), not = value("define_not");
-    if (!x || !y) { showToast("1 と 5 で、言葉を一つずつ選んでください。"); return; }
-    if (scene.length < 4 || say.length < 4 || not.length < 4) { showToast("2〜4 に、短くてよいので答えてください。"); return; }
-    session.defineTalk = { x, y, scene, say, not, labels: [labelOf(x), labelOf(y)] };
-    logEvent("define_talk_recorded", { x, y, sceneLength: scene.length, sayLength: say.length, notLength: not.length, shownAt });
+    const scene = value("define_scene"), say = value("define_say");
+    if (!x || !y) { showToast("1 と 4 で、言葉を一つずつ選んでください。"); return; }
+    if (scene.length < 4 || say.length < 4) { showToast("2 と 3 に、短くてよいので答えてください。"); return; }
+    session.defineTalk = { x, y, scene, say, not: "", labels: [labelOf(x), labelOf(y)] };
+    logEvent("define_talk_recorded", { x, y, sceneLength: scene.length, sayLength: say.length, shownAt });
     saveSession();
     overlay.remove();
     onDone();
@@ -1387,6 +1385,12 @@ setupSmallTalk(els.prepForm);
 setupConcernTalk(els.prepForm);
 els.prepForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  // 試作 define（11/29 夕方、使用者の指摘：あとの食い違いと結びつけて気づかれにくくする）：質問票は「今の状態」のすぐあと、課題の説明の前に出す。
+  // 問いは「ふだんの食事」の水準にし、この夕食の話にはしない。「どうなったらそうでなくなるか」の問いは外した。
+  if (DEFINE && session && !session.defineTalk) {
+    if (!document.querySelector(".prechat")) openDefineChat(() => els.prepForm.requestSubmit());
+    return;
+  }
   if (AWAKEN && els.prepForm.dataset.talkPhase === "state") {
     if (!els.prepForm.querySelector('input[name="talk_cook"]:checked')) { showToast("料理をどのくらいするかを選んでください。"); return; }
     // 一段目（眠気・緊張）→ 二段目（ふだんのやり方）。一画面に収めるため、同じ画面の中で切り替える。

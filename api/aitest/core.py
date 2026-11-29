@@ -3138,8 +3138,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分"
             + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
             + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。"
-            # 底稿で決めておいた具体的な進め方（一般的な定義に沿い、本人が「そうでなくなる」と書いたことに当たる）を、本文に必ず入れる
-            + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) != "off") else "")
+            # 底稿の具体的な進め方は、既定では本文に入れない（記録だけ）。事前の答えにぴたりと当たる案は「答えを見て作った」と気づかれやすく、点数も変わらなかった（2.33 と 2.17）
+            + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) == "on") else "")
             # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
             # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
             + (f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。" if define["level"] == "apply2" else ""))
