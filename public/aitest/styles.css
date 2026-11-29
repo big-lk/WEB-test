@@ -704,3 +704,14 @@ html[data-pilot] .ui-flow-guide, html[data-pilot] .instruction-card .prep-headin
 .define-scene input:disabled { background: #f3f5f9; }
 .anchor-text[hidden], .anchor-bridge[hidden] { display: none; }
 html[data-pilot] #aiConnection small { display: none; }   /* 短い試し：モデルの名前は出さない */
+
+/* define（課題の画面）：見直し。言葉の一覧は一つ。1920×1080 で、スクロールせずに全部見えるように詰める */
+.define-task .scenario-picker:not(.value-picker) span { min-height: 44px; padding: 8px 14px; }
+.define-task .scenario-picker { gap: 8px; }
+.define-pick .define-status { grid-column: 1 / -1; margin: 2px 0 0; color: #40516d; font-size: 14px; font-weight: 700; }
+.define-pick span[data-order] { border-color: var(--blue); background: var(--blue-soft); color: #294f8c; }
+.define-task .define-scene { margin-top: 12px; }
+.turn-anchor.define-anchor > span { white-space: normal; font-size: 13px; line-height: 1.35; }
+/* 印は言葉の右上に重ねる（言葉が折り返さないように） */
+.define-pick label { position: relative; }
+.define-pick span[data-order]::after { position: absolute; top: -9px; right: 6px; margin: 0; padding: 0 7px; font-size: 11px; line-height: 18px; white-space: nowrap; }

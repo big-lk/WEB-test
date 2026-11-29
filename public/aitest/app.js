@@ -103,10 +103,12 @@ const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
 const DEFINE_TASK_TEXT = {
   intro: "最初に、この夕食の出発点を決めます",
   introNote: "ここで答えたことは、この後のやり取りでAIが夕食を考えるための出発点になります。",
-  pick: "2．この夕食で、いちばん大切にしたいことに近い言葉を、一つ選ぶ",
+  pick: "2．この夕食で大切にしたいことに近い言葉を、二つ選ぶ（いちばん大切にしたいものを先に）",
+  status: ["いちばん", "もう一つ"],
   scene: "3．最近、その相手と過ごした中で、「{x}」という言葉がいちばん合う場面を、ひとことで書く",
-  second: "4．もう一つ、大切にしたいことに近い言葉を選ぶ",
+  sceneBefore: "3．最近、その相手と過ごした中で、いちばんの言葉がよく合う場面を、ひとことで書く（2 を選ぶと書けます）",
   hint: "場面を一つ選び、言葉を二つ選んで、思い浮かべた場面をひとこと書いてください。",
+  anchorHead: "あなたの出発点",
 };
 const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"], ["relaxed", "ゆっくりできる"],
   ["as_usual", "いつもどおり"], ["at_ease", "ほっとできる"], ["special", "特別な感じがある"], ["thanks", "感謝が伝わる"], ["fun", "楽しい"], ["calm", "落ち着いている"]];
@@ -394,33 +396,51 @@ function readSmallTalk(form) {
   }
   return out;
 }
+// （11/29 夜、融合したあとの画面の見直し）同じ 10 語の一覧を二つ並べると、重なって見えるうえ、1920×1080 でも四つ目が画面の外に出る。
+// 一覧は一つにし、押した順に「いちばん」「もう一つ」の印を付ける。どちらがどちらかは、一覧の下に言葉で出す。
+let definePicked = [];
 function setupDefineTask(form) {
   if (!DEFINE_TASK || form.querySelector(".define-pick")) return;
   const t = DEFINE_TASK_TEXT;
-  const chips = (name) => DEFINE_WORDS.map(([id, label]) => `<label><input type="radio" name="${name}" value="${id}" /><span>${label}</span></label>`).join("");
+  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
   const goal = form.querySelector(".anchor-text");
   goal.insertAdjacentHTML("afterend",
-    `<fieldset class="scenario-picker value-picker define-pick"><legend>${t.pick}</legend>${chips("task_x")}</fieldset>`
-    + `<label class="value-scene define-scene"><span></span><input type="text" name="task_scene" maxlength="80" autocomplete="off" disabled /></label>`
-    + `<fieldset class="scenario-picker value-picker define-pick"><legend>${t.second}</legend>${chips("task_y")}</fieldset>`);
+    `<fieldset class="scenario-picker value-picker define-pick"><legend>${t.pick}</legend>`
+    + DEFINE_WORDS.map(([id, label]) => `<label><input type="checkbox" name="task_word" value="${id}" /><span>${label}</span></label>`).join("")
+    + `<p class="define-status" aria-live="polite"></p></fieldset>`
+    + `<label class="value-scene define-scene"><span></span><input type="text" name="task_scene" maxlength="80" autocomplete="off" disabled /></label>`);
   goal.hidden = true;                                   // 「目標を一文で書く」欄は出さない（言葉と場面から組み立てる）
   const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
   const intro = form.querySelector(".anchor-intro");
   if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = t.introNote; }
+  form.classList.add("define-task");
   const refresh = () => {
-    const x = form.querySelector('input[name="task_x"]:checked')?.value || "";
+    form.querySelectorAll('input[name="task_word"]').forEach((input) => {
+      const at = definePicked.indexOf(input.value);
+      input.checked = at >= 0;
+      const chip = input.nextElementSibling;
+      if (at < 0) delete chip.dataset.order; else chip.dataset.order = t.status[at];
+    });
+    form.querySelector(".define-status").textContent = `${t.status[0]}：${definePicked[0] ? `「${labelOf(definePicked[0])}」` : "—"}　／　${t.status[1]}：${definePicked[1] ? `「${labelOf(definePicked[1])}」` : "—"}`
+      + (definePicked.length ? "　（選び直すときは、選んだ言葉をもう一度押す）" : "");
     const row = form.querySelector(".define-scene");
-    row.querySelector("span").textContent = t.scene.replace("{x}", x ? DEFINE_WORDS.find(([id]) => id === x)[1] : "（上で選んだ言葉）");
-    row.querySelector("input").disabled = !x;
-    form.querySelectorAll('input[name="task_y"]').forEach((input) => { input.disabled = input.value === x; if (input.disabled) input.checked = false; });
+    row.querySelector("span").textContent = definePicked[0] ? t.scene.replace("{x}", labelOf(definePicked[0])) : t.sceneBefore;
+    row.querySelector("input").disabled = !definePicked[0];
     updateAnchorState();
   };
-  form.addEventListener("change", refresh);
+  form.querySelectorAll('input[name="task_word"]').forEach((input) => input.addEventListener("change", () => {
+    if (input.checked) {
+      if (definePicked.length >= 2) { showToast("選べるのは二つまでです。選び直すときは、選んだ言葉をもう一度押して外してください。"); }
+      else definePicked.push(input.value);
+    } else definePicked = definePicked.filter((v) => v !== input.value);
+    refresh();
+  }));
   form.querySelector('input[name="task_scene"]').addEventListener("input", updateAnchorState);
+  form.definePickRefresh = refresh;
   refresh();
 }
 function readDefineTask(form) {
-  const x = form.querySelector('input[name="task_x"]:checked')?.value || "", y = form.querySelector('input[name="task_y"]:checked')?.value || "";
+  const [x = "", y = ""] = definePicked;
   const scene = (form.querySelector('input[name="task_scene"]')?.value || "").trim();
   return { x, y, scene, ready: Boolean(x && y && x !== y && scene.length >= 4) };
 }
@@ -727,8 +747,8 @@ function prepareInstructions() {
     els.anchorText.value = session.pretaskAnchor.freeText || "";
     restorePrechoice(els.anchorForm, session.pretaskAnchor.values);
     if (DEFINE_TASK && session.defineTalk?.where === "task") {
-      const set = (name, value) => { const el = els.anchorForm.querySelector(`input[name="${name}"][value="${value}"]`); if (el) el.checked = true; };
-      set("task_x", session.defineTalk.x); set("task_y", session.defineTalk.y);
+      definePicked = [session.defineTalk.x, session.defineTalk.y].filter(Boolean);
+      els.anchorForm.definePickRefresh?.();
       const scene = els.anchorForm.querySelector('input[name="task_scene"]'); if (scene) { scene.disabled = false; scene.value = session.defineTalk.say || ""; }
     }
   }
@@ -872,7 +892,14 @@ function renderTurn() {
   els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor);
   if (session.pretaskAnchor) {
     els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
-    els.anchorGoalText.textContent = `最初に書いた目標：${session.pretaskAnchor.freeText}`;
+    const task = DEFINE_TASK && session.defineTalk?.where === "task";
+    els.turnAnchor.classList.toggle("define-anchor", Boolean(task));
+    els.turnAnchor.querySelector("b").textContent = task ? DEFINE_TASK_TEXT.anchorHead : "あなたが選んだ場面";
+    if (task) {
+      // 「最初に書いた目標：…」の一行に詰めると、選んだ言葉が小さい字の途中で切れる。言葉を先に、場面を後に分けて出す
+      els.anchorScenarioText.textContent = `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
+      els.anchorGoalText.textContent = `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+    } else els.anchorGoalText.textContent = `最初に書いた目標：${session.pretaskAnchor.freeText}`;
   }
   els.messageInput.disabled = complete;
   els.sendButton.disabled = complete;
