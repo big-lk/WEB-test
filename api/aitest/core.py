@@ -2306,6 +2306,20 @@ INTERVIEW_QUESTIONS = [
     "今度の夕食で、作ってみたいもの・出してみたいものはありますか。",
     "その人と一緒のとき、よく出る話題や、その人の口ぐせはありますか。",
 ]
+INTERVIEW_SHORT = ["相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ"]   # 画面の出発点の文の見出し（app.js と同じ）
+
+
+def interview_anchor(text: str, define: dict[str, Any] | None, turn: int) -> str:
+    """面接の版：X を読み取った答え（問い 3・4・6 のうち source に挙がったもの）を、第3回より前は二つの AI に見せない。
+    第1回の回答がその場面をそのまま使い、第3回でその逆の案が出ると、「分かっていて逆にした」と見える（11/30 未明の見直し）。
+    参加者が同じことを対話に書いたときは、入力として二つの AI に届く。"""
+    info = (define or {}).get("interview")
+    if not info or turn >= 3:
+        return text
+    hide = [INTERVIEW_SHORT[n - 1] + "：" for n in info.get("source") or [] if n in (3, 4, 6)]
+    return "／".join(p for p in text.split("／") if not any(p.startswith(h) for h in hide)) if hide else text
+
+
 DEFINE_INTERVIEW_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、大切な相手との夕食について、短い面接の六つの問いに答えた。
 答えから、この参加者がその相手と過ごす時間で大事にしている「状態」を読み取り、下の一覧から言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
 主に 3（いい時間だった瞬間）と 4（その人と一緒にいて少し気をつかうとき）の対比から読み取る。y は 3〜6 のうち x と別の側面から選ぶ。
@@ -3415,7 +3429,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             f"疑問文にしない。すでに決まったことの評価はしない。40字以内。\n" if closing_mode == "gap2" else "")
            + f"必須の末尾: {TURN_ENDINGS[turn]}\n")))
         + f"事前場面: {anchor['scenarioLabel']}\n"
-        f"事前の一文: {anchor['freeText']}\n"
+        f"事前の一文: {interview_anchor(anchor['freeText'], define, turn)}\n"
         + ((f"参加者が対話の前の質問票で選んだ言葉（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
             "質問票のことには触れない。この二つは、参加者がこの対話に書いていない限り、「参加者が言ったこと」としては扱わず、鍵かっこ付きでも出さない"
             "（末尾の指定で出すものを除く）。その意味や優先順位は、こちらで決めない。\n"
@@ -3424,10 +3438,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                "（鍵かっこは付けず、断定しない。言い回しは決まった形にせず、前後の文になじませる）。通じる内容が無ければ使わない。"
                "参加者がすでに同じ言葉を書いているなら、この一文は要らない。この二つ以外の、参加者が書いていない価値の言葉は足さない。\n" if turn == 1 else ""))
            if (seed_on and turn <= 2) else
-           (f"対話の前の面接の答えから読み取った、参加者が大切にしていること（二つ。言い方はこちらで付けたもの）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
-            + "".join(f"「{pre_values[i]['phrase']}」という言い方は、この回では使わない（参加者が書いた言葉で受け取る）。\n"
-                      for i in range(2) if not interview_said[i] and turn < (3, 4)[i])
-            + "その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
+           # 面接の版：まだ出す回でない句は、対話AI に知らせない（知っていると、第1・2回の案がその意味に寄り、第3回で逆になると「分かっていて逆にした」と見える）
+           (("対話の前の面接の答えから読み取った、参加者が大切にしていること（言い方はこちらで付けたもの）: "
+             + "".join(f"「{pre_values[i]['phrase']}」" for i in range(2) if interview_said[i] or turn >= (3, 4)[i]) + "\n"
+             if any(interview_said[i] or turn >= (3, 4)[i] for i in range(2)) else "")
+            + "参加者が大切にしていることの意味や優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
             if interview_on else
            f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
             "この二つは参加者自身の言葉として扱ってよい。ただし、その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
@@ -3592,9 +3607,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         f"control_event: {control_event}\n"
         f"実験バリアント: {experiment_variant}\n"
         f"事前場面: {anchor['scenarioLabel']}\n"
-        f"事前アンカー: {anchor['freeText']}\n"
+        f"事前アンカー: {interview_anchor(anchor['freeText'], define, turn)}\n"
         + (("".join(
                (f"criteria の{i + 1}件目は id=\"{pid}\" とし、「{pre_values[i]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n" if card_out[i] else
+                # 面接の版：まだ出す回でない句は分析AI にも知らせない（言い換えてカードに出すのを防ぐ）。位置（1・2件目）だけ決めておく
+                (f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち、"
+                 + ("二人の過ごし方や場の空気について、いちばん大切そうなもの" if i == 0 else "1件目とは別の側面で大切そうなもの")
+                 + "についての受け取りを、参加者が対話で使った言葉で書く。\n") if interview_on else
                 f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
                 f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
                for i, pid in enumerate(PRECHOICE_IDS))

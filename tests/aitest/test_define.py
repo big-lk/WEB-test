@@ -28,14 +28,14 @@ def check(name, ok, detail=""):
         FAILS.append(name)
 
 
-def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None):
+def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None, anchor_text=None):
     base.SEEN.clear()
     core.call_openai = base.fake(reply or base.REPLY, base.ANALYSIS)
     rows = []
     for _ in range(1, turn):
         rows += [{"role": "user", "content": "友達がほっとして、笑って帰れる夜にしたい"}, {"role": "assistant", "content": "ほっとできる夜にします。"}]
     body = {"sessionId": sid, "condition": "UI_B", "experimentVariant": "generic_unranked", "turn": turn, "userText": user or base.USER, "history": rows,
-            "pretaskAnchor": dict(base.ANCHOR), "delegation": {}, "delegationSourceCriteria": [], "previousCriteria": [],
+            "pretaskAnchor": dict(base.ANCHOR, **({"freeText": anchor_text} if anchor_text else {})), "delegation": {}, "delegationSourceCriteria": [], "previousCriteria": [],
             "closingMode": "personal", "dialogueStyle": "open", "analysisPrompt": "v7"}
     if rule:
         body["stimulusRule"] = rule
@@ -278,12 +278,18 @@ except AssertionError as e:
 # 埋め込んだ面接（11/30 夜）：句は第3回（X）・第4回（Y）まで対話にもカードにも出さない
 IV_EX = {"x": "natural_talk", "y": "as_usual", "xPhrase": "言葉が自然に重なる", "yPhrase": "ふだんどおりでいられる", "say": "同時にそれと言えた", "not": "話題を探すと面倒", "source": [3], "confidence": 2}
 IV_TALK = {"where": "interview", "interview": ["兄", "先月、実家で", "同時に「それ」と言ったとき", "話題を探すのが面倒", "刺身", "野球の話"], "extract": IV_EX}
+IV_ANCHOR = "／".join(f"{k}：{a}" for k, a in zip(core.INTERVIEW_SHORT, IV_TALK["interview"]))
 for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4, False, False)):
-    o, dd = run(t, talk=IV_TALK)
+    o, dd = run(t, talk=IV_TALK, anchor_text=IV_ANCHOR)
     ai = next(p for p in base.SEEN if p["instructions"] in core.ANALYSIS_PROMPTS.values())
-    check(f"interview turn {t}: X phrase hidden={hide_x} in dialogue instructions", ("「言葉が自然に重なる」という言い方は、この回では使わない" in dd["input"]) == hide_x)
-    check(f"interview turn {t}: Y phrase hidden={hide_y} in dialogue instructions", ("「ふだんどおりでいられる」という言い方は、この回では使わない" in dd["input"]) == hide_y)
-    check(f"interview turn {t}: card instruction keeps X out={hide_x}", ("「言葉が自然に重なる」という言葉は、まだ対話に出ていないので" in ai["input"]) == hide_x)
+    # 11/30 未明：まだ出す回でない句は、対話AI に知らせもしない。X を読み取った答え（問い 3）も、第3回より前は二つの AI に見せない
+    check(f"interview turn {t}: X phrase hidden={hide_x} from the dialogue AI", ("言葉が自然に重なる" not in dd["input"]) == hide_x)
+    check(f"interview turn {t}: Y phrase hidden={hide_y} from the dialogue AI", ("ふだんどおりでいられる" not in dd["input"]) == hide_y)
+    check(f"interview turn {t}: the answer X was read from hidden={hide_x} (dialogue and cards)",
+          ("同時に「それ」と言ったとき" not in dd["input"]) == hide_x and ("同時に「それ」と言ったとき" not in ai["input"]) == hide_x)
+    check(f"interview turn {t}: other answers stay visible", "話題を探すのが面倒" in dd["input"] and "野球の話" in dd["input"])
+    check(f"interview turn {t}: the card AI is not told the X phrase before its turn={hide_x}", ("言葉が自然に重なる" not in ai["input"]) == hide_x)
+    check(f"interview turn {t}: the card AI is not told the Y phrase before its turn={hide_y}", ("ふだんどおりでいられる" not in ai["input"]) == hide_y)
 
 # 対話の前に答える版では、短すぎる第1回の入力に「最初に書いた目標」と言わせない（その欄が無いため）
 o, dd = run(1, talk=IV_TALK, user="うん")
