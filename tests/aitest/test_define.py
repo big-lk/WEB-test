@@ -293,5 +293,11 @@ check("interview: very thin turn 1 refers to what was answered first, not a goal
 o3, _ = run(3)
 c1 = next((c for c in o3["analysis"]["criteria"] if c.get("id") == "pre-x"), {})
 check("define turn 3: the deviation card speaks like the other cards", c1.get("meaning", "").endswith("として受け取っています。") and "として扱う" not in c1.get("meaning", ""), c1.get("meaning"))
+
+# 面接の版の第4回：登録文も本人の句で組み立てる
+IV_TALK2 = dict(IV_TALK, extract=dict(IV_EX, xPhrase="ぼそっと話せる", yPhrase="だらだら飲める", y="relaxed"))
+o4, d4 = run(4, talk=IV_TALK2)
+req4 = o4["meta"].get("requiredControlSentence") or ""
+check("interview turn 4: the priority sentence uses the participant's own phrases", req4 == "今回はぼそっと話せることを優先して、だらだら飲める時間は、食後のお茶のあいだだけにします。", req4)
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

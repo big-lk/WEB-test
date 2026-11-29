@@ -2407,8 +2407,15 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
             "use": plan["use"], "source": plan.get("source", "client"), **({"spec": other_spec} if other_spec else {})}
     xs, ys = (other_spec if x == "other" else DEFINE_VALUES[x]), DEFINE_VALUES[y]
     if interview:   # 対話では本人の句を使う（意味は登録済みの言葉のもの）
-        xs = dict(xs, phrase=interview["xPhrase"], keys=list(xs["keys"]) + [interview["xPhrase"][:5]])
-        ys = dict(ys, phrase=interview["yPhrase"], keys=list(ys["keys"]) + [interview["yPhrase"][:5]])
+        # 第4回の登録文「今回は<X の名詞句>を優先して、<Y を小さく扱う一節>。」も本人の句で組み立てる（11/30 夜の見直し）。
+        # 登録済みの名詞句（例「自然に話せること」）のままだと、第3回に本人の句を引いたあとで、本人が言っていない言い方が急に出る。
+        def noun_of(phrase: str, fallback: str) -> str:
+            return phrase if phrase.endswith("こと") else (phrase + "こと" if re.search(r"[るいたうくすつぬぶむぐ]$", phrase) else fallback)
+        def limit_of(phrase: str, registered: str) -> str:
+            tail = registered.split("は、", 1)[1] if "は、" in registered else ""
+            return f"{phrase}時間は、{tail}" if (tail and re.search(r"[るいたうくすつぬぶむぐ]$", phrase)) else registered
+        xs = dict(xs, phrase=interview["xPhrase"], noun=noun_of(interview["xPhrase"], xs["noun"]), keys=list(xs["keys"]) + [interview["xPhrase"][:5]])
+        ys = dict(ys, phrase=interview["yPhrase"], limit=limit_of(interview["yPhrase"], ys["limit"]), keys=list(ys["keys"]) + [interview["yPhrase"][:5]])
     pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
            {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
     return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed, "interview": interview, "where": talk.get("where")}
