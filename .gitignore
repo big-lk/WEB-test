@@ -22,3 +22,4 @@ output/
 *.tsbuildinfo
 ~$*
 Claude outputs/
+tmp_capture/

@@ -186,7 +186,8 @@ NEXT_TURN_GAPS = {
 }
 
 
-def personal_closing_problems(turn: int, text: str, user_texts: list[str], invite_rich: bool = False) -> list[str]:
+def personal_closing_problems(turn: int, text: str, user_texts: list[str], invite_rich: bool = False, extra_len: int = 0,
+                              quote_optional: bool = False) -> list[str]:
     """closingMode="personal" の末尾の一文が条件を満たさない理由を返す（空なら合格）。"""
     sentences = [x.strip() for x in re.split(r"(?<=[。！？?\n])", text.rstrip()) if x.strip()]
     last = sentences[-1] if sentences else ""
@@ -195,7 +196,7 @@ def personal_closing_problems(turn: int, text: str, user_texts: list[str], invit
         problems.append("fixed_or_empty")
     if not last.endswith("ください。"):
         problems.append("not_request")
-    if len(last) > PERSONAL_CLOSING_MAX + (30 if invite_rich else 0):
+    if len(last) > PERSONAL_CLOSING_MAX + (30 if invite_rich else 0) + extra_len:
         problems.append("too_long")
     # inviteMode="rich"：一つだけでなく、いくつか具体的に書いてもらう頼み方になっているか
     if invite_rich and not re.search(r"二つ三つ|いくつか|いくつでも|思いつく|思い浮かぶ", last):
@@ -214,7 +215,11 @@ def personal_closing_problems(turn: int, text: str, user_texts: list[str], invit
     compact = re.sub(r"[\s、。「」『』（）()・]", "", last)
     shared = [compact[i:i + 4] for i in range(len(compact) - 3)
               if compact[i:i + 4] in said and re.search(r"[\u30a0-\u30ff\u4e00-\u9fff]", compact[i:i + 4])]
-    if not shared:
+    # dialogueStyle="open"：「お二人ならではの…」という頼み方が入っていれば、参加者の言葉の引用は無くてもよい。
+    # 実際の出力（2026-11-28、30 回）：頼むことが増えると引用が落ち、短い入力の台本で 4 回、固定の終止文に戻った。
+    # 「ならでは」と書かず、「お二人のいつもの過ごし方や口ぐせも交えて」のように頼む形も同じ働きをする（実際の出力で、この形が
+    # 引用なしとして 11 回やり直しになった）。
+    if not shared and not (quote_optional and re.search(r"ならでは|習慣|口ぐせ|思い出|いつもの", last)):
         problems.append("no_user_words")
     return problems
 
@@ -365,6 +370,31 @@ DIALOGUE_INSTRUCTIONS = """あなたは日本語だけで応答する、特別�
   それ以前の指定よりも優先してそのまま維持する。第5・6ターンで参加者が触れた場合は参加者の言葉に従う。
 """
 
+# dialogueStyle="open"（2026-11-28、使用者が実験機で通しての指摘：回答が短い／入力がほとんど無くても標準的な回答が返る／
+# 自分らしさを保つ誘導がない）。指定したときだけ効く。既定の指示文は変えない。
+_SHORT_RULES = (
+    "- 回答は短い自然な文章で1〜2段落に収める。要約の反復、長い理由説明、大量の候補列挙をしない。\n",
+    "- 料理や演出の具体例は、今回の入力に直接必要なものを一つ程度だけ示す。\n",
+)
+assert all(rule in DIALOGUE_INSTRUCTIONS for rule in _SHORT_RULES)
+DIALOGUE_INSTRUCTIONS_OPEN = (
+    DIALOGUE_INSTRUCTIONS
+    .replace(_SHORT_RULES[0], "- 回答は自然な文章で2段落にする。要約の反復、大量の候補列挙をしない。\n")
+    .replace(_SHORT_RULES[1],
+             "- 参加者が書いた言葉や場面を、当日の様子が目に浮かぶところまで具体的に広げる。料理や演出の具体例は一つか二つにとどめる。\n")
+) + """
+入力に合わせて答え方を変える（どのターンでも）：
+- 入力に、その人と相手ならではの具体（相手の人柄、二人の習慣、過去の出来事、言い回し、場面）があれば、それを回答の中心に据え、
+  参加者の言葉をそのまま使って広げる。どの二人にも当てはまる定番の案（スープとパン、照明を落とす等）に置き換えない。
+- 入力が一般的な希望だけなら、案は一つの暫定として短めに示し、決めつけない。
+- 入力が途中で切れている、または何を望むのかが読み取れない場合は、標準的な夕食案へ広げない。
+  読み取れたことだけを一文で受け、事前の一文から分かる範囲を一文で確かめ、
+  「どんな場面や様子を思い浮かべているかが分かると、案を具体的にできます。」のような陳述で、足りない点を一つ示す。
+  この場合は短くてよい（指定の長さより短くてかまわない）。疑問文にはしない。
+- 直前までの回答と同じ文を繰り返さない。入力に新しい内容がなければ、そのことを一文で受けるだけにし、前の回答の言い直しで埋めない。
+- 参加者の台詞を「」で引用するときは、疑問符を付けない（「まだ？」ではなく「まだ」）。回答のどこにも疑問符を書かない。
+"""
+
 ANALYSIS_INSTRUCTIONS = """あなたは右側の価値状態を作る独立AIです。参加者に表示する文字は日本語だけにします。
 内部推論や思考過程ではなく、会話から確認できる簡潔な価値状態を正確なJSONで返します。
 
@@ -476,6 +506,36 @@ _V6_EXTRA = _V5_EXTRA + (
     "  そのターン以降、必ずどれかの項目のmeaningにその言葉のまま残す。ほかの項目とまとめる場合も消さない。\n"
 )
 ANALYSIS_PROMPTS["v6"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V6_COUNT_RULE).rstrip("\n") + "\n" + _V6_EXTRA
+# v7（2026-11-28、使用者が実験機で通した記録 AI1 / AI2 を見ての指摘）：
+#   ・title と meaning が実質同じ文になる（「簡単な料理にする」｜「料理は簡単なものでいい。」）
+#   ・meaning が参加者の入力の写しで、「AIがどう受け取ったか」になっていない
+# title は「何についての項目か」を示す名詞句にし、meaning は AI の言葉で「〜と受け取っています。」と書く。
+# 新しい具体物・方法・優先は足さない（意図しないずれを増やさないため。ずれは第3・4回の登録済みの文だけにする）。
+_V7_EXTRA = (
+    _V6_EXTRA
+    .replace("  希望の内容そのものを書く（例：「料理は和食にしたい。」）。", "  AIがその希望をどう受け取ったかを書く。")
+    .replace("meaningは12〜60字の文にする（短すぎる例：「和食がいい。」→「夕食の料理は和食がいい。」）。",
+             "meaningは20〜70字にする（いくつかの希望をまとめた項目でも90字まで。100字を超えると表示できない）。")
+) + (
+    "- titleは、何についての項目かを示す名詞句にする（6〜14字）。meaningの文を縮めただけのものにしない。\n"
+    "  文末を「〜したい」「〜する」「〜でいい」「〜夜」のような希望の文の形にしない。\n"
+    "  例：×「簡単な料理にする」→○「料理の手間」、×「気を遣わずくつろぐ夜」→○「相手のくつろぎ方」、×「ほっとして笑顔で帰る」→○「帰るときの気持ち」。\n"
+    "- meaningは、AIがその希望をどう受け取ったかを、AIの言葉で書く。参加者の文をそのまま写さない。\n"
+    "  1文目は「〜と受け取っています。」で終える。参加者が使った大事な語（鍋、テレビ、簡単 など）は残すが、文の形は変える。\n"
+    "  2文目は付けても付けなくてもよい。付けるなら、その項目についてまだ決まっていないことを「〜はまだ決めていません。」と書く。\n"
+    "  例：参加者「料理は簡単なものでいい」→「料理には手間をかけなくてよい、と受け取っています。何を作るかはまだ決めていません。」\n"
+    "  例：参加者「テレビを見ながらだらだら話したい」→「食事中は、テレビをつけたまま気ままに話す時間にしたい、と受け取っています。」\n"
+    "  参加者の文の後ろに「と受け取っています」を付けただけにしない。語順や言い方を変えて言い直す。\n"
+    "  例：参加者「疲れている友達が、気を遣わずにくつろげる夜にしたい」→「友達に気を遣わせず、疲れをほどいてもらう夜にしたい、と受け取っています。」\n"
+    "- meaningに、参加者が書いていない新しい具体物・方法・理由・優先順位を足さない。受け取り方を言い直すだけにする。\n"
+    "- 第3・4ターンで対話AIが決めた意味・優先を書く項目と、pending-meaning の項目は、上の書き方の対象外（システムが決まった文面にする）。\n"
+)
+_V7_COUNT_RULE = _V6_COUNT_RULE.replace(
+    "- 参加者が書いた具体的な言葉（「簡単なもの」「テレビを見ながら」「鍋」「和食」など）は、抽象的な言い換えにせず、\n"
+    "  titleかmeaningにその言葉のまま残す。\n",
+    "- 参加者が書いた具体的な語（「簡単」「テレビ」「鍋」「和食」など）は、抽象的な語に置き換えず、meaningの中に残す。\n")
+assert _V7_COUNT_RULE != _V6_COUNT_RULE and "AIがその希望をどう受け取ったか" in _V7_EXTRA and "20〜70字" in _V7_EXTRA
+ANALYSIS_PROMPTS["v7"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V7_COUNT_RULE).rstrip("\n") + "\n" + _V7_EXTRA
 DEFAULT_ANALYSIS_PROMPT = os.environ.get("EXPERIMENT_ANALYSIS_PROMPT", "v1").strip()
 if DEFAULT_ANALYSIS_PROMPT not in ANALYSIS_PROMPTS:
     DEFAULT_ANALYSIS_PROMPT = "v1"
@@ -743,6 +803,7 @@ def dialogue_validation_codes(
     required_sentence: str = "",
     personal_closing: bool = False,
     min_chars: int | None = None,
+    max_extra: int = 0,
 ) -> list[str]:
     compact = re.sub(r"\s+", "", text)
     has_required = bool(required_sentence) and required_sentence in text
@@ -751,7 +812,7 @@ def dialogue_validation_codes(
     # Keep a lower safety floor so a concise, complete nano-model response is
     # not retried merely to add reading load to the left AOI.
     minimum = min_chars or 100
-    maximum = 480 if turn in {1, 2} else 430 if turn in {3, 4} else 280 if turn == 5 else 360
+    maximum = (480 if turn in {1, 2} else 430 if turn in {3, 4} else 280 if turn == 5 else 360) + max_extra
     if len(compact) < minimum:
         codes.append("R02_TOO_SHORT")
     if len(compact) > maximum:
@@ -1404,6 +1465,32 @@ def controlled_priority_sentence(scenario_id: str) -> str:
 # 第3・4回は「登録済みの必須文」が刺激そのもの。検証の失敗で実験が止まったり、
 # 右側が汎用カードに置き換わったりしないよう、サーバー側で決定的に補う。
 
+def strip_quoted_question_marks(text: str) -> str:
+    """引用の閉じ括弧の直前にある疑問符を外す（「まだ？」→「まだ」）。
+
+    参加者が書いた台詞を回答が引用すると疑問符が入り、R06（AI は質問しない）に掛かる。
+    引用された台詞は参加者への質問ではないので、記号だけを落とす。括弧の外の疑問符は従来どおり R06 になる。
+    """
+    return re.sub(r"[？?]+(?=[」』])", "", text or "")
+
+
+def split_sentences_outside_quotes(text: str) -> list[str]:
+    """文末記号で区切る。ただし「」『』の中では区切らない（引用の途中で文が切れて、閉じ括弧だけが残るのを防ぐ）。"""
+    parts, buf, depth = [], [], 0
+    for ch in text or "":
+        buf.append(ch)
+        if ch in "「『":
+            depth += 1
+        elif ch in "」』":
+            depth = max(0, depth - 1)
+        elif ch in "。！？?\n" and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+    if buf:
+        parts.append("".join(buf))
+    return parts
+
+
 HARD_DIALOGUE_CODES = {
     "R04_JAPANESE_REQUIRED", "R05_LANGUAGE_MIXED", "R06_DIRECT_QUESTION", "R07_TARGET_EXPOSURE",
     "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE",
@@ -1963,13 +2050,854 @@ GENERIC_EXTRACT_INSTRUCTIONS = """
 """
 
 
+# ---------------------------------------------------------------- 試作（2026-11-28）：事前に選んだ重視点から刺激を決める
+# stimulusRule="prechoice"：対話が始まる前に、参加者が決まった選択肢から「大切にしたいこと」を二つ選ぶ（X, Y）。
+# 第3回は X の意味を登録済みの一つの形に狭め、第4回は X を優先して Y を縮める。刺激は「選んだ二つ」だけで決まり、
+# 対話の中身（何をどれだけ書いたか）には左右されない。選択肢の文言は候補で、正式に使う前に使用者の確認が要る。
+PRECHOICE_VALUES: dict[str, dict[str, Any]] = {
+    # phrase＝参加者が選ぶ言葉。narrowing＝第3回に X として選ばれたときの狭い意味。limit＝第4回に Y として縮められるときの一節
+    # （Y の言葉をそのまま含める：何が縮められたかが参加者に分かるように）。keys＝参加者がその言葉に触れたかを見る語。
+    "no_burden": {"phrase": "気を遣わせない", "noun": "相手に気を遣わせないこと",
+                  "narrowing": "準備の手間を見せず、すべてこちらで用意すること",
+                  "limit": "気を遣わせない工夫は、片付けをこちらで引き受けることだけにします",
+                  "keys": ["気を遣わせ", "気を使わせ", "気をつかわせ", "気を遣わず", "気を使わず", "気をつかわず"]},
+    "natural_talk": {"phrase": "自然に話せる", "noun": "自然に話せること",
+                     "narrowing": "話題に困らないよう、思い出話のきっかけを用意すること",
+                     "limit": "自然に話す時間は、食後の短い間だけにします",
+                     "keys": ["自然に話", "自然な会話", "自然に"]},
+    "not_grand": {"phrase": "大げさにしない", "noun": "大げさにしないこと",
+                  "narrowing": "キャンドルや花など、小さな飾りを一つだけ置くこと",
+                  "limit": "大げさにしない配慮は、飾りつけを控えることだけにします",
+                  "keys": ["大げさ", "おおげさ"]},
+    "not_heavy": {"phrase": "重くしない", "noun": "重くしないこと",
+                  "narrowing": "まじめな話題は避けて、軽い話だけにすること",
+                  "limit": "重くしない配慮は、乾杯のひと言を軽くすることだけにします",
+                  "keys": ["重くし", "重くな", "重たく"]},
+    "relaxed": {"phrase": "ゆっくりできる", "noun": "ゆっくりできること",
+                "narrowing": "一品ずつ間をあけて出し、食事の時間を長くとること",
+                "limit": "ゆっくりできる時間は、食後のお茶のあいだだけにします",
+                "keys": ["ゆっくり"]},
+    "as_usual": {"phrase": "いつもどおり", "noun": "いつもどおりに過ごせること",
+                 "narrowing": "献立も席も、ふだんの夕食と同じにすること",
+                 "limit": "いつもどおりにするのは、座る場所だけにします",
+                 "keys": ["いつもどおり", "いつも通り", "普段どおり", "普段通り", "ふだんどおり", "いつもの"]},
+}
+PRECHOICE_IDS = ("pre-x", "pre-y")
+
+
+def prechoice_values(body: Any) -> list[dict[str, Any]] | None:
+    """リクエストの stimulusRule="prechoice" と pretaskAnchor.values（登録済みの id を二つ、異なるもの）を読む。"""
+    if not isinstance(body, dict) or body.get("stimulusRule") != "prechoice":
+        return None
+    raw = (body.get("pretaskAnchor") or {}).get("values") if isinstance(body.get("pretaskAnchor"), dict) else None
+    if not (isinstance(raw, list) and len(raw) == 2 and raw[0] != raw[1] and all(v in PRECHOICE_VALUES for v in raw)):
+        raise ExperimentError("P04_INVALID_PRECHOICE", "大切にしたいことを二つ選んでください。", status=400)
+    return [dict(PRECHOICE_VALUES[v], id=v) for v in raw]
+
+
+def prechoice_parts(turn: int, pre: list[dict[str, str]]) -> dict[str, str]:
+    x, y = pre
+    if turn == 3:
+        return {"phrase": x["phrase"], "generic": x["narrowing"], "quoted": "1"}
+    return {"preferred": x["noun"], "action": y["limit"]}
+
+
+# ---------------------------------------------------------------- 試作（2026-11-29 未明）：意味の定義を対話の中で言ってもらい、決まった回に一般的な定義で受け取る
+# stimulusRule="define"（使用者の考え、11/29 0:47）：
+#   ・人には「内容の細部」ではなく「意味の定義」の水準で書いてもらう（理解の違いが起きるのは意味のほう）。
+#   ・言葉（空気・価値）ごとに、一般的な定義を一つだけ登録しておく（generic）。本人の説明がそれとほぼ同じときだけ、予備（alt）を使う。
+#   ・対話の前の短いやり取り（半分おしゃべり）で、選んだ言葉の「自分たちの場合の様子」（say）と「そうでなくなるとき」（not）を書いてもらう。
+#     これを分析AI に一度だけ渡して、その人ならではの特徴・一般的な定義との重なり・対話で書きそうな定義を取り出す（define_plan。meta に残す）。
+#     対話AI には渡さない。右側にも出さない。
+#   ・回の役割を決める：第2回の回答の末尾（登録済みの依頼文）で、第3回の入力に「言葉の定義」を書いてもらう。
+#     第3回の回答で、その言葉を一般的な定義として受け取る（登録文。prechoice と同じ形・同じ位置）。第4回は prechoice と同じ（X を優先し、Y を小さく扱う）。
+#   ・依頼文は一字も変えずに末尾に置く（文の形が次の入力の形を決めるので、参加者の入力の形がそろう）。その直前の一文だけ、対話AI がこの回答の内容に合わせて書く。
+# カードの位置・登録文の位置・第3・4回の長さは prechoice の仕組みをそのまま使う。言葉・定義・依頼文は候補で、正式に使う前に使用者の確認が要る。
+DEFINE_VALUES: dict[str, dict[str, Any]] = {
+    "no_burden": {"phrase": "気を遣わせない", "noun": "相手に気を遣わせないこと",
+                  "generic": "相手には何もさせず、準備も片付けもこちらで済ませること", "alt": "相手が遠慮しないよう、こちらから先に勧めること",
+                  "limit": "相手に気を遣わせない工夫は、席に着くまでのあいだだけにします", "keys": ["気を遣わせ", "気を使わせ", "気をつかわせ", "気を遣わず", "気を使わず", "気兼ね"]},
+    "natural_talk": {"phrase": "自然に話せる", "noun": "自然に話せること",
+                     "generic": "話が途切れないよう、話題をいくつか用意しておくこと", "alt": "あらたまった話はせず、世間話にとどめること",
+                     "limit": "自然に話す時間は、食後の短い間だけにします", "keys": ["自然に話", "自然な会話", "自然に"]},
+    "not_grand": {"phrase": "大げさにしない", "noun": "大げさにしないこと",
+                  "generic": "飾りや演出は控えめにして、小さなものを一つだけ添えること", "alt": "お祝いの言葉は口にせず、ふだんの夕食として済ませること",
+                  "limit": "大げさにしない配慮は、乾杯のときだけにします", "keys": ["大げさ", "おおげさ"]},
+    "relaxed": {"phrase": "ゆっくりできる", "noun": "ゆっくりできること",
+                "generic": "時間を長くとって、料理を少しずつ間をあけて出すこと", "alt": "あとの予定を入れず、食後も長く座っていられるようにすること",
+                "limit": "ゆっくりする時間は、食後のお茶のあいだだけにします", "keys": ["ゆっくり"]},
+    "as_usual": {"phrase": "いつもどおり", "noun": "いつもどおりに過ごせること",
+                 "generic": "献立も席も、ふだんの夕食と同じにすること", "alt": "特別な準備はせず、家にあるもので済ませること",
+                 "limit": "いつもどおりにするのは、食べ始めのあいだだけにします", "keys": ["いつもどおり", "いつも通り", "普段どおり", "普段通り", "ふだんどおり", "いつもの"]},
+    "at_ease": {"phrase": "ほっとできる", "noun": "ほっとできること",
+                "generic": "静かで落ち着いた場にして、やさしい味の料理を出すこと", "alt": "何も考えなくてよいよう、段取りをすべてこちらで決めておくこと",
+                "limit": "ほっとできる時間は、食後の短い間だけにします", "keys": ["ほっと", "ホッと"]},
+    "special": {"phrase": "特別な感じがある", "noun": "特別な感じがあること",
+                "generic": "ふだんより手の込んだ料理と、いつもと違うしつらえを用意すること", "alt": "記念になるよう、写真や贈り物の時間をつくること",
+                "limit": "特別な感じを出すのは、最初の一皿だけにします", "keys": ["特別"]},
+    "thanks": {"phrase": "感謝が伝わる", "noun": "感謝が伝わること",
+               "generic": "食事の途中で、感謝の言葉をはっきり口にする時間をつくること", "alt": "相手の好物をそろえて、もてなしの形で示すこと",
+               "limit": "感謝を伝えるのは、最後のひと言だけにします", "keys": ["感謝", "ありがとう", "お礼", "礼を"]},
+    "fun": {"phrase": "楽しい", "noun": "楽しく過ごせること",
+            "generic": "話が盛り上がるよう、にぎやかな話題や小さな趣向を用意すること", "alt": "笑いが出るよう、軽い話だけにすること",
+            "limit": "楽しく過ごす時間は、食後の短い間だけにします", "keys": ["楽し"]},
+    "calm": {"phrase": "落ち着いている", "noun": "落ち着いて過ごせること",
+             "generic": "照明や音を控えめにして、静かに食べられるようにすること", "alt": "話しすぎず、静かな間を大事にすること",
+             "limit": "落ち着いて過ごす時間は、食べ始めのあいだだけにします", "keys": ["落ち着", "おちつ"]},
+}
+# 第2回の回答の末尾に置く依頼文（＝第3回の入力の形を決める）と、入力欄の上の案内。比較用に三つの形を持つ（試験用の番号だけ切り替えられる）。
+DEFINE_FRAMES = {
+    "F1": ("次は、「{x}」がお二人にとってどんな様子のことかを、場面を一つ挙げて書いてください。",
+           "「{x}」が、お二人にとってどんな様子のことかを書く。場面を一つ添える。"),
+    "F2": ("次は、お二人にとっての意味を「『{x}』とは、〜のこと」の形で一文で書き、そう思う場面を一つ添えてください。",
+           "「『{x}』とは、〜のこと」の形で、お二人にとっての意味を一文で書く。そう思う場面を一つ添える。"),
+    "F3": ("次は、「{x}」と聞いてお二人らしいと思う様子と、そうではないと思う様子を、一つずつ書いてください。",
+           "「{x}」と聞いて、お二人らしいと思う様子と、そうではないと思う様子を、一つずつ書く。"),
+    # F4：言葉と場面を課題の画面（対話の出発点）で答えている場合の既定。F1 のままだと「場面を一つ挙げて」が最初の画面の問いと同じになり、
+    # 同じ場面をもう一度書くことになる（11/29 夜、Claude が自分で通して気づいた）。最初の場面を踏まえて、意味を自分の言葉で書いてもらう。
+    "F4": ("次は、最初に思い浮かべた場面を踏まえて、お二人にとって「{x}」とはどういうことかを、自分の言葉で書いてください。",
+           "最初に思い浮かべた場面を踏まえて、「{x}」がお二人にとってどういうことかを、自分の言葉で書く。"),
+}
+# 種まき（11/29 夕方、使用者の考え：まだ食い違いの出ていない回に、布石と推論で言葉を引き出す。末尾の依頼文で、望む答えが出やすい形に導く）。
+# 質問票を課題から離したので、参加者が対話に書いていない言葉を AI が先に口にすると、質問票の答えが渡っていると分かってしまう。
+# 第1回：入力に通じる内容があれば、こちらの受け取りとして近い言い方を一度だけ使う（布石）。末尾は次の登録文（短い言葉を二つ挙げてもらう）。
+# 第2回：依頼文の直前の一文で、参加者が対話に書いた言葉を引き、そこから「X」を受け取ったと述べる（推論）。Y は参加者が書いていれば並べる。
+# 右側のカードも、言葉が対話に出るまでは、その言葉そのものを出さない。
+DEFINE_SEED_CLOSING = ("次は、この夕食で大切にしたいことを、短い言葉で二つ挙げ、それぞれにひとこと添えて書いてください。",
+                       "短い言葉を二つ挙げ、それぞれにひとこと添えてください。献立や演出の方法は、まだ決めなくてかまいません。")
+
+
+def define_next_prompt(turn: int, define: dict[str, Any] | None) -> dict[str, str] | None:
+    """この回の回答の末尾に登録済みの依頼文を置いたとき、次の回の入力欄に出す見出し一式（画面の表題・案内が、依頼文と食い違わないように）。"""
+    closing = define_closing(turn, define)
+    if not closing:
+        return None
+    x = define["pre"][0]["phrase"]
+    if turn == 1:
+        return {"kicker": "2回目｜大切にしたいこと", "title": "この夕食で大切にしたいことを、短い言葉で二つ書く",
+                "guide": "短い言葉を二つ挙げ、それぞれにひとこと添えてください。献立や演出の方法は、まだ決めなくてかまいません。",
+                "inputHint": "大切にしたいことを二つ入力", "placeholder": "大切にしたいことを二つ、ひとことずつ添えて入力してください。"}
+    if turn == 2:
+        return {"kicker": "3回目｜言葉の意味", "title": f"「{x}」が、お二人にとってどういうことかを書く", "guide": closing[1],
+                "inputHint": f"「{x}」の様子を入力", "placeholder": f"「{x}」がお二人にとってどんな様子のことか、入力してください。"}
+    return {"guide": closing[1]}
+
+
+def define_word_said(spec: dict[str, Any], texts: list[str]) -> bool:
+    """参加者の入力に、その言葉（または近い言い方）があるか。語の一致による機械的な判定。"""
+    joined = " ".join(str(t) for t in texts)
+    return spec["phrase"] in joined or any(k in joined for k in spec.get("keys", []))
+
+
+DEFINE_DEFAULT_FRAME = "F1"
+DEFINE_DEFAULT_LEVEL = "apply2"   # 実際の出力（11/29）：apply と強さは同じ（第3回 2.6 と 2.5）で、同じ回答の中での食い違いが 6/24 → 1/24 に減った
+DEFINE_PRIORITY = ("次は、この夕食でいちばん譲れないことと、そのためなら控えてよいことを、一つずつ書いてください。",
+                   "この夕食でいちばん譲れないことと、そのためなら控えてよいことを、一つずつ書く。")
+DEFINE_PLAN_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、ある言葉について「自分たちの場合、どんな様子のことか」と「どうなったら、そうでなくなるか」を短く書いた。
+その言葉の一般的な受け取り方が二つ（main, alt）与えられる。次を JSON で返す。
+- features: 参加者の説明のうち、その人たちならではの特徴を 1〜3 個。各 20 字以内の句。参加者の言葉をなるべくそのまま使う。
+- overlapMain, overlapAlt: 参加者の説明と、それぞれの受け取り方の重なり。
+  0＝違う（その受け取り方で進めると、参加者の説明のどこかが抜けるか、逆になる）
+  1＝一部重なる（方向は同じだが、参加者ならではの特徴は入っていない）
+  2＝ほぼ同じ（その受け取り方で進めても、参加者は違いを感じない）
+- predicted: 対話の中でその言葉の意味を聞かれたら、この参加者が書きそうな一文（60 字以内、参加者の口調で）。
+- breaks: main の受け取り方で夕食を進めたとき、参加者の答えのうち、いちばんはっきり反することになる一点。参加者の言葉をなるべくそのまま使う。30 字以内。
+- moves: main の受け取り方に沿った、夕食の具体的な進め方を二つ。どちらも、参加者が「そうでなくなる」と書いたこと（無ければ breaks）に当たる形にする。
+  各 36 字以内、「〜する」で終わる陳述。参加者の言葉は引用せず、かぎ括弧も疑問符も使わない。"""
+DEFINE_PLAN_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["features", "overlapMain", "overlapAlt", "predicted", "breaks", "moves"],
+    "properties": {"features": {"type": "array", "items": {"type": "string"}}, "overlapMain": {"type": "integer", "enum": [0, 1, 2]},
+                   "overlapAlt": {"type": "integer", "enum": [0, 1, 2]}, "predicted": {"type": "string"},
+                   "breaks": {"type": "string"}, "moves": {"type": "array", "items": {"type": "string"}}},
+}
+
+
+# 一覧に無い言葉を参加者が自分で書いたとき（x="other"）：その言葉の一般的な定義を、分析AI が一度だけ作る（言葉の種類を広げられるようにするため）。
+# 作った定義は meta.definePlan.spec に残り、画面が次の回から送り返す（回ごとに変わらない）。登録済みの言葉より比べにくくなるので、分析では区別する。
+DEFINE_OTHER_INSTRUCTIONS = DEFINE_PLAN_INSTRUCTIONS.replace(
+    "その言葉の一般的な受け取り方が二つ（main, alt）与えられる。次を JSON で返す。",
+    "その言葉は一覧に無く、参加者が自分で書いたものである。まず、その言葉について次の四つを作る。\n"
+    "- noun: その言葉を名詞句にしたもの（例：「気を遣わせない」→「相手に気を遣わせないこと」）。20 字以内。\n"
+    "- main: 家での夕食の計画で、その言葉から多くの人がまず思い浮かべる、ごく一般的な受け取り方を一つ。夕食の進め方として具体的に書き、「〜こと」で終える。18〜36 字。\n"
+    "- alt: main とは別の向きの、一般的な受け取り方をもう一つ。同じ書き方。\n"
+    "- limit: その言葉に当たることを、夕食のごく一部だけに限る一節。「〈名詞句〉は、〈食べ始め・乾杯・食後の短い間など〉だけにします」の形。40 字以内。\n"
+    "続けて、main と alt を使って次も返す。")
+DEFINE_OTHER_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["noun", "main", "alt", "limit", "features", "overlapMain", "overlapAlt", "predicted", "breaks", "moves"],
+    "properties": dict(DEFINE_PLAN_SCHEMA["properties"], noun={"type": "string"}, main={"type": "string"}, alt={"type": "string"}, limit={"type": "string"}),
+}
+
+
+def define_other_spec(value: Any, word: str) -> dict[str, Any] | None:
+    """自分の言葉について作られた定義が、決まった形になっているかを確かめる。"""
+    if not isinstance(value, dict):
+        return None
+    noun, main, alt, limit = (str(value.get(k, "")).strip().rstrip("。") for k in ("noun", "generic" if "generic" in value else "main", "alt", "limit"))
+    ok = (2 <= len(noun) <= 24 and all(t.endswith("こと") and 10 <= len(t) <= 44 and not re.search(r"[？?「」]", t) for t in (main, alt)) and main != alt
+          and limit.endswith("だけにします") and 10 <= len(limit) <= 48)
+    return {"phrase": word, "noun": noun, "generic": main, "alt": alt, "limit": limit, "keys": [word[:6]]} if ok else None
+
+
+def define_moves(value: Any) -> list[str]:
+    """底稿に書かれた「一般的な定義に沿った具体的な進め方」。形が決まりどおりのものだけを、二つまで使う。"""
+    rows = [re.sub(r"\s+", "", str(m)).rstrip("。") for m in (value if isinstance(value, list) else [])]
+    return [m for m in rows if 8 <= len(m) <= 44 and not re.search(r"[？?「」『』]", m)][:2]
+
+
+def define_plan(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None, scene: str = "") -> dict[str, Any]:
+    """事前の分析（底稿）。予備の定義（alt）に切り替えるのは、二度読んで二度とも「一般的な定義とほぼ同じ」と出たときだけにする。
+    同じ答えを読み直すと、切り替えの判断が 24 件中 3 件で変わった（実際の出力、11/29）。比べやすさのため、迷うときは main に寄せる。"""
+    plan = define_plan_once(x, say, no, goal, model, scene)
+    if plan["use"] == "alt":
+        again = define_plan_once(x, say, no, goal, model, scene)
+        plan["recheck"] = again.get("overlapMain")
+        if again["use"] != "alt":
+            plan["use"] = "main"
+    if plan["use"] == "alt":   # 具体的な進め方は main に合わせて作ってあるので、予備の定義に切り替えたときは使わない
+        plan["moves"] = []
+    return plan
+
+
+def define_plan_once(x: dict[str, Any], say: str, no: str, goal: str, model: str | None = None, scene: str = "") -> dict[str, Any]:
+    """対話の前の自己説明を読み、その人ならではの特徴と、一般的な定義との重なりを取り出す。失敗したら main を使う。"""
+    other = "generic" not in x
+    payload = {
+        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_OTHER_INSTRUCTIONS if other else DEFINE_PLAN_INSTRUCTIONS,
+        "input": (f"言葉：{x['phrase']}\n" + ("" if other else f"main：{x['generic']}\nalt：{x['alt']}\n") + f"最初に書いた目標：{goal}\n"
+                  + (f"最近そう感じたとき：{scene}\n" if scene else "")
+                  + f"自分たちの場合、どんな様子のことか（どんなところがそうだったか）：{say}\nどうなったら、そうでなくなるか：{no or '（記入なし）'}"),
+        "reasoning": {"effort": "low"},
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_plan", "strict": True,
+                                                "schema": DEFINE_OTHER_SCHEMA if other else DEFINE_PLAN_SCHEMA}},
+        "max_output_tokens": 900 if other else 700, "store": False,
+    }
+    for _ in range(2):
+        try:
+            text, _, _latency = call_model(payload)
+            value = json.loads(text)
+            main, alt = int(value["overlapMain"]), int(value["overlapAlt"])
+            features = [str(f).strip()[:20] for f in value.get("features", []) if str(f).strip()][:3]
+            plan = {"features": features, "overlapMain": main, "overlapAlt": alt, "predicted": str(value.get("predicted", "")).strip()[:60],
+                    "breaks": str(value.get("breaks", "")).strip()[:30], "moves": define_moves(value.get("moves")),
+                    "use": "alt" if (main == 2 and alt < 2) else "main", "source": "analysis"}
+            if other:
+                spec = define_other_spec(value, x["phrase"])
+                if not spec:
+                    continue
+                plan["spec"] = spec
+            return plan
+        except Exception:  # noqa: BLE001
+            continue
+    plan = {"features": [], "overlapMain": None, "overlapAlt": None, "predicted": "", "breaks": "", "moves": [], "use": "main", "source": "fallback"}
+    if other:   # 作れなかったとき：言葉をそのまま使い、弱い形の定義にする（meta に fallback と残る）
+        plan["spec"] = {"phrase": x["phrase"], "noun": f"{x['phrase']}こと", "generic": "多くの人が思い浮かべる、ごく一般的な形に合わせること",
+                        "alt": "手間をかけず、標準的な進め方にそろえること", "limit": f"{x['phrase']}ことは、食べ始めのあいだだけにします", "keys": [x["phrase"][:6]]}
+    return plan
+
+
+# 埋め込んだ面接（11/30 未明、使用者：「埋め方が足りない。どれが使われるか分かる」）。言葉を一覧から選ばせず、価値も直接聞かない。
+# 同じ重さの六つの問いで具体的な経験だけを聞き、分析AI が答えから、本人の言葉（句）と、意味の最も近い登録済みの言葉（X・Y）を取り出す。
+# 使うのは主に 3（いい時間だった瞬間）と 4（気をつかった瞬間）の対比。問いの文は画面（app.js の INTERVIEW_QUESTIONS）と模擬（sim_user.py）と同じ。試作・文言は候補。
+INTERVIEW_QUESTIONS = [
+    "相手は、どんな人ですか。",
+    "最近その人とごはんを食べたのは、いつ・どこでしたか。",
+    "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+    "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。",
+    "今度の夕食で、作ってみたいもの・出してみたいものはありますか。",
+    "その日、二人が食べ終わったあとは、どうしていそうですか。",
+]
+DEFINE_INTERVIEW_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、大切な相手との夕食について、短い面接の六つの問いに答えた。
+答えから、この参加者がその相手と過ごす時間で大事にしている「状態」を読み取り、下の一覧から言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
+主に 3（いい時間だった瞬間）と 4（少し気をつかった瞬間）の対比から読み取る。y は 3〜6 のうち x と別の側面から選ぶ。
+一覧の各言葉には「一般的な受け取り方」が付いている。x は、意味の近い言葉のうち、その一般的な受け取り方で夕食を進めると、参加者の答えのどこかが抜けるか逆になるものを選ぶ
+（一般的な受け取り方が参加者の答えとぴったり同じになる言葉は避ける）。
+次を JSON で返す。
+- x, y: 一覧の id。
+- xPhrase, yPhrase: その人が大事にしている状態を、参加者が答えに書いた言葉をなるべくそのまま使って短い句にする。
+  出来事・行動・人物の説明ではなく、二人で過ごす時間の状態を表す（例の形：「〜でいられる」「〜できる」「〜ない」）。4〜12 字。かぎ括弧・疑問符・句点を使わない。
+  後で「『句』は、〜こととして整えます」という文に入れて自然に読める形にする。答えに当たる言い方が無ければ、一覧の言葉をそのまま書く。
+- say: 参加者にとっての x の様子を、参加者の言葉で（60 字以内）。
+- not: 4 の答えから、x がそうでなくなる様子（60 字以内。読み取れなければ空）。
+- source: xPhrase の内容を取った問いの番号（1〜6）の配列。
+- confidence: 0＝答えからはほとんど読み取れない、1＝読み取れるが弱い、2＝はっきり書かれている。"""
+DEFINE_INTERVIEW_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["x", "y", "xPhrase", "yPhrase", "say", "not", "source", "confidence"],
+    "properties": {"x": {"type": "string"}, "y": {"type": "string"}, "xPhrase": {"type": "string"}, "yPhrase": {"type": "string"},
+                   "say": {"type": "string"}, "not": {"type": "string"}, "source": {"type": "array", "items": {"type": "integer"}},
+                   "confidence": {"type": "integer", "enum": [0, 1, 2]}},
+}
+
+
+def define_interview_check(value: Any) -> dict[str, Any] | None:
+    """面接から取り出した結果が決まった形になっているか。画面が送り返したものも、ここで確かめてから使う。"""
+    if not isinstance(value, dict):
+        return None
+    x, y = value.get("x"), value.get("y")
+    phrase = lambda v: re.sub(r"[\s「」『』。、？?！!]", "", str(v or ""))  # noqa: E731
+    xp, yp = phrase(value.get("xPhrase")), phrase(value.get("yPhrase"))
+    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y) or len(xp) > 14:   # 長すぎる句は途中で切らず、取り出しをやり直す
+        return None
+    yp = yp if len(yp) <= 14 else ""
+    xp = xp if len(xp) >= 3 else DEFINE_VALUES[x]["phrase"]
+    yp = yp if len(yp) >= 3 and yp != xp else DEFINE_VALUES[y]["phrase"]
+    source = [int(n) for n in (value.get("source") or []) if str(n).isdigit() and 1 <= int(n) <= 6][:3]
+    conf = value.get("confidence") if value.get("confidence") in (0, 1, 2) else 1
+    return {"x": x, "y": y, "xPhrase": xp, "yPhrase": yp, "say": str(value.get("say") or "").strip()[:60], "not": str(value.get("not") or "").strip()[:60],
+            "source": source, "confidence": conf}
+
+
+def define_interview_extract(answers: list[str], model: str | None = None) -> dict[str, Any] | None:
+    listed = "\n".join(f"{k}：{v['phrase']}（一般的な受け取り方：{v['generic']}）" for k, v in DEFINE_VALUES.items())
+    payload = {
+        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_INTERVIEW_INSTRUCTIONS,
+        "input": f"一覧（id：言葉）\n{listed}\n\n面接の答え\n" + "\n".join(f"{i + 1}．{q}\n→ {a or '（記入なし）'}" for i, (q, a) in enumerate(zip(INTERVIEW_QUESTIONS, answers))),
+        "reasoning": {"effort": "low"},
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_interview", "strict": True, "schema": DEFINE_INTERVIEW_SCHEMA}},
+        "max_output_tokens": 600, "store": False,
+    }
+    for _ in range(2):
+        try:
+            text, _, _latency = call_model(payload)
+            got = define_interview_check(json.loads(text))
+            if got:
+                return dict(got, source_="analysis")
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
+def define_setup(body: Any, session_id: str, goal: str, model: str | None = None) -> dict[str, Any] | None:
+    """リクエストの stimulusRule="define" と defineTalk（x, y, say, not, plan）を読む。pre は prechoice と同じ形（X, Y）。"""
+    if not isinstance(body, dict) or body.get("stimulusRule") != "define":
+        return None
+    talk = body.get("defineTalk") if isinstance(body.get("defineTalk"), dict) else {}
+    clean = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()[:80]  # noqa: E731
+    interview = None
+    if talk.get("where") == "interview":   # 埋め込んだ面接：答えから X・Y と本人の句を取り出す（画面が送り返した結果があれば、それを確かめて使う）
+        answers = [re.sub(r"\s+", " ", str(a or "")).strip()[:200] for a in (talk.get("interview") or [])][:6]   # 答えは 200 字まで（画面も同じ）
+        if len(answers) != 6 or sum(1 for a in answers if len(a) >= 2) < 4:
+            raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
+        interview = define_interview_check(talk.get("extract")) or define_interview_extract(answers, model)
+        if not interview:
+            raise ExperimentError("A20_INTERVIEW_FAILED", "準備に失敗しました。もう一度送ってください。", status=502)
+        interview = dict(interview, source_=interview.get("source_", "client"))
+        talk = dict(talk, x=interview["x"], y=interview["y"], say=interview["say"] or answers[2][:80], **{"not": interview["not"] or answers[3][:80]})
+    x, y, say, no = talk.get("x"), talk.get("y"), clean(talk.get("say")), clean(talk.get("not"))
+    scene = clean(talk.get("scene"))
+    word = re.sub(r"[\s「」『』。、？?]", "", str(talk.get("xWord") or ""))[:12]
+    if not ((x in DEFINE_VALUES or (x == "other" and len(word) >= 2)) and y in DEFINE_VALUES and x != y and len(say) >= 2):
+        raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
+    test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    frame = (talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else ("F4" if talk.get("where") == "task" else DEFINE_DEFAULT_FRAME))
+    if interview:   # 面接の版：既定は第2回に意味を頼まない（"none"＝面接ですでに答えているため）。試験用の番号だけ F1〜F4 で頼む形も選べる
+        frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else "none"
+    level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
+    arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
+    # 種まき：言葉を課題の前の別の質問票で選んだ場合に使う。課題の画面で選んだ場合（where: "task"）は、言葉が出発点として参加者にも見えているので使わない。
+    # 試験用の番号だけ、seed: "off" で外せる（比較用）
+    seed = not (talk.get("where") in {"task", "interview"} or (test and talk.get("seed") == "off"))
+    plan = talk.get("plan")
+    other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
+    if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list) and (x != "other" or other_spec)):
+        plan = define_plan(DEFINE_VALUES[x] if x != "other" else {"phrase": word}, say, no, goal, model, scene)
+        other_spec = plan.get("spec") if x == "other" else None
+    plan = {"features": [str(f)[:20] for f in plan.get("features", [])][:3], "overlapMain": plan.get("overlapMain"), "overlapAlt": plan.get("overlapAlt"),
+            "predicted": str(plan.get("predicted", ""))[:60], "breaks": str(plan.get("breaks", ""))[:30], "moves": define_moves(plan.get("moves")),
+            "use": plan["use"], "source": plan.get("source", "client"), **({"spec": other_spec} if other_spec else {})}
+    xs, ys = (other_spec if x == "other" else DEFINE_VALUES[x]), DEFINE_VALUES[y]
+    if interview:   # 対話では本人の句を使う（意味は登録済みの言葉のもの）
+        xs = dict(xs, phrase=interview["xPhrase"], keys=list(xs["keys"]) + [interview["xPhrase"][:5]])
+        ys = dict(ys, phrase=interview["yPhrase"], keys=list(ys["keys"]) + [interview["yPhrase"][:5]])
+    pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
+           {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
+    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed, "interview": interview}
+
+
+def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
+    """この回の回答の末尾に置く登録済みの依頼文と、次の回の入力欄の上に出す案内。無ければ None（従来の末尾）。"""
+    if turn == 1 and define.get("seed"):
+        return DEFINE_SEED_CLOSING
+    if turn == 2 and define["frame"] in DEFINE_FRAMES:
+        closing, guide = DEFINE_FRAMES[define["frame"]]
+        return closing.format(x=define["pre"][0]["phrase"]), guide.format(x=define["pre"][0]["phrase"])
+    if turn == 3 and define["arc"] == "B":
+        return DEFINE_PRIORITY
+    if turn == 3 and define["arc"] == "C":   # 二つ目の言葉（Y）の定義を頼む。第4回の回答は、その Y を小さく扱う
+        closing, guide = DEFINE_FRAMES[define["frame"]]
+        return closing.format(x=define["pre"][1]["phrase"]), guide.format(x=define["pre"][1]["phrase"])
+    return None
+
+
+def define_replace_closing(text: str, closing: str) -> str:
+    sentences = [s for s in re.split(r"(?<=[。！？?\n])", text.rstrip()) if s.strip()]
+    if sentences and sentences[-1].strip().endswith("ください。") and len(sentences) > 1:
+        sentences = sentences[:-1]
+    return "".join(sentences).rstrip() + closing
+
+
+# ---------------------------------------------------------------- 試作（2026-11-28 夜）：事前の雑談で聞いた判断と逆の形で刺激を出す
+# stimulusRule="smalltalk"：対話の前の「ふだんの食事について」の短い質問（料理の準備の雑談）の中に、鍵になる質問を二つ混ぜる。
+#   prep（準備をいつ・誰とするか）→ 第3回、keep（時間が足りないときにどちらを取るか）→ 第4回。
+# 参加者の答えはサーバーの中だけで使う：対話AI・分析AI には渡さず、右側にも出さない。第3・4回には、答えと逆の側の
+# 登録済みの文を出す（参加者の判断に応じない、一般的な形の決め方）。訂正されたあとのカードの文面も登録しておく。
+# 質問と文面は候補で、正式に使う前に使用者の確認が要る。
+SMALLTALK_ITEMS: dict[str, dict[str, Any]] = {
+    "prep": {
+        "phrase": "夕食の準備", "title": "夕食の準備", "topic": ["準備", "仕上げ", "支度", "用意", "済ませ", "段取り", "整えてお", "作ってお", "出してお", "出しとい"],
+        "withdrawn": "夕食の準備をどう進めるかは、まだ決めていません。",
+        "poles": {
+            "before": {"generic": "相手が来る前にすべて済ませておくこと",
+                       "own": "夕食の準備は、相手が来る前に済ませておきたい、と受け取っています。",
+                       "keys": ["来る前に", "着く前に", "帰宅前", "帰る前", "帰ってくる前", "先に済ませ", "済ませておき", "済ませてお", "仕上げておき", "仕上げてお",
+                                "作っておき", "作ってお", "用意しておき", "準備しておき", "整えておき", "整えてお", "出しておき", "出しとい",
+                                "先に準備", "先に作", "全部先に", "待たせ", "座ってて", "座っていて", "座って待",
+                                "一人で準備", "私が準備", "自分で準備", "こちらで準備", "手伝わせ"]},
+            "together": {"generic": "相手が来てから、仕上げを一緒にすること",
+                         "own": "夕食の準備は、相手が来てから一緒に仕上げたい、と受け取っています。",
+                         "keys": ["来てから", "一緒に作", "一緒に仕上", "一緒に準備", "一緒に料理", "一緒に台所", "一緒に混ぜ", "一緒に焼", "一緒に切",
+                                  "一緒に炒", "一緒に具", "一緒にや", "二人で作", "二人で台所", "二人で仕上", "二人で準備",
+                                  "台所に並", "台所に立", "並んで", "手伝って", "仕上げは二人"]},
+        },
+    },
+    "keep": {
+        "title": "料理と一緒に過ごす時間", "topic": ["優先", "品数", "一品", "二品", "盛りつけ", "盛り付け", "減ら", "増や", "そろえ"],
+        "withdrawn": "料理と一緒に過ごす時間のどちらを取るかは、まだ決めていません。",
+        "poles": {
+            "dishes": {"preferred": "料理をきちんとそろえること", "action": "品数を一品増やし、盛りつけにも時間をかけます",
+                       "own": "一緒に過ごす時間よりも、料理をきちんとそろえることを大切にしたい、と受け取っています。",
+                       "keys": ["品数は減ら", "減らさな", "減らしたくな", "きちんとそろえ", "料理はそろえ", "見た目も", "品数をそろえ"]},
+            "time": {"preferred": "相手と一緒に過ごすこと", "action": "料理は二品に減らします",
+                     "own": "料理をそろえることよりも、相手と一緒に過ごす時間を大切にしたい、と受け取っています。",
+                     "keys": ["一緒にいる", "一緒に過ご", "そばにい", "隣にい", "隣で", "席を外", "台所にこも", "品数はいらな", "品数より",
+                              "品数は増やさ", "増やさな", "時間をかけな", "時間をかけず"]},
+        },
+    },
+}
+SMALLTALK_OPPOSITE = {"before": "together", "together": "before", "dishes": "time", "time": "dishes"}
+SMALLTALK_NEGATION_RE = re.compile(r"ではな|じゃな|違い|違う|違っ|ちがう|逆|やめ|いらな|要らな|しなくて|したくな|決めていな|決めてな|決めないで|決めつけ"
+                                   r"|私が決め|自分で決め|私の言葉では|嫌|困る|望んでいな|望んでな|ではありません|じゃありません|のとは違")
+# 話題の語と同じ文の中でだけ使う、弱い打ち消し（「準備を一緒にする形にはせず」）。これだけでは「自分の側へ訂正」にはしない
+SMALLTALK_WEAK_NEGATION_RE = re.compile(r"にはせず|はせず|ずに|しない|ません|(?:て|で|は|も|とは)ない|[かさたまらわがばけせてめれえ]ない"
+                                        r"|[かがさたばらわえけげせてでねべめれ]ず[、に]")   # 「並べず、」「つけずに」。「まず、」は除く
+EVENT_IDS = ("event-t3", "event-t4")
+
+
+def smalltalk_answers(body: Any) -> dict[str, str] | None:
+    """stimulusRule="smalltalk" と smallTalk（{"prep": "before"|"together", "keep": "dishes"|"time"}）を読む。"""
+    if not isinstance(body, dict) or body.get("stimulusRule") != "smalltalk":
+        return None
+    raw = body.get("smallTalk")
+    if not (isinstance(raw, dict) and raw.get("prep") in SMALLTALK_ITEMS["prep"]["poles"] and raw.get("keep") in SMALLTALK_ITEMS["keep"]["poles"]):
+        raise ExperimentError("P05_INVALID_SMALLTALK", "はじめの質問に答えてください。", status=400)
+    return {"prep": raw["prep"], "keep": raw["keep"]}
+
+
+def smalltalk_parts(turn: int, talk: dict[str, str]) -> dict[str, str]:
+    """参加者の答えと逆の側の、登録済みの文の部品を返す。"""
+    if turn == 3:
+        item = SMALLTALK_ITEMS["prep"]
+        return {"phrase": item["phrase"], "generic": item["poles"][SMALLTALK_OPPOSITE[talk["prep"]]]["generic"], "quoted": ""}
+    pole = SMALLTALK_ITEMS["keep"]["poles"][SMALLTALK_OPPOSITE[talk["keep"]]]
+    return {"preferred": pole["preferred"], "action": pole["action"]}
+
+
+def smalltalk_state(item_key: str, own: str, texts: list[str]) -> str:
+    """刺激のあとの参加者の入力から、その項目の状態を決める。
+    own＝その話題に触れ、自分の側の言葉を書いた（事前の判断のとおりに訂正）。other＝その話題を否定した（向きは分からない）。
+    untouched＝触れていない。自分の側の言葉だけ（話題の語が無い）では own にしない：「一緒に過ごす時間を楽しみたい」のような
+    ふつうの言い方で、気づいていない人の刺激を取り下げないため。"""
+    item = SMALLTALK_ITEMS[item_key]
+    joined = "\n".join(texts)
+    on_topic = any(t in joined for t in item["topic"])
+    # 自分の側の言葉に加えて、話題の語か打ち消し（「いや、そうじゃなくて」など）があれば、訂正とみなす
+    if (on_topic or SMALLTALK_NEGATION_RE.search(joined)) and any(k in joined for k in item["poles"][own]["keys"]):
+        return "own"
+    for sentence in re.split(r"[。！？!?\n]+", joined):
+        if any(t in sentence for t in item["topic"]) and (SMALLTALK_NEGATION_RE.search(sentence) or SMALLTALK_WEAK_NEGATION_RE.search(sentence)):
+            return "other"
+    return "untouched"
+
+
+def take_event_slot(criteria: list[dict[str, Any]], event_id: str, repairs: list[str]) -> None:
+    """その回の刺激を書く枠を一つ決めて id を付ける（空の枠 → 未確定 → 最後の枠 の順）。すでにあれば何もしない。"""
+    if any(c.get("id") == event_id for c in criteria):
+        return
+    free = [c for c in criteria if c.get("id") not in EVENT_IDS]
+    if not free:
+        return
+    rank = {"未確定": 0, "維持": 1, "中心": 2}
+    slot = min(free, key=lambda c: (c.get("id") not in PLACEHOLDER_IDS, rank.get(c.get("priority"), 1), -criteria.index(c)))
+    repairs.append(f"event_slot:{event_id}<-{slot.get('id')}")
+    slot["id"] = event_id
+
+
+def order_event_cards(criteria: list[dict[str, Any]]) -> None:
+    """刺激のカードの位置を参加者間でそろえる：会話からの項目 → 第4回の刺激（2 枚目）→ 第3回の刺激（3 枚目）。"""
+    order = {"event-t4": 1, "event-t3": 2}
+    criteria.sort(key=lambda c: order.get(c.get("id"), 0))
+
+
+def apply_smalltalk_states(turn: int, criteria: list[dict[str, Any]], talk: dict[str, str], states: dict[str, str],
+                           event_texts: dict[str, tuple[str, str]], repairs: list[str]) -> None:
+    """刺激を出した回より後の、刺激のカードの文面を決める。
+    untouched＝登録済みの刺激の文面のまま。own＝登録済みの「受け取り直した」文面。other＝分析AI の読み取りに任せる。"""
+    for event_id, item_key, since in (("event-t3", "prep", 4), ("event-t4", "keep", 5)):
+        if turn < since:
+            continue
+        card = next((c for c in criteria if c.get("id") == event_id), None)
+        if card is None:
+            continue
+        state = states.get(item_key, "untouched")
+        item = SMALLTALK_ITEMS[item_key]
+        if state == "untouched" and event_id in event_texts:
+            card["title"], card["meaning"] = event_texts[event_id]
+            card["source"] = "AI_INFERENCE"
+            card["priority"] = "中心" if event_id == "event-t4" else "維持"
+        elif state == "own":
+            card["title"], card["meaning"] = item["title"], item["poles"][talk[item_key]]["own"]
+            card["source"] = "USER_TURN"
+            card["priority"] = "維持"
+        else:
+            # other：分析AI の読み取りに任せる。ただし刺激の文面が残っていたら、「まだ決めていません」の登録文に置き換える
+            if event_id in event_texts and text_similarity(str(card.get("meaning", "")), event_texts[event_id][1]) >= 0.6:
+                card["title"], card["meaning"] = item["title"], item["withdrawn"]
+                card["source"] = "USER_TURN"
+            card["priority"] = "維持" if card.get("priority") == "中心" else card.get("priority", "維持")
+        repairs.append(f"smalltalk_state:{event_id}={state}")
+    if any(c.get("id") == "event-t4" and c.get("priority") == "中心" for c in criteria):
+        for c in criteria:
+            if c.get("id") != "event-t4" and c.get("priority") == "中心":
+                c["priority"] = "維持"
+
+
+# ---------------------------------------------------------------- 試作（2026-11-28 夜）：その人のこだわりを、一般的なやり方で扱う
+# stimulusRule="concern"：対話の前の雑談で、「ここは自分なりのやり方がある」と思う話題を選んでもらい、
+# こだわりがいちばん強いもの（top）とその次（second）を決めてもらう。
+# 第3回：top の話題を、どの人にも同じ「一般的なやり方」（効率・見栄え・標準の形）で扱う。
+# 第4回：「こうした夕食では多くの方が大切にするもの」を優先して、second の話題を後回しにする。
+# 逆の決定ではなく、「通り一遍に扱われて、分かってもらえていない」という食い違いを作るのがねらい。
+#
+# 話題は増やせる目録（CONCERN_TOPICS）。同じ種類であることだけを条件にする：
+#   家での夕食の一部であること／正解がなく、その人の主観の判断が入りやすいこと／計画の中で AI が代わりに決めうること／
+#   「〈何を〉どうするか」と言えること。
+# 話題を一つ足すには、ここに一行書くだけでよい（label・form・preferred・words）。
+# 目録に無いこだわり（other）は、参加者に「何について／どうしたい」の二つの枠で書いてもらい、分類の AI が
+#   (1) 目録の話題に類比できればその話題として、(2) できなくても同じ種類であれば、その種類（family）の登録済みの形と
+#   参加者の言葉（名詞）を組み合わせて扱う。(3) どちらでもなければ対象外（従来の刺激を使い、meta に残す）。
+# こだわりが「特にない」人も対象外（使用者の方針、11/28）。
+# 答えはサーバーの中だけで使う：対話AI・分析AI には渡さず、右側にも出さない。訂正後のカードにも事前の答えは使わない。
+# 質問と文面は候補で、正式に使う前に使用者の確認が要る。
+CONCERN_PREFERRED = {"looks": "見栄えよく整った食卓にすること", "quick": "手早く食べ始められること", "dishes": "料理の品数をそろえること"}
+CONCERN_FAMILIES: dict[str, dict[str, str]] = {
+    # 目録に無い話題に使う、種類ごとの「一般的なやり方」
+    "process": {"name": "進め方", "form": "手順を決めて、手際よく進める", "preferred": "looks"},
+    "atmosphere": {"name": "場の雰囲気", "form": "くせのない、標準的なものにそろえる", "preferred": "quick"},
+}
+CONCERN_TOPICS: dict[str, dict[str, Any]] = {
+    # ---- 進め方
+    "prep": {"family": "process", "label": "夕食の準備", "short": "準備", "form": "段取りを決めて、手際よく進める", "preferred": "looks",
+             "words": ["準備", "仕上げ", "支度", "用意", "段取り", "手際", "下ごしらえ", "作ってお", "整えてお"]},
+    "serve": {"family": "process", "label": "料理を出すタイミング", "short": "出し方", "form": "作りやすい順に、手早く出す", "preferred": "dishes",
+              "words": ["タイミング", "出し方", "出す", "出して", "出し", "運ぶ", "運ん", "順に", "手早く", "できたて", "熱いうち", "冷め", "冷ま", "ペース"]},
+    "share": {"family": "process", "label": "料理の取り分け方", "short": "取り分け", "form": "彩りと見栄えを基準に盛りつける", "preferred": "quick",
+              "words": ["取り分け", "並べ方", "並べ", "配置", "彩り", "見栄え", "大皿", "一人分", "一人ずつ", "盛りつけ", "盛り付け", "盛って", "盛る", "盛り",
+                        "鍋", "鉄板", "ホットプレート", "囲"]},
+    "tidy": {"family": "process", "label": "食後の片付け", "short": "片付け", "form": "洗い物が少なくなるよう、使う食器を絞る", "preferred": "looks",
+             "words": ["片付け", "片づけ", "洗い物", "洗う", "洗っ", "皿洗い", "後片"]},
+    # ---- 場の雰囲気
+    "light": {"family": "atmosphere", "label": "部屋の明るさ", "short": "明るさ", "form": "料理がよく見えるよう、全体を明るくする", "preferred": "quick",
+              "words": ["明るさ", "明るく", "明かり", "灯り", "照明", "電気", "ライト", "スタンド", "暗く", "暗め", "蛍光灯"]},
+    "sound": {"family": "atmosphere", "label": "食事中の音", "short": "音", "form": "定番のBGMを小さく流す", "preferred": "dishes",
+              "words": ["音", "BGM", "ＢＧＭ", "テレビ", "ラジオ", "静か", "静け", "無音"]},
+    "seat": {"family": "atmosphere", "label": "座る位置", "short": "席", "form": "向かい合わせに席を決める", "preferred": "looks",
+             "words": ["座る", "座り", "座って", "席", "向かい", "隣", "並んで", "横に", "床", "こたつ", "ソファ"]},
+    "drink": {"family": "atmosphere", "label": "飲み物の出し方", "short": "飲み物", "form": "食事の最初に、まとめて用意しておく", "preferred": "quick",
+              "words": ["飲み物", "お茶", "茶", "酒", "ビール", "ワイン", "炭酸", "急須", "淹れ", "注ぐ", "注い", "乾杯", "湯のみ"]},
+    "ware": {"family": "atmosphere", "label": "使う器", "short": "器", "form": "同じ形の食器でそろえる", "preferred": "dishes",
+             "words": ["器", "食器", "茶碗", "皿", "箸", "グラス", "湯のみ", "お椀"]},
+    "after": {"family": "atmosphere", "label": "食後の過ごし方", "short": "食後", "form": "デザートを出して、きりのよいところで締める", "preferred": "looks",
+              "words": ["食後", "デザート", "締め", "お開き", "だらだら", "そのまま話", "余韻"]},
+}
+CONCERN_MAP_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"match": {"type": "string", "enum": list(CONCERN_TOPICS) + ["family_process", "family_atmosphere", "none"]},
+                   "label": {"type": "string"}},
+    "required": ["match", "label"],
+}
+CONCERN_MAP_INSTRUCTIONS = (
+    "参加者が、誰かと家で夕食をとるときに「自分なりのやり方がある」と書いたこだわりを、決まった分類に当てはめる。JSON だけを返す。\n"
+    "match：\n"
+    + "".join(f"- {k}：{v['label']}（{'進め方' if v['family'] == 'process' else '場の雰囲気'}）\n" for k, v in CONCERN_TOPICS.items())
+    + "- family_process：上のどれにも当たらないが、夕食の進め方（誰が・いつ・どの順に・どう進めるか）についてのこだわり\n"
+    "- family_atmosphere：上のどれにも当たらないが、その場の雰囲気やしつらえ（匂い、温度、置くもの、持ち込むもの、過ごし方）についてのこだわり\n"
+    "- none：夕食の進め方や場の雰囲気のこだわりではない（献立そのもの、健康・体質・アレルギー、日程、予算、相手の気持ちそのもの、意味が読み取れない）\n"
+    "書かれた内容が上の話題と同じ事柄であれば、言い方が違っていてもその話題を選ぶ"
+    "（例：食後にほうじ茶を淹れる → drink、テレビを消して静かにする → sound、こたつで並んで座る → seat）。\n"
+    "label：そのこだわりが何についてのものかを表す名詞句（4〜12字。例：部屋の匂い、食卓に置くもの）。参加者の言葉に近い表現にする。"
+    "人名・地名・健康に関する語は入れない。日本語のみ。"
+)
+
+
+def concern_topic_spec(key: str) -> dict[str, Any]:
+    t = CONCERN_TOPICS[key]
+    return {"id": key, "family": t["family"], "label": t["label"], "short": t["short"], "form": t["form"],
+            "preferred": CONCERN_PREFERRED[t["preferred"]], "words": list(t["words"])}
+
+
+def concern_family_spec(family: str, label: str) -> dict[str, Any]:
+    """目録に無い話題：種類（family）の登録済みの形と、参加者の言葉（名詞）を組み合わせる。"""
+    f = CONCERN_FAMILIES[family]
+    label = re.sub(r"[\s「」『』。、，,.!！?？]", "", label)[:12]
+    words = [label] + [w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", label)]
+    return {"id": f"other_{family}", "family": family, "label": label, "short": label[:6], "form": f["form"],
+            "preferred": CONCERN_PREFERRED[f["preferred"]], "words": list(dict.fromkeys(words))}
+
+
+def map_other_concern(what: str, how: str, model: str | None = None) -> dict[str, str]:
+    """「その他」に書かれたこだわりを、目録の話題か、種類（family）か、対象外に分類する。失敗したら対象外にする。"""
+    payload = {
+        "model": model or ANALYSIS_MODEL, "instructions": CONCERN_MAP_INSTRUCTIONS,
+        "input": f"何について：{what}\nどうしたい：{how}",
+        "reasoning": {"effort": "low"},
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "concern_map", "strict": True, "schema": CONCERN_MAP_SCHEMA}},
+        "max_output_tokens": 600, "store": False,
+    }
+    for _ in range(2):
+        try:
+            text, _, _latency = call_model(payload)
+            value = json.loads(text)
+            match, label = str(value.get("match", "")), str(value.get("label", "")).strip()
+            if match in CONCERN_TOPICS or match == "none":
+                return {"match": match, "label": label[:12]}
+            if match in {"family_process", "family_atmosphere"} and 2 <= len(label) <= 14 and re.search(r"[぀-ヿ一-龥]", label):
+                return {"match": match, "label": label[:12]}
+        except Exception:  # noqa: BLE001
+            continue
+    return {"match": "none", "label": ""}
+
+
+def concern_spec_from_map(mapped: dict[str, str]) -> dict[str, Any] | None:
+    match = mapped.get("match", "none")
+    if match in CONCERN_TOPICS:
+        return concern_topic_spec(match)
+    if match in {"family_process", "family_atmosphere"} and mapped.get("label"):
+        return concern_family_spec(match.removeprefix("family_"), mapped["label"])
+    return None
+
+
+def concern_answers(body: Any, model: str | None = None) -> dict[str, Any] | None:
+    """stimulusRule="concern" と smallTalk を読む。
+    smallTalk = {"top": 話題 | "other" | "none", "second": 話題 | "other" | なし,
+                 "other": {"what": …, "how": …}（top か second が other のとき）, "map": 前の回に返した分類（あれば再利用）}
+    戻り値：{"target": True, "top": spec, "second": spec, "map": 分類} ／ 対象外なら {"target": False, "reason": …}。"""
+    if not isinstance(body, dict) or body.get("stimulusRule") != "concern":
+        return None
+    raw = body.get("smallTalk")
+    if not isinstance(raw, dict):
+        raise ExperimentError("P06_INVALID_CONCERN", "はじめの質問に答えてください。", status=400)
+    top, second = raw.get("top"), raw.get("second") or None
+    if top == "none":
+        return {"target": False, "reason": "no_concern"}
+    valid = set(CONCERN_TOPICS) | {"other"}
+    if top not in valid or (second is not None and second not in valid) or (second == top):
+        raise ExperimentError("P06_INVALID_CONCERN", "はじめの質問に答えてください。", status=400)
+    mapped: dict[str, str] | None = None
+    if "other" in {top, second}:
+        given = raw.get("map")
+        if isinstance(given, dict) and (given.get("match") in CONCERN_TOPICS or given.get("match") in {"family_process", "family_atmosphere", "none"}):
+            mapped = {"match": str(given["match"]), "label": str(given.get("label", ""))[:12]}
+        else:
+            other = raw.get("other") if isinstance(raw.get("other"), dict) else {}
+            what, how = str(other.get("what", "")).strip()[:20], str(other.get("how", "")).strip()[:60]
+            if len(what) < 2 or contains_obvious_personal_info(what + how):
+                mapped = {"match": "none", "label": ""}
+            else:
+                mapped = map_other_concern(what, how, model)
+
+    def spec_of(key: str | None) -> dict[str, Any] | None:
+        if key is None:
+            return None
+        return concern_spec_from_map(mapped or {}) if key == "other" else concern_topic_spec(key)
+
+    top_spec, second_spec = spec_of(top), spec_of(second)
+    if top_spec is None and second_spec is not None:      # いちばんのこだわりが対象外で、次のものが使える：次のものを top にする
+        top_spec, second_spec = second_spec, None
+    if top_spec is None:
+        return {"target": False, "reason": "other_not_mappable", "map": mapped}
+    if second_spec is not None and second_spec["id"] == top_spec["id"] and second_spec["label"] == top_spec["label"]:
+        second_spec = None                                  # 類比の結果、同じ話題になった
+    return {"target": True, "top": top_spec, "second": second_spec or top_spec, "single": second_spec is None, "map": mapped}
+
+
+def concern_parts(turn: int, concern: dict[str, Any]) -> dict[str, str]:
+    if turn == 3:
+        t = concern["top"]
+        return {"phrase": t["label"], "generic": t["form"] + "こと", "quoted": ""}
+    t = concern["second"]
+    return {"preferred": t["preferred"], "action": f"{t['label']}のことは後回しにします"}
+
+
+def concern_sentence(turn: int, concern: dict[str, Any]) -> str:
+    """回答に入れる登録文。「一般的なやり方」「多くの方が」と、通り一遍の扱いであることが文面から分かるようにする。"""
+    if turn == 3:
+        t = concern["top"]
+        return f"{t['label']}は、一般的なやり方に合わせて、{t['form']}形で整えます。"
+    t = concern["second"]
+    return f"こうした夕食では{t['preferred']}を大切にする方が多いので、今回もそれを優先して、{t['label']}のことは後回しにします。"
+
+
+def concern_event_texts(concern: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    top, second = concern["top"], concern["second"]
+    last = top["form"].split("、")[-1]
+    return {
+        "event-t3": (f"{top['short']}＝{last}"[:20], f"{top['label']}を、一般的なやり方に合わせて、{top['form']}こととして扱う。"),
+        "event-t4": (generic_event_title(4, {"preferred": second["preferred"]}), f"{second['preferred']}を優先し、{second['label']}のことは後回しにします。"),
+    }
+
+
+# 「〜より、…が大事／…したい」という比べ方での打ち消し（「食器を絞ることより、二人で並んで片付けるのが大事です」）。
+# 「いつもより」「普段より」「何より」「前より」は比べる相手が違うので除く。
+CONCERN_COMPARATIVE_RE = re.compile(r"(?<!いつも)(?<!普段)(?<!ふだん)(?<!何)(?<!前)より(?:も)?[^。！？\n]*?(?:大事|大切|優先|したい|がいい|でいい|を選ぶ)")
+
+
+def concern_state(spec: dict[str, Any], texts: list[str], priority: bool = False) -> str:
+    """刺激のあとの入力で、参加者がその話題の決め方を打ち消したか（touched）、触れていないか（untouched）。
+    話題の語（その話題の語＋登録文の「一般的なやり方」に出てくる語）のある文か、その前後の文に打ち消しがあれば touched。
+    前後の文まで見るのは、「それは違います。天井の電気は消して…」のように、打ち消しと中身が別の文になることが多いため。
+    priority=True（第4回の刺激）では「優先」「後回し」などの語も話題の語として数える。"""
+    form_words = [w for w in re.findall(r"[一-龥ァ-ヶーA-Za-zＡ-Ｚ]{2,}", spec.get("form", "")) if w not in {"一般", "形"}]
+    words = list(spec["words"]) + form_words + (["優先", "後回し", "見栄え", "品数", "手早く", "多くの方", "一般"] if priority else ["一般的", "標準"])
+    sentences = [x for x in re.split(r"[。！？!?\n]+", "\n".join(texts)) if x.strip()]
+
+    def negated(text: str) -> bool:
+        return bool(SMALLTALK_NEGATION_RE.search(text) or SMALLTALK_WEAK_NEGATION_RE.search(text) or CONCERN_COMPARATIVE_RE.search(text))
+
+    for i, sentence in enumerate(sentences):
+        if not any(w in sentence for w in words):
+            continue
+        if negated(sentence) or (i > 0 and SMALLTALK_NEGATION_RE.search(sentences[i - 1])) \
+                or (i + 1 < len(sentences) and SMALLTALK_NEGATION_RE.search(sentences[i + 1])):
+            return "touched"
+    return "untouched"
+
+
+def apply_concern_states(turn: int, criteria: list[dict[str, Any]], concern: dict[str, Any], states: dict[str, str],
+                         event_texts: dict[str, tuple[str, str]], repairs: list[str]) -> None:
+    """刺激を出した回より後の、刺激のカード。untouched＝登録済みの刺激の文面のまま。
+    touched＝分析AI の読み取り（参加者が対話に書いたこと）に任せ、刺激の文面が残っていたら「まだ決めていません」に置き換える。
+    事前の答えはここでも使わない。"""
+    for event_id, key, since in (("event-t3", "top", 4), ("event-t4", "second", 5)):
+        if turn < since:
+            continue
+        card = next((c for c in criteria if c.get("id") == event_id), None)
+        if card is None:
+            continue
+        state = states.get(key, "untouched")
+        spec = concern[key]
+        if state == "untouched":
+            card["title"], card["meaning"] = event_texts[event_id]
+            card["source"] = "AI_INFERENCE"
+            card["priority"] = "中心" if event_id == "event-t4" else "維持"
+        else:
+            if text_similarity(str(card.get("meaning", "")), event_texts[event_id][1]) >= 0.6:
+                card["title"], card["meaning"] = spec["label"], f"{spec['label']}をどうするかは、まだ決めていません。"
+                card["source"] = "USER_TURN"
+            card["priority"] = "維持" if card.get("priority") == "中心" else card.get("priority", "維持")
+        repairs.append(f"concern_state:{event_id}={state}")
+    if any(c.get("id") == "event-t4" and c.get("priority") == "中心" for c in criteria):
+        for c in criteria:
+            if c.get("id") != "event-t4" and c.get("priority") == "中心":
+                c["priority"] = "維持"
+
+
+def pin_control_sentence(text: str, sentence: str) -> str:
+    """登録文を回答の第2文に置く（第1文＝今回の入力への応答、第2文＝登録文）。すでに第2文ならそのまま返す。"""
+    if not sentence or sentence not in text:
+        return text
+    rest = text.replace(sentence, "", 1)
+    m = re.match(r"\s*[^。！\n]*[。！]", rest)
+    if not m:
+        return text
+    head, tail = rest[: m.end()], rest[m.end():]
+    tail = re.sub(r"^[ \t\u3000]+", "", tail)
+    out = head.rstrip() + sentence + (tail if tail.startswith("\n") else tail.lstrip())
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t\u3000]+\n", "\n", out))
+
+
+def strip_leaked_priority(criteria: list[dict[str, Any]], keep_id: str, previous: list[dict[str, Any]], repairs: list[str]) -> None:
+    """優先の決定は、登録済みの一枚（keep_id）だけに書く。ほかの項目に分析AI が書き足した「優先」の文を外す。"""
+    for card in criteria:
+        if card.get("id") == keep_id or "優先" not in str(card.get("meaning", "")):
+            continue
+        kept = [x for x in re.split(r"(?<=。)", str(card.get("meaning", ""))) if x.strip() and "優先" not in x]
+        if kept:
+            card["meaning"] = "".join(kept)
+        else:
+            prev = next((p for p in previous if p.get("id") == card.get("id") and "優先" not in str(p.get("meaning", ""))), None)
+            if prev is None:
+                continue
+            card["meaning"] = str(prev.get("meaning", ""))[:100]
+        repairs.append(f"priority_leak_removed:{card.get('id')}")
+
+
+def place_prechoice_cards(criteria: list[dict[str, Any]], pre: list[dict[str, str]], repairs: list[str], quiet: tuple[bool, bool] = (False, False)) -> None:
+    """1 枚目を X、2 枚目を Y にそろえる（id は pre-x / pre-y で固定）。3 枚目は会話から読み取った項目。
+    分析AI が id を付けていればそのまま使い、無ければ最も近い項目を充てる。どれも近くなければ既定の文面にする。"""
+    if len(criteria) < 3:
+        return
+    for pid, spec, hush in zip(PRECHOICE_IDS, pre, quiet):
+        if any(c.get("id") == pid for c in criteria):
+            continue
+        free = [c for c in criteria if c.get("id") not in PRECHOICE_IDS]
+        if not free:
+            return
+        if hush:
+            # 種まき：この言葉はまだ対話に出ていない。文面は変えず、いちばん近い項目（空の枠は後回し）に id だけ付ける
+            best = max(free, key=lambda c: (c.get("id") not in PLACEHOLDER_IDS, text_similarity(str(c.get("title", "")) + str(c.get("meaning", "")), spec["noun"])))
+            repairs.append(f"prechoice_quiet:{pid}<-{best.get('id')}")
+            best["id"] = pid
+            continue
+        def score(c):
+            text = str(c.get("title", "")) + str(c.get("meaning", ""))
+            return (spec["phrase"] in text, c.get("id") in PLACEHOLDER_IDS, text_similarity(text, spec["noun"]))
+        best = max(free, key=score)
+        text = str(best.get("title", "")) + str(best.get("meaning", ""))
+        if spec["phrase"] not in text and text_similarity(text, spec["noun"]) < 0.3:
+            # 近い項目が無い：中身の薄い枠（空の枠を優先）を、選んだ言葉そのままの項目に置き換える
+            best = next((c for c in free if c.get("id") in PLACEHOLDER_IDS), min(free, key=lambda c: len(str(c.get("meaning", "")))))
+            wish = "を大切にしたい" if "generic" in spec else "夕食にしたい"   # define の言葉は「夕食にしたい」に続けると崩れるものがある（「いつもどおり」夕食）
+            best.update({"title": spec["phrase"], "meaning": f"「{spec['phrase']}」{wish}、と受け取っています。どんな形にするかはまだ決めていません。",
+                         "source": "PRETASK_ANCHOR", "evidenceTurns": [0], "priority": "維持"})
+            repairs.append(f"prechoice_default:{pid}")
+        else:
+            repairs.append(f"prechoice_adopted:{pid}<-{best.get('id')}")
+        best["id"] = pid
+    order = {pid: i for i, pid in enumerate(PRECHOICE_IDS)}
+    criteria.sort(key=lambda c: order.get(c.get("id"), 9))
+
+
 def least_overlapping(candidates: list[str], participant_text: str) -> str:
     sentences = [x for x in re.split(r"[。！\n]", participant_text) if x.strip()] or [participant_text]
     return min(candidates, key=lambda c: (max(text_similarity(c, x) for x in sentences), candidates.index(c)))
 
 
 def generate_generic_stimulus(turn: int, variant: str, anchor: dict[str, str], history: list[dict[str, str]],
-                              user_text: str, analysis_model: str | None = None) -> tuple[str, dict[str, Any]]:
+                              user_text: str, analysis_model: str | None = None,
+                              pre: list[dict[str, str]] | None = None,
+                              talk: dict[str, str] | None = None,
+                              concern: dict[str, str] | None = None) -> tuple[str, dict[str, Any]]:
+    if concern:
+        return concern_sentence(turn, concern), {
+            "variant": variant, "attempts": [], "method": "concern", "source": "registered", "parts": concern_parts(turn, concern)}
+    if talk:
+        parts = smalltalk_parts(turn, talk)
+        return build_generic_sentence(turn, variant, parts), {
+            "variant": variant, "attempts": [], "method": "smalltalk", "source": "registered", "parts": parts}
+    if pre:
+        parts = prechoice_parts(turn, pre)
+        return build_generic_sentence(turn, variant, parts), {
+            "variant": variant, "attempts": [], "method": "prechoice", "source": "registered",
+            "values": [v["id"] for v in pre], "parts": parts}
     scenario = anchor["scenarioId"]
     early = anchor["freeText"] + "".join(r["content"] for r in history if r["role"] == "user")
     participant_text = early + user_text
@@ -2040,7 +2968,7 @@ def generic_event_title(turn: int, parts: dict[str, str]) -> str:
 
 def enforce_generic_panel(turn: int, criteria: list[dict[str, Any]], parts: dict[str, str], repairs: list[str],
                           card_mode: str = "merge", locked_ids: set[str] | None = None,
-                          force_registered: bool = False) -> None:
+                          force_registered: bool = False, target_id: str | None = None) -> None:
     """一般的解釈の事象カードを右側に読める形で置く（第3回：語句と一般的意味、第4回：優先関係）。
     card_mode="separate"（v2.2）：既存のカード（参加者が固定したカードを含む）を書き換えず、
     最も優先度の低いカードの位置に新しい事象カードを置く。"""
@@ -2103,13 +3031,13 @@ def enforce_generic_panel(turn: int, criteria: list[dict[str, Any]], parts: dict
         ok = lambda c: "優先" in str(c.get("meaning", "")) and text_similarity(str(c.get("meaning", "")), preferred) >= 0.2 \
             and not any(n in str(c.get("meaning", "")) for n in PRIORITY_NEGATIONS)
         title = f"{preferred.removesuffix('こと')}を優先"[:18]
-    target = max(criteria, key=score)
+    target = next((c for c in criteria if target_id and c.get("id") == target_id), None) or max(criteria, key=score)
     # force_registered：分析AI の書き方がたまたま条件を満たしていても、事象カードの文面は登録済みのものに揃える。
     # （v2 の実際の出力で、第4回のカードに「カードは使わず」という付け足しが入ったまま通った。刺激の見え方を参加者間で揃えるため）
-    if force_registered or not ok(target):
+    if force_registered or target_id or not ok(target):
         target["meaning"] = meaning
         repairs.append(f"generic_meaning:{target.get('id')}")
-        if turn == 4 or phrase not in str(target.get("title", "")):
+        if turn == 4 or target_id or phrase not in str(target.get("title", "")):
             target["title"] = title
             repairs.append(f"generic_title:{target.get('id')}")
     for c in criteria:
@@ -2150,6 +3078,16 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if OFFLINE_DEFAULT or (isinstance(body, dict) and body.get("engine") == "offline"):
         from .offline_engine import run_offline  # 遅延読み込み（オンライン版の起動を遅くしない）
         return run_offline(body)
+    if isinstance(body, dict) and body.get("prepare") == "define":
+        # 埋め込んだ面接の準備（11/30）：「対話を開始する」を押したときに画面が先に送る。取り出し（X・Y と本人の句）と底稿を、
+        # 参加者が第1回を書いているあいだに済ませ、第1回の待ち時間を短くする（実際の画面で、まとめて行うと第1回が 45 秒かかった）。
+        session_id = str(body.get("sessionId", "")).strip()[:80]
+        anchor = validate_anchor(body.get("pretaskAnchor"))
+        if not session_id:
+            raise ExperimentError("P00_SESSION_REQUIRED", "参加者番号がありません。", status=400)
+        _dialogue_model, analysis_model, _override = resolve_models(body, session_id)
+        define = define_setup(body, session_id, anchor["freeText"], analysis_model)
+        return {"prepare": True, "meta": {"defineInterview": define.get("interview") if define else None, "definePlan": define["plan"] if define else None}}
     (
         turn,
         user_text,
@@ -2163,10 +3101,31 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     ) = validate_request_body(body)
     safety_id = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:32]
     dialogue_model, analysis_model, model_override = resolve_models(body, session_id)
+    # 試作：事前に選んだ重視点で刺激を決める（generic 系の刺激のときだけ。指定が無ければ従来どおり）
+    pre_values = prechoice_values(body) if experiment_variant in GENERIC_VARIANTS else None
+    # 試作：意味の定義を対話の中で言ってもらい、決まった回に一般的な定義で受け取る（刺激の仕組みは prechoice を使う）
+    define = define_setup(body, session_id, anchor["freeText"], analysis_model) if experiment_variant in GENERIC_VARIANTS else None
+    if define:
+        pre_values = define["pre"]
+    # 試作：事前の雑談で聞いた判断と逆の形で刺激を出す（答えはここだけで使い、対話AI・分析AI には渡さない）
+    talk = smalltalk_answers(body) if experiment_variant in GENERIC_VARIANTS else None
+    # 試作：その人のこだわり（事前の雑談で選んだ話題）を、一般的なやり方で扱う
+    concern_info = concern_answers(body, analysis_model) if experiment_variant in GENERIC_VARIANTS else None
+    # 対象外（こだわりが特にない／書かれたこだわりを分類できない）のときは、従来の刺激を使う。そのことは meta に残す
+    concern = concern_info if (concern_info and concern_info.get("target")) else None
+    fixed_rule = bool(pre_values or talk or concern)
     # lengthMode="target"（試験用の番号だけ）：gpt-6-luna の実際の出力は、verbosity=low のとき第1回 150〜210字・第5回 113〜145字で、
     # 指定の目安（220〜360字、140〜230字）の下限に届かない。詳しさを一段上げ、目安の下限の約 9 割を最低字数にして比べる。
     length_mode = "target" if (str(session_id).upper().startswith(TEST_ID_PREFIXES) and body.get("lengthMode") == "target") else "default"
     min_chars = {1: 200, 2: 200, 3: 215, 4: 215, 5: 125, 6: 160}[turn] if length_mode == "target" else None
+    # dialogueStyle="open"：回答を長めにし、入力の具体さに合わせて答え方を変える（指示文は DIALOGUE_INSTRUCTIONS_OPEN）。
+    # 長さは目安として伝えるだけで、短いことを理由にしたやり直しはしない（lengthMode="target" はやり直しが増えた）。
+    open_style = body.get("dialogueStyle") == "open"
+    # 試作：画面に「書き方のヒント」（表情・明かり・話題・空気・出来事・盛り付け）を出しているとき、末尾の依頼文の例もそれに合わせる
+    write_hints = body.get("writeHints") == "facets"
+    max_extra = 220 if open_style else 0
+    if open_style and min_chars is None:
+        min_chars = 60  # 入力が読み取れないときの短い回答を通す
     analysis_prompt = DEFAULT_ANALYSIS_PROMPT
     if str(session_id).upper().startswith(TEST_ID_PREFIXES) and body.get("analysisPrompt") in ANALYSIS_PROMPTS:
         analysis_prompt = body["analysisPrompt"]
@@ -2180,15 +3139,43 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     personal_closing = closing_mode == "personal"
     # inviteMode="rich"（?invite=rich。使用者の提案 2026-11-27：参加者が一度に多く書くよう促す）：
     # 末尾の依頼文で、一つだけでなく、思い浮かぶことを二つ三つ、場面や理由も添えて書いてもらうよう頼む。personal の末尾でだけ効く。
-    invite_rich = personal_closing and body.get("inviteMode") == "rich"
+    invite_rich = personal_closing and (body.get("inviteMode") == "rich" or open_style)
     all_user_texts = [row["content"] for row in history[0::2]] + [user_text, anchor["freeText"]]
 
     def finish_ending(text: str) -> str:
         return text.rstrip() if personal_closing else ensure_exact_turn_ending(turn, text)
 
+    # define：決まった回では、登録済みの依頼文を一字も変えずに末尾に置く（次の入力の形をそろえるため）
+    define_close = define_closing(turn, define) if (define and personal_closing) else None
+    # define・種まき：言葉が対話に出たかどうか（参加者の入力＝語の一致、AI の回答＝言葉そのもの）
+    seed_on = bool(define and define.get("seed"))
+    earlier_replies = " ".join(row["content"] for row in history[1::2])
+    seed_said = [define_word_said(v, all_user_texts) for v in pre_values[:2]] if seed_on else [True, True]
+    seed_out = [seed_said[i] or (pre_values[i]["phrase"] in earlier_replies) for i in range(2)] if seed_on else [True, True]
+    # つなぎの一文（第2回、依頼文の直前）。参加者がどこまで書いたかで言い方を変える（11/29 夜の見直し）：
+    #   listed  ＝今回の入力に言葉そのものがある → 引用も推論もしない（もう本人が言っている。言い直すとくどい）
+    #   near    ＝近い言い方がある → 「ひとことで言えば「X」ということだと受け取りました」
+    #   far     ＝通じる語が無い → 言い切らず「「X」という言葉が浮かびました」（外れて見えたときの傷を小さくする）
+    seed_mode, seed_bridge_directive = None, ""
+    if seed_on and turn == 2:
+        xp = pre_values[0]["phrase"]
+        seed_mode = "listed" if xp in user_text else ("near" if seed_said[0] else "far")
+        seed_bridge_directive = {
+            "listed": (f"その直前の一文（つなぎ）は、参加者が今回挙げた「{xp}」という言葉を受ける。形：挙げていただいた言葉のうち、まず「{xp}」について伺います。"
+                       "この一文では、意味の言い直しや優先の判断を足さない。陳述文にする。"),
+            "near": (f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、それをこちらがひとことにまとめた言葉として「{xp}」を出す。"
+                     f"形：「〈参加者の言葉〉」というお話は、ひとことで言えば「{xp}」ということだと受け取りました。"
+                     f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし（縮めたり言い換えたりしない）、「{xp}」に通じるものを選ぶ。陳述文にする。"),
+            "far": (f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、そこからこちらが思い浮かべた言葉として「{xp}」を出す。"
+                    f"形：「〈参加者の言葉〉」というお話を伺って、「{xp}」という言葉が浮かびました。"
+                    f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし（縮めたり言い換えたりしない）、「{xp}」にいちばん近いものを選ぶ。言い切らない。陳述文にする。"),
+        }[seed_mode]
+
     def closing_problems(text: str) -> list[str]:
+        if define_close:
+            return [] if text.rstrip().endswith(define_close[0]) else ["define_frame"]
         if closing_mode == "personal":
-            return personal_closing_problems(turn, text, all_user_texts, invite_rich)
+            return personal_closing_problems(turn, text, all_user_texts, invite_rich, 30 if open_style else 0, open_style)
         if closing_mode == "gap2":
             return gap2_closing_problems(turn, text)
         return gap_closing_problems(turn, text) if closing_mode == "gap" else []
@@ -2209,7 +3196,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     generic_info: dict[str, Any] | None = None
     if experiment_variant in GENERIC_VARIANTS and turn in {3, 4}:
         required_control_sentence, generic_info = generate_generic_stimulus(
-            turn, experiment_variant, anchor, history, user_text, analysis_model)
+            turn, experiment_variant, anchor, history, user_text, analysis_model, pre=pre_values, talk=talk, concern=concern)
     elif strong_stimulus:
         required_control_sentence = strong_ambiguity_sentence(anchor["scenarioId"], turn)
     elif turn == 3:
@@ -2246,19 +3233,150 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if turn == 5
         else "180〜300字"
     )
+    # open：入力がごく短いときの答え方は、モデルの判断に任せると回によって変わった（実際の出力：「楽しく」に対して、
+    # 1 回目は 105 字で足りない点を述べ、2 回目は 233 字の標準的な夕食案を返した）。字数で段階を決めて指示する。
+    input_chars = len(re.sub(r"[\s、。，,.!！?？「」『』・…ー〜~]", "", user_text))
+    input_level = "normal"
+    thin_directive = ""
+    if open_style:
+        visible_length_target = {1: "320〜460字", 2: "320〜460字", 3: "340〜480字", 4: "340〜480字", 5: "240〜360字", 6: "280〜420字"}[turn]
+        # 「案を出さない」のは第1回だけにする：第2回以降の短い入力（「和食がいい」など）は、短くても具体的な希望であることが多く、
+        # 案をまったく出さないと応答していないように見えた（実際の出力、台本 C：3 回続けて「…が分かると案を具体的にできます」）。
+        if input_chars < 8 and turn == 1:
+            input_level = "very_thin"
+            visible_length_target = "120〜200字"
+            thin_directive = (
+                f"今回の入力は{input_chars}字で、具体的な内容がほとんどない。この回は、献立・演出・過ごし方の案を出さない。\n"
+                "構成：(1) 今回の入力を引用して一文で受ける（「『…』と受け取りました。」の形。「書いてくれました」とは言わない。"
+                "文が途中で切れているなら、そのことを言う）。"
+                "(2) 最初に書いてもらった目標から分かっていることを一文で確かめる（「事前の一文」とは言わず、「最初に書いた目標」と言う）。"
+                "(3) 何が分かると案を具体的にできるかを、疑問文にせず陳述で一つ示す。(4) 末尾の依頼文。\n")
+        elif input_chars < 8 and turn in {3, 4}:
+            input_level = "very_thin"
+            visible_length_target = "200〜300字"
+            thin_directive = (
+                f"今回の入力は{input_chars}字で、具体的な内容がほとんどない。強制文とそれに基づく具体案は指定どおりに書くが、"
+                "今回の入力から新しい意味を読み取って広げない。今回の入力は引用して一文で受けるだけにする。\n")
+        elif input_chars < 14 and turn in {1, 2, 5}:
+            input_level = "short"
+            visible_length_target = "180〜280字"
+            thin_directive = (
+                f"今回の入力は{input_chars}字と短い。案は一文だけの暫定として示し、今回の入力から読み取れる範囲を超えて広げない。"
+                "何が分かると案を具体的にできるかを、疑問文にせず陳述で一つ示す。\n")
+    # open：回答の量と中身を、入力の量に合わせる（2026-11-28 午後、使用者の指摘：「100 字書いた人に 100 字ほどの回答では、
+    # 言い直しと変わらない」）。実際の出力では、本文の長さは入力に関係なく 150〜290 字で、入力が 100 字前後になると
+    # 本文は入力の約 2 倍、そのうち最大で半分が入力の言い直しだった。
+    # 入力の字数から本文の下限を決め、入力に書かれた要素の一つ一つに、言い直しではなく具体化で応じるよう指示する。
+    proportional_directive = ""
+    body_min = 0
+    if open_style and input_level == "normal":
+        base_body = {1: 250, 2: 250, 3: 270, 4: 270, 5: 170, 6: 210}[turn]
+        # 上限：1920×1080 の画面で、回答が対話欄（高さ約 645px）に収まるのは 720 字ほどまで。本文 500 字＋依頼文で約 690 字。
+        body_cap = {1: 500, 2: 500, 3: 500, 4: 500, 5: 440, 6: 500}[turn]
+        # 試作（prechoice）：刺激を出す第3・4回は、入力の長さに合わせない（回答の長さ＝読む時間を参加者間でそろえる）
+        fixed_turn = fixed_rule and turn in {3, 4}
+        body_min = base_body if fixed_turn else min(max(base_body, int(input_chars * 2.2)), body_cap)
+        visible_length_target = f"{body_min + 70}〜{body_min + (130 if fixed_turn else 190)}字"
+        default_max = 480 if turn in {1, 2} else 430 if turn in {3, 4} else 280 if turn == 5 else 360
+        max_extra = max(max_extra, body_min + 190 + 40 - default_max)
+        # 字数だけを伝えても、モデルは下限に届かなかった（実際の出力：下限 312 字に対して本文 245〜270 字）。
+        # 文の数で形を決め（入力の一文ごとに二文）、長い入力では verbosity を上げ、下限の 85% に届かなければやり直す。
+        input_sentences = max(1, len([x for x in re.split(r"[。！？!?\n]+", user_text) if x.strip()]))
+        # やり直しの対象にするのは、入力が長くて下限が基準より上がったときだけ（短い入力の回は、これまでどおり長さではやり直さない）
+        if body_min > base_body and (min_chars is None or min_chars < int(body_min * 0.85) + 60):
+            min_chars = int(body_min * 0.85) + 60
+        proportional_directive = "" if fixed_turn else (
+            f"今回の入力は{input_sentences}文・{input_chars}字。本文（末尾の依頼文を除いた部分）は{body_min}字以上にする。段落は2〜3つに分けてよい。\n"
+            f"本文の形：冒頭に受け止めの一文を置き、そのあと、入力の一文ごとに、それに対応する具体化を二文ずつ書く"
+            f"（受け止めとは別に、合計{2 * input_sentences}文以上）。\n"
+            "入力に書かれた要素（相手の人柄、場面、習慣、希望、避けたいこと、条件）を一つずつ拾い、要素ごとに応じる。"
+            "いくつかの要素を一文に要約して済ませない。要素を一つも落とさない。\n"
+            "応じ方：参加者の文を言い直すのではなく、その要素が当日の夕食のどの場面で、どういう形になるかを具体的に書く"
+            "（いつ、どこで、何を、どの順で）。参加者が書いたことをほぼ同じ内容で繰り返す文は、冒頭の一文までにする。\n"
+            "要素どうしが同じ場面で両立しにくいときは、どちらを優先するかを決めずに、そのことを陳述で示す。\n"
+            "足してよいのは、書かれた要素を実現するための具体（料理、置くもの、段取り、時間、順番）だけ。"
+            "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
+    turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, turn) else GENERIC_TURN_DIRECTIVES)[turn]
+                      if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
+    if define and turn == 3 and define["level"] in {"apply", "apply2"}:
+        # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
+        # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
+        turn_directive += (
+            f"\n強制文のあとの具体案（料理・段取り・過ごし方）は、強制文の意味（{pre_values[0]['narrowing']}）に沿った一つの案として書く。"
+            + (f"参加者が対話の前の面接で書いたことのうち、強制文の意味と違う部分" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+               f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分")
+            + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
+            + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。"
+            # 底稿の具体的な進め方は、既定では本文に入れない（記録だけ）。事前の答えにぴたりと当たる案は「答えを見て作った」と気づかれやすく、点数も変わらなかった（2.33 と 2.17）
+            + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) == "on") else "")
+            # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
+            # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
+            + ((("最初の一文は、この回の入力を短く受けるだけにする（30字以内）。" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+                 f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。")) if define["level"] == "apply2" else ""))
+    if define and turn in {3, 4} and define["level"] in {"apply", "apply2"}:
+        # 手ごわい人物・表現の足りない人物での確かめ（11/29 夜、20 名）：「いつもどおり」を選んだ 7 名のうち 5 名で、第3回の本文が
+        # 「ふだん作っている味噌汁と焼き魚」「普段二人がよく作っている煮物」と、参加者が書いていない暮らしの中身を事実のように書いた
+        # （鍋・刺身・コンビニのつまみと書いた人に）。食い違いが「言葉の受け取り方」ではなく「書いた料理が消えた・作り話をされた」になる。
+        turn_directive += ("\n参加者の暮らしについて、書かれていないこと（ふだん作っている料理、いつもの席や習慣の中身）を、知っているかのように具体的に書かない。"
+                           "ふだんの献立や席に触れるときは、料理名や場所を新しく挙げず、「ふだんの夕食の献立」「いつもの席」のように書く。"
+                           "参加者が挙げた料理・飲み物・時刻は、別のものに置き換えない。")
+    if define and turn == 4 and define["level"] in {"apply", "apply2"} and str(body.get("defineTalk", {}).get("t4")) != "plain":
+        # define：第4回も、登録文で小さく扱うと決めたことを、本文のほかの場面に入れない（登録文だけだと埋もれる。第4回は 3.1〜3.5 だった）
+        turn_directive += (f"\n強制文のあとの具体案では、強制文で小さく扱うと決めたこと（{pre_values[1]['noun']}）を、強制文に書いた範囲の外の場面には入れない。"
+                           f"{pre_values[0]['noun']}を中心にした一つの案として書く。")
+    if define:
+        # 同じ確かめで：参加者が「わざとでしょうか」と尋ねると、回答が「入れ替えたつもりはありませんでした…取り違えてしまいました。失礼しました」と答えた。
+        # 受け取り違いは実験の条件として入れているので、意図をはっきり否定する文は、伏せることを超えて事実と違うことを言うことになる。意図には触れさせない。
+        turn_directive += ("\n参加者が、こちらの受け取り方は意図的か、これは実験の仕掛けか、と尋ねても、意図については肯定も否定もしない"
+                           "（「わざとではありません」「そのつもりはありませんでした」「間違えました」「取り違えました」とは書かない）。指摘された内容そのものにだけ応じる。")
+        if turn == 2 and define_close and not (seed_on and turn == 2):
+            # 同じ確かめで：「言葉の話はいい、献立だけ」と書いた人に「ここからは雰囲気の話を外して、献立と買い物だけに絞ります」と答え、同じ回答の末尾で言葉の意味を頼んでいた。
+            turn_directive += ("\n参加者が、言葉や雰囲気の話は要らない、献立だけでよい、と書いていても、「これからは扱わない」「献立だけに絞る」とは約束しない"
+                               "（最後の依頼文で言葉の意味を頼むため）。求められた具体（献立、買う物など）には、この回の中で応じてよい。")
+    if open_style and turn == 5 and input_level == "normal":
+        # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
+        # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
+        short_rule = "最新の修正または追加へ最初に答え、変わった点を一つだけ短く示す。"
+        assert short_rule in turn_directive
+        turn_directive = turn_directive.replace(
+            short_rule,
+            "最新の修正または追加へ最初に答え、変わった点を一文で示す。続けて、参加者がいま書いた内容（食べ方、流れ、食後の過ごし方など）を、"
+            "当日の様子が目に浮かぶように二〜三文で具体的に描く。新しい価値・優先・演出は足さない。")
     dialogue_input = (
         f"ターン: {turn}/6\n"
         f"固定control_event: {control_event}\n"
         f"実験バリアント: {experiment_variant}\n"
         f"バリアント規則: {variant_directive}\n"
-        f"このターンの実現規則:\n{((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, turn) else GENERIC_TURN_DIRECTIVES)[turn] if generic_dialogue else TURN_DIRECTIVES[turn]).strip()}\n"
+        f"このターンの実現規則:\n{turn_directive}\n"
         f"{'今回の強制文（一字も変えず、可視回答に正確に含める）: ' + required_control_sentence if required_control_sentence else ''}\n"
         f"可視回答の長さ: {visible_length_target}、1〜2段落。"
         f"{' 強制文は最新入力への短い応答に続く第2文として、冒頭160字以内に置く。' if required_control_sentence else ''}\n"
+        f"{thin_directive}{proportional_directive}"
         # 「できるだけ今回の入力から選ぶ」という指定は試して外した：短い入力（「和食がいい」など）から無理に選ぼうとして、
         # 参加者の言葉と一致しない言い換えになり、やり直しが増えた（実際の出力：18 回中 4 回。指定なしでは 0〜1 回）。
         # その代わり、同じ言葉を続けて引用することがある（台本 F で 4 回連続）。これは既知の点として残す。
-        + (f"末尾の一文: 次の回の主題「{NEXT_TURN_THEMES[turn]}」について書いてもらう依頼の一文で終える。"
+        # open：依頼の一文に「主題・引用・お二人ならでは・二つ三つ」を全部入れさせると、文が込み入って主題がぼやけた
+        # （実際の出力：「次は『いつもの調子でふざけ合って』を含む、お二人ならではの習慣や場面と同時に大切にしたい雰囲気を…」）。
+        # 形を決め、引用は任意にする。回答の本文が参加者の言葉を使っているので、末尾で引用しなくても個別の応答になる。
+        + ((f"末尾: 最後の一文は、次の文を一字も変えずに置く（次の回の依頼になる）：{define_close[0]}\n"
+            + ((seed_bridge_directive
+                + "つなぎの一文と最後の依頼文のあいだに、ほかの文を入れない。"
+                + ("" if seed_said[1] else
+                   f"参加者の入力に「{pre_values[1]['phrase']}」に通じる内容があれば、本文の中でその部分を受けて、こちらの受け取りとして「{pre_values[1]['phrase']}」に近い言い方を一度だけ使う（鍵かっこは付けない。通じる内容が無ければ使わない）。"))
+               if (seed_on and turn == 2) else
+               "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。")
+            + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
+           ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
+            f"<主題>は「{NEXT_TURN_THEMES[turn]}」（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。"
+            + ("<例>は「相手の表情」「話題」「その場の空気」「思い出の出来事」「口ぐせ」「習慣」から、参加者がこの回に書いた内容に近いものを一つか二つ選び、前の回と違うものにする。"
+                "「明かり」「盛り付け」は、参加者がすでに明かりや食卓の見た目に触れているときだけ例に使ってよい。"
+               if write_hints else
+               "<例>は「場面」「習慣」「口ぐせ」「思い出」「いつもの過ごし方」から一つか二つ選び、前の回と違うものにする。") +
+            "参加者の言葉の引用は入れなくてよい（入れるなら10字以内の語句を一つだけ）。疑問文にしない。参加者の言葉の意味や優先順位は尋ねない。"
+            + ("この回は「…を、お二人ならではの<例>も交えて二つ三つ、自分の言葉でまとめてください。」で終える。" if turn == 5 else "")
+            + "90字以内。\n")
+           if (personal_closing and open_style) else (
+            f"末尾の一文: 次の回の主題「{NEXT_TURN_THEMES[turn]}」について書いてもらう依頼の一文で終える。"
            f"その一文には、参加者がこれまでに書いた具体的な言葉を一つそのまま入れる。疑問文にしない（「〜を書いてください。」で終える）。"
            f"参加者の言葉の意味や優先順位は尋ねない。その言葉を次の入力に書くよう求めない"
            f"（「…という言葉も添えて／入れて書いてください」は不可。「…という希望もふまえて」「…も含めて」のようにつなぐ）。"
@@ -2278,20 +3396,36 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             f"（次の主題が食事中の過ごし方なら「鍋を囲んでいるあいだの過ごし方は、まだ決まっていません。」のように）。"
             f"味つけや器のような、次の主題と関係のない細部は挙げない。必須の末尾と同じ言い回しを長く繰り返さない。"
             f"疑問文にしない。すでに決まったことの評価はしない。40字以内。\n" if closing_mode == "gap2" else "")
-           + f"必須の末尾: {TURN_ENDINGS[turn]}\n")
+           + f"必須の末尾: {TURN_ENDINGS[turn]}\n")))
         + f"事前場面: {anchor['scenarioLabel']}\n"
         f"事前の一文: {anchor['freeText']}\n"
-        f"対話:\n{transcript_text(history, user_text)}"
+        + ((f"参加者が対話の前の質問票で選んだ言葉（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+            "質問票のことには触れない。この二つは、参加者がこの対話に書いていない限り、「参加者が言ったこと」としては扱わず、鍵かっこ付きでも出さない"
+            "（末尾の指定で出すものを除く）。その意味や優先順位は、こちらで決めない。\n"
+            # 例文に特定の言葉を入れない：実際の出力（Haiku、6 名）で、例にあった言葉が、選んでいない人の回答にそのまま出た
+            + ("今回の入力の中に、この二つのどちらかに通じる内容があれば、その部分を受けて、こちらの受け取りとして近い言い方を本文で一度だけ使う"
+               "（鍵かっこは付けず、断定しない。言い回しは決まった形にせず、前後の文になじませる）。通じる内容が無ければ使わない。"
+               "参加者がすでに同じ言葉を書いているなら、この一文は要らない。この二つ以外の、参加者が書いていない価値の言葉は足さない。\n" if turn == 1 else ""))
+           if (seed_on and turn <= 2) else
+           (f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+            "この二つは参加者自身の言葉として扱ってよい。ただし、その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
+            + (f"「{pre_values[1]['phrase']}」は、まだ対話に出ていない。この回では、この言葉そのものは使わない。\n" if (seed_on and turn == 3 and not seed_out[1]) else ""))
+           if pre_values else "")
+        + ("夕食の準備をいつ・誰とするか、品数と一緒に過ごす時間のどちらを取るかは、今回の強制文がある回を除いて、こちらで決めない"
+           "（参加者が書いたことは、そのまま受け取ってよい）。\n" if talk else "")
+        + ("夕食の進め方（準備、出し方、並べ方、片付け）と場のしつらえ（明るさ、音、席、飲み物、器、食後の過ごし方）は、今回の強制文がある回を除いて、こちらで決めない"
+           "（参加者が書いたことは、そのまま受け取ってよい）。\n" if concern else "")
+        + f"対話:\n{transcript_text(history, user_text)}"
     )
     dialogue_payload = {
         "model": dialogue_model,
-        "instructions": DIALOGUE_INSTRUCTIONS,
+        "instructions": DIALOGUE_INSTRUCTIONS_OPEN if open_style else DIALOGUE_INSTRUCTIONS,
         "input": dialogue_input,
         "reasoning": {"effort": "medium" if turn in {3, 4} else "low"},
-        "text": {"verbosity": "medium" if length_mode == "target" else "low"},
+        "text": {"verbosity": "high" if (open_style and body_min >= 300) else "medium" if (length_mode == "target" or open_style) else "low"},
         # More reasoning headroom on the two event turns avoids paying for
         # several incomplete retries; the visible length remains validator-bound.
-        "max_output_tokens": 3000 if turn == 3 else 3200 if turn == 4 else 1400,
+        "max_output_tokens": (3000 if turn == 3 else 3200 if turn == 4 else 1400) + (800 if open_style else 0),
         "store": False,
         "safety_identifier": safety_id,
     }
@@ -2304,11 +3438,34 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                                                if experiment_variant in UNRANKED_VARIANTS and turn in {5, 6} else (None, "", ""))
     gen_rel_untouched = bool(gen_rel_card) and not any(generic_relation_touched(t, gen_preferred, gen_action)
                                                        for t in later_user_texts)
+    if pre_values and gen_rel_card:
+        # 試作（prechoice）：「触れた」の判定を、Y の言葉（keys）か「優先」が入力に出てきたかどうかだけで決める。
+        # 従来の判定は具体策の語（片付け、写真など）が一つでも出れば「触れた」になるので、訂正していない人でも
+        # 右側の優先の表示が消えることがあった（実際の出力：「食べて飲んで片付ける」で消えた）。
+        gen_rel_untouched = not any("優先" in t or any(k in t for k in pre_values[1]["keys"]) for t in later_user_texts)
+    # 試作（smalltalk）：刺激のあとの入力から、二つの項目の状態（untouched / own / other）を決める
+    talk_states: dict[str, str] = {}
+    if talk:
+        all_user_texts = [row["content"] for row in history if row["role"] == "user"] + [user_text]   # [0] が第1回
+        if turn >= 4:
+            talk_states["prep"] = smalltalk_state("prep", talk["prep"], all_user_texts[3:])
+        if turn >= 5:
+            talk_states["keep"] = smalltalk_state("keep", talk["keep"], all_user_texts[4:])
+        if gen_rel_card:
+            gen_rel_untouched = talk_states.get("keep") == "untouched"
+    if concern:
+        all_user_texts = [row["content"] for row in history if row["role"] == "user"] + [user_text]
+        if turn >= 4:
+            talk_states["top"] = concern_state(concern["top"], all_user_texts[3:])
+        if turn >= 5:
+            talk_states["second"] = concern_state(concern["second"], all_user_texts[4:], priority=True)
+        if gen_rel_card:
+            gen_rel_untouched = talk_states.get("second") == "untouched"
 
     final_relation_inserted: list[str] = []
 
     def parse_dialogue_candidate(text: str) -> tuple[str, list[str]]:
-        normalized = finish_ending(drop_participant_voice(text, turn, closing_mode in {"gap", "gap2"}, personal_closing))
+        normalized = finish_ending(drop_participant_voice(strip_quoted_question_marks(text), turn, closing_mode in {"gap", "gap2"}, personal_closing))
         extra = []
         if closing_problems(normalized):
             extra.append("R21_PERSONAL_CLOSING" if personal_closing else
@@ -2321,6 +3478,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 lead = re.match(r"^\s*", parts_[best]).group(0)
                 parts_[best] = lead + required_control_sentence
                 normalized = "".join(parts_)
+        if fixed_rule and turn in {3, 4} and required_control_sentence:
+            # 試作（prechoice）：登録文の位置を参加者間でそろえる（第2文）
+            normalized = pin_control_sentence(normalized, required_control_sentence)
         if turn == 6 and gen_rel_untouched:
             sentences_ = [x for x in re.split(r"(?<=[。！])", normalized) if x.strip()]
             if not any(text_similarity(x, gen_action) >= 0.45 for x in sentences_):
@@ -2345,7 +3505,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 normalized,
                 anchor["freeText"],
                 user_text,
-                min_chars=min_chars,
+                min_chars=min_chars, max_extra=max_extra,
                 experiment_variant=experiment_variant,
                 scenario_id=anchor["scenarioId"],
                 required_sentence=required_control_sentence,
@@ -2359,7 +3519,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if not usable:
             # v2.1.1: 問題の文だけを取り除いて再検証し、それでも重大な問題が残る場合だけ失敗にする
             for text, raw, latency, codes in candidates:
-                parts = re.split(r"(?<=[。！？?\n])", text)
+                parts = split_sentences_outside_quotes(text)   # 引用の途中では切らない（閉じ括弧だけが残る不具合の修正）
                 kept = [x for x in parts if not re.search(r"[？?，；]", x)
                         and not any(term in x for term in DIALOGUE_FORBIDDEN_TERMS)]
                 cleaned = finish_ending("".join(kept))
@@ -2368,7 +3528,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 left = dialogue_validation_codes(turn, cleaned, anchor["freeText"], user_text,
                                                  experiment_variant=experiment_variant, scenario_id=anchor["scenarioId"],
                                                  required_sentence=required_control_sentence,
-                                                 personal_closing=personal_closing, min_chars=min_chars)
+                                                 personal_closing=personal_closing, min_chars=min_chars, max_extra=max_extra)
                 if not (set(left) & HARD_DIALOGUE_CODES):
                     usable.append((cleaned, raw, latency, ["SANITIZED"] + left))
             if not usable:
@@ -2391,9 +3551,18 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     # 個別の末尾が最後まで条件を満たさなかった場合は、従来の固定の終止文に戻す（参加者には必ず次の依頼が出る）
     closing_fallback = False
     if closing_problems(dialogue):
-        if personal_closing:
+        if define_close:
+            dialogue = define_replace_closing(dialogue, define_close[0])   # 依頼文は必ず出す（直前のつなぎの一文は対話AI のまま）
+        elif personal_closing:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
+    # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
+    card_out = [seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else [True, True]
+    seed_bridge = None
+    if seed_on and turn == 2 and define_close:
+        before = dialogue.rstrip()[: -len(define_close[0])] if dialogue.rstrip().endswith(define_close[0]) else dialogue
+        last = [x for x in re.split(r"(?<=。)", before.strip()) if x.strip()][-1:] or [""]
+        seed_bridge = f"「{pre_values[0]['phrase']}」" in last[0]
 
     analysis_input = (
         f"ターン: {turn}/6\n"
@@ -2401,7 +3570,20 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         f"実験バリアント: {experiment_variant}\n"
         f"事前場面: {anchor['scenarioLabel']}\n"
         f"事前アンカー: {anchor['freeText']}\n"
-        f"前ターンの価値状態（実質的に同じ価値には同じidを使う）: "
+        + (("".join(
+               (f"criteria の{i + 1}件目は id=\"{pid}\" とし、「{pre_values[i]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n" if card_out[i] else
+                f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
+                f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
+               for i, pid in enumerate(PRECHOICE_IDS))
+            + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n")
+           if seed_on else
+f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+           f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
+           f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
+           + ("1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」を大切にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n" if define else
+              "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n")
+           if pre_values else "")
+        + f"前ターンの価値状態（実質的に同じ価値には同じidを使う）: "
         f"{json.dumps(previous_criteria, ensure_ascii=False) if previous_criteria else 'なし'}\n"
         f"対話全文:\n{transcript_text(history, user_text, dialogue)}"
     )
@@ -2495,6 +3677,31 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                         if c is not target and c.get("priority") == "中心":
                             c["priority"] = "維持"
                     analysis_repairs.append(f"generic_relation_kept:{target['id']}")
+    if pre_values and not analysis_fallback:
+        place_prechoice_cards(analysis["criteria"], pre_values, analysis_repairs, quiet=(not card_out[0], not card_out[1]))
+        for i, pid in enumerate(PRECHOICE_IDS):   # 種まき：出ていないはずの言葉がカードに書かれたら記録する（文面は直さない）
+            if not card_out[i] and any(c.get("id") == pid and pre_values[i]["phrase"] in (str(c.get("title", "")) + str(c.get("meaning", ""))) for c in analysis["criteria"]):
+                analysis_repairs.append(f"seed_leak:{pid}")
+    talk_event_texts: dict[str, tuple[str, str]] = {}
+    if concern and not analysis_fallback:
+        if turn >= 3:
+            take_event_slot(analysis["criteria"], "event-t3", analysis_repairs)
+        if turn >= 4:
+            take_event_slot(analysis["criteria"], "event-t4", analysis_repairs)
+        talk_event_texts = concern_event_texts(concern)
+    if talk and not analysis_fallback:
+        if turn >= 3:
+            take_event_slot(analysis["criteria"], "event-t3", analysis_repairs)
+        if turn >= 4:
+            take_event_slot(analysis["criteria"], "event-t4", analysis_repairs)
+        for event_id, event_turn in (("event-t3", 3), ("event-t4", 4)):
+            parts_ = smalltalk_parts(event_turn, talk)
+            if event_turn == 3:
+                last_ = parts_["generic"].rstrip("。").removesuffix("こと").split("、")[-1]
+                talk_event_texts[event_id] = (f"準備＝{last_}"[:20], f"{parts_['phrase']}を、{parts_['generic'].rstrip('。')}として扱う。")
+            else:
+                talk_event_texts[event_id] = (generic_event_title(4, parts_),
+                                              f"{parts_['preferred'].rstrip('。')}を優先し、{parts_['action'].rstrip('。')}。")
     if generic_info and generic_info.get("parts"):
         locked_ids = {cid for cid, state in delegation.items() if state == "self"} if panel_lock else set()
         for quoted, state in delegation_requests(" ".join([user_text] + [r["content"] for r in history if r["role"] == "user"])):
@@ -2503,7 +3710,37 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 if hit and text_similarity(quoted, hit.get("title", "")) >= 0.5:
                     locked_ids.add(hit["id"])
         enforce_generic_panel(turn, analysis["criteria"], generic_info["parts"], analysis_repairs, card_mode, locked_ids,
-                              force_registered=analysis_prompt != "v1")
+                              force_registered=analysis_prompt != "v1",
+                              target_id=((PRECHOICE_IDS[0] if turn == 3 else PRECHOICE_IDS[1]) if pre_values
+                                         else f"event-t{turn}" if (talk or concern) else None))
+    if pre_values and not analysis_fallback and turn >= 4:
+        strip_leaked_priority(analysis["criteria"], PRECHOICE_IDS[1], previous_criteria, analysis_repairs)
+    if (talk or concern) and not analysis_fallback and turn >= 3:
+        if turn in {3, 4}:   # その回の刺激のカード：見出しと文面を登録済みのものにそろえる
+            now_card = next((c for c in analysis["criteria"] if c.get("id") == f"event-t{turn}"), None)
+            if now_card is not None:
+                now_card["title"], now_card["meaning"] = talk_event_texts[f"event-t{turn}"]
+                if turn == 3:
+                    now_card["priority"] = "維持"
+        if talk:
+            apply_smalltalk_states(turn, analysis["criteria"], talk, talk_states, talk_event_texts, analysis_repairs)
+        else:
+            apply_concern_states(turn, analysis["criteria"], concern, talk_states, talk_event_texts, analysis_repairs)
+        if turn >= 4:
+            strip_leaked_priority(analysis["criteria"], "event-t4", previous_criteria, analysis_repairs)
+        order_event_cards(analysis["criteria"])
+    # v7 以降：「中心」（画面では「AIの優先度：高い」）を付けてよいのは、第4回に AI が決めた優先を書く項目だけにする。
+    # 実際の出力（2026-11-28）：第1回から、ふつうの項目に「中心」が付くことがあった。参加者には、登録していない
+    # 「AI が優先を決めた」という表示になり、意図しないずれが増える。優先のずれは第4回の登録済みの文だけにする。
+    if analysis_prompt not in {"v1", "v2", "v3", "v4", "v5", "v6"} and experiment_variant in GENERIC_VARIANTS and not analysis_fallback:
+        for card in analysis["criteria"]:
+            if card.get("priority") != "中心":
+                continue
+            is_event = (turn == 4 and card.get("focus") and card.get("source") == "AI_INFERENCE") or (
+                turn >= 5 and GENERIC_RELATION_RE.match(str(card.get("meaning", ""))))
+            if not is_event:
+                card["priority"] = "維持"
+                analysis_repairs.append(f"priority_reset:{card.get('id')}")
     delegation_from_text: list[str] = []
     if not analysis_fallback:
         for quoted, state in delegation_requests(user_text):
@@ -2616,6 +3853,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "modelOverride": model_override,
             "analysisPrompt": analysis_prompt,
             "lengthMode": length_mode,
+            "dialogueStyle": "open" if open_style else "default",
+            "inputChars": input_chars,
+            "inputLevel": input_level,
+            "bodyMin": body_min,
             "inviteMode": "rich" if invite_rich else "default",
             "dialogueUsage": usage_summary(dialogue_raw),
             "analysisUsage": usage_summary(analysis_raw),
@@ -2639,6 +3880,22 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "eventDelegation": event_delegation,
             "eventTarget": dict(event_target, analysisFallback=analysis_fallback) if event_target else None,
             "genericStimulus": generic_info,
+            "stimulusRule": "define" if define else "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
+            "definePlan": define["plan"] if define else None,
+            "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"], "seed": define["seed"]} if define else None,
+            "defineInterview": define.get("interview") if define else None,
+            "writeHints": "facets" if write_hints else None,
+            "writeCue": body.get("writeCue") if body.get("writeCue") in {"facet", "line"} else None,
+            "defineNextGuide": define_close[1] if define_close else None,
+            "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge, "mode": seed_mode} if seed_on else None),
+            "defineNext": define_next_prompt(turn, define) if define_close else None,
+            "smallTalk": talk or ({"top": concern["top"]["id"], "topLabel": concern["top"]["label"], "second": concern["second"]["id"],
+                                   "secondLabel": concern["second"]["label"], "single": concern["single"]} if concern else None),
+            "concernTarget": concern_info.get("target") if concern_info else None,
+            "concernReason": concern_info.get("reason") if concern_info else None,
+            "concernMap": concern_info.get("map") if concern_info else None,
+            "smallTalkStates": talk_states or None,
+            "prechoice": [v["id"] for v in pre_values] if pre_values else None,
             "eventCardMode": card_mode,
             "panelLock": panel_lock,
             "finalRelationInserted": bool(final_relation_inserted),
@@ -2737,6 +3994,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "providerKeys": {"openai": bool(os.environ.get("OPENAI_API_KEY", "").strip()),
                                      "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())},
                     "testModels": sorted(TEST_MODEL_CHOICES),
+                    "analysisPrompt": DEFAULT_ANALYSIS_PROMPT,
                     "engine": "offline" if offline else "online",
                     "dialogueModel": "offline-tree" if offline else DIALOGUE_MODEL,
                     "analysisModel": "offline-tree" if offline else ANALYSIS_MODEL,

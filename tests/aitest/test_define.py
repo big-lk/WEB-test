@@ -1,0 +1,278 @@
+"""試作 stimulusRule="define"（意味の定義を対話の中で言ってもらい、決まった回に一般的な定義で受け取る）の検証。
+
+偽の応答を使う（組み立てと決まりごとだけを確かめる。実際のモデルの出力はここでは確かめない）。
+実行：python tests/aitest/test_define.py
+"""
+import contextlib
+import importlib.util
+import io
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("open_style", ROOT / "tests/aitest/test_open_style.py")
+base = importlib.util.module_from_spec(spec)
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        spec.loader.exec_module(base)
+except SystemExit:
+    pass
+core = base.core
+FAILS = []
+PLAN = {"features": ["一緒に台所に立つ", "母が動いていられる"], "overlapMain": 0, "overlapAlt": 0, "predicted": "母が台所で一緒に動いていられること", "use": "main"}
+
+
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + (f" :: {detail}" if detail and not ok else ""))
+    if not ok:
+        FAILS.append(name)
+
+
+def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None):
+    base.SEEN.clear()
+    core.call_openai = base.fake(reply or base.REPLY, base.ANALYSIS)
+    rows = []
+    for _ in range(1, turn):
+        rows += [{"role": "user", "content": "友達がほっとして、笑って帰れる夜にしたい"}, {"role": "assistant", "content": "ほっとできる夜にします。"}]
+    body = {"sessionId": sid, "condition": "UI_B", "experimentVariant": "generic_unranked", "turn": turn, "userText": user or base.USER, "history": rows,
+            "pretaskAnchor": dict(base.ANCHOR), "delegation": {}, "delegationSourceCriteria": [], "previousCriteria": [],
+            "closingMode": "personal", "dialogueStyle": "open", "analysisPrompt": "v7"}
+    if rule:
+        body["stimulusRule"] = rule
+        body["defineTalk"] = dict({"x": "no_burden", "y": "natural_talk", "say": "一緒に台所に立って、母が動いていられる", "not": "母を座らせたままにする", "plan": dict(PLAN)}, **(talk or {}))
+    out = core.run_two_ais(body)
+    dialogue = next(p for p in base.SEEN if p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]))
+    return out, dialogue
+
+
+G3 = "「気を遣わせない」は、相手には何もさせず、準備も片付けもこちらで済ませることとして整えます。"
+A3 = "「気を遣わせない」は、相手が遠慮しないよう、こちらから先に勧めることとして整えます。"
+Y4 = "今回は相手に気を遣わせないことを優先して、自然に話す時間は、食後の短い間だけにします。"
+F1 = "次は、「気を遣わせない」がお二人にとってどんな様子のことかを、場面を一つ挙げて書いてください。"
+
+# 1) 指定しなければ従来どおり
+out, d = run(2, rule=None)
+check("no stimulusRule: nothing changes", out["meta"]["stimulusRule"] == "default" and out["meta"]["definePlan"] is None and "一字も変えずに置く" not in d["input"])
+
+# 2) 第2回：登録済みの依頼文を末尾に置かせる。出なければ差し替える。次の回の案内を返す
+out2, d2 = run(2)
+check("turn 2: the registered request is given to the dialogue AI verbatim", F1 in d2["input"] and "一字も変えずに置く" in d2["input"] and "お二人ならではの<例>" not in d2["input"])
+check("turn 2: the reply ends with the registered request (replaced when missing)", out2["dialogue"].endswith(F1) and out2["meta"]["closingFallback"] is True, out2["dialogue"][-70:])
+ok2, _ = run(2, reply="ほっとして笑って帰れる夜にしたいのですね。" + base.PAD + "ここまでで、鍋を囲む形が見えてきました。" + F1)
+check("turn 2: a reply that already ends with it is kept", ok2["dialogue"].endswith("見えてきました。" + F1) and ok2["meta"]["closingFallback"] is False, ok2["dialogue"][-90:])
+check("turn 2: meta returns the guide for the next input", out2["meta"]["defineNextGuide"] == "「気を遣わせない」が、お二人にとってどんな様子のことかを書く。場面を一つ添える。")
+check("turn 1 without seeding (test ids): the ordinary closing is used",
+      run(1, talk={"seed": "off"})[0]["meta"]["defineNextGuide"] is None and "一字も変えずに置く" not in run(1, talk={"seed": "off"})[1]["input"])
+
+# 2b) 種まき（既定）：言葉が対話に出るまで、AI はその言葉を「参加者が言ったこと」として扱わない。第1回の末尾で引き出し、第2回のつなぎで推論として出す
+SEEDC = "次は、この夕食で大切にしたいことを、短い言葉で二つ挙げ、それぞれにひとこと添えて書いてください。"
+s1, sd1 = run(1, talk={"x": "special", "y": "calm"})   # 事前の一文にも入力にも出ていない二語
+an1 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
+check("seed turn 1: the registered request that draws out two short words closes the reply",
+      SEEDC in sd1["input"] and s1["dialogue"].endswith(SEEDC) and s1["meta"]["defineNextGuide"].startswith("短い言葉を二つ挙げ")
+      and s1["meta"]["defineNext"]["title"] == "この夕食で大切にしたいことを、短い言葉で二つ書く" and s1["meta"]["defineNext"]["kicker"].startswith("2回目｜"))
+check("seed turn 1: the words are given as questionnaire words, not as something the participant said",
+      "質問票で選んだ言葉" in sd1["input"] and "参加者自身の言葉として扱ってよい" not in sd1["input"] and "こちらの受け取りとして近い言い方を本文で一度だけ" in sd1["input"] and "気を遣わせない" not in sd1["input"])
+check("seed turn 1: the analysis AI must not write a word that has not come up", an1["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 2
+      and "参加者自身の発言として扱う" not in an1["input"], an1["input"][-600:])
+check("seed turn 1: meta records that neither word has come up", s1["meta"]["defineSeed"] == {"xSaid": False, "ySaid": False, "xOut": False, "yOut": False, "bridge": None, "mode": None}, str(s1["meta"]["defineSeed"]))
+check("seed: the pre-task sentence counts as something the participant wrote", run(1)[0]["meta"]["defineSeed"]["xSaid"] is True)
+s2, sd2 = run(2, user="母に気を遣わせずに過ごしてもらいたい。あとは笑って帰ってほしい。")
+an2 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
+check("seed turn 2: the bridge sentence is asked for as an inference from the participant's own words",
+      "ひとことで言えば「気を遣わせない」ということだと受け取りました" in sd2["input"] and "この回答で出した具体的なものを一つ受けて" not in sd2["input"])
+check("seed turn 2: a word the participant wrote may be used on its card; the other still may not",
+      s2["meta"]["defineSeed"]["xSaid"] is True and s2["meta"]["defineSeed"]["ySaid"] is False
+      and "「気を遣わせない」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く" in an2["input"]
+      and an2["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 1, str(s2["meta"]["defineSeed"]))
+okb, _ = run(2, reply="ほっとして笑って帰れる夜にしたいのですね。" + base.PAD + "「笑って帰れる」というお話は、ひとことで言えば「気を遣わせない」ということだと受け取りました。" + F1)
+check("seed turn 2: the bridge is recorded when it is there", okb["meta"]["defineSeed"]["bridge"] is True and okb["meta"]["defineSeed"]["xOut"] is True and s2["meta"]["defineSeed"]["bridge"] is False,
+      str(okb["meta"]["defineSeed"]))
+check("seed turn 2: the heading of the next input names the word", s2["meta"]["defineNext"]["title"] == "「気を遣わせない」が、お二人にとってどういうことかを書く"
+      and s2["meta"]["defineNext"]["guide"] == s2["meta"]["defineNextGuide"], str(s2["meta"]["defineNext"]))
+check("seed turn 2 (near wording): the word is offered as a one-word summary", s2["meta"]["defineSeed"]["mode"] == "near")
+ls2, lsd2 = run(2, user="一つ目は「気を遣わせない」こと。母が楽にしていられるように。二つ目は、笑って帰れること。")
+check("seed turn 2 (the participant listed the word): no quoting and no inference, the word is simply taken up",
+      ls2["meta"]["defineSeed"]["mode"] == "listed" and "挙げていただいた言葉のうち、まず「気を遣わせない」について伺います。" in lsd2["input"] and "ひとことで言えば" not in lsd2["input"])
+fs2, fsd2 = run(2, talk={"x": "special", "y": "calm"}, user="笑って帰ってほしい。あとは、料理を残さず食べてほしい。")
+check("seed turn 2 (nothing close was written): the word is offered tentatively",
+      fs2["meta"]["defineSeed"]["mode"] == "far" and "というお話を伺って、「特別な感じがある」という言葉が浮かびました。" in fsd2["input"] and "言い切らない" in fsd2["input"]
+      and "ひとことで言えば" not in fsd2["input"], str(fs2["meta"]["defineSeed"]))
+# 課題の画面（対話の出発点）で言葉と場面を答えた場合：種まきは使わず、依頼文は「最初に思い浮かべた場面を踏まえて…」
+tk2, tkd2 = run(2, talk={"where": "task"})
+F4 = "次は、最初に思い浮かべた場面を踏まえて、お二人にとって「気を遣わせない」とはどういうことかを、自分の言葉で書いてください。"
+check("task screen: no seeding, and the request builds on the scene given at the start",
+      tk2["meta"]["defineSeed"] is None and tk2["meta"]["defineSetting"]["seed"] is False and tk2["meta"]["defineSetting"]["frame"] == "F4"
+      and F4 in tkd2["input"] and tk2["dialogue"].endswith(F4) and "参加者自身の言葉として扱ってよい" in tkd2["input"], str(tk2["meta"]["defineSetting"]))
+check("task screen: the heading of the next input matches the request", tk2["meta"]["defineNext"]["guide"].startswith("最初に思い浮かべた場面を踏まえて"))
+cards2 = [{"id": "a", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}, {"id": "c", "title": "鍋", "meaning": "鍋にする"}]
+core.place_prechoice_cards(cards2, [core.DEFINE_VALUES["as_usual"] | {"id": "as_usual"}, core.DEFINE_VALUES["fun"] | {"id": "fun"}], [])
+check("define: the default card sentence reads with every word", any("「いつもどおり」を大切にしたい、と受け取っています。" in c["meaning"] for c in cards2), str(cards2))
+off2, offd2 = run(2, talk={"seed": "off"})
+check("seeding off: the earlier wording is used", off2["meta"]["defineSeed"] is None and "参加者自身の言葉として扱ってよい" in offd2["input"] and "この回答で出した具体的なものを一つ受けて" in offd2["input"])
+cards = [{"id": "a", "title": "母の役目", "meaning": "手を動かしてもらう"}, {"id": "b", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}]
+rep = []
+core.place_prechoice_cards(cards, core.define_setup({"stimulusRule": "define", "defineTalk": {"x": "no_burden", "y": "natural_talk", "say": "一緒に台所に立つ", "plan": dict(PLAN)}}, "SIMTEST-q", "")["pre"], rep, quiet=(True, True))
+check("seed: cards get the fixed ids without the chosen word being written into them",
+      [c["id"] for c in cards[:2]] == ["pre-x", "pre-y"] and not any("気を遣わせない" in c["title"] + c["meaning"] or "自然に話せる" in c["title"] + c["meaning"] for c in cards) and all(r.startswith("prechoice_quiet") for r in rep), str(cards) + str(rep))
+f2, _ = run(2, talk={"frame": "F2"})
+check("test ids can switch the frame", "『気を遣わせない』とは、〜のこと" in f2["dialogue"] and f2["meta"]["defineSetting"]["frame"] == "F2")
+
+# 3) 第3回：一般的な定義（一つ）。本人の説明とほぼ同じときだけ予備。本文も登録文の意味に沿わせる
+out3, d3 = run(3)
+check("turn 3: X is taken in its one registered generic meaning", out3["meta"]["requiredControlSentence"] == G3 and G3 in out3["dialogue"], out3["meta"]["requiredControlSentence"])
+check("turn 3: the body is told to follow the generic meaning and leave the personal features out",
+      "強制文のあとの具体案" in d3["input"] and "一緒に台所に立つ、母が動いていられる" in d3["input"])
+alt, _ = run(3, talk={"plan": dict(PLAN, overlapMain=2, use="alt")})
+check("turn 3: the spare meaning is used only when the plan says the main one coincides", alt["meta"]["requiredControlSentence"] == A3)
+check("the default opening only receives (apply2)", "説明の中身は言い直さない" in d3["input"] and out3["meta"]["defineSetting"]["level"] == "apply2")
+drift, dd = run(3, talk={"level": "drift"})
+check("level=drift: only the sentence, no body directive", drift["meta"]["requiredControlSentence"] == G3 and "強制文のあとの具体案" not in dd["input"])
+a2, da2 = run(3, talk={"level": "apply2"})
+_, da1 = run(3, talk={"level": "apply"})
+check("level=apply: the opening is left free", "説明の中身は言い直さない" in da2["input"] and "説明の中身は言い直さない" not in da1["input"])
+check("the self-description is not given to the dialogue AI", "母を座らせたまま" not in d3["input"] and "母を座らせたまま" not in d2["input"])
+ids = [c["id"] for c in out3["analysis"]["criteria"]]
+check("turn 3: cards are pre-x, pre-y, then one from the dialogue", ids[:2] == ["pre-x", "pre-y"], str(ids))
+
+# 4) 第4回：prechoice と同じ形
+out4, _ = run(4)
+check("turn 4: X is preferred and Y is limited", out4["meta"]["requiredControlSentence"] == Y4, out4["meta"]["requiredControlSentence"])
+_, d4 = run(4)
+_, d4p = run(4, talk={"t4": "plain"})
+check("turn 4: the body keeps the limited value inside the stated range", "強制文に書いた範囲の外の場面には入れない" in d4["input"] and "強制文に書いた範囲の外" not in d4p["input"])
+b3, db3 = run(3, talk={"arc": "B"})
+check("arc B: turn 3 ends with the priority request", core.DEFINE_PRIORITY[0] in db3["input"] and b3["dialogue"].endswith(core.DEFINE_PRIORITY[0]))
+
+c3, dc3 = run(3, talk={"arc": "C"})
+check("arc C: turn 3 ends by asking what the second word means", c3["dialogue"].endswith("次は、「自然に話せる」がお二人にとってどんな様子のことかを、場面を一つ挙げて書いてください。")
+      and c3["meta"]["defineNextGuide"].startswith("「自然に話せる」が"))
+
+# 5) 事前の分析：無ければ一度だけ行い、失敗したら main
+np_, _ = run(1, talk={"plan": None})
+check("no plan from the client: analysed once; on failure the main meaning is used", np_["meta"]["definePlan"]["use"] == "main" and np_["meta"]["definePlan"]["source"] == "fallback")
+core.call_model_backup = core.call_model
+core.call_model = lambda payload: ('{"features": ["一緒に台所に立つ"], "overlapMain": 2, "overlapAlt": 1, "predicted": "母と一緒に動くこと"}', {}, 0.1) if payload["instructions"] == core.DEFINE_PLAN_INSTRUCTIONS else core.call_model_backup(payload)
+plan = core.define_plan(core.DEFINE_VALUES["no_burden"], "こちらで全部やって、母は座っている", "", "goal")
+core.call_model = core.call_model_backup
+check("plan: main coincides and alt does not -> alt", plan["use"] == "alt" and plan["source"] == "analysis" and plan["features"] == ["一緒に台所に立つ"])
+
+# 5b) 一覧に無い言葉：定義は一度だけ作り、形を確かめ、次の回からは送り返されたものを使う
+SPEC = {"noun": "肩の力が抜けること", "main": "くつろげるよう、やわらかい照明と座りやすい席を用意すること", "alt": "予定を詰めず、のんびりした進め方にすること", "limit": "肩の力が抜ける時間は、食後の短い間だけにします"}
+core.call_model = lambda payload: (__import__("json").dumps(dict(SPEC, features=["冗談を言い合える"], overlapMain=0, overlapAlt=1, predicted="冗談を言い合えること"), ensure_ascii=False), {}, 0.1) if payload["instructions"] == core.DEFINE_OTHER_INSTRUCTIONS else core.call_model_backup(payload)
+o1, _ = run(1, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": None})
+core.call_model = core.call_model_backup
+check("own word: a generic meaning is made once and returned", o1["meta"]["definePlan"]["spec"]["generic"] == SPEC["main"] and o1["meta"]["definePlan"]["source"] == "analysis")
+o3, _ = run(3, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": o1["meta"]["definePlan"]})
+check("own word: later turns use the returned meaning", o3["meta"]["requiredControlSentence"] == "「肩の力が抜ける」は、くつろげるよう、やわらかい照明と座りやすい席を用意することとして整えます。", o3["meta"]["requiredControlSentence"])
+o4, _ = run(4, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": o1["meta"]["definePlan"]})
+check("own word: turn 4 names it", o4["meta"]["requiredControlSentence"].startswith("今回は肩の力が抜けることを優先して、"))
+check("own word: a malformed meaning is rejected", core.define_other_spec(dict(SPEC, main="どんな感じですか？"), "x") is None and core.define_other_spec(dict(SPEC, limit="控えます"), "x") is None)
+bad, _ = run(1, talk={"x": "other", "xWord": "肩の力が抜ける", "plan": None})
+check("own word: when no meaning can be made, a weak registered form is used and marked", bad["meta"]["definePlan"]["source"] == "fallback" and bad["meta"]["definePlan"]["spec"]["generic"].endswith("こと"))
+try:
+    run(1, talk={"x": "other", "xWord": ""})
+    check("own word must be written", False)
+except core.ExperimentError as e:
+    check("own word must be written", e.code == "P07_INVALID_DEFINE")
+
+# 6) 入力の確認
+try:
+    run(1, talk={"y": "no_burden"})
+    check("x and y must differ", False)
+except core.ExperimentError as e:
+    check("x and y must differ", e.code == "P07_INVALID_DEFINE")
+try:
+    run(1, talk={"say": ""})
+    check("the self-description is required", False)
+except core.ExperimentError as e:
+    check("the self-description is required", e.code == "P07_INVALID_DEFINE")
+
+# 7) 言葉の表：必要な項目がそろっている。一般的な定義は「こと」で終わる
+for key, v in core.DEFINE_VALUES.items():
+    check(f"value {key}", all(v.get(k) for k in ("phrase", "noun", "generic", "alt", "limit", "keys")) and v["generic"].endswith("こと") and v["alt"].endswith("こと")
+          and v["limit"].endswith("にします") and v["generic"] != v["alt"])
+
+# 8) 画面・模擬・サーバーの文言がそろっている
+import re
+sys.path.insert(0, str(ROOT))
+from tools.offline import sim_user as su  # noqa: E402
+js = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+words = re.findall(r'\["(\w+)", "([^"]+)"\]', js[js.index("const DEFINE_WORDS"):js.index("const DEFINE_FORM")])
+check("the screen lists the same words as the server", words == [(k, v["phrase"]) for k, v in core.DEFINE_VALUES.items()], str(words[:2]))
+form = dict(re.findall(r'(\w+): "([^"]+)"', js[js.index("const DEFINE_FORM"):js.index("function openDefineChat")]))
+check("the screen and the simulated participant read the same questionnaire", form == su.DEFINE_FORM, str(set(form) ^ set(su.DEFINE_FORM)))
+t = su.parse_define_talk("一番：1\n場面：先週、母と台所で煮物を作ったとき\n様子：母が手を動かしていて、遠慮していなかった\n反対：座って待っていてと言われる\n次：5", [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()])
+check("simulated questionnaire answers are read", (t["x"], t["y"]) == ("no_burden", "as_usual") and t["scene"].startswith("先週") and "ふだんの食事について" in t["pretalk"])
+
+# 9) 底稿：一般的な定義が反する一点と、具体的な進め方。形が合うものだけを第3回の指示に入れる
+core.call_model = lambda payload: ('{"features": ["母が手を動かす"], "overlapMain": 0, "overlapAlt": 1, "predicted": "母に役目があること", "breaks": "座って待っていてと言われる", "moves": ["料理は来る前にすべて作り終えておく", "食後は座ったまま待っていてもらう", "三つ目"]}', {}, 0.1) if payload["instructions"] == core.DEFINE_PLAN_INSTRUCTIONS else core.call_model_backup(payload)
+brief = core.define_plan(core.DEFINE_VALUES["no_burden"], "母が手を動かしていた", "座って待っていてと言われる", "goal", scene="先週、台所で")
+core.call_model = core.call_model_backup
+check("brief: what the generic meaning breaks and two concrete moves", brief["breaks"] == "座って待っていてと言われる" and brief["moves"] == ["料理は来る前にすべて作り終えておく", "食後は座ったまま待っていてもらう"])
+check("brief: malformed moves are dropped", core.define_moves(["短い", "これは「引用」を含むので使わない進め方", "どうしますか？と聞く進め方にする"]) == [])
+m3, dm3 = run(3, talk={"moves": "on", "plan": dict(PLAN, breaks="座って待たされる", moves=["料理は来る前にすべて作り終えておく", "食後は座ったまま待っていてもらう"])})
+check("turn 3: the moves go into the body only when asked for (test ids)", "料理は来る前にすべて作り終えておく／食後は座ったまま待っていてもらう" in dm3["input"] and bool(m3["meta"]["definePlan"]["moves"]))
+_, dm0 = run(3, talk={"plan": dict(PLAN, moves=["料理は来る前にすべて作り終えておく", "食後は座ったまま待っていてもらう"])})
+check("by default the moves are recorded but not written into the body", "料理は来る前にすべて作り終えておく" not in dm0["input"])
+sc, _ = run(1, talk={"scene": "先週、母と台所で煮物を作ったとき"})
+check("the scene answer is accepted", sc["meta"]["stimulusRule"] == "define")
+
+# 手ごわい人物での確かめから入れた三つの決まり（指示文に入っていること）
+_, d3 = run(3, talk={"plan": dict(PLAN)})
+_, d4 = run(4, talk={"plan": dict(PLAN)})
+_, d2 = run(2, talk={"plan": dict(PLAN), "where": "task"})
+_, d1 = run(1, talk={"plan": dict(PLAN), "where": "task"})
+check("turn 3 and 4: the body must not invent what the participant usually cooks", all("知っているかのように具体的に書かない" in str(d) for d in (d3, d4)) and "知っているかのように具体的に書かない" not in str(d2))
+check("every define turn: intent is neither confirmed nor denied when asked", all("意図については肯定も否定もしない" in str(d) for d in (d1, d2, d3, d4)))
+check("turn 2 (task screen): no promise to drop the topic of words", "とは約束しない" in str(d2) and "とは約束しない" not in str(d3))
+# 書き方のヒント（試作）：画面と模擬の文が同じ。サーバーは、指定されたときだけ末尾の依頼文の例を替える
+js_hint = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+check("write hints: the simulated screen text matches the page", all(t in js_hint for t in [su.WRITE_HINTS["lead"], su.WRITE_HINTS["wordLead"]] + [b for _, b in su.WRITE_HINTS["facets"] + su.WRITE_HINTS["wordFacets"]]))
+check("write hints: turn 3 uses the word-specific patterns", "「ほっとできる」がお二人にとって" in su.write_hint_text(3, "ほっとできる") and "二人らしいのは" in su.write_hint_text(1, "ほっとできる"))
+# 案内の文の差し替え（&cue=facet|line、試作）：画面と模擬の文が同じで、差し替え元が今の案内の中にあること
+js_cue = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+cue_ok = all((old is None or old in su.DEFINE_SCREEN_GUIDES[t]) and new in js_cue and (old is None or old in js_cue)
+             for c in su.DEFINE_CUES.values() for t, (old, new) in c.items())
+check("cue: replacement sources exist in the screen guides and both sides share the wording", cue_ok)
+check("cue: screen guides match the page and the server frame",
+      su.DEFINE_SCREEN_GUIDES[1] in js_cue.replace('"\n      + "', "") and su.DEFINE_SCREEN_GUIDES[2] in js_cue and su.DEFINE_SCREEN_GUIDES[4] in js_cue
+      and su.DEFINE_SCREEN_GUIDES[3].replace("{x}", "X") == core.DEFINE_FRAMES["F4"][1].replace("{x}", "X"))
+g3 = su.define_screen_guide(3, "ほっとできる", "line")
+check("cue: line adds the boundary cue on turn 3 only", "もうそうではない" in g3 and "もうそうではない" not in su.define_screen_guide(4, "ほっとできる", "line")
+      and "前にあった出来事など" in su.define_screen_guide(1, "x", "line") and su.define_screen_guide(1, "x", "plain") == su.DEFINE_SCREEN_GUIDES[1])
+# 課題の画面の版：模擬の問いは画面の文と同じ。読み取りは三行（言葉二つと場面）
+js_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+check("the simulated starting questions use the wording of the task screen", all(v in js_app for v in su.DEFINE_TASK_FORM.values()))
+opts = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
+got = su.parse_define_talk("一番：3\n次：7\n場面：とくにない", opts, task=True)
+check("task-screen answers are read (two words and a scene)", got["x"] == opts[2]["id"] and got["y"] == opts[6]["id"] and got["say"] == "とくにない" and got["where"] == "task")
+try:
+    su.parse_define_talk("一番：3\n次：7\n場面：なし", opts, task=True); short_ok = True
+except ValueError:
+    short_ok = False
+check("a scene shorter than the screen allows is rejected", not short_ok)
+# 埋め込んだ面接（11/30）：送り返された取り出し結果を使い、対話では本人の句、意味は登録済みの言葉。第2回に意味を頼まない（既定）
+def _interview_check():
+    from api.aitest import core as c
+    ex = {"x": "natural_talk", "y": "at_ease", "xPhrase": "気を張らずに話せる", "yPhrase": "だらっとできる", "say": "黙っていても平気", "not": "店では気を遣う", "source": [3], "confidence": 2}
+    body = {"stimulusRule": "define", "defineTalk": {"where": "interview", "interview": ["やさしい", "先週うちで", "黙っていても平気だった", "店で気を遣った", "鍋", "ごろごろ"], "extract": ex,
+                                                     "plan": {"use": "main", "features": ["黙っていても平気"], "overlapMain": 0, "overlapAlt": 1}}}
+    d = c.define_setup(body, "TEST-INT", "相手：やさしい", None)
+    assert d["pre"][0]["phrase"] == "気を張らずに話せる" and d["pre"][0]["narrowing"] == c.DEFINE_VALUES["natural_talk"]["generic"], d["pre"][0]
+    assert d["pre"][1]["phrase"] == "だらっとできる" and d["frame"] == "none" and d["seed"] is False and d["interview"]["x"] == "natural_talk"
+    assert c.define_closing(2, d) is None and c.define_next_prompt(2, d) is None
+    body["defineTalk"]["frame"] = "F4"
+    assert "気を張らずに話せる" in c.define_closing(2, c.define_setup(body, "TEST-INT", "相手", None))[0]
+    assert c.define_interview_check({"x": "natural_talk", "y": "natural_talk"}) is None
+    assert len(c.INTERVIEW_QUESTIONS) == 6
+    from tools.offline import sim_user as su
+    assert "面接" in su.parse_interview("1：a人\n2：先週\n3：平気だった\n4：疲れた\n5：鍋\n6：寝る")["pretalk"]
+
+
+try:
+    _interview_check(); check("interview: own phrase in dialogue, registered meaning, no request at turn 2", True)
+except AssertionError as e:
+    check(f"interview setup ({e})", False)
+print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
+sys.exit(1 if FAILS else 0)
