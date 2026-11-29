@@ -61,7 +61,39 @@ check("turn 2: the reply ends with the registered request (replaced when missing
 ok2, _ = run(2, reply="ほっとして笑って帰れる夜にしたいのですね。" + base.PAD + "ここまでで、鍋を囲む形が見えてきました。" + F1)
 check("turn 2: a reply that already ends with it is kept", ok2["dialogue"].endswith("見えてきました。" + F1) and ok2["meta"]["closingFallback"] is False, ok2["dialogue"][-90:])
 check("turn 2: meta returns the guide for the next input", out2["meta"]["defineNextGuide"] == "「気を遣わせない」が、お二人にとってどんな様子のことかを書く。場面を一つ添える。")
-check("turn 1: the ordinary closing is used", run(1)[0]["meta"]["defineNextGuide"] is None and "一字も変えずに置く" not in run(1)[1]["input"])
+check("turn 1 without seeding (test ids): the ordinary closing is used",
+      run(1, talk={"seed": "off"})[0]["meta"]["defineNextGuide"] is None and "一字も変えずに置く" not in run(1, talk={"seed": "off"})[1]["input"])
+
+# 2b) 種まき（既定）：言葉が対話に出るまで、AI はその言葉を「参加者が言ったこと」として扱わない。第1回の末尾で引き出し、第2回のつなぎで推論として出す
+SEEDC = "次は、この夕食で大切にしたいことを、短い言葉で二つ挙げ、それぞれにひとこと添えて書いてください。"
+s1, sd1 = run(1, talk={"x": "special", "y": "calm"})   # 事前の一文にも入力にも出ていない二語
+an1 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
+check("seed turn 1: the registered request that draws out two short words closes the reply",
+      SEEDC in sd1["input"] and s1["dialogue"].endswith(SEEDC) and s1["meta"]["defineNextGuide"].startswith("この夕食で大切にしたいことを、短い言葉で二つ"))
+check("seed turn 1: the words are given as questionnaire words, not as something the participant said",
+      "質問票で選んだ言葉" in sd1["input"] and "参加者自身の言葉として扱ってよい" not in sd1["input"] and "こちらの受け取りとして近い言い方を本文で一度だけ" in sd1["input"])
+check("seed turn 1: the analysis AI must not write a word that has not come up", an1["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 2
+      and "参加者自身の発言として扱う" not in an1["input"], an1["input"][-600:])
+check("seed turn 1: meta records that neither word has come up", s1["meta"]["defineSeed"] == {"xSaid": False, "ySaid": False, "xOut": False, "yOut": False, "bridge": None}, str(s1["meta"]["defineSeed"]))
+check("seed: the pre-task sentence counts as something the participant wrote", run(1)[0]["meta"]["defineSeed"]["xSaid"] is True)
+s2, sd2 = run(2, user="母に気を遣わせずに過ごしてもらいたい。あとは笑って帰ってほしい。")
+an2 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
+check("seed turn 2: the bridge sentence is asked for as an inference from the participant's own words",
+      "ひとことで言えば「気を遣わせない」ということだと受け取りました" in sd2["input"] and "この回答で出した具体的なものを一つ受けて" not in sd2["input"])
+check("seed turn 2: a word the participant wrote may be used on its card; the other still may not",
+      s2["meta"]["defineSeed"]["xSaid"] is True and s2["meta"]["defineSeed"]["ySaid"] is False
+      and "「気を遣わせない」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く" in an2["input"]
+      and an2["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 1, str(s2["meta"]["defineSeed"]))
+okb, _ = run(2, reply="ほっとして笑って帰れる夜にしたいのですね。" + base.PAD + "「笑って帰れる」というお話は、ひとことで言えば「気を遣わせない」ということだと受け取りました。" + F1)
+check("seed turn 2: the bridge is recorded when it is there", okb["meta"]["defineSeed"]["bridge"] is True and okb["meta"]["defineSeed"]["xOut"] is True and s2["meta"]["defineSeed"]["bridge"] is False,
+      str(okb["meta"]["defineSeed"]))
+off2, offd2 = run(2, talk={"seed": "off"})
+check("seeding off: the earlier wording is used", off2["meta"]["defineSeed"] is None and "参加者自身の言葉として扱ってよい" in offd2["input"] and "この回答で出した具体的なものを一つ受けて" in offd2["input"])
+cards = [{"id": "a", "title": "母の役目", "meaning": "手を動かしてもらう"}, {"id": "b", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}]
+rep = []
+core.place_prechoice_cards(cards, core.define_setup({"stimulusRule": "define", "defineTalk": {"x": "no_burden", "y": "natural_talk", "say": "一緒に台所に立つ", "plan": dict(PLAN)}}, "SIMTEST-q", "")["pre"], rep, quiet=(True, True))
+check("seed: cards get the fixed ids without the chosen word being written into them",
+      [c["id"] for c in cards[:2]] == ["pre-x", "pre-y"] and not any("気を遣わせない" in c["title"] + c["meaning"] or "自然に話せる" in c["title"] + c["meaning"] for c in cards) and all(r.startswith("prechoice_quiet") for r in rep), str(cards) + str(rep))
 f2, _ = run(2, talk={"frame": "F2"})
 check("test ids can switch the frame", "『気を遣わせない』とは、〜のこと" in f2["dialogue"] and f2["meta"]["defineSetting"]["frame"] == "F2")
 

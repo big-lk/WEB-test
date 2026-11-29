@@ -2154,6 +2154,21 @@ DEFINE_FRAMES = {
     "F3": ("次は、「{x}」と聞いてお二人らしいと思う様子と、そうではないと思う様子を、一つずつ書いてください。",
            "「{x}」と聞いて、お二人らしいと思う様子と、そうではないと思う様子を、一つずつ書く。"),
 }
+# 種まき（11/29 夕方、使用者の考え：まだ食い違いの出ていない回に、布石と推論で言葉を引き出す。末尾の依頼文で、望む答えが出やすい形に導く）。
+# 質問票を課題から離したので、参加者が対話に書いていない言葉を AI が先に口にすると、質問票の答えが渡っていると分かってしまう。
+# 第1回：入力に通じる内容があれば、こちらの受け取りとして近い言い方を一度だけ使う（布石）。末尾は次の登録文（短い言葉を二つ挙げてもらう）。
+# 第2回：依頼文の直前の一文で、参加者が対話に書いた言葉を引き、そこから「X」を受け取ったと述べる（推論）。Y は参加者が書いていれば並べる。
+# 右側のカードも、言葉が対話に出るまでは、その言葉そのものを出さない。
+DEFINE_SEED_CLOSING = ("次は、この夕食で大切にしたいことを、短い言葉で二つ挙げ、それぞれにひとこと添えて書いてください。",
+                       "この夕食で大切にしたいことを、短い言葉で二つ挙げる。それぞれにひとこと添える。")
+
+
+def define_word_said(spec: dict[str, Any], texts: list[str]) -> bool:
+    """参加者の入力に、その言葉（または近い言い方）があるか。語の一致による機械的な判定。"""
+    joined = " ".join(str(t) for t in texts)
+    return spec["phrase"] in joined or any(k in joined for k in spec.get("keys", []))
+
+
 DEFINE_DEFAULT_FRAME = "F1"
 DEFINE_DEFAULT_LEVEL = "apply2"   # 実際の出力（11/29）：apply と強さは同じ（第3回 2.6 と 2.5）で、同じ回答の中での食い違いが 6/24 → 1/24 に減った
 DEFINE_PRIORITY = ("次は、この夕食でいちばん譲れないことと、そのためなら控えてよいことを、一つずつ書いてください。",
@@ -2275,6 +2290,7 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
     level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
     arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
+    seed = not (test and talk.get("seed") == "off")   # 種まき（既定で入）。試験用の番号だけ外せる（比較用）
     plan = talk.get("plan")
     other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
     if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list) and (x != "other" or other_spec)):
@@ -2286,11 +2302,13 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     xs, ys = (other_spec if x == "other" else DEFINE_VALUES[x]), DEFINE_VALUES[y]
     pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
            {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
-    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc}
+    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed}
 
 
 def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
     """この回の回答の末尾に置く登録済みの依頼文と、次の回の入力欄の上に出す案内。無ければ None（従来の末尾）。"""
+    if turn == 1 and define.get("seed"):
+        return DEFINE_SEED_CLOSING
     if turn == 2:
         closing, guide = DEFINE_FRAMES[define["frame"]]
         return closing.format(x=define["pre"][0]["phrase"]), guide.format(x=define["pre"][0]["phrase"])
@@ -2714,17 +2732,23 @@ def strip_leaked_priority(criteria: list[dict[str, Any]], keep_id: str, previous
         repairs.append(f"priority_leak_removed:{card.get('id')}")
 
 
-def place_prechoice_cards(criteria: list[dict[str, Any]], pre: list[dict[str, str]], repairs: list[str]) -> None:
+def place_prechoice_cards(criteria: list[dict[str, Any]], pre: list[dict[str, str]], repairs: list[str], quiet: tuple[bool, bool] = (False, False)) -> None:
     """1 枚目を X、2 枚目を Y にそろえる（id は pre-x / pre-y で固定）。3 枚目は会話から読み取った項目。
     分析AI が id を付けていればそのまま使い、無ければ最も近い項目を充てる。どれも近くなければ既定の文面にする。"""
     if len(criteria) < 3:
         return
-    for pid, spec in zip(PRECHOICE_IDS, pre):
+    for pid, spec, hush in zip(PRECHOICE_IDS, pre, quiet):
         if any(c.get("id") == pid for c in criteria):
             continue
         free = [c for c in criteria if c.get("id") not in PRECHOICE_IDS]
         if not free:
             return
+        if hush:
+            # 種まき：この言葉はまだ対話に出ていない。文面は変えず、いちばん近い項目（空の枠は後回し）に id だけ付ける
+            best = max(free, key=lambda c: (c.get("id") not in PLACEHOLDER_IDS, text_similarity(str(c.get("title", "")) + str(c.get("meaning", "")), spec["noun"])))
+            repairs.append(f"prechoice_quiet:{pid}<-{best.get('id')}")
+            best["id"] = pid
+            continue
         def score(c):
             text = str(c.get("title", "")) + str(c.get("meaning", ""))
             return (spec["phrase"] in text, c.get("id") in PLACEHOLDER_IDS, text_similarity(text, spec["noun"]))
@@ -3002,6 +3026,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
 
     # define：決まった回では、登録済みの依頼文を一字も変えずに末尾に置く（次の入力の形をそろえるため）
     define_close = define_closing(turn, define) if (define and personal_closing) else None
+    # define・種まき：言葉が対話に出たかどうか（参加者の入力＝語の一致、AI の回答＝言葉そのもの）
+    seed_on = bool(define and define.get("seed"))
+    earlier_replies = " ".join(row["content"] for row in history[1::2])
+    seed_said = [define_word_said(v, all_user_texts) for v in pre_values[:2]] if seed_on else [True, True]
+    seed_out = [seed_said[i] or (pre_values[i]["phrase"] in earlier_replies) for i in range(2)] if seed_on else [True, True]
 
     def closing_problems(text: str) -> list[str]:
         if define_close:
@@ -3173,8 +3202,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # （実際の出力：「次は『いつもの調子でふざけ合って』を含む、お二人ならではの習慣や場面と同時に大切にしたい雰囲気を…」）。
         # 形を決め、引用は任意にする。回答の本文が参加者の言葉を使っているので、末尾で引用しなくても個別の応答になる。
         + ((f"末尾: 最後の一文は、次の文を一字も変えずに置く（次の回の依頼になる）：{define_close[0]}\n"
-            "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。"
-            "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
+            + ((f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、それをこちらがひとことにまとめた言葉として「{pre_values[0]['phrase']}」を出す。"
+                f"形：「〈参加者の言葉〉」というお話は、ひとことで言えば「{pre_values[0]['phrase']}」ということだと受け取りました。"
+                f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし、「{pre_values[0]['phrase']}」に通じるものを選ぶ。陳述文にする。"
+                + ("" if seed_said[1] else
+                   f"参加者の入力に「{pre_values[1]['phrase']}」に通じる内容があれば、本文の中でその部分を受けて、こちらの受け取りとして「{pre_values[1]['phrase']}」に近い言い方を一度だけ使う（鍵かっこは付けない。通じる内容が無ければ使わない）。"))
+               if (seed_on and turn == 2) else
+               "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。")
+            + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
            ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
             f"<主題>は「{NEXT_TURN_THEMES[turn]}」（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。"
             "<例>は「場面」「習慣」「口ぐせ」「思い出」「いつもの過ごし方」から一つか二つ選び、前の回と違うものにする。"
@@ -3205,8 +3240,15 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
            + f"必須の末尾: {TURN_ENDINGS[turn]}\n")))
         + f"事前場面: {anchor['scenarioLabel']}\n"
         f"事前の一文: {anchor['freeText']}\n"
-        + (f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
-           "この二つは参加者自身の言葉として扱ってよい。ただし、その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
+        + ((f"参加者が対話の前の質問票で選んだ言葉（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+            "質問票のことには触れない。この二つは、参加者がこの対話に書いていない限り、「参加者が言ったこと」としては扱わず、鍵かっこ付きでも出さない"
+            "（末尾の指定で出すものを除く）。その意味や優先順位は、こちらで決めない。\n"
+            + ("今回の入力の中に、この二つのどちらかに通じる内容があれば、その部分を受けて、こちらの受け取りとして近い言い方を本文で一度だけ使う"
+               "（例：「…は、相手に気を遣わせないことにつながりそうです。」鍵かっこは付けず、断定しない）。通じる内容が無ければ使わない。\n" if turn == 1 else ""))
+           if (seed_on and turn <= 2) else
+           (f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+            "この二つは参加者自身の言葉として扱ってよい。ただし、その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
+            + (f"「{pre_values[1]['phrase']}」は、まだ対話に出ていない。この回では、この言葉そのものは使わない。\n" if (seed_on and turn == 3 and not seed_out[1]) else ""))
            if pre_values else "")
         + ("夕食の準備をいつ・誰とするか、品数と一緒に過ごす時間のどちらを取るかは、今回の強制文がある回を除いて、こちらで決めない"
            "（参加者が書いたことは、そのまま受け取ってよい）。\n" if talk else "")
@@ -3353,6 +3395,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         elif personal_closing:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
+    # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
+    card_out = [seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else [True, True]
+    seed_bridge = None
+    if seed_on and turn == 2 and define_close:
+        before = dialogue.rstrip()[: -len(define_close[0])] if dialogue.rstrip().endswith(define_close[0]) else dialogue
+        last = [x for x in re.split(r"(?<=。)", before.strip()) if x.strip()][-1:] or [""]
+        seed_bridge = (f"「{pre_values[0]['phrase']}」" in last[0]) and ("受け取りました" in last[0])
 
     analysis_input = (
         f"ターン: {turn}/6\n"
@@ -3360,7 +3409,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         f"実験バリアント: {experiment_variant}\n"
         f"事前場面: {anchor['scenarioLabel']}\n"
         f"事前アンカー: {anchor['freeText']}\n"
-        + (f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+        + (("".join(
+               (f"criteria の{i + 1}件目は id=\"{pid}\" とし、「{pre_values[i]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n" if card_out[i] else
+                f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
+                f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
+               for i, pid in enumerate(PRECHOICE_IDS))
+            + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n")
+           if seed_on else
+f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
            f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
            f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
            "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n"
@@ -3460,7 +3516,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                             c["priority"] = "維持"
                     analysis_repairs.append(f"generic_relation_kept:{target['id']}")
     if pre_values and not analysis_fallback:
-        place_prechoice_cards(analysis["criteria"], pre_values, analysis_repairs)
+        place_prechoice_cards(analysis["criteria"], pre_values, analysis_repairs, quiet=(not card_out[0], not card_out[1]))
+        for i, pid in enumerate(PRECHOICE_IDS):   # 種まき：出ていないはずの言葉がカードに書かれたら記録する（文面は直さない）
+            if not card_out[i] and any(c.get("id") == pid and pre_values[i]["phrase"] in (str(c.get("title", "")) + str(c.get("meaning", ""))) for c in analysis["criteria"]):
+                analysis_repairs.append(f"seed_leak:{pid}")
     talk_event_texts: dict[str, tuple[str, str]] = {}
     if concern and not analysis_fallback:
         if turn >= 3:
@@ -3663,6 +3722,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "definePlan": define["plan"] if define else None,
             "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"]} if define else None,
             "defineNextGuide": define_close[1] if define_close else None,
+            "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge} if seed_on else None),
             "smallTalk": talk or ({"top": concern["top"]["id"], "topLabel": concern["top"]["label"], "second": concern["second"]["id"],
                                    "secondLabel": concern["second"]["label"], "single": concern["single"]} if concern else None),
             "concernTarget": concern_info.get("target") if concern_info else None,
