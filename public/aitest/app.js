@@ -97,6 +97,11 @@ const PILOT_QUESTIONS_TASK = [
   { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
   { key: "repeat", text: "AI から「お二人にとって「{x}」とはどういうことか」を書くよう頼まれたとき、最初の画面で答えたことをもう一度聞かれているように感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どのあたりですか。" },
 ];
+// 面接の版（候補）：埋め込みの深さを人で確かめる。先に「何を調べていると思ったか」を聞き（ずれのことを先に言わない）、次に気になったところ。
+const PILOT_QUESTIONS_INTERVIEW = [
+  { key: "purpose", text: "この試しで、何を調べていると思いましたか。思いつかなければ「分からない」で構いません。", free: "required" },
+  { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+];
 const PILOT_QUESTIONS = [
   { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
   { key: "unsaidWord", text: "AI の回答や右側の表示に、「自分は書いていないのに出てきた」と感じた言葉はありましたか。", options: ["あった", "なかった"], free: "あった場合：どの言葉ですか。" },
@@ -107,6 +112,17 @@ const PILOT_QUESTIONS = [
 // 「目標を一文で書く」欄は出さず、選んだ言葉と場面から出発点の文を組み立てる。言葉は課題の条件として AI に渡ると参加者にも分かるので、種まきは使わない（where: "task"）。
 // 課題の前に別の質問票として尋ねる版（ふだんの食事について。種まきあり）は ?quiz=split で残してある。
 const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
+// 埋め込んだ面接（11/30 未明、使用者：「埋め方が足りない。どれが使われるか分かる」）。&pre=interview のときだけ。
+// 言葉の一覧を出さず、価値も直接聞かない。同じ重さの六つの問いで具体的な経験を聞き、分析AI が答えから X・Y と本人の句を取り出す（サーバーの INTERVIEW_QUESTIONS と同じ文）。
+// 第2回に「X とはどういうことか」を頼まない（面接で答えているため。試験用の番号は &frame=F4 で頼む形にもできる）。文言はすべて候補。
+const INTERVIEW = DEFINE_TASK && QUERY.get("pre") === "interview";
+const INTERVIEW_TEXT = {
+  lead: "2．この夕食について、少しだけ聞かせてください。思いついたことを、ひとことで構いません。",
+  questions: ["相手は、どんな人ですか。ひとことで。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+    "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。", "今度の夕食で、作ってみたいもの・出してみたいものはありますか。", "その日、二人が食べ終わったあとは、どうしていそうですか。"],
+  short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかった瞬間", "作ってみたいもの", "食べ終わったあと"],
+  hint: "場面を一つ選び、六つの問いにひとことずつ答えてください（なければ「特にない」で構いません）。",
+};
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
 // いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
 // 言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
@@ -610,7 +626,27 @@ function readSmallTalk(form) {
 // （11/29 夜、融合したあとの画面の見直し）同じ 10 語の一覧を二つ並べると、重なって見えるうえ、1920×1080 でも四つ目が画面の外に出る。
 // 一覧は一つにし、押した順に「いちばん」「もう一つ」の印を付ける。どちらがどちらかは、一覧の下に言葉で出す。
 let definePicked = [];
+function setupInterviewTask(form) {
+  if (form.querySelector(".interview-pick")) return;
+  const t = INTERVIEW_TEXT;
+  const goal = form.querySelector(".anchor-text");
+  goal.insertAdjacentHTML("afterend", `<fieldset class="interview-pick"><legend>${t.lead}</legend>`
+    + t.questions.map((q, i) => `<label class="interview-q"><span></span><input type="text" name="interview_${i}" maxlength="80" autocomplete="off" /></label>`).join("") + "</fieldset>");
+  form.querySelectorAll(".interview-q span").forEach((span, i) => { span.textContent = t.questions[i]; });
+  goal.hidden = true;
+  const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
+  const intro = form.querySelector(".anchor-intro");
+  if (intro) { intro.querySelector("h3").textContent = DEFINE_TASK_TEXT.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
+  form.classList.add("define-task", "interview-task");
+  form.querySelectorAll(".interview-q input").forEach((input) => input.addEventListener("input", updateAnchorState));
+  updateAnchorState();
+}
+function readInterviewTask(form) {
+  const answers = [...form.querySelectorAll(".interview-q input")].map((input) => input.value.trim());
+  return { answers, ready: answers.length === 6 && answers.every((a) => a.length >= 2) };
+}
 function setupDefineTask(form) {
+  if (INTERVIEW) { setupInterviewTask(form); return; }
   if (!DEFINE_TASK || form.querySelector(".define-pick")) return;
   const t = DEFINE_TASK_TEXT;
   const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
@@ -651,6 +687,7 @@ function setupDefineTask(form) {
   refresh();
 }
 function readDefineTask(form) {
+  if (INTERVIEW) return readInterviewTask(form);
   const [x = "", y = ""] = definePicked;
   const scene = (form.querySelector('input[name="task_scene"]')?.value || "").trim();
   return { x, y, scene, ready: Boolean(x && y && x !== y && scene.length >= 4) };
@@ -965,6 +1002,9 @@ function prepareInstructions() {
     if (radio) radio.checked = true;
     els.anchorText.value = session.pretaskAnchor.freeText || "";
     restorePrechoice(els.anchorForm, session.pretaskAnchor.values);
+    if (INTERVIEW && session.defineTalk?.where === "interview") {
+      els.anchorForm.querySelectorAll(".interview-q input").forEach((input, i) => { input.value = session.defineTalk.interview?.[i] || ""; });
+    }
     if (DEFINE_TASK && session.defineTalk?.where === "task") {
       definePicked = [session.defineTalk.x, session.defineTalk.y].filter(Boolean);
       els.anchorForm.definePickRefresh?.();
@@ -984,6 +1024,16 @@ async function tryFullscreen() {
 function readAnchor() {
   const scenario = els.anchorForm.querySelector('input[name="scenario"]:checked');
   if (!scenario) { showToast("場面カードを一つ選んでください。"); return null; }
+  if (INTERVIEW) {
+    const got = readInterviewTask(els.anchorForm);
+    if (!got.ready) { showToast(INTERVIEW_TEXT.hint); return null; }
+    if (!session.defineTalk || session.defineTalk.where !== "interview" || session.defineTalk.interview.join("\n") !== got.answers.join("\n")) {
+      session.defineTalk = { where: "interview", interview: got.answers, say: got.answers[2], not: got.answers[3], labels: null };
+      logEvent("define_talk_recorded", { where: "interview", lengths: got.answers.map((a) => a.length) });
+    }
+    return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
+      freeText: INTERVIEW_TEXT.short.map((k, i) => `${k}：${got.answers[i]}`).join("／").slice(0, 480) };
+  }
   if (DEFINE_TASK) {
     const pick = readDefineTask(els.anchorForm);
     if (!pick.ready) { showToast(DEFINE_TASK_TEXT.hint); return null; }
@@ -1107,7 +1157,7 @@ function renderTurn() {
   els.turnCount.textContent = SCRIPT_ID ? `${Math.min(turn - 1, total)} / ${total}` : `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
   if (SCRIPT_ID) els.turnLabel.textContent = complete ? "完了" : `場面 ${Math.min(turn - 1, total)}`;
   // 課題の画面で出発点を決める define（11/30、使用者）：回の見出しの「｜」の後ろは表題と同じことなので、回数だけにする
-  const defineTaskScreen = DEFINE_TASK && session.defineTalk?.where === "task";
+  const defineTaskScreen = DEFINE_TASK && ["task", "interview"].includes(session.defineTalk?.where);
   els.promptKicker.textContent = complete ? "対話完了" : defineTaskScreen ? `${turn}回目` : prompt.kicker;
   els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
@@ -1129,7 +1179,11 @@ function renderTurn() {
     const task = DEFINE_TASK && session.defineTalk?.where === "task";
     els.turnAnchor.classList.toggle("define-anchor", Boolean(task));
     els.turnAnchor.querySelector("b").textContent = task ? (COMPACT ? "出発点" : DEFINE_TASK_TEXT.anchorHead) : "あなたが選んだ場面";
-    if (task) {
+    if (session.defineTalk?.where === "interview") {
+      els.turnAnchor.querySelector("b").textContent = DEFINE_TASK_TEXT.anchorHead;
+      els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
+      els.anchorGoalText.textContent = `${INTERVIEW_TEXT.short[0]}：${session.defineTalk.interview[0]}／${INTERVIEW_TEXT.short[1]}：${session.defineTalk.interview[1]}`;
+    } else if (task) {
       // 「最初に書いた目標：…」の一行に詰めると、選んだ言葉が小さい字の途中で切れる。言葉を先に、場面を後に分けて出す
       els.anchorScenarioText.textContent = COMPACT ? `「${session.defineTalk.labels[0]}」・「${session.defineTalk.labels[1]}」` : `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
       els.anchorGoalText.textContent = COMPACT ? `場面：${session.defineTalk.say}` : `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
@@ -1434,6 +1488,7 @@ async function submitTurn() {
         ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
           ...(session.defineTalk.scene ? { scene: session.defineTalk.scene } : {}),
           ...(session.defineTalk.plan ? { plan: session.defineTalk.plan } : {}), ...(session.defineTalk.where ? { where: session.defineTalk.where } : {}),
+          ...(session.defineTalk.where === "interview" ? { interview: session.defineTalk.interview, ...(session.defineTalk.extract ? { extract: session.defineTalk.extract } : {}) } : {}),
           ...(QUERY.get("frame") ? { frame: QUERY.get("frame") } : {}), ...(QUERY.get("level") ? { level: QUERY.get("level") } : {}), ...(QUERY.get("arc") ? { arc: QUERY.get("arc") } : {}) } } : {}),
         ...(SMALLTALK && session.smallTalk ? { stimulusRule: "smalltalk", smallTalk: { prep: session.smallTalk.prep, keep: session.smallTalk.keep } } : {}),
         ...(CONCERN && session.smallTalk ? { stimulusRule: "concern", smallTalk: { top: session.smallTalk.top, second: session.smallTalk.second,
@@ -1463,6 +1518,12 @@ async function submitTurn() {
     if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
     // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
     if (DEFINE && session.defineTalk && result.meta?.definePlan && !session.defineTalk.plan) session.defineTalk.plan = result.meta.definePlan;
+    if (DEFINE && session.defineTalk?.where === "interview" && result.meta?.defineInterview && !session.defineTalk.extract) {
+      // 面接から取り出した X・Y と本人の句。次の回から送り返す（回ごとに変わらないように）
+      const ex = result.meta.defineInterview;
+      Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
+      logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
+    }
     if (DEFINE && result.meta?.defineNextGuide) session.defineGuides = { ...(session.defineGuides || {}), [session.currentTurn + 1]: result.meta.defineNextGuide };
     if (DEFINE && result.meta?.defineNext) session.definePrompts = { ...(session.definePrompts || {}), [session.currentTurn + 1]: result.meta.defineNext };
     const displayTime = isoNow();
@@ -1531,7 +1592,8 @@ function pilotSummaryText() {
   const lines = [
     `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`,
     `言葉: ${(talk.labels || []).join(" / ")}`,
-    ...(talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
+    ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => `面接（${k}）: ${talk.interview?.[i] || ""}`)
+      : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
   ];
   rounds.forEach((r) => {
     const seed = r.aiMeta?.defineSeed || {};
@@ -1553,7 +1615,7 @@ function renderPilotEnd() {
   els.chatStage.append(card);
   session.pilot = session.pilot || { turns: PILOT };
   session.pilot.answers = session.pilot.answers || {};
-  const questions = (session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
+  const questions = (session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
     .filter((q) => !q.only || q.only === PILOT)
     .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
   const step = (index) => {
@@ -1705,7 +1767,7 @@ function updateAnchorState() {
   els.startTask.disabled = !ready;
   els.startTaskHint.textContent = ready
     ? "準備できました。対話を開始できます。"
-    : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
+    : INTERVIEW ? INTERVIEW_TEXT.hint : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
   els.startTaskHint.classList.toggle("ready", ready);
 }
 function autoResize() {

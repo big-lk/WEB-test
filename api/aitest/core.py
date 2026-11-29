@@ -2307,15 +2307,18 @@ INTERVIEW_QUESTIONS = [
     "その日、二人が食べ終わったあとは、どうしていそうですか。",
 ]
 DEFINE_INTERVIEW_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、大切な相手との夕食について、短い面接の六つの問いに答えた。
-答えから、この参加者がその相手と過ごす時間で大事にしていることを読み取り、下の一覧のうち意味が最も近い言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
-主に 3（いい時間だった瞬間）と 4（少し気をつかった瞬間）の対比から読み取る。x は 3 と 4 から、y は 3〜6 のうち x と別の側面から選ぶ。
+答えから、この参加者がその相手と過ごす時間で大事にしている「状態」を読み取り、下の一覧から言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
+主に 3（いい時間だった瞬間）と 4（少し気をつかった瞬間）の対比から読み取る。y は 3〜6 のうち x と別の側面から選ぶ。
+一覧の各言葉には「一般的な受け取り方」が付いている。x は、意味の近い言葉のうち、その一般的な受け取り方で夕食を進めると、参加者の答えのどこかが抜けるか逆になるものを選ぶ
+（一般的な受け取り方が参加者の答えとぴったり同じになる言葉は避ける）。
 次を JSON で返す。
 - x, y: 一覧の id。
-- xPhrase, yPhrase: その言葉に当たる内容を、参加者が答えに書いた言葉をなるべくそのまま使って短い句にする（4〜14 字。「〜できる」「〜ない」「〜こと」などで終える。かぎ括弧・疑問符・句点を使わない）。
-  答えに当たる言い方が無ければ、一覧の言葉をそのまま書く。
+- xPhrase, yPhrase: その人が大事にしている状態を、参加者が答えに書いた言葉をなるべくそのまま使って短い句にする。
+  出来事・行動・人物の説明ではなく、二人で過ごす時間の状態を表す（例の形：「〜でいられる」「〜できる」「〜ない」）。4〜12 字。かぎ括弧・疑問符・句点を使わない。
+  後で「『句』は、〜こととして整えます」という文に入れて自然に読める形にする。答えに当たる言い方が無ければ、一覧の言葉をそのまま書く。
 - say: 参加者にとっての x の様子を、参加者の言葉で（60 字以内）。
 - not: 4 の答えから、x がそうでなくなる様子（60 字以内。読み取れなければ空）。
-- source: xPhrase を取った問いの番号（1〜6）の配列。
+- source: xPhrase の内容を取った問いの番号（1〜6）の配列。
 - confidence: 0＝答えからはほとんど読み取れない、1＝読み取れるが弱い、2＝はっきり書かれている。"""
 DEFINE_INTERVIEW_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["x", "y", "xPhrase", "yPhrase", "say", "not", "source", "confidence"],
@@ -2330,10 +2333,11 @@ def define_interview_check(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         return None
     x, y = value.get("x"), value.get("y")
-    phrase = lambda v: re.sub(r"[\s「」『』。、？?！!]", "", str(v or ""))[:14]  # noqa: E731
+    phrase = lambda v: re.sub(r"[\s「」『』。、？?！!]", "", str(v or ""))  # noqa: E731
     xp, yp = phrase(value.get("xPhrase")), phrase(value.get("yPhrase"))
-    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y):
+    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y) or len(xp) > 14:   # 長すぎる句は途中で切らず、取り出しをやり直す
         return None
+    yp = yp if len(yp) <= 14 else ""
     xp = xp if len(xp) >= 3 else DEFINE_VALUES[x]["phrase"]
     yp = yp if len(yp) >= 3 and yp != xp else DEFINE_VALUES[y]["phrase"]
     source = [int(n) for n in (value.get("source") or []) if str(n).isdigit() and 1 <= int(n) <= 6][:3]
@@ -2343,7 +2347,7 @@ def define_interview_check(value: Any) -> dict[str, Any] | None:
 
 
 def define_interview_extract(answers: list[str], model: str | None = None) -> dict[str, Any] | None:
-    listed = "\n".join(f"{k}：{v['phrase']}" for k, v in DEFINE_VALUES.items())
+    listed = "\n".join(f"{k}：{v['phrase']}（一般的な受け取り方：{v['generic']}）" for k, v in DEFINE_VALUES.items())
     payload = {
         "model": model or ANALYSIS_MODEL, "instructions": DEFINE_INTERVIEW_INSTRUCTIONS,
         "input": f"一覧（id：言葉）\n{listed}\n\n面接の答え\n" + "\n".join(f"{i + 1}．{q}\n→ {a or '（記入なし）'}" for i, (q, a) in enumerate(zip(INTERVIEW_QUESTIONS, answers))),
