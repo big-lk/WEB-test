@@ -65,6 +65,24 @@ class OfflineHandler(core.Handler):
         return str(target)
 
     def do_POST(self) -> None:
+        # 開発用：画面の確認のために、手元のページで記録した応答を tmp_capture/<name>.json に保存する（試験用の番号だけ。研究データには使わない）。
+        if self.path.split("?", 1)[0] == "/api/aitest/_capture":
+            import json, re
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(size).decode("utf-8"))
+                name = str(body.get("name") or "")
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", name):
+                    raise ValueError("名前が違います。")
+                if not re.match(r"(TEST|PREVIEW|SIMTEST)-", str(body.get("sessionId", "")).upper()):
+                    raise ValueError("試験用の番号だけ保存できます。")
+                out = ROOT / "tmp_capture"
+                out.mkdir(exist_ok=True)
+                (out / f"{name}.json").write_text(json.dumps(body.get("data"), ensure_ascii=False), encoding="utf-8")
+                self.send_json(200, {"ok": True, "path": f"tmp_capture/{name}.json"})
+            except Exception as error:   # noqa: BLE001
+                self.send_json(400, {"error": str(error)})
+            return
         # 模擬参加者（開発用）。--online のときだけ、試験用の番号（SIMTEST-）にだけ応じる。詳しくは sim_user.py。
         if self.path.split("?", 1)[0] == "/api/aitest/_simuser":
             import json
