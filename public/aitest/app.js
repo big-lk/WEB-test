@@ -639,6 +639,10 @@ function setupInterviewTask(form) {
   const intro = form.querySelector(".anchor-intro");
   if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
   form.classList.add("define-task", "interview-task");
+  // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
+  const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
+  if (brief) brief.textContent = "この課題は、ふだんの食事の場面をもとに、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
+    + "健康状態や詳しいアレルギー情報、相手が誰か分かる情報（名前など）は入力しないでください。";
   form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
   updateAnchorState();
 }
