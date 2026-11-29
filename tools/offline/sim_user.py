@@ -604,7 +604,7 @@ def clean(text: str) -> str:
 
 
 # 埋め込んだ面接（11/30 未明）。問いの文は core.INTERVIEW_QUESTIONS と同じ（画面にも同じ文を出す）。
-INTERVIEW_LEAD = "この夕食について、少しだけ聞かせてください。思いついたことを、ひとことで構いません。"
+INTERVIEW_LEAD = "この夕食について、少し聞かせてください。思いついたことを、自由に書いてください（短くても構いません）。"
 INTERVIEW_NOTE = "ここで答えたことは、この後のやり取りで AI が夕食を考えるための出発点になります。"
 INTERVIEW_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、対話を始める前の短い面接に、その人物が実際に答えそうなように答えます。
 人物の「書き方」を守る。短くしか書かない人物、言葉にするのが苦手な人物、やる気のない人物は、ここでもその人物らしく書く（うまくまとめ直さない）。
@@ -635,7 +635,7 @@ def parse_interview(text: str) -> dict[str, Any]:
     import re
     from api.aitest.core import INTERVIEW_QUESTIONS
     rows = {int(m.group(1)): m.group(2).strip().strip("「」") for m in (re.match(r"\s*([1-6])\s*[：:．.]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
-    answers = [rows.get(i, "")[:80] for i in range(1, 7)]
+    answers = [rows.get(i, "")[:200] for i in range(1, 7)]
     if sum(1 for a in answers if len(a) >= 2) < 4:
         raise ValueError(f"答えを読み取れませんでした：{(text or '')[:80]}")
     pretalk = ("対話を始める前の画面で、次の短い面接に答えた（画面には「" + INTERVIEW_NOTE + "」と書いてあった）。\n"

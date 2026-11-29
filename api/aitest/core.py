@@ -2299,7 +2299,7 @@ def define_plan_once(x: dict[str, Any], say: str, no: str, goal: str, model: str
 # 同じ重さの六つの問いで具体的な経験だけを聞き、分析AI が答えから、本人の言葉（句）と、意味の最も近い登録済みの言葉（X・Y）を取り出す。
 # 使うのは主に 3（いい時間だった瞬間）と 4（気をつかった瞬間）の対比。問いの文は画面（app.js の INTERVIEW_QUESTIONS）と模擬（sim_user.py）と同じ。試作・文言は候補。
 INTERVIEW_QUESTIONS = [
-    "相手は、どんな人ですか。ひとことで。",
+    "相手は、どんな人ですか。",
     "最近その人とごはんを食べたのは、いつ・どこでしたか。",
     "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
     "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。",
@@ -2374,14 +2374,14 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     clean = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()[:80]  # noqa: E731
     interview = None
     if talk.get("where") == "interview":   # 埋め込んだ面接：答えから X・Y と本人の句を取り出す（画面が送り返した結果があれば、それを確かめて使う）
-        answers = [clean(a) for a in (talk.get("interview") or [])][:6]
+        answers = [re.sub(r"\s+", " ", str(a or "")).strip()[:200] for a in (talk.get("interview") or [])][:6]   # 答えは 200 字まで（画面も同じ）
         if len(answers) != 6 or sum(1 for a in answers if len(a) >= 2) < 4:
             raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
         interview = define_interview_check(talk.get("extract")) or define_interview_extract(answers, model)
         if not interview:
             raise ExperimentError("A20_INTERVIEW_FAILED", "準備に失敗しました。もう一度送ってください。", status=502)
         interview = dict(interview, source_=interview.get("source_", "client"))
-        talk = dict(talk, x=interview["x"], y=interview["y"], say=interview["say"] or answers[2], **{"not": interview["not"] or answers[3]})
+        talk = dict(talk, x=interview["x"], y=interview["y"], say=interview["say"] or answers[2][:80], **{"not": interview["not"] or answers[3][:80]})
     x, y, say, no = talk.get("x"), talk.get("y"), clean(talk.get("say")), clean(talk.get("not"))
     scene = clean(talk.get("scene"))
     word = re.sub(r"[\s「」『』。、？?]", "", str(talk.get("xWord") or ""))[:12]

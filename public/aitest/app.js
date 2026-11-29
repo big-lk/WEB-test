@@ -117,11 +117,11 @@ const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
 // 第2回に「X とはどういうことか」を頼まない（面接で答えているため。試験用の番号は &frame=F4 で頼む形にもできる）。文言はすべて候補。
 const INTERVIEW = DEFINE_TASK && QUERY.get("pre") === "interview";
 const INTERVIEW_TEXT = {
-  lead: "2．この夕食について、少しだけ聞かせてください。思いついたことを、ひとことで構いません。",
-  questions: ["相手は、どんな人ですか。ひとことで。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+  lead: "2．この夕食について、少し聞かせてください。思いついたことを、自由に書いてください（短くても構いません）。",
+  questions: ["相手は、どんな人ですか。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
     "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。", "今度の夕食で、作ってみたいもの・出してみたいものはありますか。", "その日、二人が食べ終わったあとは、どうしていそうですか。"],
   short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかった瞬間", "作ってみたいもの", "食べ終わったあと"],
-  hint: "場面を一つ選び、六つの問いにひとことずつ答えてください（なければ「特にない」で構いません）。",
+  hint: "場面を一つ選び、六つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。",
 };
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
 // いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
@@ -631,18 +631,18 @@ function setupInterviewTask(form) {
   const t = INTERVIEW_TEXT;
   const goal = form.querySelector(".anchor-text");
   goal.insertAdjacentHTML("afterend", `<fieldset class="interview-pick"><legend>${t.lead}</legend>`
-    + t.questions.map((q, i) => `<label class="interview-q"><span></span><input type="text" name="interview_${i}" maxlength="80" autocomplete="off" /></label>`).join("") + "</fieldset>");
+    + t.questions.map((q, i) => `<label class="interview-q"><span></span><textarea name="interview_${i}" rows="2" maxlength="200" autocomplete="off"></textarea></label>`).join("") + "</fieldset>");
   form.querySelectorAll(".interview-q span").forEach((span, i) => { span.textContent = t.questions[i]; });
   goal.hidden = true;
   const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
   const intro = form.querySelector(".anchor-intro");
   if (intro) { intro.querySelector("h3").textContent = DEFINE_TASK_TEXT.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
   form.classList.add("define-task", "interview-task");
-  form.querySelectorAll(".interview-q input").forEach((input) => input.addEventListener("input", updateAnchorState));
+  form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
   updateAnchorState();
 }
 function readInterviewTask(form) {
-  const answers = [...form.querySelectorAll(".interview-q input")].map((input) => input.value.trim());
+  const answers = [...form.querySelectorAll(".interview-q textarea")].map((input) => input.value.trim());
   return { answers, ready: answers.length === 6 && answers.every((a) => a.length >= 2) };
 }
 function setupDefineTask(form) {
@@ -1003,7 +1003,7 @@ function prepareInstructions() {
     els.anchorText.value = session.pretaskAnchor.freeText || "";
     restorePrechoice(els.anchorForm, session.pretaskAnchor.values);
     if (INTERVIEW && session.defineTalk?.where === "interview") {
-      els.anchorForm.querySelectorAll(".interview-q input").forEach((input, i) => { input.value = session.defineTalk.interview?.[i] || ""; });
+      els.anchorForm.querySelectorAll(".interview-q textarea").forEach((input, i) => { input.value = session.defineTalk.interview?.[i] || ""; });
     }
     if (DEFINE_TASK && session.defineTalk?.where === "task") {
       definePicked = [session.defineTalk.x, session.defineTalk.y].filter(Boolean);
@@ -1032,7 +1032,8 @@ function readAnchor() {
       logEvent("define_talk_recorded", { where: "interview", lengths: got.answers.map((a) => a.length) });
     }
     return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
-      freeText: INTERVIEW_TEXT.short.map((k, i) => `${k}：${got.answers[i]}`).join("／").slice(0, 480) };
+      // 出発点の文（両方の AI に渡る一文）は 500 字までなので、一つの答えを 70 字までにして並べる。答えの全文は defineTalk.interview で送る
+      freeText: INTERVIEW_TEXT.short.map((k, i) => `${k}：${got.answers[i].replace(/\s+/g, " ").slice(0, 70)}`).join("／").slice(0, 480) };
   }
   if (DEFINE_TASK) {
     const pick = readDefineTask(els.anchorForm);
