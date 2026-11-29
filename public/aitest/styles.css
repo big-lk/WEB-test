@@ -694,3 +694,10 @@ html[data-flow2] .send-confirm-note { position: absolute; top: 17px; left: 46px;
 html[data-pilot] #setupForm > .field, html[data-pilot] #setupForm > fieldset, html[data-pilot] #setupForm .fullscreen-check,
 html[data-pilot] #setupForm #resumeButton, html[data-pilot] #setupForm .keyboard-note { display: none; }
 .prechat-form .prechat-cook { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* define：課題の画面で言葉を選ぶ欄（10 語を 5 列で） */
+.define-pick { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.define-pick span { min-height: 40px; padding: 6px 8px; font-size: 15px; text-align: center; }
+.define-pick input:disabled + span { opacity: .4; }
+.define-scene input:disabled { background: #f3f5f9; }
+.anchor-text[hidden], .anchor-bridge[hidden] { display: none; }

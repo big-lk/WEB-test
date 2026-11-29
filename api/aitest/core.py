@@ -2306,7 +2306,9 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
     level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
     arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
-    seed = not (test and talk.get("seed") == "off")   # 種まき（既定で入）。試験用の番号だけ外せる（比較用）
+    # 種まき：言葉を課題の前の別の質問票で選んだ場合に使う。課題の画面で選んだ場合（where: "task"）は、言葉が出発点として参加者にも見えているので使わない。
+    # 試験用の番号だけ、seed: "off" で外せる（比較用）
+    seed = not (talk.get("where") == "task" or (test and talk.get("seed") == "off"))
     plan = talk.get("plan")
     other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
     if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list) and (x != "other" or other_spec)):
@@ -3755,7 +3757,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "genericStimulus": generic_info,
             "stimulusRule": "define" if define else "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
             "definePlan": define["plan"] if define else None,
-            "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"]} if define else None,
+            "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"], "seed": define["seed"]} if define else None,
             "defineNextGuide": define_close[1] if define_close else None,
             "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge, "mode": seed_mode} if seed_on else None),
             "defineNext": define_next_prompt(turn, define) if define_close else None,
