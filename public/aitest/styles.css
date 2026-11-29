@@ -740,3 +740,12 @@ html[data-pilot] #aiConnection small { display: none; }   /* 短い試し：モ�
 #turnPrompt.compact .write-hints > em { min-width: 0; color: #5a6b88; font-size: 12.5px; font-weight: 500; line-height: 1.4; }   /* 幅が足りないときは折り返す */
 #turnPrompt.compact .write-hints > em.pattern { color: #263a59; font-weight: 700; }
 html[data-compact] #inputHint { visibility: hidden; }
+
+/* 備え案の台本方式（?script=a）：人物の紹介を画面の上に重ねて出す */
+.script-intro { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(240, 244, 250, .94); }
+.script-intro-card { width: min(760px, 92vw); padding: 36px 44px; border: 1px solid #d4e0f4; border-radius: 22px; background: #fff; box-shadow: 0 18px 50px rgba(40, 70, 120, .14); }
+.script-intro-card h2 { margin: 6px 0 16px; font-size: 26px; }
+.script-intro-card p { margin: 0 0 12px; color: #33466a; font-size: 17px; line-height: 1.75; }
+.script-intro-card button { margin-top: 12px; min-width: 220px; }
+.pilot-card .script-scale { display: block; margin: 4px 0 10px; color: #5a6b88; font-size: 13px; }
+html[data-script] .message.user .message-avatar { background: #f3e9d6; color: #7a5a22; }

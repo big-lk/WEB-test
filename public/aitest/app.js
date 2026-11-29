@@ -55,6 +55,13 @@ if (["2", "3"].includes(QUERY.get("pilot"))) {
     if (!QUERY.has(key)) QUERY.set(key, value);
   }
 }
+// 備え案の台本方式：…/aitest/?script=a だけで開ける（配置は flow2、画面タイプは指定が無ければ UI B）
+if (/^[a-z0-9_-]{1,20}$/.test(QUERY.get("script") || "")) {
+  for (const [key, value] of [["layout", "flow2"], ["condition", "UI_B"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
+const SCRIPT_ID = /^[a-z0-9_-]{1,20}$/.test(QUERY.get("script") || "") && !QUERY.get("stimulus") ? QUERY.get("script") : null;
 // ?invite=rich（試作。使用者の提案 2026-11-27）：参加者が一度に多く書きやすくするための文言と入力欄。既定の文言は変えない。
 // 変えるのは「一つ」という数の指定と、入力欄の例示だけ。正式に使うには、資料 4・5 との対応を使用者が確認すること。
 // ?layout=flow2（試作。2026-11-28、使用者が実験機で通しての指摘をまとめて入れた版）：flow の配置に次を加える。
@@ -167,6 +174,111 @@ function cueGuide(turn, text) {
   if (!rule) return text;
   const [from, to] = rule;
   return from ? (text.includes(from) ? text.replace(from, to) : text) : `${text}${to}`;
+}
+// ---- 備え案（11/29 23:41、使用者：作ってみる）：?script=a。決まった台本を流す方式（AI は呼ばない）。
+// 架空の人物（Aさん）と AI の対話を場面ごとに見せ、参加者は各場面のあとに「Aさんとして次に送る一言」を書く（AI には送らない）。
+// 次の場面には、Aさんが実際に送った一言と AI の返事が続く（参加者の一言は対話には入れない）。台本は public/aitest/scripts/<id>.json。
+// 記録の形は実時間の方式と同じにしてある：第 k 回＝（参加者の一言 W_{k-1}）＋（場面 k）。第1回は場面 1 だけ。第2〜6回の userText が参加者の一言。
+// 視線の区間も同じ：第 k 回の場面が出てから（aiResponseCompleteAt）、第 k+1 回の入力欄に触れるまで。H3 の第4・5回＝場面 3・4 を見て書く区間。
+let scriptData = null;
+async function loadScript() {
+  if (!SCRIPT_ID) return;
+  try {
+    const response = await fetch(`scripts/${SCRIPT_ID}.json`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    scriptData = await response.json();
+  } catch (error) {
+    scriptData = null;
+    showToast(`台本を読み込めませんでした（${error.message}）。`);
+  }
+}
+function attachScene(round, number) {
+  const scene = scriptData.scenes[number - 1];
+  const now = isoNow();
+  round.personaText = scene.persona;
+  round.aiText = scene.ai;
+  round.analysis = { criteria: scene.criteria.map((c) => ({ ...c })) };
+  round.controlEvent = scene.controlEvent || null;
+  round.aiMeta = { engine: "script", script: scriptData.id, scene: number, dialogueModel: "script", analysisModel: "script" };
+  round.aiResponseStartAt = now; round.aiResponseCompleteAt = now; round.rightPanelUpdateAt = now;
+  round.aiDisplayedAt = now; round.analysisDisplayedAt = now;
+  if (!round.submittedAt) round.submittedAt = now;   // 第1回（参加者の一言が無い回）も、表示する回として扱う
+  logEvent("script_scene_shown", { scene: number, controlEvent: round.controlEvent });
+  logEvent("ai_response_complete", { at: now, controlEvent: round.controlEvent, script: true });
+  logEvent("right_panel_updated", { at: now, itemCount: round.analysis.criteria.length, script: true });
+}
+function startScript() {
+  if (!scriptData) { showToast("台本を読み込めていません。"); return; }
+  const p = scriptData.persona;
+  session.script = { id: scriptData.id, scenes: scriptData.scenes.length };
+  session.pretaskAnchor = { scenarioId: p.scenarioId, scenarioLabel: p.scenarioLabel, freeText: p.anchorSmall, script: scriptData.id };
+  session.status = "script_intro";
+  saveSession();
+  showOnly(els.appShell);
+  els.appShell.dataset.condition = session.condition;
+  els.conditionBadge.textContent = session.condition === "UI_B" ? "UI B" : "UI A";
+  els.insightHelp.textContent = "AIがAさんの希望をどう受け取ったかを表示します。";
+  document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${p.name}の希望について`; });
+  const cover = document.createElement("section");
+  cover.className = "script-intro";
+  cover.innerHTML = `<div class="script-intro-card"><span class="eyebrow">${escapeHtml(scriptData.persona.anchorHead)}</span><h2></h2>${p.intro.map(() => "<p></p>").join("")}<button type="button" class="primary-button"></button></div>`;
+  cover.querySelector("h2").textContent = p.introTitle;
+  cover.querySelectorAll("p").forEach((el, i) => { el.textContent = p.intro[i]; });
+  cover.querySelector("button").textContent = p.start;
+  document.body.append(cover);
+  logEvent("script_intro_shown", { script: scriptData.id });
+  cover.querySelector("button").addEventListener("click", () => {
+    cover.remove();
+    session.status = "running";
+    session.startedAt = isoNow();
+    attachScene(session.rounds[0], 1);
+    session.currentTurn = 2;
+    session.rounds[1].promptShownAt = isoNow();
+    logEvent("task_started", { condition: session.condition, script: scriptData.id });
+    saveSession();
+    renderAll();
+  });
+}
+function submitScriptTurn(text, sendTime) {
+  const round = session.rounds[session.currentTurn - 1];
+  round.userText = text; round.submittedAt = sendTime; round.proxyInput = true;
+  logEvent("script_input", { turn: session.currentTurn, length: text.length });
+  els.messageInput.value = ""; updateCharCount(); autoResize();
+  if (scriptData.scenes[session.currentTurn - 1]) {
+    attachScene(round, session.currentTurn);
+    session.currentTurn += 1;
+    session.rounds[session.currentTurn - 1].promptShownAt = isoNow();
+    firstFocusLoggedForTurn = false;
+  } else {
+    round.notSent = true;
+    session.status = "complete"; session.completedAt = isoNow();
+    logEvent("task_completed", { script: scriptData.id });
+  }
+  saveSession(); renderAll();
+}
+function renderScriptEnd() {
+  const e = scriptData.end;
+  const card = document.createElement("section");
+  card.className = "completion-card pilot-card";
+  card.innerHTML = `<h3></h3><p></p><div class="pilot-options">${[1, 2, 3, 4, 5].map((v) => `<label><input type="radio" name="script_awareness" value="${v}" /><span>${v}</span></label>`).join("")}</div>`
+    + `<small class="script-scale"></small><button type="button"></button>`;
+  card.querySelector("h3").textContent = e.title;
+  card.querySelector("p").textContent = e.question;
+  card.querySelector(".script-scale").textContent = `1：${e.low}　〜　5：${e.high}`;
+  card.querySelector("button").textContent = e.done;
+  card.querySelector("button").addEventListener("click", () => {
+    const value = card.querySelector("input[name=script_awareness]:checked")?.value;
+    if (!value) { showToast("どれか一つ選んでください。"); return; }
+    session.reflection = { awareness: Number(value), answeredAt: isoNow(), script: scriptData.id };
+    session.status = "finished";
+    logEvent("script_completed", { awareness: Number(value) });
+    saveSession();
+    exportJson();
+    card.innerHTML = "<h3></h3>";
+    card.querySelector("h3").textContent = e.thanks;
+  });
+  els.chatStage.append(card);
+  card.scrollIntoView({ block: "end" });
 }
 function writeHintsFor(turn) {
   const word = DEFINE_TASK && turn === 3 && session.defineTalk?.labels?.[0];
@@ -815,6 +927,14 @@ function showOnly(target) {
 }
 
 async function checkAiHealth() {
+  if (SCRIPT_ID) {
+    apiReady = true;
+    apiModels = { ok: true, configured: true, dialogueModel: "script", analysisModel: "script", promptVersion: `script-${SCRIPT_ID}` };
+    els.aiConnection.classList.add("ready");
+    els.aiConnection.querySelector("b").textContent = "準備できました";
+    els.aiConnection.querySelector("small").textContent = "";
+    return;
+  }
   try {
     const response = await fetch(API_HEALTH_URL, { cache: "no-store" });
     const data = await response.json();
@@ -945,24 +1065,29 @@ function positionChatAtLatestAnswer() {
 }
 
 function renderRoundMessages(round) {
+  if (SCRIPT_ID) {   // 台本方式：参加者の一言は対話に入れず、Aさんの一言と AI の返事だけを出す
+    if (round.personaText) els.chatStage.append(createMessage("user", scriptData?.persona.name || "Aさん", round.personaText, round.aiDisplayedAt, round.turn, scriptData?.persona.avatar || "A"));
+    if (round.aiText) els.chatStage.append(createMessage("ai", "AI", round.aiText, round.aiDisplayedAt, round.turn));
+    return;
+  }
   els.chatStage.append(createMessage("user", "あなた", round.userText, round.submittedAt, round.turn));
   if (round.notSent) return;   // 短い試しの最後の入力（AI には送っていない）
   els.chatStage.append(createMessage("ai", "AI", round.aiText, round.aiResponseCompleteAt || round.aiDisplayedAt, round.turn));
 }
 
-function createMessage(kind, speaker, text, time, turn) {
+function createMessage(kind, speaker, text, time, turn, avatarText = null) {
   const article = document.createElement("article");
   article.className = `message ${kind}${turn === session.currentTurn - 1 ? " current" : ""}`;
   article.dataset.turn = String(turn);
   article.dataset.aoi = kind === "ai" ? "AOI_AI_Answer" : "AOI_Left_Context";
   const avatar = document.createElement("div");
   avatar.className = "message-avatar";
-  avatar.textContent = kind === "ai" ? "AI" : "YOU";
+  avatar.textContent = avatarText || (kind === "ai" ? "AI" : "YOU");
   const body = document.createElement("div");
   body.className = "message-body";
   const meta = document.createElement("p");
   meta.className = "message-meta";
-  meta.innerHTML = `<span>${speaker} · 対話 ${turn}</span><time>${clockTime(time)}</time>`;
+  meta.innerHTML = SCRIPT_ID ? `<span>${escapeHtml(speaker)} · 場面 ${turn}</span>` : `<span>${speaker} · 対話 ${turn}</span><time>${clockTime(time)}</time>`;
   const bubble = document.createElement("p");
   bubble.className = "message-bubble";
   bubble.textContent = text;
@@ -974,13 +1099,17 @@ function createMessage(kind, speaker, text, time, turn) {
 function renderTurn() {
   const turn = Math.min(session.currentTurn, MAX_TURNS);
   const complete = session.status === "complete";
-  const prompt = { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
+  const total = scriptData?.scenes.length || 5;
+  const prompt = SCRIPT_ID && scriptData
+    ? { ...scriptData.prompt, kicker: scriptData.prompt.kicker.replace("{n}", String(Math.min(turn - 1, total))).replace("{total}", String(total)) }
+    : { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
-  els.turnCount.textContent = `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
+  els.turnCount.textContent = SCRIPT_ID ? `${Math.min(turn - 1, total)} / ${total}` : `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
+  if (SCRIPT_ID) els.turnLabel.textContent = complete ? "完了" : `場面 ${Math.min(turn - 1, total)}`;
   els.promptKicker.textContent = complete ? "対話完了" : prompt.kicker;
-  els.promptText.textContent = complete ? (PILOT ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
+  els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
-    ? (PILOT ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
+    ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
     : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
@@ -1002,6 +1131,10 @@ function renderTurn() {
       els.anchorScenarioText.textContent = COMPACT ? `「${session.defineTalk.labels[0]}」・「${session.defineTalk.labels[1]}」` : `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
       els.anchorGoalText.textContent = COMPACT ? `場面：${session.defineTalk.say}` : `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
       if (COMPACT) els.turnAnchor.title = `いちばん「${session.defineTalk.labels[0]}」／もう一つ「${session.defineTalk.labels[1]}」／${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+    } else if (SCRIPT_ID && scriptData) {
+      els.turnAnchor.querySelector("b").textContent = scriptData.persona.anchorHead;
+      els.anchorScenarioText.textContent = scriptData.persona.anchorLine;
+      els.anchorGoalText.textContent = scriptData.persona.anchorSmall;
     } else els.anchorGoalText.textContent = `最初に書いた目標：${session.pretaskAnchor.freeText}`;
   }
   els.messageInput.disabled = complete;
@@ -1246,6 +1379,7 @@ async function submitTurn() {
   const round = session.rounds[index];
   const sendTime = isoNow();
   round.sendClickAt = sendTime;
+  if (SCRIPT_ID) { submitScriptTurn(text, sendTime); return; }
   if (PILOT && session.currentTurn === PILOT + 1) {
     // 短い試し：最後の入力は、書いてくれるかどうか（とその中身）を見るためのもの。AI には送らず、ここで終わる
     round.userText = text; round.submittedAt = sendTime; round.notSent = true;
@@ -1463,6 +1597,7 @@ function renderPilotEnd() {
 function renderCompletion() {
   if (els.chatStage.querySelector(".completion-card")) return;
   if (PILOT) { renderPilotEnd(); return; }
+  if (SCRIPT_ID && scriptData) { renderScriptEnd(); return; }
   const card = document.createElement("section");
   card.className = "completion-card";
   // flow2：ここで視線計測を止めると、参加者の前で別のソフトに切り替えることになる。止めずに振り返りへ進み、最後に実験者が止める。
@@ -1662,7 +1797,7 @@ els.setupForm.addEventListener("submit", async (event) => {
     return;
   }
   const unfinished = loadStoredSession();
-  if (unfinished && unfinished.status !== "finished" && !PILOT) {
+  if (unfinished && unfinished.status !== "finished" && !PILOT && !SCRIPT_ID) {
     const replaceConfirmed = confirm(
       `実験者確認：参加者 ${unfinished.participantId} の未完了記録が残っています。`
       + "新しいセッションを開始すると、端末内の再開用記録は置き換わります。続けますか？"
@@ -1684,6 +1819,12 @@ els.setupForm.addEventListener("submit", async (event) => {
   }
   saveSession();
   if (els.fullscreenToggle.checked) await tryFullscreen();
+  if (SCRIPT_ID) {   // 台本方式：練習・「今の状態」・課題の説明を通らず、人物の紹介から始める
+    session.practice = { endedAt: isoNow(), skipped: "script" };
+    session.pretest = { completedAt: isoNow(), skipped: "script" };
+    startScript();
+    return;
+  }
   if (PILOT && DEFINE_TASK) {   // 短い試し：「今の状態」（眠気・緊張）は尋ねない
     session.pretest = { completedAt: isoNow(), skipped: "pilot" };
     session.status = "instructions";
@@ -1694,6 +1835,28 @@ els.setupForm.addEventListener("submit", async (event) => {
   showOnly(els.prepScreen);
 });
 
+if (SCRIPT_ID) {
+  document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
+  els.fullscreenToggle.checked = false;
+  if (!els.participantId.value) els.participantId.value = `TEST-S${String(Date.now()).slice(-6)}`;
+  els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
+  document.querySelector("#setupTitle").textContent = "AI との相談の画面を、場面ごとに見てください";
+  els.setupForm.querySelector(".setup-copy").textContent = "ある人と AI の相談のやり取りを、場面ごとに順に見ます。各場面で、その人として次に送る一言を書き、最後に短い問いに答えます（10 分ほど）。"
+    + "書いた文は外部には送られません。途中でやめても構いません。";
+  els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
+  document.documentElement.dataset.pilot = "script";
+  document.documentElement.dataset.script = SCRIPT_ID;
+  const fitShell = () => {
+    const shell = document.querySelector(".app-shell");
+    if (!shell) return;
+    const scale = Math.min(1, window.innerWidth / 1600);
+    Object.assign(shell.style, scale < 1
+      ? { width: `${window.innerWidth / scale}px`, height: `${window.innerHeight / scale}px`, transform: `scale(${scale})`, transformOrigin: "0 0" }
+      : { width: "", height: "", transform: "", transformOrigin: "" });
+  };
+  window.addEventListener("resize", fitShell);
+  fitShell();
+}
 if (PILOT) {
   document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
   els.fullscreenToggle.checked = false;
@@ -1784,8 +1947,10 @@ els.prepForm.addEventListener("submit", (event) => {
 els.resumeButton.addEventListener("click", () => {
   const stored = loadStoredSession();
   if (!stored) return;
-  if (!PILOT && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
+  if (!PILOT && !SCRIPT_ID && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
   session = stored;
+  if (SCRIPT_ID && session.status === "script_intro") { startScript(); return; }
+  if (SCRIPT_ID) document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${scriptData?.persona.name || "Aさん"}の希望について`; });
   if (session.status === "pretest") showOnly(els.prepScreen);
   else if (session.status === "instructions") prepareInstructions();
   else if (session.status === "reflection") { buildReflectionRows(); showOnly(els.reflectionScreen); }
@@ -1971,6 +2136,7 @@ function applySetupPreset(form, get) {
 let setupPreset = {};
 
 (async function init() {
+  await loadScript();
   await checkAiHealth();
   if (!PREVIEW_MODE) setupPreset = applySetupPreset(els.setupForm, (key) => QUERY.get(key));
   if (PREVIEW_MODE) {
@@ -2027,7 +2193,7 @@ let setupPreset = {};
   const stored = loadStoredSession();
   if (stored && stored.status !== "finished") {
     els.resumeButton.hidden = false;
-    els.resumeButton.textContent = PILOT ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
+    els.resumeButton.textContent = PILOT || SCRIPT_ID ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
   }
   showOnly(els.setupScreen);
 })();

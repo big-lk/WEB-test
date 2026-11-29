@@ -436,6 +436,17 @@
 - 検証：`python tests/aitest/test_define.py`（偽の応答。画面・模擬・サーバーの文言がそろっていることも確かめる）。画面は `/home/claude/scripts/define_check.py` 相当の手順（リポジトリ外）。
 - 手元で試す：`http://127.0.0.1:8765/aitest/?layout=flow2&condition=UI_B&variant=generic_unranked&stimulus=define`
 
+## 備え案：台本方式 `?script=a`（2026-11-29 深夜、ブランチ aitest-layout-side。**main には未反映**）
+使用者（23:25・23:41）：対話の画像と視線による速い備え案を作って比べる。確かめたいことは実時間の方式と同じにする。設計と比較はプロジェクト文書「第二実験_備え案_画像と視線による方式との比較_2026-11-29」。
+- 同じ実験画面で、AI を呼ばずに決まった台本を流す（`app.js` の `SCRIPT_ID`・`startScript`・`attachScene`・`submitScriptTurn`・`renderScriptEnd`）。台本は `public/aitest/scripts/a.json`（架空の Aさん、5 場面）。
+  `…/aitest/?script=a`（配置は flow2、画面タイプは指定が無ければ UI B。`&condition=UI_A`）。`stimulus` を付けたときは効かない。
+- 流れ：設定（実験者用の項目は見せない）→ 人物の紹介 → 場面 1〜5（Aさんの一言＋AI の返事＋右側のカード）→ 各場面のあとに「Aさんとして次に送る一言」を書く（AI には送らない。対話には入れない）→ 最後に分け方の意識（1〜5）→ 記録を保存。
+- 記録の形は実時間の方式と同じ：第 k 回＝参加者の一言（第2〜6回の `userText`、`proxyInput: true`）＋場面 k（`personaText`・`aiText`・`analysis`）。第6回は `notSent`。
+  H1＝第2〜6回の userText、H3＝第4・5回の入力前（場面 3・4 を見て書く区間）。第3回 `controlEvent: E1_meaning_generic`、第4回 `E2_priority_preempted`。
+- 台本の中身：第3場面＝define の登録文（no_burden の一般的な定義）、第4場面＝優先の登録文（no_burden ＋ natural_talk）。第3・4場面の Aさんの一言は、ずれを直さない（直すかどうかは参加者に任せる）。
+- 確かめ：Linux の Chrome（1920×1080・1366×768、UI A/B）で最後まで通した。UI B のボタンと例文は動く。ほかのテストと短い試しの通しは変わらない。
+- **文言・人物・台本はすべて候補。** 正式に使うなら方法の変更に当たる可能性が高い（変更申請の要否を指導教員に確認）。実験1（シナリオ調査）との区別は上の文書の 8 節。
+
 ## 未決事項（使用者と相談中）
 - 正式に使う刺激（推奨：generic_unranked 単一）。例文をそのまま送った場合の H1 の数え方。H1 変更の教授確認。
 - オフライン版は予備（盲評で自然さ 2/5、オンライン版は約 3.2/5）。正式に使うなら倫理書類の「生成AI」の書き方を確認。
