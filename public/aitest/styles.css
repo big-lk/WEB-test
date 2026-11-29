@@ -196,7 +196,7 @@ kbd { padding: 2px 6px; border: 1px solid #ccd3de; border-bottom-width: 2px; bor
 .instruction-screen[data-condition="UI_B"] .ui-mini-example { display: block; }
 .flow-point { position: absolute; z-index: 3; display: grid; place-items: center; width: 27px; height: 27px; border: 3px solid #fff; border-radius: 50%; background: var(--blue); color: #fff; font-style: normal; font-size: 11px; font-weight: 900; box-shadow: 0 3px 9px rgba(44,87,170,.3); }
 .point-one { left: -15px; top: 20px; }
-.point-two { left: 14px; top: 76px; }
+.point-two { left: -14px; top: 76px; }
 .point-three { left: 6px; top: 50%; transform: translateY(-50%); }
 .ui-flow-lines { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
 .ui-flow-lines path { fill: none; stroke: #6c8fc9; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 18 18; }
