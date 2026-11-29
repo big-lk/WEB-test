@@ -38,6 +38,12 @@ from api.aitest import core  # noqa: E402
 PUBLIC = (ROOT / "public").resolve()
 
 
+def sim_model(body, default):
+    """模擬参加者・採点に使うモデル。リクエストの model が試験用として許されたものなら、それを使う（OpenAI の残高が無いときに Claude で試すため）。"""
+    model = body.get("model") if isinstance(body, dict) else None
+    return model if model in core.TEST_MODEL_CHOICES else default
+
+
 class OfflineHandler(core.Handler):
     def app_path(self) -> str | None:
         raw = self.path.split("?", 1)[0].split("#", 1)[0]
@@ -71,35 +77,35 @@ class OfflineHandler(core.Handler):
                 if not str(body.get("sessionId", "")).upper().startswith("SIMTEST-"):
                     raise ValueError("模擬参加者は SIMTEST- で始まる番号でだけ使えます。")
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "concern":   # 試作 concern：対話の前の雑談
-                    text, _raw, latency = core.call_model(sim_user.build_concern_talk_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_concern_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, {"talk": sim_user.parse_concern_talk(text), "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "awaken":   # 試作：事前の画面の文言の版（chips / hints / guided）を比べる
-                    text, _raw, latency = core.call_model(sim_user.build_awaken_talk_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_awaken_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     talk = sim_user.parse_awaken_talk(text, body.get("screen") or "chips")
                     self.send_json(200, {"talk": talk, "pretalk": sim_user.awaken_pretalk(talk), "reminder": sim_user.AWAKEN_REMINDER, "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "meaning":   # 試作：空気の言葉を選ぶ（scene=True なら「どんな様子のことか」も書く）
                     body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.PRECHOICE_VALUES.items()]
-                    text, _raw, latency = core.call_model(sim_user.build_meaning_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_meaning_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_meaning(text, body["options"], bool(body.get("scene"))), latencyMs=latency))
                     return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "define":   # 試作：対話の前の短いやり取り（言葉を選び、自分たちの場合の様子を書く）
                     body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
-                    text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_define_talk(text, body["options"]), latencyMs=latency))
                     return
                 if int(body.get("turn", 1)) == 9:   # 試作：define の事前の分析だけをやり直す（同じ答えで結果が変わらないかを見る。開発用）
                     spec = core.DEFINE_VALUES.get(body.get("x")) or {"phrase": str(body.get("xWord") or "")[:12]}
-                    self.send_json(200, {"plan": core.define_plan(spec, str(body.get("say") or ""), str(body.get("not") or ""), str(body.get("goal") or ""), core.ANALYSIS_MODEL)})
+                    self.send_json(200, {"plan": core.define_plan(spec, str(body.get("say") or ""), str(body.get("not") or ""), str(body.get("goal") or ""), sim_model(body, core.ANALYSIS_MODEL))})
                     return
                 if int(body.get("turn", 1)) == 8:   # 試作：define の結果の判定（開発用。モデルによる採点）
                     import json as _json
-                    text, _raw, latency = core.call_model(sim_user.build_define_judge_payload(body, core.ANALYSIS_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_define_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
                     self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 7:   # 対話のあとの感想（模擬）
-                    text, _raw, latency = core.call_model(sim_user.build_probe_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_probe_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, {"probe": sim_user.parse_probe(text), "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "smalltalk":   # 試作 smalltalk：対話の前の雑談の、鍵になる二問
@@ -108,18 +114,18 @@ class OfflineHandler(core.Handler):
                          "options": [{"id": "before", "label": "来る前に全部済ませておきたい"}, {"id": "together", "label": "来てから一緒に仕上げたい"}]},
                         {"name": "keep", "question": "準備の時間が足りなくなったら、どちらを取りますか。",
                          "options": [{"id": "dishes", "label": "品数や見た目をそろえる"}, {"id": "time", "label": "相手と一緒にいる時間をとる"}]}]
-                    text, _raw, latency = core.call_model(sim_user.build_talk_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     talk = sim_user.parse_talk(text, body["questions"])
                     labels = [next(o["label"] for o in q["options"] if o["id"] == talk[q["name"]]) for q in body["questions"]]
                     self.send_json(200, {"talk": talk, "labels": labels, "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 0:   # 試作 prechoice：対話の前の選択
                     body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.PRECHOICE_VALUES.items()]
-                    text, _raw, latency = core.call_model(sim_user.build_choice_payload(body, core.DIALOGUE_MODEL))
+                    text, _raw, latency = core.call_model(sim_user.build_choice_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     values = sim_user.parse_choice(text, body["options"])
                     self.send_json(200, {"values": values, "labels": [core.PRECHOICE_VALUES[v]["phrase"] for v in values], "latencyMs": latency})
                     return
-                text, _raw, latency = core.call_model(sim_user.build_payload(body, core.DIALOGUE_MODEL))
+                text, _raw, latency = core.call_model(sim_user.build_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                 self.send_json(200, {"text": sim_user.clean(text), "latencyMs": latency})
             except Exception as exc:  # 開発用なので、理由をそのまま返す
                 self.send_json(400, {"error": str(exc)[:300]})
