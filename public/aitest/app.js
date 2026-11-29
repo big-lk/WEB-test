@@ -1089,6 +1089,30 @@ function startTask(resuming = false) {
   showOnly(els.appShell);
   renderAll();
   if (!resuming) logEvent("task_started", { condition: session.condition });
+  prepareInterview();
+}
+
+// 埋め込んだ面接：答えの読み取り（X・Y と本人の句）と底稿を、第1回を書いているあいだに済ませておく（第1回の待ち時間を短くする）。
+// 間に合わなければ、第1回の送信のときにサーバーが自分で行う（結果は同じ形）。
+let interviewPreparing = null;   // 送っている最中の準備（第1回の送信は、これが終わるまで少し待つ）
+function prepareInterview() {
+  const talk = session.defineTalk;
+  if (!INTERVIEW || talk?.where !== "interview" || talk.extract || interviewPreparing || session.currentTurn !== 1) return;
+  interviewPreparing = prepareInterviewOnce(talk).finally(() => { interviewPreparing = null; });
+}
+async function prepareInterviewOnce(talk) {
+  try {
+    const response = await fetch(API_TURN_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prepare: "define", sessionId: session.sessionId, ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
+        pretaskAnchor: session.pretaskAnchor, stimulusRule: "define", defineTalk: { where: "interview", interview: talk.interview } }) });
+    const result = await response.json();
+    const ex = result?.meta?.defineInterview;
+    if (response.ok && ex && !session.defineTalk.extract && session.defineTalk === talk && !session.rounds[0].requestStartedAt) {
+      Object.assign(talk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase], ...(result.meta.definePlan && !talk.plan ? { plan: result.meta.definePlan } : {}) });
+      logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence, early: true });
+      saveSession();
+    }
+  } catch { /* 第1回の送信のときにサーバーが行う */ }
 }
 
 function renderAll() {
@@ -1446,7 +1470,12 @@ async function submitTurn() {
     saveSession(); renderAll();
     return;
   }
+  if (interviewPreparing) {   // 面接の読み取りがまだ途中なら、少しだけ待つ（間に合わなければ、サーバーが自分で読み取る）
+    els.messageInput.disabled = true; els.sendButton.disabled = true;
+    await Promise.race([interviewPreparing, new Promise((resolve) => setTimeout(resolve, 25000))]);
+  }
   round.requestStartedAt = sendTime;
+  const sentInterview = Boolean(session.defineTalk?.extract);
   const history = session.rounds.slice(0, index).flatMap((item) => [
     { role: "user", content: item.userText },
     { role: "assistant", content: item.aiText }
@@ -1518,7 +1547,7 @@ async function submitTurn() {
     if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
     // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
     if (DEFINE && session.defineTalk && result.meta?.definePlan && !session.defineTalk.plan) session.defineTalk.plan = result.meta.definePlan;
-    if (DEFINE && session.defineTalk?.where === "interview" && result.meta?.defineInterview && !session.defineTalk.extract) {
+    if (DEFINE && session.defineTalk?.where === "interview" && result.meta?.defineInterview && !sentInterview) {
       // 面接から取り出した X・Y と本人の句。次の回から送り返す（回ごとに変わらないように）
       const ex = result.meta.defineInterview;
       Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
@@ -1591,7 +1620,7 @@ function pilotSummaryText() {
   const rounds = session.rounds.filter((r) => r.aiDisplayedAt);
   const lines = [
     `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`,
-    `言葉: ${(talk.labels || []).join(" / ")}`,
+    `${talk.where === "interview" ? "面接から読み取った句" : "言葉"}: ${(talk.labels || []).join(" / ")}`,
     ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => `面接（${k}）: ${talk.interview?.[i] || ""}`)
       : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
   ];

@@ -3078,6 +3078,16 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if OFFLINE_DEFAULT or (isinstance(body, dict) and body.get("engine") == "offline"):
         from .offline_engine import run_offline  # 遅延読み込み（オンライン版の起動を遅くしない）
         return run_offline(body)
+    if isinstance(body, dict) and body.get("prepare") == "define":
+        # 埋め込んだ面接の準備（11/30）：「対話を開始する」を押したときに画面が先に送る。取り出し（X・Y と本人の句）と底稿を、
+        # 参加者が第1回を書いているあいだに済ませ、第1回の待ち時間を短くする（実際の画面で、まとめて行うと第1回が 45 秒かかった）。
+        session_id = str(body.get("sessionId", "")).strip()[:80]
+        anchor = validate_anchor(body.get("pretaskAnchor"))
+        if not session_id:
+            raise ExperimentError("P00_SESSION_REQUIRED", "参加者番号がありません。", status=400)
+        _dialogue_model, analysis_model, _override = resolve_models(body, session_id)
+        define = define_setup(body, session_id, anchor["freeText"], analysis_model)
+        return {"prepare": True, "meta": {"defineInterview": define.get("interview") if define else None, "definePlan": define["plan"] if define else None}}
     (
         turn,
         user_text,
