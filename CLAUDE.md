@@ -338,6 +338,10 @@
   第1回のカードに質問票の言葉は出ない、第2回「「無理をしないこと」というお話は、ひとことで言えば「ほっとできる」ということだと受け取りました。」。
   見込みの所要時間（測っていない）：pilot=2 で 6〜7 分、pilot=3 で 9 分前後。**研究室内の試し用で、正式の手順ではない。番号は TEST- で始める。**
   手元で試す：`…/aitest/?layout=flow2&condition=UI_A&variant=generic_unranked&stimulus=define&pilot=2`（OpenAI の残高が無いあいだは `&model=claude-haiku-5-5`）。
+  （11/29 夜）短い宛先：`…/aitest/?pilot=2` だけで開ける（layout・stimulus・condition・variant は付いていなければ補う）。番号は `TEST-P＋6 桁` を入れておく。
+  終わりに、要点を写せる形で出す（自分の PC で試した人の記録はその人の PC に保存されるため）。
+  サイトで試す場合：ブランチを push するたびに Vercel が Preview を作る（GitHub の deployments に `Preview – web-test` として出る。本番は main）。
+  Preview がログインなしで開けるか・鍵が Preview の環境に入っているかは未確認。main への反映は使用者が行う。
 - 模擬：`/_simuser` の `turn: 0, kind: "define"`（事前のやり取り。`forceX` で言葉を指定）、`turn: 8`（採点。モデルによる）、`turn: 9`（事前の分析だけ）。
   人物は `personas_common.json`（24 名）と、意味の水準の `personas_meaning.json`（12 名。調整には使わず確かめに使った）。
 - 実際の出力（gpt-6-luna）。6 回そろった define の 295 セッション：登録文が第2文 295/295、分析の回退 0、第3回の入力が定義の水準 289/290、一般的な定義とはっきり違う 266/290、

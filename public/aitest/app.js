@@ -48,6 +48,13 @@ const TURN_PROMPTS = [
   }
 ];
 const QUERY = new URLSearchParams(location.search);
+// 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
+// 指定が付いていれば、それを使う。pilot が無ければ何もしない。
+if (["2", "3"].includes(QUERY.get("pilot"))) {
+  for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_A"], ["variant", "generic_unranked"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
 // ?invite=rich（試作。使用者の提案 2026-11-27）：参加者が一度に多く書きやすくするための文言と入力欄。既定の文言は変えない。
 // 変えるのは「一つ」という数の指定と、入力欄の例示だけ。正式に使うには、資料 4・5 との対応を使用者が確認すること。
 // ?layout=flow2（試作。2026-11-28、使用者が実験機で通しての指摘をまとめて入れた版）：flow の配置に次を加える。
@@ -1157,6 +1164,28 @@ async function submitTurn() {
   }
 }
 
+function pilotSummaryText() {
+  const seconds = (a, b) => (a && b) ? Math.round((new Date(b) - new Date(a)) / 1000) + "秒" : "-";
+  const at = (type) => session.events.find((e) => e.type === type)?.time;
+  const talk = session.defineTalk || {};
+  const rounds = session.rounds.filter((r) => r.aiDisplayedAt);
+  const lines = [
+    `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`,
+    `言葉: ${(talk.labels || []).join(" / ")}`,
+    `質問票2: ${talk.scene || ""}`,
+    `質問票3: ${talk.say || ""}`,
+  ];
+  rounds.forEach((r) => {
+    const seed = r.aiMeta?.defineSeed || {};
+    lines.push(`第${r.turn}回の入力（${seconds(r.promptShownAt, r.submittedAt)}・待ち${seconds(r.submittedAt, r.aiDisplayedAt)}）: ${r.userText || ""}`);
+    lines.push(`第${r.turn}回の回答の末尾: …${String(r.aiText || "").slice(-130)}`);
+    lines.push(`  X を書いた=${seed.xSaid} / Y を書いた=${seed.ySaid} / つなぎ=${seed.bridge}`);
+  });
+  Object.entries(session.pilot?.answers || {}).forEach(([key, a]) => lines.push(`問い ${key}: ${a.choice || ""} ${a.text || ""}`.trim()));
+  lines.push(`時間: 質問票 ${seconds(at("define_chat_shown"), at("define_talk_recorded"))} / 全体 ${seconds(at("define_chat_shown"), session.pilot?.completedAt)}`);
+  return lines.join("\n");
+}
+
 function renderPilotEnd() {
   // 短い試し：三つの問いを一つずつ出す（あとの問いが前の問いの答えを誘導しないように）。答え終わったら記録を保存して終わる。
   const card = document.createElement("section");
@@ -1172,7 +1201,16 @@ function renderPilotEnd() {
       logEvent("pilot_completed", { turns: PILOT });
       saveSession();
       exportJson();
-      card.innerHTML = "<h3>ありがとうございました</h3><p>記録を保存しました。ここで終わりです。</p>";
+      // 自分の PC で試した人の記録は、その人の PC に保存される。受け取りやすいように、要点を写せる形でも出す。
+      const text = pilotSummaryText();
+      card.innerHTML = "<h3>ありがとうございました</h3><p>ここで終わりです。下の内容を写して、実施者に送ってください（記録のファイルも保存されています）。</p>"
+        + "<label class=\"pilot-free\"><textarea rows=\"8\" readonly></textarea></label><button type=\"button\">結果を写す</button>";
+      card.querySelector("textarea").value = text;
+      card.querySelector("button").addEventListener("click", async () => {
+        const area = card.querySelector("textarea");
+        try { await navigator.clipboard.writeText(text); } catch { area.select(); document.execCommand("copy"); }
+        showToast("写しました。貼り付けて送ってください。");
+      });
       return;
     }
     const shownAt = isoNow();
@@ -1426,6 +1464,8 @@ if (PILOT) {
   document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
   els.fullscreenToggle.checked = false;
   els.startTask.textContent = `${PILOT}回の対話を開始する`;
+  // 番号は試し用のものを入れておく（TEST- で始まる番号は正式データから除かれる）。実施者が書き換えてもよい。
+  if (!els.participantId.value) els.participantId.value = `TEST-P${String(Date.now()).slice(-6)}`;
   document.documentElement.dataset.pilot = String(PILOT);
 }
 
