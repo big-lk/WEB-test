@@ -62,123 +62,75 @@ const FLOW2 = QUERY.get("layout") === "flow2";
 // 指定が無ければ画面も送信内容も従来どおり。選択肢と見出しの文言は候補で、正式に使う前に使用者の確認が要る。
 const PRECHOICE = QUERY.get("stimulus") === "prechoice";
 // 試作（2026-11-29 未明、使用者の考え）：?stimulus=define。人には「意味の定義」の水準で書いてもらう。
-// 「6回の対話を開始する」を押すと、案内役との短いやり取り（半分おしゃべり）が出る：言葉を一つ選ぶ → お二人の場合どんな様子か → どうなったらそうでなくなるか → もう一つの言葉。
+// 練習のあと・第1回の前に、短い質問票が出る（固定の 5 問）：言葉を一つ選ぶ → 最近そう感じたとき → どんなところがそうだったか → どうなったらそうでなくなるか → もう一つの言葉。
 // 答えはサーバーへ送る（defineTalk）。分析AI が一度だけ読み（meta.definePlan）、対話AI には渡らない。
 // 第2回の回答の末尾に登録済みの依頼文が出て、第3回の入力で言葉の定義を書いてもらう。入力欄の上の案内は、サーバーが返した文（meta.defineNextGuide）に差し替える。
-// 文言は候補。sim_user.py の DEFINE_CHAT と同じにしておく（tests/aitest/test_define.py で確かめる）。
+// 文言は候補。sim_user.py の DEFINE_FORM と同じにしておく（tests/aitest/test_define.py で確かめる）。
 const DEFINE = QUERY.get("stimulus") === "define";
 const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"], ["relaxed", "ゆっくりできる"],
   ["as_usual", "いつもどおり"], ["at_ease", "ほっとできる"], ["special", "特別な感じがある"], ["thanks", "感謝が伝わる"], ["fun", "楽しい"], ["calm", "落ち着いている"]];
-const DEFINE_CHAT = {
-  hello: "こんにちは。対話の前に、少しだけおしゃべりさせてください。正解はないので、思い浮かんだままで大丈夫です。",
-  pick: "この夕食で、いちばん大切にしたい空気に近い言葉を、一つ選んでください。",
-  own: "どんな言葉ですか。短い言葉で書いてください。",
-  say: "「{x}」、いいですね。お二人の場合、それはどんな様子のことですか。思い浮かぶ場面を、ひとことで。",
-  not: "なるほど。では反対に、どうなったら「{x}」ではなくなってしまいますか。",
-  second: "ありがとうございます。もう一つ大切にしたい言葉を選ぶなら、どれですか。",
-  bye: "教えてくれてありがとうございます。いまの言葉を頭の片隅に置いて、対話に進んでください。",
+// （11/29 午後、使用者の指摘）事前の問いは、おしゃべりの形ではなく、固定の問いを並べた短い質問票にする
+// （本番が AI との対話なので、その前にもう一つ対話があると重なって見える）。問いは決まった文で、答えに応じて変えない。
+// ねらい：その人の価値の判断（何が「X」で、何が「X」でないか）を聞き、あとで AI が一般的な定義で受け取るときの土台にする。
+const DEFINE_FORM = {
+  title: "対話の前に、5つだけお聞きします",
+  lead: "この夕食について、あなたの考えを短く教えてください。正解はありません。",
+  pick: "1．この夕食で、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+  scene: "2．最近、お二人のあいだで「{x}」だなと感じたのは、どんなときでしたか。",
+  say: "3．そのときの、どんなところが「{x}」でしたか。",
+  not: "4．反対に、どうなったら「{x}」ではなくなってしまいますか。",
+  second: "5．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+  done: "対話へ進む",
 };
-const DEFINE_AVATAR = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="19" fill="#fff4dc" stroke="#e7b96a" stroke-width="2"/>'
-  + '<path d="M17 9c2-4 5-4 7 0 2-4 5-4 7 0" fill="none" stroke="#7fb37a" stroke-width="2.4" stroke-linecap="round"/>'
-  + '<circle cx="17.5" cy="24" r="2.2" fill="#3b3a36"/><circle cx="30.5" cy="24" r="2.2" fill="#3b3a36"/>'
-  + '<circle cx="13" cy="30" r="3" fill="#ffc9b8" opacity=".8"/><circle cx="35" cy="30" r="3" fill="#ffc9b8" opacity=".8"/>'
-  + '<path d="M19.5 31c2.5 3 6.5 3 9 0" fill="none" stroke="#3b3a36" stroke-width="2" stroke-linecap="round"/></svg>';
 
 function openDefineChat(onDone) {
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const overlay = document.createElement("section");
   overlay.className = "prechat";
-  overlay.innerHTML = '<div class="prechat-card"><header class="prechat-head"><span class="prechat-face">' + DEFINE_AVATAR + '</span>'
-    + '<div><strong>対話の前に、少しだけ</strong><small>案内役とのやり取りです。AIとの6回の対話は、このあとに始まります。</small></div></header>'
-    + '<div class="prechat-log" aria-live="polite"></div><div class="prechat-input"></div></div>';
+  const fill = (text, x) => text.replace("{x}", x || "（1で選んだ言葉）");
+  const chips = (name) => DEFINE_WORDS.map(([id, label]) => `<label><input type="radio" name="${name}" value="${id}" /><span>${label}</span></label>`).join("");
+  overlay.innerHTML = `<form class="prechat-card prechat-form" novalidate><header class="prechat-head"><div><strong>${DEFINE_FORM.title}</strong><small>${DEFINE_FORM.lead}</small></div></header>`
+    + `<div class="prechat-body">`
+    + `<fieldset><legend>${DEFINE_FORM.pick}</legend><div class="prechat-words">${chips("define_x")}</div></fieldset>`
+    + `<label class="prechat-q" data-q="scene"><span></span><input type="text" name="define_scene" maxlength="80" autocomplete="off" disabled /></label>`
+    + `<label class="prechat-q" data-q="say"><span></span><input type="text" name="define_say" maxlength="80" autocomplete="off" disabled /></label>`
+    + `<label class="prechat-q" data-q="not"><span></span><input type="text" name="define_not" maxlength="80" autocomplete="off" disabled /></label>`
+    + `<fieldset><legend>${DEFINE_FORM.second}</legend><div class="prechat-words">${chips("define_y")}</div></fieldset>`
+    + `</div><div class="prechat-input"><button type="submit" class="prechat-go">${DEFINE_FORM.done}</button></div></form>`;
   document.body.append(overlay);
-  const log = overlay.querySelector(".prechat-log");
-  const input = overlay.querySelector(".prechat-input");
-  let ownWord = "";
-  const labelOf = (id) => (id === "other" ? ownWord : DEFINE_WORDS.find(([v]) => v === id)[1]);
-  const stamps = {};
-  const scroll = () => { log.scrollTop = log.scrollHeight; };
-  const guide = async (text) => {
-    const row = document.createElement("div");
-    row.className = "prechat-row guide";
-    row.innerHTML = '<span class="prechat-face small">' + DEFINE_AVATAR + '</span><p class="prechat-bubble typing"><i></i><i></i><i></i></p>';
-    log.append(row); scroll();
-    await wait(Math.min(1100, 380 + text.length * 9));
-    const bubble = row.querySelector(".prechat-bubble");
-    bubble.classList.remove("typing"); bubble.textContent = text; scroll();
-    await wait(220);
+  const form = overlay.querySelector("form");
+  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+  const value = (name) => (form.querySelector(`input[name="${name}"]`)?.value || "").trim();
+  const picked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || "";
+  const shownAt = isoNow();
+  const refresh = () => {
+    const x = picked("define_x");
+    ["scene", "say", "not"].forEach((key) => {
+      const row = form.querySelector(`.prechat-q[data-q="${key}"]`);
+      row.querySelector("span").textContent = fill(DEFINE_FORM[key], x && labelOf(x));
+      row.querySelector("input").disabled = !x;
+    });
+    form.querySelectorAll('input[name="define_y"]').forEach((input) => {
+      input.disabled = input.value === x;
+      if (input.disabled) input.checked = false;
+    });
   };
-  const me = (text) => {
-    const row = document.createElement("div");
-    row.className = "prechat-row me";
-    const bubble = document.createElement("p");
-    bubble.className = "prechat-bubble"; bubble.textContent = text;
-    row.append(bubble); log.append(row); scroll();
-  };
-  const askWord = (exclude, allowOwn = false) => new Promise((resolve) => {
-    input.innerHTML = "";
-    const box = document.createElement("div");
-    box.className = "prechat-words";
-    DEFINE_WORDS.concat(allowOwn ? [["other", "ほかの言葉で書く"]] : []).filter(([id]) => id !== exclude).forEach(([id, label]) => {
-      const button = document.createElement("button");
-      button.type = "button"; button.textContent = label; button.dataset.value = id;
-      button.addEventListener("click", () => { input.innerHTML = ""; resolve(id); });
-      box.append(button);
-    });
-    input.append(box);
+  form.addEventListener("change", refresh);
+  refresh();
+  logEvent("define_chat_shown", { form: "questionnaire" });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const x = picked("define_x"), y = picked("define_y");
+    const scene = value("define_scene"), say = value("define_say"), not = value("define_not");
+    if (!x || !y) { showToast("1 と 5 で、言葉を一つずつ選んでください。"); return; }
+    if (scene.length < 4 || say.length < 4 || not.length < 4) { showToast("2〜4 に、短くてよいので答えてください。"); return; }
+    session.defineTalk = { x, y, scene, say, not, labels: [labelOf(x), labelOf(y)] };
+    logEvent("define_talk_recorded", { x, y, sceneLength: scene.length, sayLength: say.length, notLength: not.length, shownAt });
+    saveSession();
+    overlay.remove();
+    onDone();
   });
-  const askText = (name, skipLabel, max = 60, min = 4) => new Promise((resolve) => {
-    input.innerHTML = "";
-    const form = document.createElement("form");
-    form.className = "prechat-text";
-    form.innerHTML = `<input type="text" name="${name}" maxlength="${max}" autocomplete="off" placeholder="ここに書いて、送るを押してください" /><button type="submit">送る</button>`
-      + (skipLabel ? `<button type="button" class="prechat-skip">${skipLabel}</button>` : "");
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const value = form.querySelector("input").value.trim();
-      if (value.length < min) { showToast(min > 2 ? "もう少しだけ、様子が分かるように書いてください。" : "言葉を書いてください。"); return; }
-      input.innerHTML = ""; resolve(value);
-    });
-    form.querySelector(".prechat-skip")?.addEventListener("click", () => { input.innerHTML = ""; resolve(""); });
-    input.append(form);
-    form.querySelector("input").focus();
-  });
-  (async () => {
-    logEvent("define_chat_shown");
-    await guide(DEFINE_CHAT.hello);
-    await guide(DEFINE_CHAT.pick);
-    // 自分の言葉で書く入口は、既定では出さない（?own=1 のときだけ）。自分の言葉には本人の意味がもう入っているので、
-    // 一般的な定義を作っても本人の説明とあまり違わず、食い違いが弱くなった（実際の出力：第3回 3.4。一覧の言葉では 2.5）。
-    const x = await askWord(null, QUERY.get("own") === "1"); stamps.x = isoNow();
-    if (x === "other") {
-      me("ほかの言葉で書く");
-      await guide(DEFINE_CHAT.own);
-      ownWord = (await askText("define_word", null, 12, 2)).replace(/[\s「」『』。、？?]/g, "");
-    }
-    me(labelOf(x));
-    await guide(DEFINE_CHAT.say.replace("{x}", labelOf(x)));
-    const say = await askText("define_say"); stamps.say = isoNow(); me(say);
-    await guide(DEFINE_CHAT.not.replace("{x}", labelOf(x)));
-    const not = await askText("define_not", "とくに思いつかない"); stamps.not = isoNow(); me(not || "とくに思いつかない");
-    await guide(DEFINE_CHAT.second);
-    const y = await askWord(x); stamps.y = isoNow(); me(labelOf(y));
-    await guide(DEFINE_CHAT.bye);
-    const card = document.createElement("div");
-    card.className = "prechat-keep";
-    const line = document.createElement("p");
-    line.textContent = `あなたの言葉：「${labelOf(x)}」とは、${say.replace(/[。．.]+$/, "")}。` + (not ? `（${not.replace(/[。．.]+$/, "")}、ではない）` : "");
-    card.append(line); log.append(card); scroll();
-    input.innerHTML = '<button type="button" class="prechat-go">対話へ進む</button>';
-    input.querySelector(".prechat-go").addEventListener("click", () => {
-      session.defineTalk = { x, y, say, not, labels: [labelOf(x), labelOf(y)], ...(x === "other" ? { xWord: ownWord } : {}) };
-      logEvent("define_talk_recorded", { x, y, sayLength: say.length, notLength: not.length, ownWordLength: ownWord.length, stamps });
-      saveSession();
-      overlay.remove();
-      onDone();
-    });
-    input.querySelector(".prechat-go").focus();
-  })();
 }
+
 // 試作（2026-11-28 深夜、使用者の指摘：席や器のように選べば決まる事柄には人が加わる余地がない。人が決めることに意味があるのは空気・雰囲気のほう）：
 // ?stimulus=prechoice&guide=scene。選ぶ順の意味を画面に出し（いちばん／もう一つ）、いちばんの言葉について
 // 「あなたと相手の場合、どんな様子のことですか」を一言で書いてもらう（自分にとっての意味を先に持ってもらう）。
@@ -1107,7 +1059,7 @@ async function submitTurn() {
         ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
         ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
         ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
-          ...(session.defineTalk.xWord ? { xWord: session.defineTalk.xWord } : {}),
+          ...(session.defineTalk.scene ? { scene: session.defineTalk.scene } : {}),
           ...(session.defineTalk.plan ? { plan: session.defineTalk.plan } : {}),
           ...(QUERY.get("frame") ? { frame: QUERY.get("frame") } : {}), ...(QUERY.get("level") ? { level: QUERY.get("level") } : {}), ...(QUERY.get("arc") ? { arc: QUERY.get("arc") } : {}) } } : {}),
         ...(SMALLTALK && session.smallTalk ? { stimulusRule: "smalltalk", smallTalk: { prep: session.smallTalk.prep, keep: session.smallTalk.keep } } : {}),

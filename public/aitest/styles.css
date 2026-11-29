@@ -663,3 +663,21 @@ html[data-flow2] .send-confirm-note { position: absolute; top: 17px; left: 46px;
 .prechat-go { width: 100%; }
 .prechat-keep { align-self: stretch; padding: 12px 18px; border-left: 4px solid var(--blue); border-radius: 10px; background: var(--blue-soft); }
 .prechat-keep p { margin: 0; color: #1f3b6e; font-weight: 800; line-height: 1.7; }
+
+/* 試作 ?stimulus=define：対話の前の短い質問票（固定の 5 問） */
+.prechat-form .prechat-head small { display: block; margin-top: 2px; font-size: 14px; }
+.prechat-body { padding: 18px 26px; overflow-y: auto; display: grid; gap: 16px; align-content: start; background: #fbfcfe; }
+.prechat-body fieldset { margin: 0; padding: 0; border: 0; }
+.prechat-body legend, .prechat-q span { display: block; margin-bottom: 8px; color: var(--ink); font-weight: 800; font-size: 16px; line-height: 1.6; }
+.prechat-form .prechat-words { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.prechat-form .prechat-words label { position: relative; display: block; }
+.prechat-form .prechat-words input { position: absolute; opacity: 0; inset: 0; }
+.prechat-form .prechat-words span { display: grid; place-items: center; min-height: 44px; padding: 0 6px; border: 2px solid #d7dde7; border-radius: 12px; background: #fff; font-size: 14.5px; font-weight: 700; color: #364258; cursor: pointer; text-align: center; }
+.prechat-form .prechat-words input:checked + span { border-color: var(--blue); background: var(--blue-soft); color: #1f3b6e; }
+.prechat-form .prechat-words input:disabled + span { opacity: .35; cursor: default; }
+.prechat-form .prechat-words input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.prechat-q { display: block; }
+.prechat-q input { width: 100%; height: 46px; padding: 0 14px; border: 2px solid #d7dde7; border-radius: 12px; font: inherit; font-size: 16px; background: #fff; }
+.prechat-q input:disabled { background: #f1f4f9; }
+.prechat-q input:focus { outline: none; border-color: var(--blue); }
+.prechat-form .prechat-input { min-height: 0; }

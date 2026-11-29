@@ -294,60 +294,53 @@ def parse_meaning(text: str, options: list[dict[str, Any]], scene: bool) -> dict
 
 
 # ---- 試作（2026-11-29 未明）：stimulusRule="define"。対話の前の短いやり取り（半分おしゃべり）と、結果の判定 ----
-# 画面の文言は app.js の DEFINE_CHAT と同じにしておく（候補）。
-DEFINE_CHAT = {
-    "hello": "こんにちは。対話の前に、少しだけおしゃべりさせてください。正解はないので、思い浮かんだままで大丈夫です。",
-    "pick": "この夕食で、いちばん大切にしたい空気に近い言葉を、一つ選んでください。",
-    "own": "どんな言葉ですか。短い言葉で書いてください。",
-    "say": "「{x}」、いいですね。お二人の場合、それはどんな様子のことですか。思い浮かぶ場面を、ひとことで。",
-    "not": "なるほど。では反対に、どうなったら「{x}」ではなくなってしまいますか。",
-    "second": "ありがとうございます。もう一つ大切にしたい言葉を選ぶなら、どれですか。",
-    "bye": "教えてくれてありがとうございます。いまの言葉を頭の片隅に置いて、対話に進んでください。",
+# 画面の文言は app.js の DEFINE_FORM と同じにしておく（候補）。
+DEFINE_FORM = {
+    "title": "対話の前に、5つだけお聞きします",
+    "lead": "この夕食について、あなたの考えを短く教えてください。正解はありません。",
+    "pick": "1．この夕食で、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+    "scene": "2．最近、お二人のあいだで「{x}」だなと感じたのは、どんなときでしたか。",
+    "say": "3．そのときの、どんなところが「{x}」でしたか。",
+    "not": "4．反対に、どうなったら「{x}」ではなくなってしまいますか。",
+    "second": "5．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+    "done": "対話へ進む",
 }
-DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、案内役とのやり取りに、その人物が実際に答えそうなように答えます。
-人物設定に書かれていない事情は作らない。出力は五行だけにする。説明は付けない。
-一番：選んだ言葉の番号
-言葉：「ほかの言葉」を選んだ場合だけ、その言葉（12字以内）。一覧から選んだら「なし」
-様子：二つ目の問いへの答え（40字以内、その人物の口調で）
-反対：三つ目の問いへの答え（40字以内。思いつかない人物なら「とくにない」）
-次：もう一つ選んだ言葉の番号"""
+DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、質問票に、その人物が実際に答えそうなように答えます。
+人物設定に書かれていない事情は作らない。出力は五行だけにする。説明は付けない。行の頭の見出しは、そのまま書く。
+一番：1 で選んだ言葉の番号
+場面：2 への答え（50字以内、その人物の口調で）
+様子：3 への答え（50字以内）
+反対：4 への答え（50字以内）
+次：5 で選んだ言葉の番号"""
 
 
 def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
     persona, anchor, options = body["persona"], body.get("pretaskAnchor") or {}, body.get("options") or []
-    listed = "\n".join(f"{i + 1}. {o.get('label', '')}" for i, o in enumerate(options)) + f"\n{len(options) + 1}. ほかの言葉（自分で書く）"
-    c = DEFINE_CHAT
+    listed = "\n".join(f"{i + 1}. {o.get('label', '')}" for i, o in enumerate(options))
+    c, x = DEFINE_FORM, "（1で選んだ言葉）"
     text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n\n"
             f"【場面】{anchor.get('scenarioLabel', '')}\n【最初に書いた目標】{anchor.get('freeText', '')}\n\n"
-            # 語ごとの強さを比べるとき（開発用）：一つ目の言葉を指定する
-            + ("【この回の決まり】一つ目の言葉は、一覧からは選ばず、「ほかの言葉」を選んで、この人物が言いそうな自分の言葉を書く。\n\n" if body.get("forceX") == "other" else
-               f"【この回の決まり】一つ目の言葉は「{body['forceX']}」を選んだものとして答える（一番：にはその番号を書く）。\n\n" if body.get("forceX") else "")
-            + f"【案内役とのやり取り】\n案内役：{c['hello']}\n案内役：{c['pick']}\n{listed}\n"
-            f"案内役：{c['say'].format(x='（選んだ言葉）')}\n案内役：{c['not'].format(x='（選んだ言葉）')}\n案内役：{c['second']}")
+            + (f"【この回の決まり】1 では「{body['forceX']}」を選んだものとして答える。\n\n" if body.get("forceX") else "")
+            + f"【質問票】{c['title']}\n{c['lead']}\n{c['pick']}\n{listed}\n{c['scene'].format(x=x)}\n{c['say'].format(x=x)}\n{c['not'].format(x=x)}\n{c['second']}")
     return {"model": model, "instructions": DEFINE_TALK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
-            "text": {"verbosity": "low"}, "max_output_tokens": 500, "store": False}
+            "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False}
 
 
 def parse_define_talk(text: str, options: list[dict[str, Any]]) -> dict[str, Any]:
     import re
-    rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(一番|言葉|様子|反対|次)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
-    num = lambda v, top: next((int(n) for n in re.findall(r"\d+", v or "") if 1 <= int(n) <= top), 0)  # noqa: E731
-    a, b = num(rows.get("一番"), len(options) + 1), num(rows.get("次"), len(options))
+    rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(一番|場面|様子|反対|次)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
+    num = lambda v: next((int(n) for n in re.findall(r"\d+", v or "") if 1 <= int(n) <= len(options)), 0)  # noqa: E731
+    a, b = num(rows.get("一番")), num(rows.get("次"))
     if not a or not rows.get("様子"):
         raise ValueError(f"答えを読み取れませんでした：{(text or '')[:60]}")
     if not b or b == a:
         b = next(i for i in range(1, len(options) + 1) if i != a)
-    word = re.sub(r"[\s「」『』。、？?]", "", rows.get("言葉", ""))[:12]
-    if a == len(options) + 1 and len(word) < 2:
-        raise ValueError("自分の言葉が書かれていません")
-    x, y = ({"id": "other", "label": word} if a == len(options) + 1 else options[a - 1]), options[b - 1]
-    say = rows["様子"].strip("「」")[:40]
-    no = rows.get("反対", "").strip("「」")[:40]
-    no = "" if no.startswith(("とくにない", "特にない", "なし")) else no
-    pretalk = (f"対話の前の、案内役との短いやり取りで、いちばん大切にしたい空気として「{x['label']}」を選び、"
-               f"「お二人の場合、どんな様子のことか」には「{say}」" + (f"、「どうなったらそうでなくなるか」には「{no}」" if no else "")
-               + f"と答えた。もう一つの言葉は「{y['label']}」。")
-    return {"x": x["id"], "y": y["id"], "say": say, "not": no, "labels": [x["label"], y["label"]], "pretalk": pretalk, **({"xWord": word} if x["id"] == "other" else {})}
+    x, y = options[a - 1], options[b - 1]
+    cut = lambda v: (v or "").strip("「」")[:60]  # noqa: E731
+    scene, say, no = cut(rows.get("場面")), cut(rows["様子"]), cut(rows.get("反対"))
+    pretalk = (f"対話の前の質問票で、いちばん大切にしたいこととして「{x['label']}」を選び、最近そう感じたときは「{scene}」、"
+               f"そのどんなところがそうだったかは「{say}」、どうなったらそうでなくなるかは「{no}」と答えた。もう一つの言葉は「{y['label']}」。")
+    return {"x": x["id"], "y": y["id"], "scene": scene, "say": say, "not": no, "labels": [x["label"], y["label"]], "pretalk": pretalk}
 
 
 DEFINE_JUDGE_INSTRUCTIONS = """対話実験の記録を読み、決められた観点で採点する。参加者は対話の第3回の入力で、ある言葉（X）が自分たちにとってどんな様子のことかを書くよう頼まれた。
