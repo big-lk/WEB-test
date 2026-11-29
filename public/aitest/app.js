@@ -127,6 +127,24 @@ const WRITE_HINT_TEXT = {
   ],
 
 };
+// ---- 対話の画面を簡潔にする（11/29 22 時台、使用者：対話のときの画面は見るものが多すぎる）。define の課題の画面の版の既定。`&screen=full` で元の並びに戻す。
+// 入力欄の上に同時に出ていたもの：回の見出し（回数と主題）・表題・3 行の案内・出発点の枠（3 行）・ヒントの一文・型 6 つ・入力欄の上の一行・入力欄の中の長い文。
+// 表題と同じことを言っているものを消し、案内は入力欄の中（書き始めると消える）へ移し、ヒントは切り口の名前だけを一行に並べる（型は、指を置くか押したときに一つだけ出る）。
+const COMPACT = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("screen") !== "full";
+if (COMPACT) document.documentElement.dataset.compact = "1";
+function renderCompactHints(box, h) {
+  const lead = `${h.lead.split("。")[0]}。`;
+  box.innerHTML = `<b>ヒント</b><ul>${h.facets.map((f) => `<li><button type="button" data-facet="${f.id}"></button></li>`).join("")}</ul><em></em>`;
+  const note = box.querySelector("em"); note.textContent = lead;
+  box.querySelectorAll("button").forEach((button, at) => {
+    const f = h.facets[at]; button.dataset.starter = f.starter; button.textContent = f.label;
+    const show = () => { note.textContent = `書き方の例：${f.pattern}`; note.classList.add("pattern"); };
+    const hide = () => { if (box.dataset.held === f.id) return; note.textContent = lead; note.classList.remove("pattern"); };
+    button.addEventListener("mouseenter", show); button.addEventListener("focus", show);
+    button.addEventListener("mouseleave", hide); button.addEventListener("blur", hide);
+    button.addEventListener("click", () => { box.dataset.held = f.id; show(); });   // 押したあとは、その型を出したままにする
+  });
+}
 function writeHintsFor(turn) {
   const word = DEFINE_TASK && turn === 3 && session.defineTalk?.labels?.[0];
   const fill = (t) => (word ? t.replaceAll("{x}", word) : t);
@@ -151,7 +169,8 @@ function renderWriteHints(turn, show) {
   if (!show) return;
   const h = writeHintsFor(turn);
   if (box.dataset.turn === String(turn) && box.dataset.kind === h.kind) return;
-  box.dataset.turn = String(turn); box.dataset.kind = h.kind;
+  box.dataset.turn = String(turn); box.dataset.kind = h.kind; delete box.dataset.held;
+  if (COMPACT) { renderCompactHints(box, h); logEvent("write_hints_shown", { turn, kind: h.kind, compact: true }); return; }
   box.innerHTML = `<b>${WRITE_HINT_TEXT.head}</b><em></em><ul>${h.facets.map((f) => `<li><button type="button" data-facet="${f.id}"><b></b><i></i></button></li>`).join("")}</ul>`;
   box.querySelector("em").textContent = h.lead;
   box.querySelectorAll("button").forEach((button, at) => { const f = h.facets[at]; button.dataset.starter = f.starter; button.querySelector("b").textContent = f.label; button.querySelector("i").textContent = f.pattern; });
@@ -947,21 +966,25 @@ function renderTurn() {
     remind.textContent = complete || session.status !== "running" ? "" : AWAKEN_REMINDER;
   }
   renderWriteHints(turn, !complete && session.status === "running");
+  const compact = COMPACT && !complete && session.status === "running";
+  els.turnPrompt.classList.toggle("compact", compact);
   els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor);
   if (session.pretaskAnchor) {
     els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
     const task = DEFINE_TASK && session.defineTalk?.where === "task";
     els.turnAnchor.classList.toggle("define-anchor", Boolean(task));
-    els.turnAnchor.querySelector("b").textContent = task ? DEFINE_TASK_TEXT.anchorHead : "あなたが選んだ場面";
+    els.turnAnchor.querySelector("b").textContent = task ? (COMPACT ? "出発点" : DEFINE_TASK_TEXT.anchorHead) : "あなたが選んだ場面";
     if (task) {
       // 「最初に書いた目標：…」の一行に詰めると、選んだ言葉が小さい字の途中で切れる。言葉を先に、場面を後に分けて出す
-      els.anchorScenarioText.textContent = `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
-      els.anchorGoalText.textContent = `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+      els.anchorScenarioText.textContent = COMPACT ? `「${session.defineTalk.labels[0]}」・「${session.defineTalk.labels[1]}」` : `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
+      els.anchorGoalText.textContent = COMPACT ? `場面：${session.defineTalk.say}` : `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+      if (COMPACT) els.turnAnchor.title = `いちばん「${session.defineTalk.labels[0]}」／もう一つ「${session.defineTalk.labels[1]}」／${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
     } else els.anchorGoalText.textContent = `最初に書いた目標：${session.pretaskAnchor.freeText}`;
   }
   els.messageInput.disabled = complete;
   els.sendButton.disabled = complete;
-  els.messageInput.placeholder = complete ? "課題は完了しました" : prompt.placeholder;
+  // 簡潔な画面：案内の文は入力欄の中に出す（書き始めると消える）
+  els.messageInput.placeholder = complete ? "課題は完了しました" : compact ? ((DEFINE && session.defineGuides?.[turn]) || prompt.guide) : prompt.placeholder;
   els.inputHint.textContent = complete ? "入力完了" : prompt.inputHint;
   firstFocusLoggedForTurn = Boolean(session.rounds[turn - 1]?.inputFirstFocusAt);
 }

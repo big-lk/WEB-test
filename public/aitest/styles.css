@@ -726,3 +726,17 @@ html[data-pilot] #aiConnection small { display: none; }   /* 短い試し：モ�
 .turn-prompt .write-hints button:hover, .turn-prompt .write-hints button:focus-visible { border-color: var(--blue); background: var(--blue-soft); }
 .turn-prompt .write-hints button b { flex: none; color: var(--blue-dark); font-size: 12px; font-weight: 900; }
 .turn-prompt .write-hints button i { min-width: 0; font-style: normal; }   /* 幅が足りないときは切らずに折り返す（ノート PC） */
+
+/* 対話の画面を簡潔にする（define の課題の画面の版）：表題と出発点を一行、ヒントを一行。案内は入力欄の中へ */
+#turnPrompt.compact { grid-template-columns: minmax(0, max-content) minmax(160px, 1fr); gap: 8px 18px; align-items: center; padding: 10px 16px; }
+#turnPrompt.compact > #promptKicker, #turnPrompt.compact #guideText { display: none; }
+#turnPrompt.compact .turn-anchor { display: flex; gap: 9px; align-items: baseline; justify-self: end; min-width: 0; max-width: 100%; padding: 5px 12px; border-width: 1px; box-shadow: none; }
+#turnPrompt.compact .turn-anchor b { flex: none; }
+#turnPrompt.compact .turn-anchor > span { flex: none; overflow: visible; font-size: 13px; line-height: 1.4; white-space: nowrap; }
+#turnPrompt.compact .turn-anchor small { display: block; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#turnPrompt.compact .write-hints { grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: center; padding-top: 8px; }
+#turnPrompt.compact .write-hints ul { grid-column: auto; display: flex; gap: 6px; }
+#turnPrompt.compact .write-hints button { display: block; width: auto; padding: 4px 12px; color: var(--blue-dark); font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+#turnPrompt.compact .write-hints > em { min-width: 0; color: #5a6b88; font-size: 12.5px; font-weight: 500; line-height: 1.4; }   /* 幅が足りないときは折り返す */
+#turnPrompt.compact .write-hints > em.pattern { color: #263a59; font-weight: 700; }
+html[data-compact] #inputHint { visibility: hidden; }
