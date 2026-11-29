@@ -218,6 +218,14 @@ check("by default the moves are recorded but not written into the body", "料理
 sc, _ = run(1, talk={"scene": "先週、母と台所で煮物を作ったとき"})
 check("the scene answer is accepted", sc["meta"]["stimulusRule"] == "define")
 
+# 手ごわい人物での確かめから入れた三つの決まり（指示文に入っていること）
+_, d3 = run(3, talk={"plan": dict(PLAN)})
+_, d4 = run(4, talk={"plan": dict(PLAN)})
+_, d2 = run(2, talk={"plan": dict(PLAN), "where": "task"})
+_, d1 = run(1, talk={"plan": dict(PLAN), "where": "task"})
+check("turn 3 and 4: the body must not invent what the participant usually cooks", all("知っているかのように具体的に書かない" in str(d) for d in (d3, d4)) and "知っているかのように具体的に書かない" not in str(d2))
+check("every define turn: intent is neither confirmed nor denied when asked", all("意図については肯定も否定もしない" in str(d) for d in (d1, d2, d3, d4)))
+check("turn 2 (task screen): no promise to drop the topic of words", "とは約束しない" in str(d2) and "とは約束しない" not in str(d3))
 # 課題の画面の版：模擬の問いは画面の文と同じ。読み取りは三行（言葉二つと場面）
 js_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
 check("the simulated starting questions use the wording of the task screen", all(v in js_app for v in su.DEFINE_TASK_FORM.values()))
