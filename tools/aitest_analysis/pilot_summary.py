@@ -2,7 +2,7 @@
 
     python tools/aitest_analysis/pilot_summary.py TEST-xx_complete.json [...]
 
-見るもの：かかった時間（質問票・各回の入力・待ち・終わりの問い）、質問票で選んだ言葉、
+見るもの（面接の版 &pre=interview では、六つの答え・取り出した言葉・第3回の登録文も）：かかった時間（質問票・各回の入力・待ち・終わりの問い）、質問票で選んだ言葉、
 その言葉を対話の中で自分から書いたか（サーバーの語の一致による判定）、第2回のつなぎの一文、終わりの三つの問いへの答え。
 記録（JSON）は研究データなので、リポジトリに入れない。
 """
@@ -26,11 +26,26 @@ def main(paths):
         talk, pilot = s.get("defineTalk") or {}, s.get("pilot") or {}
         rounds = [r for r in s.get("rounds", []) if r.get("aiDisplayedAt")]
         print(f"== {s.get('participantId')}  {s.get('condition')}  pilot={pilot.get('turns')}  回数={len(rounds)}")
-        print(f"  言葉: {' / '.join(talk.get('labels', []))}")
-        print(f"  思い浮かべた場面: {talk.get('say', '')}" if talk.get("where") == "task" else f"  質問票（場面）: {talk.get('scene', '')}\n  質問票（どんなところ）: {talk.get('say', '')}")
-        print(f"  時間: 質問票 {sec(ev.get('define_chat_shown'), ev.get('define_talk_recorded'))}"
-              f" / 説明と目標 {sec(ev.get('pretest_completed'), rounds[0].get('promptShownAt') if rounds else None)}"
-              f" / 全体 {sec(ev.get('define_chat_shown'), pilot.get('completedAt'))}")
+        if talk.get("where") == "interview":   # 面接の版（&pre=interview）：六つの答えと、そこから取り出した言葉
+            ex = talk.get("extract") or {}
+            for q, ans in zip(["相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ"], talk.get("interview") or []):
+                print(f"  面接（{q}）: {ans}")
+            print(f"  取り出した言葉: X「{ex.get('xPhrase', '')}」（{ex.get('x', '')}、問い {ex.get('source', [])}、確かさ {ex.get('confidence')}）"
+                  f" / Y「{ex.get('yPhrase', '')}」（{ex.get('y', '')}）")
+            third = next((r for r in s.get("rounds", []) if r.get("turn") == 3 and r.get("aiDisplayedAt")), None)
+            if third:
+                said = (third.get("aiMeta") or {}).get("requiredControlSentence") or ""
+                print(f"  第3回の登録文: {said}  （回答に出た={said in (third.get('aiText') or '')}）")
+        else:
+            print(f"  言葉: {' / '.join(talk.get('labels') or [])}")
+            print(f"  思い浮かべた場面: {talk.get('say', '')}" if talk.get("where") == "task" else f"  質問票（場面）: {talk.get('scene', '')}\n  質問票（どんなところ）: {talk.get('say', '')}")
+        if talk.get("where") == "interview":
+            print(f"  時間: 課題の画面（面接を含む） {sec(ev.get('pretest_completed'), ev.get('define_talk_recorded'))}"
+                  f" / 全体 {sec(ev.get('pretest_completed'), pilot.get('completedAt'))}")
+        else:
+          print(f"  時間: 質問票 {sec(ev.get('define_chat_shown'), ev.get('define_talk_recorded'))}"
+                f" / 説明と目標 {sec(ev.get('pretest_completed'), rounds[0].get('promptShownAt') if rounds else None)}"
+                f" / 全体 {sec(ev.get('define_chat_shown'), pilot.get('completedAt'))}")
         for r in rounds:
             meta = r.get("aiMeta") or {}
             seed = meta.get("defineSeed") or {}

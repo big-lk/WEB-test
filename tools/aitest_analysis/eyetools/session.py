@@ -105,6 +105,10 @@ SETTING_KEYS = ("dialogueModel", "analysisModel", "analysisPrompt", "closingMode
 def session_settings(session: Session) -> dict[str, str]:
     """刺激・配置と、各回の meta に残った設定。回によって違う場合は "a/b" の形で並べる。記録がなければ "-"。"""
     out = {"variant": str(session.raw.get("experimentVariant")), "layout": session_layout(session)}
+    # 刺激の決め方（define の版：言葉を選ぶ task／面接 interview。11/30）。正式データの中で混ざらないように、設定として並べる
+    rule = "/".join(dict.fromkeys(str((r.get("aiMeta") or {}).get("stimulusRule")) for r in session.rounds if (r.get("aiMeta") or {}).get("stimulusRule"))) or "-"
+    talk = session.raw.get("defineTalk") or {}
+    out["stimulusRule"] = rule + (f"({talk.get('where')})" if talk.get("where") else "")
     for key in SETTING_KEYS:
         vals = []
         for r in session.rounds:
