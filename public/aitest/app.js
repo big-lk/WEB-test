@@ -79,11 +79,16 @@ const DEFINE = QUERY.get("stimulus") === "define";
 // 見たいのは、模擬では分からないこと：(a) 第1回の末尾の依頼文で、質問票の言葉を自分から書くか、(b) 第2回の「ひとことで言えば「X」」が自然に読めるか、
 // (c)（pilot=3）第3回の一般的な定義に引っかかるか、(d) 質問票と対話のつながりに気づくか。問いの文は候補。研究室内の試し用で、正式の手順ではない。
 const PILOT = DEFINE && ["2", "3"].includes(QUERY.get("pilot")) ? Number(QUERY.get("pilot")) : 0;
-// 課題の画面で答える版（既定）の問い：言葉は出発点として見えているので、聞くのは「同じことを二度聞かれた感じ」と「分かって書かれているか」
+// 短い試しの目的（11/29 夜、使用者：目的をはっきりさせ、目的に合う問いだけを残す）：
+//   人が、この設計の筋の前半を実際にたどるかを見る。
+//   ① AI の依頼に応じて、第3回の入力に「その言葉がお二人にとってどんな様子のことか」を書くか　→ 入力そのものを見る（問いは要らない）
+//   ②（pilot=3）第3回で AI が一般的な意味に受け取ったことに気づくか　→ 自分から書くかどうか（問い noticed。誘導しないよう、自由記述で一つだけ）
+//   ③（pilot=3）次の入力で直すか　→ 入力そのものを見る
+// そのため、最後の入力（pilot=2 なら第3回、pilot=3 なら第4回）は書いてもらうが、AI には送らない。
+// 問いは、入力からは分からないことだけ：repeat（①の入力が薄かったときの理由＝最初の画面と同じことを聞かれたと感じたか）、noticed（②）。
 const PILOT_QUESTIONS_TASK = [
-  { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
   { key: "repeat", text: "AI から「「{x}」がお二人にとってどんな様子のことか」を書くよう頼まれたとき、最初の画面で答えたことをもう一度聞かれているように感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どのあたりですか。" },
-  { key: "understood", text: "AI の回答は、あなたが大切にしたいことを分かって書かれていると感じましたか。", options: ["感じた", "どちらともいえない", "感じなかった"], free: "そう感じた理由があれば書いてください。" },
 ];
 const PILOT_QUESTIONS = [
   { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
@@ -821,10 +826,9 @@ function positionChatAtLatestAnswer() {
 }
 
 function renderRoundMessages(round) {
-  els.chatStage.append(
-    createMessage("user", "あなた", round.userText, round.submittedAt, round.turn),
-    createMessage("ai", "AI", round.aiText, round.aiResponseCompleteAt || round.aiDisplayedAt, round.turn)
-  );
+  els.chatStage.append(createMessage("user", "あなた", round.userText, round.submittedAt, round.turn));
+  if (round.notSent) return;   // 短い試しの最後の入力（AI には送っていない）
+  els.chatStage.append(createMessage("ai", "AI", round.aiText, round.aiResponseCompleteAt || round.aiDisplayedAt, round.turn));
 }
 
 function createMessage(kind, speaker, text, time, turn) {
@@ -853,11 +857,11 @@ function renderTurn() {
   const complete = session.status === "complete";
   const prompt = { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
-  els.turnCount.textContent = `${turn} / ${PILOT || MAX_TURNS}`;
+  els.turnCount.textContent = `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
   els.promptKicker.textContent = complete ? "対話完了" : prompt.kicker;
-  els.promptText.textContent = complete ? (PILOT ? "ここまでです。下の三つの問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
+  els.promptText.textContent = complete ? (PILOT ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
-    ? (PILOT ? "AI の回答を読み終えてから答えてください。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
+    ? (PILOT ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
     : (DEFINE && session.defineGuides?.[turn]) || prompt.guide;
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
@@ -1111,6 +1115,15 @@ async function submitTurn() {
   const round = session.rounds[index];
   const sendTime = isoNow();
   round.sendClickAt = sendTime;
+  if (PILOT && session.currentTurn === PILOT + 1) {
+    // 短い試し：最後の入力は、書いてくれるかどうか（とその中身）を見るためのもの。AI には送らず、ここで終わる
+    round.userText = text; round.submittedAt = sendTime; round.notSent = true;
+    logEvent("pilot_last_input", { turn: session.currentTurn, length: text.length });
+    els.messageInput.value = ""; updateCharCount(); autoResize();
+    session.status = "complete"; session.completedAt = isoNow();
+    saveSession(); renderAll();
+    return;
+  }
   round.requestStartedAt = sendTime;
   const history = session.rounds.slice(0, index).flatMap((item) => [
     { role: "user", content: item.userText },
@@ -1200,7 +1213,7 @@ async function submitTurn() {
     els.messageInput.value = "";
     updateCharCount();
     autoResize();
-    if (session.currentTurn >= (PILOT || MAX_TURNS)) {
+    if (session.currentTurn >= (PILOT ? PILOT + 1 : MAX_TURNS)) {
       session.status = "complete";
       session.completedAt = isoNow();
       logEvent("task_completed");
@@ -1254,9 +1267,11 @@ function pilotSummaryText() {
     const seed = r.aiMeta?.defineSeed || {};
     lines.push(`第${r.turn}回の入力（${seconds(r.promptShownAt, r.submittedAt)}・待ち${seconds(r.submittedAt, r.aiDisplayedAt)}）: ${r.userText || ""}`);
     lines.push(`第${r.turn}回の回答の末尾: …${String(r.aiText || "").slice(-130)}`);
-    lines.push(`  X を書いた=${seed.xSaid} / Y を書いた=${seed.ySaid} / つなぎ=${seed.bridge}`);
+    if (r.aiMeta?.defineSeed) lines.push(`  X を書いた=${seed.xSaid} / Y を書いた=${seed.ySaid} / つなぎ=${seed.bridge}`);
   });
-  Object.entries(session.pilot?.answers || {}).forEach(([key, a]) => lines.push(`問い ${key}: ${a.choice || ""} ${a.text || ""}`.trim()));
+  const lastInput = session.rounds.find((r) => r.notSent);
+  if (lastInput) lines.push(`第${lastInput.turn}回の入力（AI には送っていない。${seconds(lastInput.promptShownAt, lastInput.submittedAt)}）: ${lastInput.userText || ""}`);
+  Object.entries(session.pilot?.answers || {}).forEach(([key, a]) => lines.push(`問い ${key}: ${[a.choice, a.text].filter(Boolean).join(" ")}`));
   lines.push(`時間: 対話の前 ${seconds(at("pretest_completed") || at("define_chat_shown"), rounds[0]?.promptShownAt)} / 全体 ${seconds(at("pretest_completed") || at("define_chat_shown"), session.pilot?.completedAt)}`);
   return lines.join("\n");
 }
@@ -1269,6 +1284,7 @@ function renderPilotEnd() {
   session.pilot = session.pilot || { turns: PILOT };
   session.pilot.answers = session.pilot.answers || {};
   const questions = (session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
+    .filter((q) => !q.only || q.only === PILOT)
     .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
   const step = (index) => {
     const q = questions[index];
@@ -1535,24 +1551,31 @@ els.setupForm.addEventListener("submit", async (event) => {
   }
   saveSession();
   if (els.fullscreenToggle.checked) await tryFullscreen();
+  if (PILOT && DEFINE_TASK) {   // 短い試し：「今の状態」（眠気・緊張）は尋ねない
+    session.pretest = { completedAt: isoNow(), skipped: "pilot" };
+    session.status = "instructions";
+    logEvent("pretest_completed", { skipped: "pilot" });
+    prepareInstructions();
+    return;
+  }
   showOnly(els.prepScreen);
 });
 
 if (PILOT) {
   document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
   els.fullscreenToggle.checked = false;
-  els.startTask.textContent = `${PILOT}回の対話を開始する`;
+  els.startTask.textContent = "対話を開始する";
   // 番号は試し用のものを入れておく（TEST- で始まる番号は正式データから除かれる）。実施者が書き換えてもよい。
   if (!els.participantId.value) els.participantId.value = `TEST-P${String(Date.now()).slice(-6)}`;
   // 設定画面は実験者用で、「解釈のずれ」の選択肢まで見える。自分の PC で試す人には見せず、始めるボタンと注意だけにする（中身は styles.css の html[data-pilot]）。
   els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
   document.querySelector("#setupTitle").textContent = "AI と夕食を考える画面を、短く試してください";
-  els.setupForm.querySelector(".setup-copy").textContent = `${DEFINE_TASK ? "夕食の出発点を選んだあと" : "短い質問票に答えたあと"}、AI と ${PILOT} 回やり取りをして、最後に三つの問いに答えます。`
+  els.setupForm.querySelector(".setup-copy").textContent = `${DEFINE_TASK ? "夕食の出発点を選んだあと" : "短い質問票に答えたあと"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いに答えます。`
     + "入力した文字は、外部の AI サービスに送られます。本名や健康のことは書かないでください。途中でやめても構いません。";
   els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
   // 課題の説明にある「6回」を、この試しの回数に合わせる
   const walker = document.createTreeWalker(document.querySelector(".instruction-card") || document.body, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("6回")) node.nodeValue = node.nodeValue.replaceAll("6回", `${PILOT}回`);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("6回")) node.nodeValue = node.nodeValue.replaceAll("AIとの6回のやり取り", "AIとの短いやり取り").replaceAll("この後の6回のやり取り", "この後のやり取り").replaceAll("6回", "数回");
   // 対話の画面は 1920×1080 向けで、右側が 760px 固定。幅 1600px 未満の画面では、1600px 幅で組んでから縮めて収める（文字は小さくなる）
   const fitShell = () => {
     const shell = document.querySelector(".app-shell");

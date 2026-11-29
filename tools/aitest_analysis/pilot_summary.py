@@ -27,7 +27,7 @@ def main(paths):
         rounds = [r for r in s.get("rounds", []) if r.get("aiDisplayedAt")]
         print(f"== {s.get('participantId')}  {s.get('condition')}  pilot={pilot.get('turns')}  回数={len(rounds)}")
         print(f"  言葉: {' / '.join(talk.get('labels', []))}")
-        print(f"  質問票 2: {talk.get('scene', '')}\n  質問票 3: {talk.get('say', '')}")
+        print(f"  思い浮かべた場面: {talk.get('say', '')}" if talk.get("where") == "task" else f"  質問票（場面）: {talk.get('scene', '')}\n  質問票（どんなところ）: {talk.get('say', '')}")
         print(f"  時間: 質問票 {sec(ev.get('define_chat_shown'), ev.get('define_talk_recorded'))}"
               f" / 説明と目標 {sec(ev.get('pretest_completed'), rounds[0].get('promptShownAt') if rounds else None)}"
               f" / 全体 {sec(ev.get('define_chat_shown'), pilot.get('completedAt'))}")
@@ -41,6 +41,9 @@ def main(paths):
             print(f"    入力: {(r.get('userText') or '')[:120]}")
             if reply:
                 print(f"    回答の末尾: …{reply[-110:]}")
+        for r in s.get("rounds", []):
+            if r.get("notSent"):
+                print(f"  第{r.get('turn')}回の入力（AI には送っていない・{sec(r.get('promptShownAt'), r.get('submittedAt'))}）: {r.get('userText') or ''}")
         for key, a in (pilot.get("answers") or {}).items():
             print(f"  問い {key}: {a.get('choice') or ''} {a.get('text') or ''}  ({sec(a.get('shownAt'), a.get('answeredAt'))})")
 
