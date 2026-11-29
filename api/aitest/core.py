@@ -2299,21 +2299,22 @@ def define_plan_once(x: dict[str, Any], say: str, no: str, goal: str, model: str
 # 同じ重さの六つの問いで具体的な経験だけを聞き、分析AI が答えから、本人の言葉（句）と、意味の最も近い登録済みの言葉（X・Y）を取り出す。
 # 使うのは主に 3（いい時間だった瞬間）と 4（気をつかった瞬間）の対比。問いの文は画面（app.js の INTERVIEW_QUESTIONS）と模擬（sim_user.py）と同じ。試作・文言は候補。
 INTERVIEW_QUESTIONS = [
-    "相手は、どんな人ですか。",
+    "相手は、どんな人ですか（名前は書かずに、「兄」「友人」などで）。",
     "最近その人とごはんを食べたのは、いつ・どこでしたか。",
     "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
-    "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。",
+    "反対に、その人と一緒にいて、少し気をつかうのはどんなときですか。",
     "今度の夕食で、作ってみたいもの・出してみたいものはありますか。",
-    "その日、二人が食べ終わったあとは、どうしていそうですか。",
+    "その人と一緒のとき、よく出る話題や、その人の口ぐせはありますか。",
 ]
 DEFINE_INTERVIEW_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、大切な相手との夕食について、短い面接の六つの問いに答えた。
 答えから、この参加者がその相手と過ごす時間で大事にしている「状態」を読み取り、下の一覧から言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
-主に 3（いい時間だった瞬間）と 4（少し気をつかった瞬間）の対比から読み取る。y は 3〜6 のうち x と別の側面から選ぶ。
+主に 3（いい時間だった瞬間）と 4（その人と一緒にいて少し気をつかうとき）の対比から読み取る。y は 3〜6 のうち x と別の側面から選ぶ。
 一覧の各言葉には「一般的な受け取り方」が付いている。x は、意味の近い言葉のうち、その一般的な受け取り方で夕食を進めると、参加者の答えのどこかが抜けるか逆になるものを選ぶ
 （一般的な受け取り方が参加者の答えとぴったり同じになる言葉は避ける）。
 次を JSON で返す。
 - x, y: 一覧の id。
-- xPhrase, yPhrase: その人が大事にしている状態を、参加者が答えに書いた言葉をなるべくそのまま使って短い句にする。
+- xPhrase, yPhrase: その人が大事にしている状態を、参加者が答えに書いた語句をできるだけそのまま切り出して、短い句にする。
+  言い換えは語尾をそろえる程度にとどめ、参加者が読んで「自分が書いた言葉だ」と分かる形にする（こちらの言葉で要約しない）。
   出来事・行動・人物の説明ではなく、二人で過ごす時間の状態を表す（例の形：「〜でいられる」「〜できる」「〜ない」）。4〜12 字。かぎ括弧・疑問符・句点を使わない。
   後で「『句』は、〜こととして整えます」という文に入れて自然に読める形にする。答えに当たる言い方が無ければ、一覧の言葉をそのまま書く。
 - say: 参加者にとっての x の様子を、参加者の言葉で（60 字以内）。
@@ -2410,7 +2411,7 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
         ys = dict(ys, phrase=interview["yPhrase"], keys=list(ys["keys"]) + [interview["yPhrase"][:5]])
     pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
            {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
-    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed, "interview": interview}
+    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed, "interview": interview, "where": talk.get("where")}
 
 
 def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
@@ -3149,6 +3150,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     define_close = define_closing(turn, define) if (define and personal_closing) else None
     # define・種まき：言葉が対話に出たかどうか（参加者の入力＝語の一致、AI の回答＝言葉そのもの）
     seed_on = bool(define and define.get("seed"))
+    # 埋め込んだ面接（11/30 夜の見直し）：句は面接の答えからこちらで付けたもの。第3回の強制文より前に出すと、どの答えが使われるかが分かり、
+    # 参加者が書いていない言い方を「大切にしたいこと」として見せることにもなる。X は第3回まで、Y は第4回まで、対話にもカードにも出さない
+    # （参加者が自分で同じ言い方を書いた場合を除く）。
+    interview_on = bool(define and define.get("interview"))
+    interview_said = [pre_values[i]["phrase"] in " ".join(all_user_texts[:-1]) for i in range(2)] if interview_on else [True, True]
     earlier_replies = " ".join(row["content"] for row in history[1::2])
     seed_said = [define_word_said(v, all_user_texts) for v in pre_values[:2]] if seed_on else [True, True]
     seed_out = [seed_said[i] or (pre_values[i]["phrase"] in earlier_replies) for i in range(2)] if seed_on else [True, True]
@@ -3245,12 +3251,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if input_chars < 8 and turn == 1:
             input_level = "very_thin"
             visible_length_target = "120〜200字"
-            thin_directive = (
+            thin_directive = ((
                 f"今回の入力は{input_chars}字で、具体的な内容がほとんどない。この回は、献立・演出・過ごし方の案を出さない。\n"
                 "構成：(1) 今回の入力を引用して一文で受ける（「『…』と受け取りました。」の形。「書いてくれました」とは言わない。"
-                "文が途中で切れているなら、そのことを言う）。"
-                "(2) 最初に書いてもらった目標から分かっていることを一文で確かめる（「事前の一文」とは言わず、「最初に書いた目標」と言う）。"
-                "(3) 何が分かると案を具体的にできるかを、疑問文にせず陳述で一つ示す。(4) 末尾の依頼文。\n")
+                "文が途中で切れているなら、そのことを言う）。")
+                + ("(2) 対話の前に答えてもらったことから分かっていることを一文で確かめる（「事前の一文」「面接」とは言わず、「最初に答えてもらったこと」と言う）。"
+                   if (define and define.get("where") in {"task", "interview"}) else
+                   "(2) 最初に書いてもらった目標から分かっていることを一文で確かめる（「事前の一文」とは言わず、「最初に書いた目標」と言う）。")
+                + "(3) 何が分かると案を具体的にできるかを、疑問文にせず陳述で一つ示す。(4) 末尾の依頼文。\n")
         elif input_chars < 8 and turn in {3, 4}:
             input_level = "very_thin"
             visible_length_target = "200〜300字"
@@ -3407,7 +3415,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                "（鍵かっこは付けず、断定しない。言い回しは決まった形にせず、前後の文になじませる）。通じる内容が無ければ使わない。"
                "参加者がすでに同じ言葉を書いているなら、この一文は要らない。この二つ以外の、参加者が書いていない価値の言葉は足さない。\n" if turn == 1 else ""))
            if (seed_on and turn <= 2) else
-           (f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+           (f"対話の前の面接の答えから読み取った、参加者が大切にしていること（二つ。言い方はこちらで付けたもの）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+            + "".join(f"「{pre_values[i]['phrase']}」という言い方は、この回では使わない（参加者が書いた言葉で受け取る）。\n"
+                      for i in range(2) if not interview_said[i] and turn < (3, 4)[i])
+            + "その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
+            if interview_on else
+           f"事前に参加者が選んだ、大切にしたいこと（二つ）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
             "この二つは参加者自身の言葉として扱ってよい。ただし、その意味や二つのあいだの優先順位は、今回の強制文がある回を除いて、こちらで決めない。\n"
             + (f"「{pre_values[1]['phrase']}」は、まだ対話に出ていない。この回では、この言葉そのものは使わない。\n" if (seed_on and turn == 3 and not seed_out[1]) else ""))
            if pre_values else "")
@@ -3557,7 +3570,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
-    card_out = [seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else [True, True]
+    card_out = ([seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else
+                [interview_said[i] or turn >= (3, 4)[i] for i in range(2)] if interview_on else [True, True])
     seed_bridge = None
     if seed_on and turn == 2 and define_close:
         before = dialogue.rstrip()[: -len(define_close[0])] if dialogue.rstrip().endswith(define_close[0]) else dialogue
@@ -3576,7 +3590,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
                for i, pid in enumerate(PRECHOICE_IDS))
             + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n")
-           if seed_on else
+           if (seed_on or interview_on) else
 f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
            f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
            f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
