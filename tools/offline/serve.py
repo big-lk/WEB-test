@@ -105,6 +105,11 @@ class OfflineHandler(core.Handler):
                     spec = core.DEFINE_VALUES.get(body.get("x")) or {"phrase": str(body.get("xWord") or "")[:12]}
                     self.send_json(200, {"plan": core.define_plan(spec, str(body.get("say") or ""), str(body.get("not") or ""), str(body.get("goal") or ""), sim_model(body, core.ANALYSIS_MODEL))})
                     return
+                if int(body.get("turn", 1)) == 8 and body.get("kind") == "input":   # 開発用：入力だけを読んで数える（条件は渡さない）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_input_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
+                    self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 8:   # 試作：define の結果の判定（開発用。モデルによる採点）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_define_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))

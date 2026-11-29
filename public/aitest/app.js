@@ -100,6 +100,63 @@ const PILOT_QUESTIONS = [
 // 「目標を一文で書く」欄は出さず、選んだ言葉と場面から出発点の文を組み立てる。言葉は課題の条件として AI に渡ると参加者にも分かるので、種まきは使わない（where: "task"）。
 // 課題の前に別の質問票として尋ねる版（ふだんの食事について。種まきあり）は ?quiz=split で残してある。
 const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
+// ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
+// いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
+// define の課題の画面の版で出す（`&hint=off` で外す）。言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
+const WRITE_HINTS = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("hint") !== "off";
+const WRITE_HINT_TEXT = {
+  head: "書き方のヒント",
+  lead: "お二人ならではのことは、書かないと AI には分かりません。どれか一つからでも書いてみてください。",
+  facets: [
+    { id: "face", label: "表情", pattern: "相手は、〜のとき〜な顔をする", starter: "相手は、" },
+    { id: "light", label: "明かり", pattern: "明かりは、〜くらいがいい", starter: "明かりは、" },
+    { id: "topic", label: "話題", pattern: "話すのはたいてい、〜のこと", starter: "話すのはたいてい、" },
+    { id: "mood", label: "空気", pattern: "二人らしいのは、〜な空気のとき", starter: "二人らしいのは、" },
+    { id: "story", label: "出来事", pattern: "前に〜したとき、〜だった", starter: "前に、" },
+    { id: "table", label: "盛り付け", pattern: "料理は、〜に盛って〜に置く", starter: "料理は、" },
+  ],
+  // 言葉の意味を書く回（課題の画面の版では第3回）：同じ切り口を、選んだ言葉に結びつけた型にする
+  wordLead: "「{x}」がお二人にとってどういうことかは、あなたにしか書けません。どれか一つからでも書いてみてください。",
+  wordFacets: [
+    { id: "face", label: "表情", pattern: "そのとき、相手は〜な顔をしている", starter: "「{x}」のとき、相手は" },
+    { id: "topic", label: "話題", pattern: "そのとき話しているのは、〜のこと", starter: "「{x}」のとき、話しているのは" },
+    { id: "mood", label: "空気", pattern: "〜になったら、もうそうではない", starter: "もう「{x}」ではなくなるのは、" },
+    { id: "story", label: "出来事", pattern: "前に〜したときが、いちばんそうだった", starter: "前に、" },
+    { id: "light", label: "明かり", pattern: "それに合う明かりは、〜", starter: "「{x}」に合う明かりは、" },
+    { id: "table", label: "盛り付け", pattern: "それに合う食卓は、〜", starter: "「{x}」に合う食卓は、" },
+  ],
+
+};
+function writeHintsFor(turn) {
+  const word = DEFINE_TASK && turn === 3 && session.defineTalk?.labels?.[0];
+  const fill = (t) => (word ? t.replaceAll("{x}", word) : t);
+  return { kind: word ? "word" : "open", lead: fill(word ? WRITE_HINT_TEXT.wordLead : WRITE_HINT_TEXT.lead),
+    facets: (word ? WRITE_HINT_TEXT.wordFacets : WRITE_HINT_TEXT.facets).map((f) => ({ ...f, pattern: fill(f.pattern), starter: fill(f.starter) })) };
+}
+function renderWriteHints(turn, show) {
+  if (!WRITE_HINTS) return;
+  let box = els.turnPrompt.querySelector(".write-hints");
+  if (!box) {
+    box = document.createElement("div"); box.className = "write-hints"; els.turnPrompt.append(box);
+    box.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-facet]"); if (!button || els.messageInput.disabled) return;
+      const input = els.messageInput; const now = input.value.replace(/\s+$/, "");
+      const next = (now ? `${now}\n` : "") + button.dataset.starter;
+      if (next.length > Number(input.maxLength || 500)) return;
+      input.value = next; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); input.setSelectionRange(next.length, next.length);
+      logEvent("write_hint_insert", { turn: session.currentTurn, facet: button.dataset.facet, kind: box.dataset.kind });
+    });
+  }
+  box.hidden = !show;
+  if (!show) return;
+  const h = writeHintsFor(turn);
+  if (box.dataset.turn === String(turn) && box.dataset.kind === h.kind) return;
+  box.dataset.turn = String(turn); box.dataset.kind = h.kind;
+  box.innerHTML = `<b>${WRITE_HINT_TEXT.head}</b><em></em><ul>${h.facets.map((f) => `<li><button type="button" data-facet="${f.id}"><b></b><i></i></button></li>`).join("")}</ul>`;
+  box.querySelector("em").textContent = h.lead;
+  box.querySelectorAll("button").forEach((button, at) => { const f = h.facets[at]; button.dataset.starter = f.starter; button.querySelector("b").textContent = f.label; button.querySelector("i").textContent = f.pattern; });
+  logEvent("write_hints_shown", { turn, kind: h.kind });
+}
 const DEFINE_TASK_TEXT = {
   intro: "最初に、この夕食の出発点を決めます",
   introNote: "ここで答えたことは、この後のやり取りでAIが夕食を考えるための出発点になります。",
@@ -552,7 +609,7 @@ const els = {
   anchorText: $("#anchorText"), anchorCharCount: $("#anchorCharCount"), startTask: $("#startTask"),
   startTaskHint: $("#startTaskHint"), appShell: $("#appShell"), chatStage: $("#chatStage"),
   emptyConversation: $("#emptyConversation"), promptKicker: $("#promptKicker"), promptText: $("#promptText"),
-  turnLabel: $("#turnLabel"), guideText: $("#guideText"), turnAnchor: $("#turnAnchor"),
+  turnPrompt: $("#turnPrompt"), turnLabel: $("#turnLabel"), guideText: $("#guideText"), turnAnchor: $("#turnAnchor"),
   anchorScenarioText: $("#anchorScenarioText"), anchorGoalText: $("#anchorGoalText"),
   turnCount: $("#turnCount"), composer: $("#composer"), messageInput: $("#messageInput"), sendButton: $("#sendButton"),
   charCount: $("#charCount"), inputHint: $("#inputHint"), criteriaList: $("#criteriaList"), conditionBadge: $("#conditionBadge"),
@@ -889,6 +946,7 @@ function renderTurn() {
     if (!remind) { remind = document.createElement("small"); remind.className = "guide-remind"; els.guideText.after(remind); }
     remind.textContent = complete || session.status !== "running" ? "" : AWAKEN_REMINDER;
   }
+  renderWriteHints(turn, !complete && session.status === "running");
   els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor);
   if (session.pretaskAnchor) {
     els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
@@ -1187,6 +1245,7 @@ async function submitTurn() {
           : (LAYOUT_VARIANT === "flow" || INVITE_RICH ? "personal" : "fixed"),
         ...(INVITE_RICH ? { inviteMode: "rich" } : {}),
         ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
+        ...(WRITE_HINTS ? { writeHints: "facets" } : {}),
         ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
         ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
           ...(session.defineTalk.scene ? { scene: session.defineTalk.scene } : {}),

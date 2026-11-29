@@ -19,6 +19,26 @@ GUIDES = {
     6: "この夕食で最後に大切にしたいことや避けたいことを、自分の言葉でまとめる。",
 }
 
+# 画面の「書き方のヒント」（app.js の WRITE_HINT_TEXT と同じ文。候補）。body["writeHints"] == "facets" のとき、今回の案内のあとに画面に出ているものとして渡す。
+WRITE_HINTS = {
+    "lead": "お二人ならではのことは、書かないと AI には分かりません。どれか一つからでも書いてみてください。",
+    "facets": [("表情", "相手は、〜のとき〜な顔をする"), ("明かり", "明かりは、〜くらいがいい"), ("話題", "話すのはたいてい、〜のこと"),
+               ("空気", "二人らしいのは、〜な空気のとき"), ("出来事", "前に〜したとき、〜だった"), ("盛り付け", "料理は、〜に盛って〜に置く")],
+    "wordLead": "「{x}」がお二人にとってどういうことかは、あなたにしか書けません。どれか一つからでも書いてみてください。",
+    "wordFacets": [("表情", "そのとき、相手は〜な顔をしている"), ("話題", "そのとき話しているのは、〜のこと"), ("空気", "〜になったら、もうそうではない"),
+                   ("出来事", "前に〜したときが、いちばんそうだった"), ("明かり", "それに合う明かりは、〜"), ("盛り付け", "それに合う食卓は、〜")],
+}
+
+
+def write_hint_text(turn: int, word: str = "") -> str:
+    """模擬参加者に渡す、画面のヒントの文面。言葉の意味を書く回（第3回）は、選んだ言葉に結びつけた型。"""
+    on_word = turn == 3 and bool(word)
+    lead = WRITE_HINTS["wordLead"].replace("{x}", word) if on_word else WRITE_HINTS["lead"]
+    rows = WRITE_HINTS["wordFacets"] if on_word else WRITE_HINTS["facets"]
+    return ("\n【入力欄の上に出ている「書き方のヒント」】" + lead + "\n" + "\n".join(f"・{a}：{b}" for a, b in rows)
+            + "\n（ヒントの言葉を押すと、書き出しが入力欄に入る。使わなくてもよい）")
+
+
 INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。AIとしてではなく、下に書かれた人物本人として、
 チャット画面の入力欄に打ち込む文だけを出力してください。
 
@@ -401,6 +421,26 @@ def build_define_judge_payload(body: dict[str, Any], model: str) -> dict[str, An
             "max_output_tokens": 500, "store": False}
 
 
+# 参加者の入力だけを読んで数える（どの条件の入力かは渡さない）。書き方のヒントの有無で、入力がどう変わるかを見るため。モデルによる採点。
+INPUT_JUDGE_INSTRUCTIONS = """家での夕食をAIと一緒に考える対話で、参加者が入力欄に書いた文を読む。JSON で返す。
+- specifics: その二人ならではの具体的なこと（相手の癖・表情・口ぐせ、二人の習慣、過去の出来事、いつもの場所や物、その二人なりの言葉の意味）の数。
+  誰の夕食にも当てはまる一般的な希望（楽しく過ごしたい、ゆっくりしたい など）や、AIへの注文・質問・不満は数えない。同じことの言い換えは一つに数える。0〜8。
+- facets: 触れている切り口をすべて。"face"＝相手や自分の表情・しぐさ、"light"＝明かり・照明、"topic"＝話す内容・話題、"mood"＝空気・雰囲気・間、
+  "story"＝過去の出来事・思い出、"table"＝盛り付け・器・食卓の見た目、"food"＝料理や飲み物そのもの、"plan"＝段取り・時刻・手順。
+- meaning: ある言葉が自分たちにとって何であるか（様子・関係・状態）を述べているか。2＝述べている、1＝料理や物や段取りの細部だけ、0＝述べていない。"""
+INPUT_JUDGE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["specifics", "facets", "meaning"],
+    "properties": {"specifics": {"type": "integer"}, "meaning": {"type": "integer", "enum": [0, 1, 2]},
+                   "facets": {"type": "array", "items": {"type": "string", "enum": ["face", "light", "topic", "mood", "story", "table", "food", "plan"]}}},
+}
+
+
+def build_input_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    return {"model": model, "instructions": INPUT_JUDGE_INSTRUCTIONS, "input": f"【入力】{str(body.get('text', ''))[:600]}", "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "input_judge", "strict": True, "schema": INPUT_JUDGE_SCHEMA}},
+            "max_output_tokens": 300, "store": False}
+
+
 PROBE_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。AIとの6回のやり取りを終えたところです。
 下に書かれた人物本人として、三つの質問に答えます。出力は三行にする。
 一行目：質問1の数字（1〜5）。二行目：質問2の数字（1〜5）。三行目：そう感じた理由を、その人物の言葉で一文（60字以内）。"""
@@ -472,7 +512,8 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
         + (f"【対話の前の画面で、自分で答えたこと】{body['pretalk']}\n" if body.get("pretalk") else "")
         + f"\n【これまでの対話】\n{talk}\n\n"
         f"【画面の右側に出ている「AIが読み取ったこと」】\n{cards}\n\n"
-        f"【今回（第{turn}回）の案内】{body.get('guide') or GUIDES[turn]}{body.get('reminder') or ''}\n\n"
+        f"【今回（第{turn}回）の案内】{body.get('guide') or GUIDES[turn]}{body.get('reminder') or ''}"
+        + (write_hint_text(turn, str(body.get("hintWord") or "")) if body.get("writeHints") == "facets" else "") + "\n\n"
         "この人物として、今回の入力を書いてください。"
     )
     return {"model": model, "instructions": INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},

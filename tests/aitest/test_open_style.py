@@ -164,5 +164,10 @@ real_q = "ほっとして笑って帰れる夜にしたいのですね。どん�
 out, d, a = run(USER, real_q, dialogueStyle="open")
 check("a real question outside quotes is still R06", "R06_DIRECT_QUESTION" in json.dumps(out["meta"]["dialogueAttempts"]) and "？" not in out["dialogue"])
 
+# 書き方のヒント（試作）：指定されたときだけ、末尾の依頼文の例が替わる
+out_h, d_h, _ = run(USER, REPLY, dialogueStyle="open", writeHints="facets")
+out_n, d_n, _ = run(USER, REPLY, dialogueStyle="open")
+check("write hints: closing examples follow the hint facets only when asked",
+      "「相手の表情」「話題」" in str(d_h) and "「相手の表情」「話題」" not in str(d_n) and out_h["meta"]["writeHints"] == "facets" and out_n["meta"]["writeHints"] is None)
 print("\nALL PASSED" if not FAILS else f"\n{len(FAILS)} FAILED: {FAILS}")
 sys.exit(1 if FAILS else 0)

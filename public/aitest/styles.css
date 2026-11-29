@@ -715,3 +715,14 @@ html[data-pilot] #aiConnection small { display: none; }   /* 短い試し：モ�
 /* 印は言葉の右上に重ねる（言葉が折り返さないように） */
 .define-pick label { position: relative; }
 .define-pick span[data-order]::after { position: absolute; top: -9px; right: 6px; margin: 0; padding: 0 7px; font-size: 11px; line-height: 18px; white-space: nowrap; }
+
+/* 書き方のヒント（試作）：各回の案内の下に、切り口と書き方の型を並べる。押すと書き出しが入力欄に入る */
+.turn-prompt .write-hints { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 12px; align-items: baseline; padding-top: 10px; border-top: 1px dashed #c4d4ee; }
+.turn-prompt .write-hints[hidden] { display: none; }
+.turn-prompt .write-hints > b { color: var(--blue-dark); font-size: 12px; letter-spacing: .04em; white-space: nowrap; }
+.turn-prompt .write-hints > em { color: #33466a; font-size: 13px; font-style: normal; font-weight: 700; line-height: 1.45; }
+.turn-prompt .write-hints ul { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.turn-prompt .write-hints button { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 5px 10px; border: 1px solid #d0dcf2; border-radius: 9px; background: #fff; color: #4a5b78; font: inherit; font-size: 12.5px; line-height: 1.4; text-align: left; cursor: pointer; }
+.turn-prompt .write-hints button:hover, .turn-prompt .write-hints button:focus-visible { border-color: var(--blue); background: var(--blue-soft); }
+.turn-prompt .write-hints button b { flex: none; color: var(--blue-dark); font-size: 12px; font-weight: 900; }
+.turn-prompt .write-hints button i { min-width: 0; font-style: normal; }   /* 幅が足りないときは切らずに折り返す（ノート PC） */

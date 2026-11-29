@@ -226,6 +226,10 @@ _, d1 = run(1, talk={"plan": dict(PLAN), "where": "task"})
 check("turn 3 and 4: the body must not invent what the participant usually cooks", all("知っているかのように具体的に書かない" in str(d) for d in (d3, d4)) and "知っているかのように具体的に書かない" not in str(d2))
 check("every define turn: intent is neither confirmed nor denied when asked", all("意図については肯定も否定もしない" in str(d) for d in (d1, d2, d3, d4)))
 check("turn 2 (task screen): no promise to drop the topic of words", "とは約束しない" in str(d2) and "とは約束しない" not in str(d3))
+# 書き方のヒント（試作）：画面と模擬の文が同じ。サーバーは、指定されたときだけ末尾の依頼文の例を替える
+js_hint = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+check("write hints: the simulated screen text matches the page", all(t in js_hint for t in [su.WRITE_HINTS["lead"], su.WRITE_HINTS["wordLead"]] + [b for _, b in su.WRITE_HINTS["facets"] + su.WRITE_HINTS["wordFacets"]]))
+check("write hints: turn 3 uses the word-specific patterns", "「ほっとできる」がお二人にとって" in su.write_hint_text(3, "ほっとできる") and "二人らしいのは" in su.write_hint_text(1, "ほっとできる"))
 # 課題の画面の版：模擬の問いは画面の文と同じ。読み取りは三行（言葉二つと場面）
 js_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
 check("the simulated starting questions use the wording of the task screen", all(v in js_app for v in su.DEFINE_TASK_FORM.values()))

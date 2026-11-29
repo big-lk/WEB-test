@@ -3025,6 +3025,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     # dialogueStyle="open"：回答を長めにし、入力の具体さに合わせて答え方を変える（指示文は DIALOGUE_INSTRUCTIONS_OPEN）。
     # 長さは目安として伝えるだけで、短いことを理由にしたやり直しはしない（lengthMode="target" はやり直しが増えた）。
     open_style = body.get("dialogueStyle") == "open"
+    # 試作：画面に「書き方のヒント」（表情・明かり・話題・空気・出来事・盛り付け）を出しているとき、末尾の依頼文の例もそれに合わせる
+    write_hints = body.get("writeHints") == "facets"
     max_extra = 220 if open_style else 0
     if open_style and min_chars is None:
         min_chars = 60  # 入力が読み取れないときの短い回答を通す
@@ -3268,7 +3270,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
            ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
             f"<主題>は「{NEXT_TURN_THEMES[turn]}」（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。"
-            "<例>は「場面」「習慣」「口ぐせ」「思い出」「いつもの過ごし方」から一つか二つ選び、前の回と違うものにする。"
+            + ("<例>は「相手の表情」「話題」「その場の空気」「思い出の出来事」「口ぐせ」「習慣」から、参加者がこの回に書いた内容に近いものを一つか二つ選び、前の回と違うものにする。"
+                "「明かり」「盛り付け」は、参加者がすでに明かりや食卓の見た目に触れているときだけ例に使ってよい。"
+               if write_hints else
+               "<例>は「場面」「習慣」「口ぐせ」「思い出」「いつもの過ごし方」から一つか二つ選び、前の回と違うものにする。") +
             "参加者の言葉の引用は入れなくてよい（入れるなら10字以内の語句を一つだけ）。疑問文にしない。参加者の言葉の意味や優先順位は尋ねない。"
             + ("この回は「…を、お二人ならではの<例>も交えて二つ三つ、自分の言葉でまとめてください。」で終える。" if turn == 5 else "")
             + "90字以内。\n")
@@ -3780,6 +3785,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "stimulusRule": "define" if define else "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
             "definePlan": define["plan"] if define else None,
             "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"], "seed": define["seed"]} if define else None,
+            "writeHints": "facets" if write_hints else None,
             "defineNextGuide": define_close[1] if define_close else None,
             "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge, "mode": seed_mode} if seed_on else None),
             "defineNext": define_next_prompt(turn, define) if define_close else None,
