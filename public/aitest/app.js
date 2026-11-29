@@ -67,6 +67,16 @@ const PRECHOICE = QUERY.get("stimulus") === "prechoice";
 // 第2回の回答の末尾に登録済みの依頼文が出て、第3回の入力で言葉の定義を書いてもらう。入力欄の上の案内は、サーバーが返した文（meta.defineNextGuide）に差し替える。
 // 文言は候補。sim_user.py の DEFINE_FORM と同じにしておく（tests/aitest/test_define.py で確かめる）。
 const DEFINE = QUERY.get("stimulus") === "define";
+// 短い試し（11/29 夜、使用者：明日は人に試してもらえるが、長くは頼めない。5 分ほど）：?stimulus=define&pilot=2 または 3
+// 質問票 → 場面と目標 → 第 N 回まで → 短い三つの問い → 記録を保存、で終わる。機器の確認・練習・振り返り・事後説明の画面は通らない。
+// 見たいのは、模擬では分からないこと：(a) 第1回の末尾の依頼文で、質問票の言葉を自分から書くか、(b) 第2回の「ひとことで言えば「X」」が自然に読めるか、
+// (c)（pilot=3）第3回の一般的な定義に引っかかるか、(d) 質問票と対話のつながりに気づくか。問いの文は候補。研究室内の試し用で、正式の手順ではない。
+const PILOT = DEFINE && ["2", "3"].includes(QUERY.get("pilot")) ? Number(QUERY.get("pilot")) : 0;
+const PILOT_QUESTIONS = [
+  { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "unsaidWord", text: "AI の回答や右側の表示に、「自分は書いていないのに出てきた」と感じた言葉はありましたか。", options: ["あった", "なかった"], free: "あった場合：どの言葉ですか。" },
+  { key: "linked", text: "最初の質問票（ふだんの食事について）と、そのあとの AI との対話は、つながっていると感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どこでそう感じましたか。" },
+];
 const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"], ["relaxed", "ゆっくりできる"],
   ["as_usual", "いつもどおり"], ["at_ease", "ほっとできる"], ["special", "特別な感じがある"], ["thanks", "感謝が伝わる"], ["fun", "楽しい"], ["calm", "落ち着いている"]];
 // （11/29 午後、使用者の指摘）事前の問いは、おしゃべりの形ではなく、固定の問いを並べた短い質問票にする
@@ -761,11 +771,11 @@ function renderTurn() {
   const complete = session.status === "complete";
   const prompt = TURN_PROMPTS[turn - 1];
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
-  els.turnCount.textContent = `${turn} / ${MAX_TURNS}`;
+  els.turnCount.textContent = `${turn} / ${PILOT || MAX_TURNS}`;
   els.promptKicker.textContent = complete ? "対話完了" : prompt.kicker;
-  els.promptText.textContent = complete ? "全6回の対話が完了しました。" : prompt.title;
+  els.promptText.textContent = complete ? (PILOT ? "ここまでです。下の三つの問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
-    ? (FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
+    ? (PILOT ? "AI の回答を読み終えてから答えてください。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
     : (DEFINE && session.defineGuides?.[turn]) || prompt.guide;
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
@@ -1107,7 +1117,7 @@ async function submitTurn() {
     els.messageInput.value = "";
     updateCharCount();
     autoResize();
-    if (session.currentTurn >= MAX_TURNS) {
+    if (session.currentTurn >= (PILOT || MAX_TURNS)) {
       session.status = "complete";
       session.completedAt = isoNow();
       logEvent("task_completed");
@@ -1147,8 +1157,48 @@ async function submitTurn() {
   }
 }
 
+function renderPilotEnd() {
+  // 短い試し：三つの問いを一つずつ出す（あとの問いが前の問いの答えを誘導しないように）。答え終わったら記録を保存して終わる。
+  const card = document.createElement("section");
+  card.className = "completion-card pilot-card";
+  els.chatStage.append(card);
+  session.pilot = session.pilot || { turns: PILOT };
+  session.pilot.answers = session.pilot.answers || {};
+  const step = (index) => {
+    const q = PILOT_QUESTIONS[index];
+    if (!q) {
+      session.pilot.completedAt = isoNow();
+      session.status = "finished";
+      logEvent("pilot_completed", { turns: PILOT });
+      saveSession();
+      exportJson();
+      card.innerHTML = "<h3>ありがとうございました</h3><p>記録を保存しました。ここで終わりです。</p>";
+      return;
+    }
+    const shownAt = isoNow();
+    card.innerHTML = `<h3>${index + 1} / ${PILOT_QUESTIONS.length}</h3><p></p>`
+      + (q.options ? `<div class="pilot-options">${q.options.map((o) => `<label><input type="radio" name="pilot_choice" value="${o}" /><span>${o}</span></label>`).join("")}</div>` : "")
+      + `<label class="pilot-free"><span></span><textarea rows="2" maxlength="200"></textarea></label><button type="button">${index + 1 < PILOT_QUESTIONS.length ? "次へ" : "保存して終わる"}</button>`;
+    card.querySelector("p").textContent = q.text;
+    card.querySelector(".pilot-free span").textContent = q.free === "required" ? "" : q.free;
+    card.querySelector("button").addEventListener("click", () => {
+      const choice = card.querySelector("input[name=pilot_choice]:checked")?.value || null;
+      const text = card.querySelector("textarea").value.trim();
+      if (q.options && !choice) { showToast("どれか一つ選んでください。"); return; }
+      if (q.free === "required" && !text) { showToast("ひとことで構いません。なければ「なし」と書いてください。"); return; }
+      session.pilot.answers[q.key] = { choice, text, shownAt, answeredAt: isoNow() };
+      logEvent("pilot_answered", { key: q.key, choice, textLength: text.length });
+      saveSession();
+      step(index + 1);
+    });
+    card.scrollIntoView({ block: "end" });
+  };
+  step(Object.keys(session.pilot.answers).length);
+}
+
 function renderCompletion() {
   if (els.chatStage.querySelector(".completion-card")) return;
+  if (PILOT) { renderPilotEnd(); return; }
   const card = document.createElement("section");
   card.className = "completion-card";
   // flow2：ここで視線計測を止めると、参加者の前で別のソフトに切り替えることになる。止めずに振り返りへ進み、最後に実験者が止める。
@@ -1357,6 +1407,10 @@ els.setupForm.addEventListener("submit", async (event) => {
   const experimentVariant = String(data.get("experimentVariant") || "standard");
   session = newSession(participantId, String(data.get("condition")), experimentVariant);
   session.experimenterChecks = data.getAll("checks");
+  if (PILOT) {  // 短い試し：練習を通らない（practice.js は practice.endedAt があれば挟まない）
+    session.practice = { endedAt: isoNow(), skipped: "pilot" };
+    session.pilot = { turns: PILOT };
+  }
   session.events.push({ time: isoNow(), type: "experiment_variant_selected", experimentVariant });
   if (Object.keys(setupPreset).length) {  // URL で選択を入れておいた場合は、実際に送信された値と合わせて残す
     session.events.push({ time: isoNow(), type: "setup_preset", preset: setupPreset,
@@ -1367,6 +1421,13 @@ els.setupForm.addEventListener("submit", async (event) => {
   if (els.fullscreenToggle.checked) await tryFullscreen();
   showOnly(els.prepScreen);
 });
+
+if (PILOT) {
+  document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
+  els.fullscreenToggle.checked = false;
+  els.startTask.textContent = `${PILOT}回の対話を開始する`;
+  document.documentElement.dataset.pilot = String(PILOT);
+}
 
 if (FLOW2) {
   // 「考えを言葉にできそうか」は抽象的で答えにくく、「AIチャットの使い慣れ」は背景の調査にあたる（使用者の指摘）。この画面では尋ねない。
