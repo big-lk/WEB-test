@@ -1593,6 +1593,9 @@ function renderPilotEnd() {
       step(index + 1);
     });
     card.scrollIntoView({ block: "end" });
+    // 問いの欄が下の案内の帯に隠れないよう、対話欄をいちばん下まで送る（文言は変えない）
+    const toEnd = () => els.chatStage.scrollTo({ top: els.chatStage.scrollHeight, behavior: "instant" });
+    requestAnimationFrame(toEnd); setTimeout(toEnd, 350);
   };
   step(Object.keys(session.pilot.answers).length);
 }
