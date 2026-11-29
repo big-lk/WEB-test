@@ -88,7 +88,7 @@ const PILOT = DEFINE && ["2", "3"].includes(QUERY.get("pilot")) ? Number(QUERY.g
 // 問いは、入力からは分からないことだけ：repeat（①の入力が薄かったときの理由＝最初の画面と同じことを聞かれたと感じたか）、noticed（②）。
 const PILOT_QUESTIONS_TASK = [
   { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
-  { key: "repeat", text: "AI から「「{x}」がお二人にとってどんな様子のことか」を書くよう頼まれたとき、最初の画面で答えたことをもう一度聞かれているように感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どのあたりですか。" },
+  { key: "repeat", text: "AI から「お二人にとって「{x}」とはどういうことか」を書くよう頼まれたとき、最初の画面で答えたことをもう一度聞かれているように感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どのあたりですか。" },
 ];
 const PILOT_QUESTIONS = [
   { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
@@ -756,7 +756,7 @@ function readAnchor() {
       logEvent("define_talk_recorded", { x: pick.x, y: pick.y, where: "task", sayLength: pick.scene.length });
     }
     return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
-      freeText: `「${labels[0]}」夕食にしたい。もう一つ大切にしたいのは「${labels[1]}」。思い浮かべた場面：${pick.scene}` };
+      freeText: `この夕食でいちばん大切にしたいのは「${labels[0]}」。もう一つは「${labels[1]}」。思い浮かべた場面：${pick.scene}` };
   }
   const freeText = els.anchorText.value.trim();
   if (freeText.length < 4) { showToast("目指したい雰囲気と夕食後の二人の状態を、一文で入力してください。"); els.anchorText.focus(); return null; }

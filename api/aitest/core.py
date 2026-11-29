@@ -2153,6 +2153,10 @@ DEFINE_FRAMES = {
            "「『{x}』とは、〜のこと」の形で、お二人にとっての意味を一文で書く。そう思う場面を一つ添える。"),
     "F3": ("次は、「{x}」と聞いてお二人らしいと思う様子と、そうではないと思う様子を、一つずつ書いてください。",
            "「{x}」と聞いて、お二人らしいと思う様子と、そうではないと思う様子を、一つずつ書く。"),
+    # F4：言葉と場面を課題の画面（対話の出発点）で答えている場合の既定。F1 のままだと「場面を一つ挙げて」が最初の画面の問いと同じになり、
+    # 同じ場面をもう一度書くことになる（11/29 夜、Claude が自分で通して気づいた）。最初の場面を踏まえて、意味を自分の言葉で書いてもらう。
+    "F4": ("次は、最初に思い浮かべた場面を踏まえて、お二人にとって「{x}」とはどういうことかを、自分の言葉で書いてください。",
+           "最初に思い浮かべた場面を踏まえて、「{x}」がお二人にとってどういうことかを、自分の言葉で書く。"),
 }
 # 種まき（11/29 夕方、使用者の考え：まだ食い違いの出ていない回に、布石と推論で言葉を引き出す。末尾の依頼文で、望む答えが出やすい形に導く）。
 # 質問票を課題から離したので、参加者が対話に書いていない言葉を AI が先に口にすると、質問票の答えが渡っていると分かってしまう。
@@ -2303,7 +2307,7 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     if not ((x in DEFINE_VALUES or (x == "other" and len(word) >= 2)) and y in DEFINE_VALUES and x != y and len(say) >= 2):
         raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
     test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
-    frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else DEFINE_DEFAULT_FRAME
+    frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else ("F4" if talk.get("where") == "task" else DEFINE_DEFAULT_FRAME)
     level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
     arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
     # 種まき：言葉を課題の前の別の質問票で選んだ場合に使う。課題の画面で選んだ場合（where: "task"）は、言葉が出発点として参加者にも見えているので使わない。
@@ -2775,7 +2779,8 @@ def place_prechoice_cards(criteria: list[dict[str, Any]], pre: list[dict[str, st
         if spec["phrase"] not in text and text_similarity(text, spec["noun"]) < 0.3:
             # 近い項目が無い：中身の薄い枠（空の枠を優先）を、選んだ言葉そのままの項目に置き換える
             best = next((c for c in free if c.get("id") in PLACEHOLDER_IDS), min(free, key=lambda c: len(str(c.get("meaning", "")))))
-            best.update({"title": spec["phrase"], "meaning": f"「{spec['phrase']}」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。",
+            wish = "を大切にしたい" if "generic" in spec else "夕食にしたい"   # define の言葉は「夕食にしたい」に続けると崩れるものがある（「いつもどおり」夕食）
+            best.update({"title": spec["phrase"], "meaning": f"「{spec['phrase']}」{wish}、と受け取っています。どんな形にするかはまだ決めていません。",
                          "source": "PRETASK_ANCHOR", "evidenceTurns": [0], "priority": "維持"})
             repairs.append(f"prechoice_default:{pid}")
         else:
@@ -3456,7 +3461,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
 f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
            f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
            f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
-           "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n"
+           + ("1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」を大切にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n" if define else
+              "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n")
            if pre_values else "")
         + f"前ターンの価値状態（実質的に同じ価値には同じidを使う）: "
         f"{json.dumps(previous_criteria, ensure_ascii=False) if previous_criteria else 'なし'}\n"

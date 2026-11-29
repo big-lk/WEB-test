@@ -703,3 +703,4 @@ html[data-pilot] .ui-flow-guide, html[data-pilot] .instruction-card .prep-headin
 .define-pick input:disabled + span { opacity: .4; }
 .define-scene input:disabled { background: #f3f5f9; }
 .anchor-text[hidden], .anchor-bridge[hidden] { display: none; }
+html[data-pilot] #aiConnection small { display: none; }   /* 短い試し：モデルの名前は出さない */

@@ -98,6 +98,16 @@ fs2, fsd2 = run(2, talk={"x": "special", "y": "calm"}, user="笑って帰って�
 check("seed turn 2 (nothing close was written): the word is offered tentatively",
       fs2["meta"]["defineSeed"]["mode"] == "far" and "というお話を伺って、「特別な感じがある」という言葉が浮かびました。" in fsd2["input"] and "言い切らない" in fsd2["input"]
       and "ひとことで言えば" not in fsd2["input"], str(fs2["meta"]["defineSeed"]))
+# 課題の画面（対話の出発点）で言葉と場面を答えた場合：種まきは使わず、依頼文は「最初に思い浮かべた場面を踏まえて…」
+tk2, tkd2 = run(2, talk={"where": "task"})
+F4 = "次は、最初に思い浮かべた場面を踏まえて、お二人にとって「気を遣わせない」とはどういうことかを、自分の言葉で書いてください。"
+check("task screen: no seeding, and the request builds on the scene given at the start",
+      tk2["meta"]["defineSeed"] is None and tk2["meta"]["defineSetting"]["seed"] is False and tk2["meta"]["defineSetting"]["frame"] == "F4"
+      and F4 in tkd2["input"] and tk2["dialogue"].endswith(F4) and "参加者自身の言葉として扱ってよい" in tkd2["input"], str(tk2["meta"]["defineSetting"]))
+check("task screen: the heading of the next input matches the request", tk2["meta"]["defineNext"]["guide"].startswith("最初に思い浮かべた場面を踏まえて"))
+cards2 = [{"id": "a", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}, {"id": "c", "title": "鍋", "meaning": "鍋にする"}]
+core.place_prechoice_cards(cards2, [core.DEFINE_VALUES["as_usual"] | {"id": "as_usual"}, core.DEFINE_VALUES["fun"] | {"id": "fun"}], [])
+check("define: the default card sentence reads with every word", any("「いつもどおり」を大切にしたい、と受け取っています。" in c["meaning"] for c in cards2), str(cards2))
 off2, offd2 = run(2, talk={"seed": "off"})
 check("seeding off: the earlier wording is used", off2["meta"]["defineSeed"] is None and "参加者自身の言葉として扱ってよい" in offd2["input"] and "この回答で出した具体的なものを一つ受けて" in offd2["input"])
 cards = [{"id": "a", "title": "母の役目", "meaning": "手を動かしてもらう"}, {"id": "b", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}]
