@@ -689,3 +689,8 @@ html[data-flow2] .send-confirm-note { position: absolute; top: 17px; left: 46px;
 .pilot-free { display: block; margin-top: 10px; }
 .pilot-free span { display: block; margin-bottom: 4px; font-size: 14px; }
 .pilot-free textarea { width: 100%; padding: 8px 10px; border: 1px solid #7eb299; border-radius: 10px; font: inherit; resize: vertical; }
+
+/* 短い試し：実験者用の設定項目を見せない（値は入っている） */
+html[data-pilot] #setupForm > .field, html[data-pilot] #setupForm > fieldset, html[data-pilot] #setupForm .fullscreen-check,
+html[data-pilot] #setupForm #resumeButton, html[data-pilot] #setupForm .keyboard-note { display: none; }
+.prechat-form .prechat-cook { grid-template-columns: repeat(3, minmax(0, 1fr)); }

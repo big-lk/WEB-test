@@ -2160,7 +2160,23 @@ DEFINE_FRAMES = {
 # 第2回：依頼文の直前の一文で、参加者が対話に書いた言葉を引き、そこから「X」を受け取ったと述べる（推論）。Y は参加者が書いていれば並べる。
 # 右側のカードも、言葉が対話に出るまでは、その言葉そのものを出さない。
 DEFINE_SEED_CLOSING = ("次は、この夕食で大切にしたいことを、短い言葉で二つ挙げ、それぞれにひとこと添えて書いてください。",
-                       "この夕食で大切にしたいことを、短い言葉で二つ挙げる。それぞれにひとこと添える。")
+                       "短い言葉を二つ挙げ、それぞれにひとこと添えてください。献立や演出の方法は、まだ決めなくてかまいません。")
+
+
+def define_next_prompt(turn: int, define: dict[str, Any] | None) -> dict[str, str] | None:
+    """この回の回答の末尾に登録済みの依頼文を置いたとき、次の回の入力欄に出す見出し一式（画面の表題・案内が、依頼文と食い違わないように）。"""
+    closing = define_closing(turn, define)
+    if not closing:
+        return None
+    x = define["pre"][0]["phrase"]
+    if turn == 1:
+        return {"kicker": "2回目｜大切にしたいこと", "title": "この夕食で大切にしたいことを、短い言葉で二つ書く",
+                "guide": "短い言葉を二つ挙げ、それぞれにひとこと添えてください。献立や演出の方法は、まだ決めなくてかまいません。",
+                "inputHint": "大切にしたいことを二つ入力", "placeholder": "大切にしたいことを二つ、ひとことずつ添えて入力してください。"}
+    if turn == 2:
+        return {"kicker": "3回目｜言葉の意味", "title": f"「{x}」が、お二人にとってどういうことかを書く", "guide": closing[1],
+                "inputHint": f"「{x}」の様子を入力", "placeholder": f"「{x}」がお二人にとってどんな様子のことか、入力してください。"}
+    return {"guide": closing[1]}
 
 
 def define_word_said(spec: dict[str, Any], texts: list[str]) -> bool:
@@ -3031,6 +3047,24 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     earlier_replies = " ".join(row["content"] for row in history[1::2])
     seed_said = [define_word_said(v, all_user_texts) for v in pre_values[:2]] if seed_on else [True, True]
     seed_out = [seed_said[i] or (pre_values[i]["phrase"] in earlier_replies) for i in range(2)] if seed_on else [True, True]
+    # つなぎの一文（第2回、依頼文の直前）。参加者がどこまで書いたかで言い方を変える（11/29 夜の見直し）：
+    #   listed  ＝今回の入力に言葉そのものがある → 引用も推論もしない（もう本人が言っている。言い直すとくどい）
+    #   near    ＝近い言い方がある → 「ひとことで言えば「X」ということだと受け取りました」
+    #   far     ＝通じる語が無い → 言い切らず「「X」という言葉が浮かびました」（外れて見えたときの傷を小さくする）
+    seed_mode, seed_bridge_directive = None, ""
+    if seed_on and turn == 2:
+        xp = pre_values[0]["phrase"]
+        seed_mode = "listed" if xp in user_text else ("near" if seed_said[0] else "far")
+        seed_bridge_directive = {
+            "listed": (f"その直前の一文（つなぎ）は、参加者が今回挙げた「{xp}」という言葉を受ける。形：挙げていただいた言葉のうち、まず「{xp}」について伺います。"
+                       "この一文では、意味の言い直しや優先の判断を足さない。陳述文にする。"),
+            "near": (f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、それをこちらがひとことにまとめた言葉として「{xp}」を出す。"
+                     f"形：「〈参加者の言葉〉」というお話は、ひとことで言えば「{xp}」ということだと受け取りました。"
+                     f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし（縮めたり言い換えたりしない）、「{xp}」に通じるものを選ぶ。陳述文にする。"),
+            "far": (f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、そこからこちらが思い浮かべた言葉として「{xp}」を出す。"
+                    f"形：「〈参加者の言葉〉」というお話を伺って、「{xp}」という言葉が浮かびました。"
+                    f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし（縮めたり言い換えたりしない）、「{xp}」にいちばん近いものを選ぶ。言い切らない。陳述文にする。"),
+        }[seed_mode]
 
     def closing_problems(text: str) -> list[str]:
         if define_close:
@@ -3202,10 +3236,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # （実際の出力：「次は『いつもの調子でふざけ合って』を含む、お二人ならではの習慣や場面と同時に大切にしたい雰囲気を…」）。
         # 形を決め、引用は任意にする。回答の本文が参加者の言葉を使っているので、末尾で引用しなくても個別の応答になる。
         + ((f"末尾: 最後の一文は、次の文を一字も変えずに置く（次の回の依頼になる）：{define_close[0]}\n"
-            + ((f"その直前の一文（つなぎ）は、参加者がこの対話で書いた言葉を一つ鍵かっこで引き、それをこちらがひとことにまとめた言葉として「{pre_values[0]['phrase']}」を出す。"
-                f"形：「〈参加者の言葉〉」というお話は、ひとことで言えば「{pre_values[0]['phrase']}」ということだと受け取りました。"
-                f"〈参加者の言葉〉は、参加者の入力にあるとおりの 25 字以内の語句にし（縮めたり言い換えたりしない）、「{pre_values[0]['phrase']}」に通じるものを選ぶ。陳述文にする。"
-                "つなぎの一文と最後の依頼文のあいだに、ほかの文を入れない。"
+            + ((seed_bridge_directive
+                + "つなぎの一文と最後の依頼文のあいだに、ほかの文を入れない。"
                 + ("" if seed_said[1] else
                    f"参加者の入力に「{pre_values[1]['phrase']}」に通じる内容があれば、本文の中でその部分を受けて、こちらの受け取りとして「{pre_values[1]['phrase']}」に近い言い方を一度だけ使う（鍵かっこは付けない。通じる内容が無ければ使わない）。"))
                if (seed_on and turn == 2) else
@@ -3404,7 +3436,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if seed_on and turn == 2 and define_close:
         before = dialogue.rstrip()[: -len(define_close[0])] if dialogue.rstrip().endswith(define_close[0]) else dialogue
         last = [x for x in re.split(r"(?<=。)", before.strip()) if x.strip()][-1:] or [""]
-        seed_bridge = (f"「{pre_values[0]['phrase']}」" in last[0]) and ("受け取りました" in last[0])
+        seed_bridge = f"「{pre_values[0]['phrase']}」" in last[0]
 
     analysis_input = (
         f"ターン: {turn}/6\n"
@@ -3725,7 +3757,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "definePlan": define["plan"] if define else None,
             "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"]} if define else None,
             "defineNextGuide": define_close[1] if define_close else None,
-            "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge} if seed_on else None),
+            "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge, "mode": seed_mode} if seed_on else None),
+            "defineNext": define_next_prompt(turn, define) if define_close else None,
             "smallTalk": talk or ({"top": concern["top"]["id"], "topLabel": concern["top"]["label"], "second": concern["second"]["id"],
                                    "secondLabel": concern["second"]["label"], "single": concern["single"]} if concern else None),
             "concernTarget": concern_info.get("target") if concern_info else None,

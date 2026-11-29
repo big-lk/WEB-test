@@ -69,12 +69,13 @@ SEEDC = "次は、この夕食で大切にしたいことを、短い言葉で�
 s1, sd1 = run(1, talk={"x": "special", "y": "calm"})   # 事前の一文にも入力にも出ていない二語
 an1 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
 check("seed turn 1: the registered request that draws out two short words closes the reply",
-      SEEDC in sd1["input"] and s1["dialogue"].endswith(SEEDC) and s1["meta"]["defineNextGuide"].startswith("この夕食で大切にしたいことを、短い言葉で二つ"))
+      SEEDC in sd1["input"] and s1["dialogue"].endswith(SEEDC) and s1["meta"]["defineNextGuide"].startswith("短い言葉を二つ挙げ")
+      and s1["meta"]["defineNext"]["title"] == "この夕食で大切にしたいことを、短い言葉で二つ書く" and s1["meta"]["defineNext"]["kicker"].startswith("2回目｜"))
 check("seed turn 1: the words are given as questionnaire words, not as something the participant said",
       "質問票で選んだ言葉" in sd1["input"] and "参加者自身の言葉として扱ってよい" not in sd1["input"] and "こちらの受け取りとして近い言い方を本文で一度だけ" in sd1["input"] and "気を遣わせない" not in sd1["input"])
 check("seed turn 1: the analysis AI must not write a word that has not come up", an1["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 2
       and "参加者自身の発言として扱う" not in an1["input"], an1["input"][-600:])
-check("seed turn 1: meta records that neither word has come up", s1["meta"]["defineSeed"] == {"xSaid": False, "ySaid": False, "xOut": False, "yOut": False, "bridge": None}, str(s1["meta"]["defineSeed"]))
+check("seed turn 1: meta records that neither word has come up", s1["meta"]["defineSeed"] == {"xSaid": False, "ySaid": False, "xOut": False, "yOut": False, "bridge": None, "mode": None}, str(s1["meta"]["defineSeed"]))
 check("seed: the pre-task sentence counts as something the participant wrote", run(1)[0]["meta"]["defineSeed"]["xSaid"] is True)
 s2, sd2 = run(2, user="母に気を遣わせずに過ごしてもらいたい。あとは笑って帰ってほしい。")
 an2 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]) and "criteria" in p["input"])
@@ -87,6 +88,16 @@ check("seed turn 2: a word the participant wrote may be used on its card; the ot
 okb, _ = run(2, reply="ほっとして笑って帰れる夜にしたいのですね。" + base.PAD + "「笑って帰れる」というお話は、ひとことで言えば「気を遣わせない」ということだと受け取りました。" + F1)
 check("seed turn 2: the bridge is recorded when it is there", okb["meta"]["defineSeed"]["bridge"] is True and okb["meta"]["defineSeed"]["xOut"] is True and s2["meta"]["defineSeed"]["bridge"] is False,
       str(okb["meta"]["defineSeed"]))
+check("seed turn 2: the heading of the next input names the word", s2["meta"]["defineNext"]["title"] == "「気を遣わせない」が、お二人にとってどういうことかを書く"
+      and s2["meta"]["defineNext"]["guide"] == s2["meta"]["defineNextGuide"], str(s2["meta"]["defineNext"]))
+check("seed turn 2 (near wording): the word is offered as a one-word summary", s2["meta"]["defineSeed"]["mode"] == "near")
+ls2, lsd2 = run(2, user="一つ目は「気を遣わせない」こと。母が楽にしていられるように。二つ目は、笑って帰れること。")
+check("seed turn 2 (the participant listed the word): no quoting and no inference, the word is simply taken up",
+      ls2["meta"]["defineSeed"]["mode"] == "listed" and "挙げていただいた言葉のうち、まず「気を遣わせない」について伺います。" in lsd2["input"] and "ひとことで言えば" not in lsd2["input"])
+fs2, fsd2 = run(2, talk={"x": "special", "y": "calm"}, user="笑って帰ってほしい。あとは、料理を残さず食べてほしい。")
+check("seed turn 2 (nothing close was written): the word is offered tentatively",
+      fs2["meta"]["defineSeed"]["mode"] == "far" and "というお話を伺って、「特別な感じがある」という言葉が浮かびました。" in fsd2["input"] and "言い切らない" in fsd2["input"]
+      and "ひとことで言えば" not in fsd2["input"], str(fs2["meta"]["defineSeed"]))
 off2, offd2 = run(2, talk={"seed": "off"})
 check("seeding off: the earlier wording is used", off2["meta"]["defineSeed"] is None and "参加者自身の言葉として扱ってよい" in offd2["input"] and "この回答で出した具体的なものを一つ受けて" in offd2["input"])
 cards = [{"id": "a", "title": "母の役目", "meaning": "手を動かしてもらう"}, {"id": "b", "title": "食後", "meaning": "笑って帰る"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "…"}]

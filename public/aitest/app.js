@@ -89,27 +89,33 @@ const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "
 // （11/29 午後、使用者の指摘）事前の問いは、おしゃべりの形ではなく、固定の問いを並べた短い質問票にする
 // （本番が AI との対話なので、その前にもう一つ対話があると重なって見える）。問いは決まった文で、答えに応じて変えない。
 // ねらい：その人の価値の判断（何が「X」で、何が「X」でないか）を聞き、あとで AI が一般的な定義で受け取るときの土台にする。
+// （11/29 夜の見直し）問いの文は、10 語のどれを入れても文として通る形にした（「「大げさにしない」だなと感じた」のような崩れを避ける）。番号は画面で付ける。
+// 最初に、言葉と関係のない問いを一つ置く（言葉の問いだけが目立たないように。答えは記録するだけで、サーバーへは送らない）。
 const DEFINE_FORM = {
-  title: "ふだんの食事について、4つだけお聞きします",
+  title: "ふだんの食事について、少しだけお聞きします",
   lead: "誰かと家で食事をするときのことを、短く教えてください。正解はありません。",
-  pick: "1．誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
-  scene: "2．最近、誰かと食事をしていて「{x}」だなと感じたのは、どんなときでしたか。",
-  say: "3．そのときの、どんなところが「{x}」でしたか。",
-  second: "4．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+  cook: "ふだん、家で食事を作ることはありますか。",
+  pick: "誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+  scene: "最近、誰かと食事をした中で、「{x}」という言葉がいちばん合うのは、どんな場面でしたか。",
+  say: "その場面の、どんなところからそう感じましたか。",
+  second: "もう一つ大切にしたい言葉を選ぶなら、どれですか。",
   done: "次へ",
 };
+const DEFINE_COOK = [["often", "よく作る"], ["sometimes", "ときどき作る"], ["rarely", "ほとんど作らない"]];
 
 function openDefineChat(onDone) {
   const overlay = document.createElement("section");
   overlay.className = "prechat";
-  const fill = (text, x) => text.replace("{x}", x || "（1で選んだ言葉）");
+  const fill = (text, x) => text.replace("{x}", x || "（上で選んだ言葉）");
+  const no = (n, text) => `${n}．${text}`;
   const chips = (name) => DEFINE_WORDS.map(([id, label]) => `<label><input type="radio" name="${name}" value="${id}" /><span>${label}</span></label>`).join("");
   overlay.innerHTML = `<form class="prechat-card prechat-form" novalidate><header class="prechat-head"><div><strong>${DEFINE_FORM.title}</strong><small>${DEFINE_FORM.lead}</small></div></header>`
     + `<div class="prechat-body">`
-    + `<fieldset><legend>${DEFINE_FORM.pick}</legend><div class="prechat-words">${chips("define_x")}</div></fieldset>`
+    + `<fieldset><legend>${no(1, DEFINE_FORM.cook)}</legend><div class="prechat-words prechat-cook">${DEFINE_COOK.map(([id, label]) => `<label><input type="radio" name="define_cook" value="${id}" /><span>${label}</span></label>`).join("")}</div></fieldset>`
+    + `<fieldset><legend>${no(2, DEFINE_FORM.pick)}</legend><div class="prechat-words">${chips("define_x")}</div></fieldset>`
     + `<label class="prechat-q" data-q="scene"><span></span><input type="text" name="define_scene" maxlength="80" autocomplete="off" disabled /></label>`
     + `<label class="prechat-q" data-q="say"><span></span><input type="text" name="define_say" maxlength="80" autocomplete="off" disabled /></label>`
-    + `<fieldset><legend>${DEFINE_FORM.second}</legend><div class="prechat-words">${chips("define_y")}</div></fieldset>`
+    + `<fieldset><legend>${no(5, DEFINE_FORM.second)}</legend><div class="prechat-words">${chips("define_y")}</div></fieldset>`
     + `</div><div class="prechat-input"><button type="submit" class="prechat-go">${DEFINE_FORM.done}</button></div></form>`;
   document.body.append(overlay);
   const form = overlay.querySelector("form");
@@ -121,7 +127,7 @@ function openDefineChat(onDone) {
     const x = picked("define_x");
     ["scene", "say"].forEach((key) => {
       const row = form.querySelector(`.prechat-q[data-q="${key}"]`);
-      row.querySelector("span").textContent = fill(DEFINE_FORM[key], x && labelOf(x));
+      row.querySelector("span").textContent = no(key === "scene" ? 3 : 4, fill(DEFINE_FORM[key], x && labelOf(x)));
       row.querySelector("input").disabled = !x;
     });
     form.querySelectorAll('input[name="define_y"]').forEach((input) => {
@@ -136,9 +142,11 @@ function openDefineChat(onDone) {
     event.preventDefault();
     const x = picked("define_x"), y = picked("define_y");
     const scene = value("define_scene"), say = value("define_say");
-    if (!x || !y) { showToast("1 と 4 で、言葉を一つずつ選んでください。"); return; }
-    if (scene.length < 4 || say.length < 4) { showToast("2 と 3 に、短くてよいので答えてください。"); return; }
-    session.defineTalk = { x, y, scene, say, not: "", labels: [labelOf(x), labelOf(y)] };
+    const cook = picked("define_cook");
+    if (!cook) { showToast("1 に答えてください。"); return; }
+    if (!x || !y) { showToast("2 と 5 で、言葉を一つずつ選んでください。"); return; }
+    if (scene.length < 4 || say.length < 4) { showToast("3 と 4 に、短くてよいので答えてください。"); return; }
+    session.defineTalk = { x, y, scene, say, not: "", cook, labels: [labelOf(x), labelOf(y)] };
     logEvent("define_talk_recorded", { x, y, sceneLength: scene.length, sayLength: say.length, shownAt });
     saveSession();
     overlay.remove();
@@ -776,7 +784,7 @@ function createMessage(kind, speaker, text, time, turn) {
 function renderTurn() {
   const turn = Math.min(session.currentTurn, MAX_TURNS);
   const complete = session.status === "complete";
-  const prompt = TURN_PROMPTS[turn - 1];
+  const prompt = { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
   els.turnCount.textContent = `${turn} / ${PILOT || MAX_TURNS}`;
   els.promptKicker.textContent = complete ? "対話完了" : prompt.kicker;
@@ -1106,6 +1114,7 @@ async function submitTurn() {
     // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
     if (DEFINE && session.defineTalk && result.meta?.definePlan && !session.defineTalk.plan) session.defineTalk.plan = result.meta.definePlan;
     if (DEFINE && result.meta?.defineNextGuide) session.defineGuides = { ...(session.defineGuides || {}), [session.currentTurn + 1]: result.meta.defineNextGuide };
+    if (DEFINE && result.meta?.defineNext) session.definePrompts = { ...(session.definePrompts || {}), [session.currentTurn + 1]: result.meta.defineNext };
     const displayTime = isoNow();
     round.userText = text;
     round.submittedAt = sendTime;
@@ -1435,7 +1444,7 @@ els.setupForm.addEventListener("submit", async (event) => {
     return;
   }
   const unfinished = loadStoredSession();
-  if (unfinished && unfinished.status !== "finished") {
+  if (unfinished && unfinished.status !== "finished" && !PILOT) {
     const replaceConfirmed = confirm(
       `実験者確認：参加者 ${unfinished.participantId} の未完了記録が残っています。`
       + "新しいセッションを開始すると、端末内の再開用記録は置き換わります。続けますか？"
@@ -1466,6 +1475,26 @@ if (PILOT) {
   els.startTask.textContent = `${PILOT}回の対話を開始する`;
   // 番号は試し用のものを入れておく（TEST- で始まる番号は正式データから除かれる）。実施者が書き換えてもよい。
   if (!els.participantId.value) els.participantId.value = `TEST-P${String(Date.now()).slice(-6)}`;
+  // 設定画面は実験者用で、「解釈のずれ」の選択肢まで見える。自分の PC で試す人には見せず、始めるボタンと注意だけにする（中身は styles.css の html[data-pilot]）。
+  els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
+  document.querySelector("#setupTitle").textContent = "AI と夕食を考える画面を、短く試してください";
+  els.setupForm.querySelector(".setup-copy").textContent = `短い質問票に答えたあと、AI と ${PILOT} 回やり取りをして、最後に三つの問いに答えます。`
+    + "入力した文字は、外部の AI サービスに送られます。本名や健康のことは書かないでください。途中でやめても構いません。";
+  els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
+  // 課題の説明にある「6回」を、この試しの回数に合わせる
+  const walker = document.createTreeWalker(document.querySelector(".instruction-card") || document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("6回")) node.nodeValue = node.nodeValue.replaceAll("6回", `${PILOT}回`);
+  // 対話の画面は 1920×1080 向けで、右側が 760px 固定。幅 1600px 未満の画面では、1600px 幅で組んでから縮めて収める（文字は小さくなる）
+  const fitShell = () => {
+    const shell = document.querySelector(".app-shell");
+    if (!shell) return;
+    const scale = Math.min(1, window.innerWidth / 1600);
+    Object.assign(shell.style, scale < 1
+      ? { width: `${window.innerWidth / scale}px`, height: `${window.innerHeight / scale}px`, transform: `scale(${scale})`, transformOrigin: "0 0" }
+      : { width: "", height: "", transform: "", transformOrigin: "" });
+  };
+  window.addEventListener("resize", fitShell);
+  fitShell();
   document.documentElement.dataset.pilot = String(PILOT);
 }
 

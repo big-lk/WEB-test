@@ -296,12 +296,13 @@ def parse_meaning(text: str, options: list[dict[str, Any]], scene: bool) -> dict
 # ---- 試作（2026-11-29 未明）：stimulusRule="define"。対話の前の短いやり取り（半分おしゃべり）と、結果の判定 ----
 # 画面の文言は app.js の DEFINE_FORM と同じにしておく（候補）。
 DEFINE_FORM = {
-    "title": "ふだんの食事について、4つだけお聞きします",
+    "title": "ふだんの食事について、少しだけお聞きします",
     "lead": "誰かと家で食事をするときのことを、短く教えてください。正解はありません。",
-    "pick": "1．誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
-    "scene": "2．最近、誰かと食事をしていて「{x}」だなと感じたのは、どんなときでしたか。",
-    "say": "3．そのときの、どんなところが「{x}」でしたか。",
-    "second": "4．もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+    "cook": "ふだん、家で食事を作ることはありますか。",
+    "pick": "誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+    "scene": "最近、誰かと食事をした中で、「{x}」という言葉がいちばん合うのは、どんな場面でしたか。",
+    "say": "その場面の、どんなところからそう感じましたか。",
+    "second": "もう一つ大切にしたい言葉を選ぶなら、どれですか。",
     "done": "次へ",
 }
 DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、質問票に、その人物が実際に答えそうなように答えます。
@@ -319,7 +320,8 @@ def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any
     text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n\n"
             f"【場面】{anchor.get('scenarioLabel', '')}\n【最初に書いた目標】{anchor.get('freeText', '')}\n\n"
             + (f"【この回の決まり】1 では「{body['forceX']}」を選んだものとして答える。\n\n" if body.get("forceX") else "")
-            + f"【質問票】{c['title']}\n{c['lead']}\n{c['pick']}\n{listed}\n{c['scene'].format(x=x)}\n{c['say'].format(x=x)}\n{c['second']}")
+            # 画面では最初に言葉と関係のない問い（食事を作る頻度）が一つある。模擬では、言葉にかかわる四つだけに 1〜4 の番号を付けて尋ねる
+            + f"【質問票】{c['title']}\n{c['lead']}\n1．{c['pick']}\n{listed}\n2．{c['scene'].format(x=x)}\n3．{c['say'].format(x=x)}\n4．{c['second']}")
     return {"model": model, "instructions": DEFINE_TALK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False}
 
