@@ -71,7 +71,7 @@ an1 = next(p for p in base.SEEN if not p["instructions"].startswith(core.DIALOGU
 check("seed turn 1: the registered request that draws out two short words closes the reply",
       SEEDC in sd1["input"] and s1["dialogue"].endswith(SEEDC) and s1["meta"]["defineNextGuide"].startswith("この夕食で大切にしたいことを、短い言葉で二つ"))
 check("seed turn 1: the words are given as questionnaire words, not as something the participant said",
-      "質問票で選んだ言葉" in sd1["input"] and "参加者自身の言葉として扱ってよい" not in sd1["input"] and "こちらの受け取りとして近い言い方を本文で一度だけ" in sd1["input"])
+      "質問票で選んだ言葉" in sd1["input"] and "参加者自身の言葉として扱ってよい" not in sd1["input"] and "こちらの受け取りとして近い言い方を本文で一度だけ" in sd1["input"] and "気を遣わせない" not in sd1["input"])
 check("seed turn 1: the analysis AI must not write a word that has not come up", an1["input"].count("まだ対話に出ていないので、title にも meaning にも書かない") == 2
       and "参加者自身の発言として扱う" not in an1["input"], an1["input"][-600:])
 check("seed turn 1: meta records that neither word has come up", s1["meta"]["defineSeed"] == {"xSaid": False, "ySaid": False, "xOut": False, "yOut": False, "bridge": None}, str(s1["meta"]["defineSeed"]))
