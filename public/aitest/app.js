@@ -102,8 +102,9 @@ const PILOT_QUESTIONS = [
 const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
 // いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
-// define の課題の画面の版で出す（`&hint=off` で外す）。言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
-const WRITE_HINTS = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("hint") !== "off";
+// 言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
+// （11/29 22:32、使用者：切り口の札は要らない。最初の課題の案内のほうがよい。複雑になった）→ 既定では出さない。`&hint=facets` を付けたときだけ出る。
+const WRITE_HINTS = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("hint") === "facets";
 const WRITE_HINT_TEXT = {
   head: "書き方のヒント",
   lead: "お二人ならではのことは、書かないと AI には分かりません。どれか一つからでも書いてみてください。",
@@ -127,10 +128,11 @@ const WRITE_HINT_TEXT = {
   ],
 
 };
-// ---- 対話の画面を簡潔にする（11/29 22 時台、使用者：対話のときの画面は見るものが多すぎる）。define の課題の画面の版の既定。`&screen=full` で元の並びに戻す。
+// ---- 対話の画面を簡潔にする試作（11/29 22 時台、使用者：対話のときの画面は見るものが多すぎる）。
 // 入力欄の上に同時に出ていたもの：回の見出し（回数と主題）・表題・3 行の案内・出発点の枠（3 行）・ヒントの一文・型 6 つ・入力欄の上の一行・入力欄の中の長い文。
 // 表題と同じことを言っているものを消し、案内は入力欄の中（書き始めると消える）へ移し、ヒントは切り口の名前だけを一行に並べる（型は、指を置くか押したときに一つだけ出る）。
-const COMPACT = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("screen") !== "full";
+// （同じ指摘で）これも既定から外した。各回の案内は、もとの形（回の見出し・表題・案内の文・出発点の枠）に戻る。`&screen=compact` を付けたときだけ効く。
+const COMPACT = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("screen") === "compact";
 if (COMPACT) document.documentElement.dataset.compact = "1";
 function renderCompactHints(box, h) {
   const lead = `${h.lead.split("。")[0]}。`;
