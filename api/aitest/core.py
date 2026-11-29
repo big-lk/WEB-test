@@ -3727,6 +3727,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                               force_registered=analysis_prompt != "v1",
                               target_id=((PRECHOICE_IDS[0] if turn == 3 else PRECHOICE_IDS[1]) if pre_values
                                          else f"event-t{turn}" if (talk or concern) else None))
+    if define and not analysis_fallback and turn >= 3:
+        # define（11/30 夜の見直し）：ずれのカードだけが「…として扱う。」と命令の形で、ほかのカードの「…と受け取っています。」と口調が違っていた。
+        # 口調の違いで「このカードだけ特別」と分かるので、同じ口調にそろえる（意味は変えない。AI の読み取りという計画書の定義にも近い）
+        for c in analysis["criteria"]:
+            if str(c.get("meaning", "")).endswith("として扱う。"):
+                c["meaning"] = c["meaning"][: -len("として扱う。")] + "として受け取っています。"
     if pre_values and not analysis_fallback and turn >= 4:
         strip_leaked_priority(analysis["criteria"], PRECHOICE_IDS[1], previous_criteria, analysis_repairs)
     if (talk or concern) and not analysis_fallback and turn >= 3:

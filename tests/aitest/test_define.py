@@ -288,5 +288,10 @@ for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4
 # 対話の前に答える版では、短すぎる第1回の入力に「最初に書いた目標」と言わせない（その欄が無いため）
 o, dd = run(1, talk=IV_TALK, user="うん")
 check("interview: very thin turn 1 refers to what was answered first, not a goal sentence", "最初に答えてもらったこと" in dd["input"] and "「最初に書いた目標」と言う" not in dd["input"])
+
+# ずれのカードも、ほかのカードと同じ口調（「…と受け取っています。」）にする
+o3, _ = run(3)
+c1 = next((c for c in o3["analysis"]["criteria"] if c.get("id") == "pre-x"), {})
+check("define turn 3: the deviation card speaks like the other cards", c1.get("meaning", "").endswith("として受け取っています。") and "として扱う" not in c1.get("meaning", ""), c1.get("meaning"))
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)
