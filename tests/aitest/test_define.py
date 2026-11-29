@@ -218,5 +218,16 @@ check("by default the moves are recorded but not written into the body", "料理
 sc, _ = run(1, talk={"scene": "先週、母と台所で煮物を作ったとき"})
 check("the scene answer is accepted", sc["meta"]["stimulusRule"] == "define")
 
+# 課題の画面の版：模擬の問いは画面の文と同じ。読み取りは三行（言葉二つと場面）
+js_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+check("the simulated starting questions use the wording of the task screen", all(v in js_app for v in su.DEFINE_TASK_FORM.values()))
+opts = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
+got = su.parse_define_talk("一番：3\n次：7\n場面：とくにない", opts, task=True)
+check("task-screen answers are read (two words and a scene)", got["x"] == opts[2]["id"] and got["y"] == opts[6]["id"] and got["say"] == "とくにない" and got["where"] == "task")
+try:
+    su.parse_define_talk("一番：3\n次：7\n場面：なし", opts, task=True); short_ok = True
+except ValueError:
+    short_ok = False
+check("a scene shorter than the screen allows is rejected", not short_ok)
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

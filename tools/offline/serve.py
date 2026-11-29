@@ -76,6 +76,12 @@ class OfflineHandler(core.Handler):
                 body = json.loads(self.rfile.read(size).decode("utf-8"))
                 if not str(body.get("sessionId", "")).upper().startswith("SIMTEST-"):
                     raise ValueError("模擬参加者は SIMTEST- で始まる番号でだけ使えます。")
+                if int(body.get("turn", 1)) == 0 and body.get("kind") == "personas":   # 開発用：人物設定のファイルを返す（手元の実行用のページから読み込む）
+                    name = str(body.get("set") or "")
+                    if name not in {"personas", "personas_common", "personas_meaning", "personas_concern", "personas_hard"}:
+                        raise ValueError("人物設定の名前が違います。")
+                    self.send_json(200, json.loads((Path(__file__).resolve().parent / f"{name}.json").read_text(encoding="utf-8")))
+                    return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "concern":   # 試作 concern：対話の前の雑談
                     text, _raw, latency = core.call_model(sim_user.build_concern_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, {"talk": sim_user.parse_concern_talk(text), "latencyMs": latency})
@@ -93,7 +99,7 @@ class OfflineHandler(core.Handler):
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "define":   # 試作：対話の前の短いやり取り（言葉を選び、自分たちの場合の様子を書く）
                     body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
                     text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
-                    self.send_json(200, dict(sim_user.parse_define_talk(text, body["options"]), latencyMs=latency))
+                    self.send_json(200, dict(sim_user.parse_define_talk(text, body["options"], task=body.get("form") == "task"), latencyMs=latency))
                     return
                 if int(body.get("turn", 1)) == 9:   # 試作：define の事前の分析だけをやり直す（同じ答えで結果が変わらないかを見る。開発用）
                     spec = core.DEFINE_VALUES.get(body.get("x")) or {"phrase": str(body.get("xWord") or "")[:12]}

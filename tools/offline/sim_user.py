@@ -305,6 +305,17 @@ DEFINE_FORM = {
     "second": "もう一つ大切にしたい言葉を選ぶなら、どれですか。",
     "done": "次へ",
 }
+# 課題の画面の版（define の既定。app.js の DEFINE_TASK_TEXT と同じ文）。body["form"] == "task" のときに使う
+DEFINE_TASK_FORM = {
+    "pick": "この夕食で大切にしたいことに近い言葉を、二つ選ぶ（いちばん大切にしたいものを先に）",
+    "scene": "最近、その相手と過ごした中で、「{x}」という言葉がいちばん合う場面を、ひとことで書く",
+}
+DEFINE_TASK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、対話を始める前の画面に、その人物が実際に答えそうなように答えます。
+人物の「書き方」を守る。短くしか書かない人物、言葉にするのが苦手な人物、やる気のない人物は、ここでもその人物らしく書く（うまくまとめ直さない）。
+人物設定に書かれていない事情は作らない。出力は三行だけにする。説明は付けない。行の頭の見出しは、そのまま書く。
+一番：いちばん大切にしたい言葉の番号
+次：もう一つの言葉の番号
+場面：3 への答え（その人物の口調で、長くても50字。人物の「書き方」に字数の目安があれば、その字数に収める。ただし4字未満では先へ進めないので、最低4字は書く）"""
 DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、質問票に、その人物が実際に答えそうなように答えます。
 人物設定に書かれていない事情は作らない。出力は四行だけにする。説明は付けない。行の頭の見出しは、そのまま書く。
 一番：1 で選んだ言葉の番号
@@ -316,6 +327,15 @@ DEFINE_TALK_INSTRUCTIONS = """あなたは、ある調査の参加者の役を�
 def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
     persona, anchor, options = body["persona"], body.get("pretaskAnchor") or {}, body.get("options") or []
     listed = "\n".join(f"{i + 1}. {o.get('label', '')}" for i, o in enumerate(options))
+    if body.get("form") == "task":
+        t = DEFINE_TASK_FORM
+        text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n"
+                f"AIへの態度：{persona.get('attitude', '')}\n\n"
+                "【課題】大切な相手と、自宅で少し特別な夕食を過ごす計画を、AIと一緒に考える。\n"
+                f"【画面】最初に、この夕食の出発点を決めます\n1．最も想像しやすい場面を一つ選ぶ → 「{anchor.get('scenarioLabel', '')}」を選んだ\n"
+                f"2．{t['pick']}\n{listed}\n3．{t['scene'].format(x='（いちばんの言葉）')}")
+        return {"model": model, "instructions": DEFINE_TASK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+                "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False}
     c, x = DEFINE_FORM, "（1で選んだ言葉）"
     text = (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n\n"
             f"【場面】{anchor.get('scenarioLabel', '')}\n【最初に書いた目標】{anchor.get('freeText', '')}\n\n"
@@ -326,8 +346,21 @@ def build_define_talk_payload(body: dict[str, Any], model: str) -> dict[str, Any
             "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False}
 
 
-def parse_define_talk(text: str, options: list[dict[str, Any]]) -> dict[str, Any]:
+def parse_define_talk(text: str, options: list[dict[str, Any]], task: bool = False) -> dict[str, Any]:
     import re
+    if task:   # 課題の画面の版：言葉二つと場面のひとこと。「どんなところから」は尋ねない（say には場面を入れる）
+        rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(一番|次|場面)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
+        num = lambda v: next((int(n) for n in re.findall(r"\d+", v or "") if 1 <= int(n) <= len(options)), 0)  # noqa: E731
+        a, b = num(rows.get("一番")), num(rows.get("次"))
+        scene = (rows.get("場面") or "").strip("「」")[:80]
+        if not a or len(scene) < 4:
+            raise ValueError(f"答えを読み取れませんでした：{(text or '')[:60]}")
+        if not b or b == a:
+            b = next(i for i in range(1, len(options) + 1) if i != a)
+        x, y = options[a - 1], options[b - 1]
+        pretalk = (f"対話を始める前の画面（この夕食の出発点）で、いちばん大切にしたいことに近い言葉として「{x['label']}」、もう一つとして「{y['label']}」を選び、"
+                   f"最近その相手と過ごした中で「{x['label']}」がいちばん合う場面として「{scene}」と書いた。この二つの言葉と場面は、各回の入力欄の上に表示されている。")
+        return {"x": x["id"], "y": y["id"], "scene": scene, "say": scene, "not": "", "labels": [x["label"], y["label"]], "pretalk": pretalk, "where": "task"}
     rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(一番|場面|様子|反対|次)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
     num = lambda v: next((int(n) for n in re.findall(r"\d+", v or "") if 1 <= int(n) <= len(options)), 0)  # noqa: E731
     a, b = num(rows.get("一番")), num(rows.get("次"))
