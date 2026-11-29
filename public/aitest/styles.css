@@ -756,3 +756,7 @@ html[data-script] .message.user .message-avatar { background: #f3e9d6; color: #7
 .interview-q { display: grid; gap: 5px; color: #364258; font-size: 14px; font-weight: 700; }
 .interview-q textarea { min-height: 58px; padding: 9px 12px; border: 2px solid #d7dde7; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.6; resize: vertical; }
 .interview-q textarea:focus { border-color: var(--blue); outline: none; }
+
+/* 課題の画面で出発点を決める define：回の見出しは「N回目」だけなので、その列を狭める（案内の文が細い列で何行にも折れないように） */
+#turnPrompt.short-kicker { grid-template-columns: 72px minmax(0, 1fr) minmax(290px, .8fr); }
+#turnPrompt.short-kicker:has(> .turn-anchor.hidden) { grid-template-columns: 72px minmax(0, 1fr); }

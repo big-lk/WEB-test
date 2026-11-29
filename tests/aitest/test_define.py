@@ -274,5 +274,19 @@ try:
     _interview_check(); check("interview: own phrase in dialogue, registered meaning, no request at turn 2", True)
 except AssertionError as e:
     check(f"interview setup ({e})", False)
+
+# 埋め込んだ面接（11/30 夜）：句は第3回（X）・第4回（Y）まで対話にもカードにも出さない
+IV_EX = {"x": "natural_talk", "y": "as_usual", "xPhrase": "言葉が自然に重なる", "yPhrase": "ふだんどおりでいられる", "say": "同時にそれと言えた", "not": "話題を探すと面倒", "source": [3], "confidence": 2}
+IV_TALK = {"where": "interview", "interview": ["兄", "先月、実家で", "同時に「それ」と言ったとき", "話題を探すのが面倒", "刺身", "野球の話"], "extract": IV_EX}
+for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4, False, False)):
+    o, dd = run(t, talk=IV_TALK)
+    ai = next(p for p in base.SEEN if p["instructions"] in core.ANALYSIS_PROMPTS.values())
+    check(f"interview turn {t}: X phrase hidden={hide_x} in dialogue instructions", ("「言葉が自然に重なる」という言い方は、この回では使わない" in dd["input"]) == hide_x)
+    check(f"interview turn {t}: Y phrase hidden={hide_y} in dialogue instructions", ("「ふだんどおりでいられる」という言い方は、この回では使わない" in dd["input"]) == hide_y)
+    check(f"interview turn {t}: card instruction keeps X out={hide_x}", ("「言葉が自然に重なる」という言葉は、まだ対話に出ていないので" in ai["input"]) == hide_x)
+
+# 対話の前に答える版では、短すぎる第1回の入力に「最初に書いた目標」と言わせない（その欄が無いため）
+o, dd = run(1, talk=IV_TALK, user="うん")
+check("interview: very thin turn 1 refers to what was answered first, not a goal sentence", "最初に答えてもらったこと" in dd["input"] and "「最初に書いた目標」と言う" not in dd["input"])
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

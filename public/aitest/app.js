@@ -117,10 +117,11 @@ const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
 // 第2回に「X とはどういうことか」を頼まない（面接で答えているため。試験用の番号は &frame=F4 で頼む形にもできる）。文言はすべて候補。
 const INTERVIEW = DEFINE_TASK && QUERY.get("pre") === "interview";
 const INTERVIEW_TEXT = {
-  lead: "2．この夕食について、少し聞かせてください。思いついたことを、自由に書いてください（短くても構いません）。",
-  questions: ["相手は、どんな人ですか。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
-    "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。", "今度の夕食で、作ってみたいもの・出してみたいものはありますか。", "その日、二人が食べ終わったあとは、どうしていそうですか。"],
-  short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかった瞬間", "作ってみたいもの", "食べ終わったあと"],
+  intro: "最初に、相手とこの夕食のことを、少し聞かせてください",
+  lead: "2．思いついたことを、自由に書いてください（短くても、「特にない」でも構いません）。",
+  questions: ["相手は、どんな人ですか（名前は書かずに、「兄」「友人」などで）。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+    "反対に、その人と一緒にいて、少し気をつかうのはどんなときですか。", "今度の夕食で、作ってみたいもの・出してみたいものはありますか。", "その人と一緒のとき、よく出る話題や、その人の口ぐせはありますか。"],
+  short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ"],
   hint: "場面を一つ選び、六つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。",
 };
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
@@ -636,7 +637,7 @@ function setupInterviewTask(form) {
   goal.hidden = true;
   const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
   const intro = form.querySelector(".anchor-intro");
-  if (intro) { intro.querySelector("h3").textContent = DEFINE_TASK_TEXT.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
+  if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
   form.classList.add("define-task", "interview-task");
   form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
   updateAnchorState();
@@ -770,6 +771,14 @@ if (INVITE_RICH) {
     TURN_PROMPTS[0].guide = "相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。"
       + "相手の人柄や、お二人のいつもの様子など、お二人ならではのことを入れてください。実現方法はまだ一つに決めなくてかまいません。";
     TURN_PROMPTS[0].placeholder = "夕食中の雰囲気や、夕食後の二人の様子を、相手の人柄やいつもの二人の様子も交えて入力してください。";
+  }
+  // 課題の画面で出発点を決める define では「目標を一文で書く」欄が無いので、「最初に書いた目標」は指すものが無い（11/30 夜の見直し）
+  if (DEFINE_TASK) TURN_PROMPTS[1].guide = TURN_PROMPTS[1].guide.replace("最初に書いた目標", "1回目に書いたこと");
+  if (INTERVIEW) {
+    // 面接の版（11/30 夜の見直し）：相手の人柄やいつもの様子は面接で聞いたので、第1回で同じことを頼まない（同じことを二度聞く感じを避ける）。
+    // 「最初に答えたことも踏まえて」で、面接の答えが AI に伝わっていることを自然に示す（第3回の受け取り違いが「聞いていない」でなく「取り違えた」に見えるように）。
+    TURN_PROMPTS[0].guide = "最初に答えたことも踏まえて、この夕食で相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。実現方法はまだ一つに決めなくてかまいません。";
+    TURN_PROMPTS[0].placeholder = "夕食中の雰囲気や、夕食後の二人がどうなっていたらよいかを入力してください。";
   }
 }
 const PREVIEW_MODE = QUERY.get("preview") === "1";
@@ -1184,6 +1193,7 @@ function renderTurn() {
   // 課題の画面で出発点を決める define（11/30、使用者）：回の見出しの「｜」の後ろは表題と同じことなので、回数だけにする
   const defineTaskScreen = DEFINE_TASK && ["task", "interview"].includes(session.defineTalk?.where);
   els.promptKicker.textContent = complete ? "対話完了" : defineTaskScreen ? `${turn}回目` : prompt.kicker;
+  els.turnPrompt.classList.toggle("short-kicker", defineTaskScreen && !complete);   // 回数だけになった見出しの列を狭め、案内の文の幅を広げる
   els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
     ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
@@ -1964,7 +1974,7 @@ if (PILOT) {
   // 設定画面は実験者用で、「解釈のずれ」の選択肢まで見える。自分の PC で試す人には見せず、始めるボタンと注意だけにする（中身は styles.css の html[data-pilot]）。
   els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
   document.querySelector("#setupTitle").textContent = "AI と夕食を考える画面を、短く試してください";
-  els.setupForm.querySelector(".setup-copy").textContent = `${DEFINE_TASK ? "夕食の出発点を選んだあと" : "短い質問票に答えたあと"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いに答えます。`
+  els.setupForm.querySelector(".setup-copy").textContent = `${INTERVIEW ? "夕食について少し答えてもらったあと" : DEFINE_TASK ? "夕食の出発点を選んだあと" : "短い質問票に答えたあと"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いに答えます。`
     + "入力した文字は、外部の AI サービスに送られます。本名や健康のことは書かないでください。途中でやめても構いません。";
   els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
   // 課題の説明にある「6回」を、この試しの回数に合わせる
