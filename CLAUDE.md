@@ -11,7 +11,8 @@
 - 分析：`tools/aitest_analysis/analyze.py`、視線：`tools/aitest_analysis/eyetools/`
 - テスト：`python tests/aitest/test_offline_engine.py`、`python tests/aitest/test_v17_offline.py`、`python tests/aitest/test_model_switch.py`、`node tests/aitest/example_sentence_test.mjs`、`node tests/aitest/setup_preset_test.mjs`、`python tests/aitest/test_personal_closing.py`、`python tests/aitest/test_open_style.py`、`python tests/aitest/test_prechoice.py`、`python tests/aitest/test_smalltalk.py`、`python tests/aitest/test_concern.py`、`python tests/aitest/test_awaken_sim.py`、`python tests/aitest/test_define.py`
 - 公開版：https://www.lkdesigner.top/aitest/ （オフライン版で試す：`?engine=offline`）
-- 変更を push するときは `main` と `aitest-v1.7-stability` の両方へ。
+- **push と配置は、使用者が版を確認してから**（使用者、11/30 3:26）。それまではコミットを手元に置き、確かめは Claude の手元（偽の応答・オフライン）と使用者の Mac の手元サーバーで行う。
+  ブランチの push も Vercel の Preview の配置を数に入れるので、確認前は push しない。確認後に `main` と `aitest-v1.7-stability` の両方へ（一度にまとめて）。
 
 ## 画面の配置（2026-11-26 追加、ブランチ aitest-layout-side）
 - URL に何も付けなければ従来の配置（公開版と同じ）。`?layout=side`＝間隔だけ広げた版、`?layout=flow`＝部品を一本の流れに並べ直した版。
