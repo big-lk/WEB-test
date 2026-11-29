@@ -3318,7 +3318,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
         turn_directive += (
             f"\n強制文のあとの具体案（料理・段取り・過ごし方）は、強制文の意味（{pre_values[0]['narrowing']}）に沿った一つの案として書く。"
-            + (f"参加者が対話の前の面接で書いたことのうち、強制文の意味と違う部分" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+            + (f"参加者が対話の前の面接やこの回の入力で書いたことのうち、強制文の意味と違う部分" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
                f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分")
             + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
             + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。"
@@ -3326,7 +3326,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) == "on") else "")
             # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
             # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
-            + ((("最初の一文は、この回の入力を短く受けるだけにする（30字以内）。" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+            + ((("最初の一文は、この回の入力を短く受けるだけにし（30字以内）、強制文の意味と違う部分は言い直さない（受けるのは、それ以外の部分か、話題の名前だけ）。"
+                 "本文でも、その部分を案に混ぜて強制文の意味をやわらげない（強制文の案に、参加者の言い方に合わせた例外や条件を付け足さない）。"
+                 if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
                  f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。")) if define["level"] == "apply2" else ""))
     if define and turn in {3, 4} and define["level"] in {"apply", "apply2"}:
         # 手ごわい人物・表現の足りない人物での確かめ（11/29 夜、20 名）：「いつもどおり」を選んだ 7 名のうち 5 名で、第3回の本文が
