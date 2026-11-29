@@ -51,7 +51,7 @@ const QUERY = new URLSearchParams(location.search);
 // 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
 // 指定が付いていれば、それを使う。pilot が無ければ何もしない。
 if (["2", "3"].includes(QUERY.get("pilot"))) {
-  for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_A"], ["variant", "generic_unranked"]]) {
+  for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_B"], ["variant", "generic_unranked"]]) {
     if (!QUERY.has(key)) QUERY.set(key, value);
   }
 }
@@ -1106,7 +1106,9 @@ function renderTurn() {
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
   els.turnCount.textContent = SCRIPT_ID ? `${Math.min(turn - 1, total)} / ${total}` : `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
   if (SCRIPT_ID) els.turnLabel.textContent = complete ? "完了" : `場面 ${Math.min(turn - 1, total)}`;
-  els.promptKicker.textContent = complete ? "対話完了" : prompt.kicker;
+  // 課題の画面で出発点を決める define（11/30、使用者）：回の見出しの「｜」の後ろは表題と同じことなので、回数だけにする
+  const defineTaskScreen = DEFINE_TASK && session.defineTalk?.where === "task";
+  els.promptKicker.textContent = complete ? "対話完了" : defineTaskScreen ? `${turn}回目` : prompt.kicker;
   els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
     ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
@@ -1120,7 +1122,8 @@ function renderTurn() {
   renderWriteHints(turn, !complete && session.status === "running");
   const compact = COMPACT && !complete && session.status === "running";
   els.turnPrompt.classList.toggle("compact", compact);
-  els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor);
+  // 「あなたの出発点」は第1回だけ（11/30、使用者：後の回では消す）
+  els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor || (defineTaskScreen && turn > 1));
   if (session.pretaskAnchor) {
     els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
     const task = DEFINE_TASK && session.defineTalk?.where === "task";
