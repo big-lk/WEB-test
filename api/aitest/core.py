@@ -3786,6 +3786,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "definePlan": define["plan"] if define else None,
             "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"], "seed": define["seed"]} if define else None,
             "writeHints": "facets" if write_hints else None,
+            "writeCue": body.get("writeCue") if body.get("writeCue") in {"facet", "line"} else None,
             "defineNextGuide": define_close[1] if define_close else None,
             "defineSeed": ({"xSaid": seed_said[0], "ySaid": seed_said[1], "xOut": card_out[0], "yOut": card_out[1], "bridge": seed_bridge, "mode": seed_mode} if seed_on else None),
             "defineNext": define_next_prompt(turn, define) if define_close else None,

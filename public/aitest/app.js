@@ -147,6 +147,27 @@ function renderCompactHints(box, h) {
     button.addEventListener("click", () => { box.dataset.held = f.id; show(); });   // 押したあとは、その型を出したままにする
   });
 }
+// ---- 試作（11/29 22:48、使用者：精簡のまま、札と同じ効き目を出したい。ただし暗い筋に沿って促すのは良いとは限らず、促さないと取り違えも出る。いくつもの角度で比べる）。
+// 新しい部品は足さず、各回の案内の文を差し替えるだけ（`&cue=facet|line`）。指定しなければ従来の文。文言は候補。sim_user.py の DEFINE_CUES と同じ。
+//   facet：表情と出来事（札の模擬でよく使われた二つ）を、案内の文の中で名指しする。どの回も同じ扱い。
+//   line ：facet に加えて、言葉の意味を書く回（第3回）だけ「どうなったらもうそうではないか」を促す（一般的な受け取り方とぶつかりやすい境目を書いてもらう＝暗い筋に沿った促し）。
+const CUE = DEFINE && QUERY.get("quiz") !== "split" && ["facet", "line"].includes(QUERY.get("cue")) ? QUERY.get("cue") : null;
+const DEFINE_CUES = {
+  facet: {
+    1: ["相手の人柄や、お二人のいつもの様子など、", "相手の表情や、前にあった出来事など、"],
+    2: ["そう思う理由や場面も添えてかまいません。", "相手の表情や、前にあった出来事も添えてかまいません。"],
+    3: [null, "そのときの相手の表情や、前にあった出来事を入れてもかまいません。"],
+    4: [null, "相手の表情や、交わしている話も入れてかまいません。"],
+  },
+  line: { 3: [null, "そのときの相手の表情や、どうなったらもうそうではないかを入れてもかまいません。"] },
+};
+function cueGuide(turn, text) {
+  if (!CUE || !text) return text;
+  const rule = (CUE === "line" && DEFINE_CUES.line[turn]) || DEFINE_CUES.facet[turn];
+  if (!rule) return text;
+  const [from, to] = rule;
+  return from ? (text.includes(from) ? text.replace(from, to) : text) : `${text}${to}`;
+}
 function writeHintsFor(turn) {
   const word = DEFINE_TASK && turn === 3 && session.defineTalk?.labels?.[0];
   const fill = (t) => (word ? t.replaceAll("{x}", word) : t);
@@ -960,7 +981,7 @@ function renderTurn() {
   els.promptText.textContent = complete ? (PILOT ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
     ? (PILOT ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
-    : (DEFINE && session.defineGuides?.[turn]) || prompt.guide;
+    : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
     let remind = els.guideText.parentElement.querySelector(".guide-remind");
@@ -1271,6 +1292,7 @@ async function submitTurn() {
         ...(INVITE_RICH ? { inviteMode: "rich" } : {}),
         ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
         ...(WRITE_HINTS ? { writeHints: "facets" } : {}),
+        ...(CUE ? { writeCue: CUE } : {}),
         ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
         ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
           ...(session.defineTalk.scene ? { scene: session.defineTalk.scene } : {}),

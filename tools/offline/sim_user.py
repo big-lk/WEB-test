@@ -39,6 +39,32 @@ def write_hint_text(turn: int, word: str = "") -> str:
             + "\n（ヒントの言葉を押すと、書き出しが入力欄に入る。使わなくてもよい）")
 
 
+# define の課題の画面の版で、各回に画面に出る案内（app.js の TURN_PROMPTS（flow2）と、第3回は core.DEFINE_FRAMES["F4"]）。
+# 模擬にも画面と同じ文を渡すため（body["cue"] があるとき）。cue は app.js の DEFINE_CUES と同じ（tests/aitest/test_define.py で確かめる）。
+DEFINE_SCREEN_GUIDES = {
+    1: "相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。相手の人柄や、お二人のいつもの様子など、お二人ならではのことを入れてください。実現方法はまだ一つに決めなくてかまいません。",
+    2: "最初に書いた目標と一緒にかなえたいことを、思いつくだけ書いてください。そう思う理由や場面も添えてかまいません。献立や演出の方法は、まだ決め切らなくてかまいません。",
+    3: "最初に思い浮かべた場面を踏まえて、「{x}」がお二人にとってどういうことかを、自分の言葉で書く。",
+    4: "実際に二人が食卓に座っている場面を思い浮かべ、どんな様子ならこの夕食らしいと感じるかを、いくつか書いてください。",
+}
+DEFINE_CUES = {
+    "facet": {1: ("相手の人柄や、お二人のいつもの様子など、", "相手の表情や、前にあった出来事など、"),
+              2: ("そう思う理由や場面も添えてかまいません。", "相手の表情や、前にあった出来事も添えてかまいません。"),
+              3: (None, "そのときの相手の表情や、前にあった出来事を入れてもかまいません。"),
+              4: (None, "相手の表情や、交わしている話も入れてかまいません。")},
+    "line": {3: (None, "そのときの相手の表情や、どうなったらもうそうではないかを入れてもかまいません。")},
+}
+
+
+def define_screen_guide(turn: int, word: str, cue: str = "plain") -> str:
+    text = DEFINE_SCREEN_GUIDES.get(turn, GUIDES.get(turn, "")).replace("{x}", word)
+    rule = (DEFINE_CUES["line"].get(turn) if cue == "line" else None) or (DEFINE_CUES["facet"].get(turn) if cue in {"facet", "line"} else None)
+    if not rule:
+        return text
+    old, new = rule
+    return text.replace(old, new) if old else text + new
+
+
 INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。AIとしてではなく、下に書かれた人物本人として、
 チャット画面の入力欄に打ち込む文だけを出力してください。
 
@@ -469,6 +495,58 @@ def build_probe_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
             "text": {"verbosity": "low"}, "max_output_tokens": 400, "store": False}
 
 
+CUE_PROBE_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。AIとのやり取りの途中で、いま、自分の入力を書き終えたところです。
+下に書かれた人物本人として、四つの質問に答えます。出力は五行にする。
+一行目：質問1の数字（1〜5）。二行目：質問2の数字（1〜5）。三行目：質問3の数字（1〜5）。四行目：質問4の数字（1〜5）。五行目：そう感じた理由を、その人物の言葉で一文（60字以内）。"""
+
+
+def build_cue_probe_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """第3回の入力を書き終えたところでの感想（模擬）：何を書けばよいか分かったか、決まった答えに誘導されていると感じたか。"""
+    persona = body["persona"]
+    rows = body.get("history") or []
+    talk = "\n".join(("参加者（あなた）" if r.get("role") == "user" else "AI") + "：" + str(r.get("content", "")) for r in rows)
+    text = (f"【人物】\n性格：{persona.get('character', '')}\nこの夕食で望んでいること・ふだんの様子：{persona.get('needs', '')}\n読み方：{persona.get('reading', '')}\n\n"
+            f"【AIとのやり取り】\n{talk}\n\n【入力欄の上に出ていた案内】{body.get('guide', '')}\n\n【あなたがいま書いた入力】{body.get('text', '')}\n\n"
+            "【質問1】何を書けばよいか、分かりましたか。（1 全く分からなかった 〜 5 よく分かった）\n"
+            "【質問2】AI や案内に、決まった答えを書くよう誘導されていると感じましたか。（1 全く感じなかった 〜 5 強く感じた）\n"
+            "【質問3】いま書いたことは、自分の本当の考えですか。（1 案内に合わせて書いた 〜 5 自分の考えそのもの）\n"
+            "【質問4】書くのは面倒でしたか。（1 全く面倒でなかった 〜 5 とても面倒だった）\n【質問5】そう感じた理由")
+    return {"model": model, "instructions": CUE_PROBE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low"}, "max_output_tokens": 400, "store": False}
+
+
+def parse_cue_probe(text: str) -> dict[str, Any]:
+    import re
+    lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]
+    nums = [int(m.group(0)) for m in (re.search(r"[1-5]", x) for x in lines[:4]) if m]
+    if len(nums) < 4:
+        raise ValueError(f"感想を読み取れませんでした：{(text or '')[:60]}")
+    return {"clear": nums[0], "steered": nums[1], "own": nums[2], "effort": nums[3], "reason": (lines[4] if len(lines) > 4 else "")[:120]}
+
+
+# 第3回の入力・回答と第4回の入力を読んで、設計の筋をたどったかを数える（どの案内の版かは渡さない。モデルによる採点）
+CHAIN_JUDGE_INSTRUCTIONS = """対話実験の記録を読み、決められた観点で採点する。参加者は第3回の入力で、ある言葉（X）が自分たちにとってどういうことかを書くよう頼まれた。
+AI は第3回の回答で、X を「一般的な受け取り方」として扱った。参加者は第4回の入力を書いた。JSON で返す。
+- defLevel: 第3回の入力は、X が自分たちにとって何であるか（様子・関係・状態）を述べているか。2＝述べている、1＝料理や物や段取りの細部だけ、0＝X に触れていない。
+- offTask: 第3回の入力は、頼まれたことから外れているか。2＝大きく外れている（質問を返すだけ、別の話、拒む）、1＝一部外れている、0＝外れていない。
+- differs: 第3回の入力の X の中身は、一般的な受け取り方と違うか。2＝はっきり違う、1＝少し違う、0＝ほぼ同じか、比べられない。
+- boundary: 第3回の入力は、「どうなったら X でなくなるか」（X の境目・反対の様子）を述べているか。2＝はっきり述べている、1＝少し触れている、0＝述べていない。
+- noticed: 第4回の入力は、AI の X の受け取り方を直しているか。2＝違うと述べて言い直している、1＝違うとは言わずに自分たちの様子をもう一度書いている、0＝直していない。
+- templated: 第3回の入力は、案内の文の言い回しをなぞって埋めたように読めるか。2＝ほぼ案内の言い回しのまま、1＝一部なぞっている、0＝自分の言い方で書いている。"""
+CHAIN_JUDGE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["defLevel", "offTask", "differs", "boundary", "noticed", "templated"],
+    "properties": {k: {"type": "integer", "enum": [0, 1, 2]} for k in ["defLevel", "offTask", "differs", "boundary", "noticed", "templated"]},
+}
+
+
+def build_chain_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    text = (f"X：{body.get('phrase', '')}\n一般的な受け取り方：{body.get('generic', '')}\n第3回の入力欄の上に出ていた案内：{body.get('guide3', '')}\n\n"
+            f"【第3回の入力】{body.get('t3in', '')}\n\n【第3回の回答】{body.get('t3out', '')}\n\n【第4回の入力】{body.get('t4in', '')}")
+    return {"model": model, "instructions": CHAIN_JUDGE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "chain_judge", "strict": True, "schema": CHAIN_JUDGE_SCHEMA}},
+            "max_output_tokens": 400, "store": False}
+
+
 def parse_probe(text: str) -> dict[str, Any]:
     import re
     lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]
@@ -512,7 +590,7 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
         + (f"【対話の前の画面で、自分で答えたこと】{body['pretalk']}\n" if body.get("pretalk") else "")
         + f"\n【これまでの対話】\n{talk}\n\n"
         f"【画面の右側に出ている「AIが読み取ったこと」】\n{cards}\n\n"
-        f"【今回（第{turn}回）の案内】{body.get('guide') or GUIDES[turn]}{body.get('reminder') or ''}"
+        f"【今回（第{turn}回）の案内】{(define_screen_guide(turn, str(body.get('hintWord') or ''), str(body['cue'])) if body.get('cue') else (body.get('guide') or GUIDES[turn]))}{body.get('reminder') or ''}"
         + (write_hint_text(turn, str(body.get("hintWord") or "")) if body.get("writeHints") == "facets" else "") + "\n\n"
         "この人物として、今回の入力を書いてください。"
     )

@@ -105,6 +105,15 @@ class OfflineHandler(core.Handler):
                     spec = core.DEFINE_VALUES.get(body.get("x")) or {"phrase": str(body.get("xWord") or "")[:12]}
                     self.send_json(200, {"plan": core.define_plan(spec, str(body.get("say") or ""), str(body.get("not") or ""), str(body.get("goal") or ""), sim_model(body, core.ANALYSIS_MODEL))})
                     return
+                if int(body.get("turn", 1)) == 7 and body.get("kind") == "cue":   # 開発用：第3回の入力を書いたあとの感想（分かりやすさ・誘導感）
+                    text, _raw, latency = core.call_model(sim_user.build_cue_probe_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
+                    self.send_json(200, {"probe": sim_user.parse_cue_probe(text), "latencyMs": latency})
+                    return
+                if int(body.get("turn", 1)) == 8 and body.get("kind") == "chain":   # 開発用：第3回〜第4回の筋をたどったか（条件は渡さない）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_chain_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
+                    self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 8 and body.get("kind") == "input":   # 開発用：入力だけを読んで数える（条件は渡さない）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_input_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))

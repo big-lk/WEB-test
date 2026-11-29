@@ -230,6 +230,17 @@ check("turn 2 (task screen): no promise to drop the topic of words", "とは約�
 js_hint = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
 check("write hints: the simulated screen text matches the page", all(t in js_hint for t in [su.WRITE_HINTS["lead"], su.WRITE_HINTS["wordLead"]] + [b for _, b in su.WRITE_HINTS["facets"] + su.WRITE_HINTS["wordFacets"]]))
 check("write hints: turn 3 uses the word-specific patterns", "「ほっとできる」がお二人にとって" in su.write_hint_text(3, "ほっとできる") and "二人らしいのは" in su.write_hint_text(1, "ほっとできる"))
+# 案内の文の差し替え（&cue=facet|line、試作）：画面と模擬の文が同じで、差し替え元が今の案内の中にあること
+js_cue = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+cue_ok = all((old is None or old in su.DEFINE_SCREEN_GUIDES[t]) and new in js_cue and (old is None or old in js_cue)
+             for c in su.DEFINE_CUES.values() for t, (old, new) in c.items())
+check("cue: replacement sources exist in the screen guides and both sides share the wording", cue_ok)
+check("cue: screen guides match the page and the server frame",
+      su.DEFINE_SCREEN_GUIDES[1] in js_cue.replace('"\n      + "', "") and su.DEFINE_SCREEN_GUIDES[2] in js_cue and su.DEFINE_SCREEN_GUIDES[4] in js_cue
+      and su.DEFINE_SCREEN_GUIDES[3].replace("{x}", "X") == core.DEFINE_FRAMES["F4"][1].replace("{x}", "X"))
+g3 = su.define_screen_guide(3, "ほっとできる", "line")
+check("cue: line adds the boundary cue on turn 3 only", "もうそうではない" in g3 and "もうそうではない" not in su.define_screen_guide(4, "ほっとできる", "line")
+      and "前にあった出来事など" in su.define_screen_guide(1, "x", "line") and su.define_screen_guide(1, "x", "plain") == su.DEFINE_SCREEN_GUIDES[1])
 # 課題の画面の版：模擬の問いは画面の文と同じ。読み取りは三行（言葉二つと場面）
 js_app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
 check("the simulated starting questions use the wording of the task screen", all(v in js_app for v in su.DEFINE_TASK_FORM.values()))
