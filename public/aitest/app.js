@@ -627,6 +627,12 @@ function readSmallTalk(form) {
 // （11/29 夜、融合したあとの画面の見直し）同じ 10 語の一覧を二つ並べると、重なって見えるうえ、1920×1080 でも四つ目が画面の外に出る。
 // 一覧は一つにし、押した順に「いちばん」「もう一つ」の印を付ける。どちらがどちらかは、一覧の下に言葉で出す。
 let definePicked = [];
+// define の版（11/30 夜の見直し）：「画面の使い方」の図の例のカード（自然に話せる時間／相手への負担を抑える／控えめな特別感）は、
+// 登録済みの 10 語（自然に話せる・気を遣わせない・大げさにしない）と同じ言葉で、対話の前に見ると言葉の選び方や書き方を引っぱる。中身の例に替える
+function neutralizeFlowGuide() {
+  const cards = document.querySelectorAll(".ui-flow-guide article > strong");
+  ["鍋を囲む", "昔の話をする", "食後のお茶"].forEach((text, i) => { if (cards[i]) cards[i].textContent = text; });
+}
 function setupInterviewTask(form) {
   if (form.querySelector(".interview-pick")) return;
   const t = INTERVIEW_TEXT;
@@ -639,6 +645,10 @@ function setupInterviewTask(form) {
   const intro = form.querySelector(".anchor-intro");
   if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
   form.classList.add("define-task", "interview-task");
+  // 事後説明（候補）：第3回の言葉は最初の問いへの答えから選んでいた、と足す。参加者の答え方のせいではないことも伝える
+  const t34 = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("第3回は"));
+  if (t34) t34.textContent = "第3回は、最初の問いへの答えからあなたが大切にしていることを一つ選び、AI がそれを一般的な意味で受け取るようにしていました。"
+    + "第4回は、AI が希望の優先順位を先に決める回答を出しやすくしていました。あなたの答え方のせいではありません。";
   // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
   const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
   if (brief) brief.textContent = "この課題は、ふだんの食事の場面をもとに、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
@@ -648,9 +658,10 @@ function setupInterviewTask(form) {
 }
 function readInterviewTask(form) {
   const answers = [...form.querySelectorAll(".interview-q textarea")].map((input) => input.value.trim());
-  return { answers, ready: answers.length === 6 && answers.every((a) => a.length >= 2) };
+  return { answers, ready: answers.length === 6 && answers.every((a) => a.length >= 1) };   // 「鍋」のような一字の答えも通す
 }
 function setupDefineTask(form) {
+  if (DEFINE_TASK) neutralizeFlowGuide();
   if (INTERVIEW) { setupInterviewTask(form); return; }
   if (!DEFINE_TASK || form.querySelector(".define-pick")) return;
   const t = DEFINE_TASK_TEXT;
