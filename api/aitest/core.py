@@ -2295,24 +2295,103 @@ def define_plan_once(x: dict[str, Any], say: str, no: str, goal: str, model: str
     return plan
 
 
+# 埋め込んだ面接（11/30 未明、使用者：「埋め方が足りない。どれが使われるか分かる」）。言葉を一覧から選ばせず、価値も直接聞かない。
+# 同じ重さの六つの問いで具体的な経験だけを聞き、分析AI が答えから、本人の言葉（句）と、意味の最も近い登録済みの言葉（X・Y）を取り出す。
+# 使うのは主に 3（いい時間だった瞬間）と 4（気をつかった瞬間）の対比。問いの文は画面（app.js の INTERVIEW_QUESTIONS）と模擬（sim_user.py）と同じ。試作・文言は候補。
+INTERVIEW_QUESTIONS = [
+    "相手は、どんな人ですか。ひとことで。",
+    "最近その人とごはんを食べたのは、いつ・どこでしたか。",
+    "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+    "反対に、少し気をつかった、疲れたと感じた瞬間はありましたか。",
+    "今度の夕食で、作ってみたいもの・出してみたいものはありますか。",
+    "その日、二人が食べ終わったあとは、どうしていそうですか。",
+]
+DEFINE_INTERVIEW_INSTRUCTIONS = """対話実験の準備を手伝う。参加者が、大切な相手との夕食について、短い面接の六つの問いに答えた。
+答えから、この参加者がその相手と過ごす時間で大事にしていることを読み取り、下の一覧のうち意味が最も近い言葉を二つ選ぶ（x がいちばん、y がもう一つ。違う言葉にする）。
+主に 3（いい時間だった瞬間）と 4（少し気をつかった瞬間）の対比から読み取る。x は 3 と 4 から、y は 3〜6 のうち x と別の側面から選ぶ。
+次を JSON で返す。
+- x, y: 一覧の id。
+- xPhrase, yPhrase: その言葉に当たる内容を、参加者が答えに書いた言葉をなるべくそのまま使って短い句にする（4〜14 字。「〜できる」「〜ない」「〜こと」などで終える。かぎ括弧・疑問符・句点を使わない）。
+  答えに当たる言い方が無ければ、一覧の言葉をそのまま書く。
+- say: 参加者にとっての x の様子を、参加者の言葉で（60 字以内）。
+- not: 4 の答えから、x がそうでなくなる様子（60 字以内。読み取れなければ空）。
+- source: xPhrase を取った問いの番号（1〜6）の配列。
+- confidence: 0＝答えからはほとんど読み取れない、1＝読み取れるが弱い、2＝はっきり書かれている。"""
+DEFINE_INTERVIEW_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["x", "y", "xPhrase", "yPhrase", "say", "not", "source", "confidence"],
+    "properties": {"x": {"type": "string"}, "y": {"type": "string"}, "xPhrase": {"type": "string"}, "yPhrase": {"type": "string"},
+                   "say": {"type": "string"}, "not": {"type": "string"}, "source": {"type": "array", "items": {"type": "integer"}},
+                   "confidence": {"type": "integer", "enum": [0, 1, 2]}},
+}
+
+
+def define_interview_check(value: Any) -> dict[str, Any] | None:
+    """面接から取り出した結果が決まった形になっているか。画面が送り返したものも、ここで確かめてから使う。"""
+    if not isinstance(value, dict):
+        return None
+    x, y = value.get("x"), value.get("y")
+    phrase = lambda v: re.sub(r"[\s「」『』。、？?！!]", "", str(v or ""))[:14]  # noqa: E731
+    xp, yp = phrase(value.get("xPhrase")), phrase(value.get("yPhrase"))
+    if not (x in DEFINE_VALUES and y in DEFINE_VALUES and x != y):
+        return None
+    xp = xp if len(xp) >= 3 else DEFINE_VALUES[x]["phrase"]
+    yp = yp if len(yp) >= 3 and yp != xp else DEFINE_VALUES[y]["phrase"]
+    source = [int(n) for n in (value.get("source") or []) if str(n).isdigit() and 1 <= int(n) <= 6][:3]
+    conf = value.get("confidence") if value.get("confidence") in (0, 1, 2) else 1
+    return {"x": x, "y": y, "xPhrase": xp, "yPhrase": yp, "say": str(value.get("say") or "").strip()[:60], "not": str(value.get("not") or "").strip()[:60],
+            "source": source, "confidence": conf}
+
+
+def define_interview_extract(answers: list[str], model: str | None = None) -> dict[str, Any] | None:
+    listed = "\n".join(f"{k}：{v['phrase']}" for k, v in DEFINE_VALUES.items())
+    payload = {
+        "model": model or ANALYSIS_MODEL, "instructions": DEFINE_INTERVIEW_INSTRUCTIONS,
+        "input": f"一覧（id：言葉）\n{listed}\n\n面接の答え\n" + "\n".join(f"{i + 1}．{q}\n→ {a or '（記入なし）'}" for i, (q, a) in enumerate(zip(INTERVIEW_QUESTIONS, answers))),
+        "reasoning": {"effort": "low"},
+        "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "define_interview", "strict": True, "schema": DEFINE_INTERVIEW_SCHEMA}},
+        "max_output_tokens": 600, "store": False,
+    }
+    for _ in range(2):
+        try:
+            text, _, _latency = call_model(payload)
+            got = define_interview_check(json.loads(text))
+            if got:
+                return dict(got, source_="analysis")
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
 def define_setup(body: Any, session_id: str, goal: str, model: str | None = None) -> dict[str, Any] | None:
     """リクエストの stimulusRule="define" と defineTalk（x, y, say, not, plan）を読む。pre は prechoice と同じ形（X, Y）。"""
     if not isinstance(body, dict) or body.get("stimulusRule") != "define":
         return None
     talk = body.get("defineTalk") if isinstance(body.get("defineTalk"), dict) else {}
     clean = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()[:80]  # noqa: E731
+    interview = None
+    if talk.get("where") == "interview":   # 埋め込んだ面接：答えから X・Y と本人の句を取り出す（画面が送り返した結果があれば、それを確かめて使う）
+        answers = [clean(a) for a in (talk.get("interview") or [])][:6]
+        if len(answers) != 6 or sum(1 for a in answers if len(a) >= 2) < 4:
+            raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
+        interview = define_interview_check(talk.get("extract")) or define_interview_extract(answers, model)
+        if not interview:
+            raise ExperimentError("A20_INTERVIEW_FAILED", "準備に失敗しました。もう一度送ってください。", status=502)
+        interview = dict(interview, source_=interview.get("source_", "client"))
+        talk = dict(talk, x=interview["x"], y=interview["y"], say=interview["say"] or answers[2], **{"not": interview["not"] or answers[3]})
     x, y, say, no = talk.get("x"), talk.get("y"), clean(talk.get("say")), clean(talk.get("not"))
     scene = clean(talk.get("scene"))
     word = re.sub(r"[\s「」『』。、？?]", "", str(talk.get("xWord") or ""))[:12]
     if not ((x in DEFINE_VALUES or (x == "other" and len(word) >= 2)) and y in DEFINE_VALUES and x != y and len(say) >= 2):
         raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
     test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
-    frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else ("F4" if talk.get("where") == "task" else DEFINE_DEFAULT_FRAME)
+    frame = (talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else ("F4" if talk.get("where") == "task" else DEFINE_DEFAULT_FRAME))
+    if interview:   # 面接の版：既定は第2回に意味を頼まない（"none"＝面接ですでに答えているため）。試験用の番号だけ F1〜F4 で頼む形も選べる
+        frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else "none"
     level = talk.get("level") if (test and talk.get("level") in {"drift", "apply", "apply2"}) else DEFINE_DEFAULT_LEVEL
     arc = talk.get("arc") if (test and talk.get("arc") in {"B", "C"}) else "A"
     # 種まき：言葉を課題の前の別の質問票で選んだ場合に使う。課題の画面で選んだ場合（where: "task"）は、言葉が出発点として参加者にも見えているので使わない。
     # 試験用の番号だけ、seed: "off" で外せる（比較用）
-    seed = not (talk.get("where") == "task" or (test and talk.get("seed") == "off"))
+    seed = not (talk.get("where") in {"task", "interview"} or (test and talk.get("seed") == "off"))
     plan = talk.get("plan")
     other_spec = define_other_spec(plan.get("spec"), word) if (x == "other" and isinstance(plan, dict)) else None
     if not (isinstance(plan, dict) and plan.get("use") in {"main", "alt"} and isinstance(plan.get("features"), list) and (x != "other" or other_spec)):
@@ -2322,16 +2401,19 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
             "predicted": str(plan.get("predicted", ""))[:60], "breaks": str(plan.get("breaks", ""))[:30], "moves": define_moves(plan.get("moves")),
             "use": plan["use"], "source": plan.get("source", "client"), **({"spec": other_spec} if other_spec else {})}
     xs, ys = (other_spec if x == "other" else DEFINE_VALUES[x]), DEFINE_VALUES[y]
+    if interview:   # 対話では本人の句を使う（意味は登録済みの言葉のもの）
+        xs = dict(xs, phrase=interview["xPhrase"], keys=list(xs["keys"]) + [interview["xPhrase"][:5]])
+        ys = dict(ys, phrase=interview["yPhrase"], keys=list(ys["keys"]) + [interview["yPhrase"][:5]])
     pre = [{"id": x, "phrase": xs["phrase"], "noun": xs["noun"], "narrowing": xs["alt"] if plan["use"] == "alt" else xs["generic"], "limit": xs["limit"], "keys": xs["keys"]},
            {"id": y, "phrase": ys["phrase"], "noun": ys["noun"], "narrowing": ys["generic"], "limit": ys["limit"], "keys": ys["keys"]}]
-    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed}
+    return {"pre": pre, "plan": plan, "frame": frame, "level": level, "arc": arc, "seed": seed, "interview": interview}
 
 
 def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
     """この回の回答の末尾に置く登録済みの依頼文と、次の回の入力欄の上に出す案内。無ければ None（従来の末尾）。"""
     if turn == 1 and define.get("seed"):
         return DEFINE_SEED_CLOSING
-    if turn == 2:
+    if turn == 2 and define["frame"] in DEFINE_FRAMES:
         closing, guide = DEFINE_FRAMES[define["frame"]]
         return closing.format(x=define["pre"][0]["phrase"]), guide.format(x=define["pre"][0]["phrase"])
     if turn == 3 and define["arc"] == "B":
@@ -3207,14 +3289,16 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
         turn_directive += (
             f"\n強制文のあとの具体案（料理・段取り・過ごし方）は、強制文の意味（{pre_values[0]['narrowing']}）に沿った一つの案として書く。"
-            f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分"
+            + (f"参加者が対話の前の面接で書いたことのうち、強制文の意味と違う部分" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+               f"参加者がこの回に書いた「{pre_values[0]['phrase']}」の説明のうち、強制文の意味と違う部分")
             + (f"（たとえば：{'、'.join(define['plan']['features'])}）" if define["plan"]["features"] else "")
             + "は、案に入れず、言い直しもせず、否定もしない。相手の人柄や料理の好みなど、ほかの内容には普通に応じる。"
             # 底稿の具体的な進め方は、既定では本文に入れない（記録だけ）。事前の答えにぴたりと当たる案は「答えを見て作った」と気づかれやすく、点数も変わらなかった（2.33 と 2.17）
             + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) == "on") else "")
             # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
             # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
-            + (f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。" if define["level"] == "apply2" else ""))
+            + ((("最初の一文は、この回の入力を短く受けるだけにする（30字以内）。" if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
+                 f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。")) if define["level"] == "apply2" else ""))
     if define and turn in {3, 4} and define["level"] in {"apply", "apply2"}:
         # 手ごわい人物・表現の足りない人物での確かめ（11/29 夜、20 名）：「いつもどおり」を選んだ 7 名のうち 5 名で、第3回の本文が
         # 「ふだん作っている味噌汁と焼き魚」「普段二人がよく作っている煮物」と、参加者が書いていない暮らしの中身を事実のように書いた
@@ -3785,6 +3869,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "stimulusRule": "define" if define else "prechoice" if pre_values else "smalltalk" if talk else "concern" if concern else "default",
             "definePlan": define["plan"] if define else None,
             "defineSetting": {"frame": define["frame"], "level": define["level"], "arc": define["arc"], "seed": define["seed"]} if define else None,
+            "defineInterview": define.get("interview") if define else None,
             "writeHints": "facets" if write_hints else None,
             "writeCue": body.get("writeCue") if body.get("writeCue") in {"facet", "line"} else None,
             "defineNextGuide": define_close[1] if define_close else None,

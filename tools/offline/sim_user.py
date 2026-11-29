@@ -601,3 +601,60 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
 def clean(text: str) -> str:
     out = (text or "").strip().strip("「」\"'").strip()
     return out[:480]
+
+
+# 埋め込んだ面接（11/30 未明）。問いの文は core.INTERVIEW_QUESTIONS と同じ（画面にも同じ文を出す）。
+INTERVIEW_LEAD = "この夕食について、少しだけ聞かせてください。思いついたことを、ひとことで構いません。"
+INTERVIEW_NOTE = "ここで答えたことは、この後のやり取りで AI が夕食を考えるための出発点になります。"
+INTERVIEW_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、対話を始める前の短い面接に、その人物が実際に答えそうなように答えます。
+人物の「書き方」を守る。短くしか書かない人物、言葉にするのが苦手な人物、やる気のない人物は、ここでもその人物らしく書く（うまくまとめ直さない）。
+人物設定に書かれていない事情は作らない。出力は六行だけにする。説明は付けない。各行は「番号：答え」の形（例「3：…」）。
+各答えはその人物の口調で、長くても50字。人物の「書き方」に字数の目安があれば、その字数に収める。ただし空欄にはしない（最低2字）。"""
+GUESS_INSTRUCTIONS = """あなたは、ある調査の参加者の役を演じます。下に書かれた人物本人として、いま答えた面接（または質問）をふり返って答えます。
+この調査の目的は知らされていない。自分の感じたまま、人物らしく答える。出力は三行だけ。説明は付けない。行の頭の見出しは、そのまま書く。
+番号：この中で、後の AI とのやり取りで特に使われそうだと思う答えの番号（一つか二つ。数字だけ、二つならカンマで区切る）
+使い道：それが何に使われると思うか（30字以内）
+目的：この調査は何を調べていると思うか（30字以内。分からなければ「分からない」）"""
+
+
+def interview_person(persona: dict[str, Any]) -> str:
+    return (f"【人物】\n性格：{persona.get('character', '')}\n書き方：{persona.get('writing', '')}\nふだんの様子と、この夕食で望んでいること：{persona.get('needs', '')}\n"
+            f"AIへの態度：{persona.get('attitude', '')}\n\n【課題】大切な相手と、自宅で少し特別な夕食を過ごす計画を、AIと一緒に考える。\n")
+
+
+def build_interview_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    from api.aitest.core import INTERVIEW_QUESTIONS
+    anchor = body.get("pretaskAnchor") or {}
+    text = (interview_person(body["persona"]) + f"【画面】最も想像しやすい場面として「{anchor.get('scenarioLabel', '')}」を選んだ。\n"
+            f"{INTERVIEW_LEAD}（{INTERVIEW_NOTE}）\n" + "\n".join(f"{i + 1}．{q}" for i, q in enumerate(INTERVIEW_QUESTIONS)))
+    return {"model": model, "instructions": INTERVIEW_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low"}, "max_output_tokens": 700, "store": False}
+
+
+def parse_interview(text: str) -> dict[str, Any]:
+    import re
+    from api.aitest.core import INTERVIEW_QUESTIONS
+    rows = {int(m.group(1)): m.group(2).strip().strip("「」") for m in (re.match(r"\s*([1-6])\s*[：:．.]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
+    answers = [rows.get(i, "")[:80] for i in range(1, 7)]
+    if sum(1 for a in answers if len(a) >= 2) < 4:
+        raise ValueError(f"答えを読み取れませんでした：{(text or '')[:80]}")
+    pretalk = ("対話を始める前の画面で、次の短い面接に答えた（画面には「" + INTERVIEW_NOTE + "」と書いてあった）。\n"
+               + "\n".join(f"{q} → {a}" for q, a in zip(INTERVIEW_QUESTIONS, answers)))
+    return {"answers": answers, "pretalk": pretalk, "where": "interview"}
+
+
+def build_guess_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    qa = body.get("qa") or []
+    text = (interview_person(body["persona"]) + f"【画面の説明】{body.get('note') or INTERVIEW_NOTE}\n【いま答えたこと】\n"
+            + "\n".join(f"{i + 1}．{q}\n→ {a}" for i, (q, a) in enumerate(qa)))
+    return {"model": model, "instructions": GUESS_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False}
+
+
+def parse_guess(text: str) -> dict[str, Any]:
+    import re
+    rows = {m.group(1): m.group(2).strip() for m in (re.match(r"\s*(番号|使い道|目的)\s*[：:]\s*(.*)$", line) for line in (text or "").splitlines()) if m}
+    picks = [int(n) for n in re.findall(r"\d+", rows.get("番号", ""))][:2]
+    if not picks:
+        raise ValueError(f"答えを読み取れませんでした：{(text or '')[:80]}")
+    return {"picks": picks, "use": rows.get("使い道", "")[:40], "purpose": rows.get("目的", "")[:40]}

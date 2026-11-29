@@ -252,5 +252,27 @@ try:
 except ValueError:
     short_ok = False
 check("a scene shorter than the screen allows is rejected", not short_ok)
+# 埋め込んだ面接（11/30）：送り返された取り出し結果を使い、対話では本人の句、意味は登録済みの言葉。第2回に意味を頼まない（既定）
+def _interview_check():
+    from api.aitest import core as c
+    ex = {"x": "natural_talk", "y": "at_ease", "xPhrase": "気を張らずに話せる", "yPhrase": "だらっとできる", "say": "黙っていても平気", "not": "店では気を遣う", "source": [3], "confidence": 2}
+    body = {"stimulusRule": "define", "defineTalk": {"where": "interview", "interview": ["やさしい", "先週うちで", "黙っていても平気だった", "店で気を遣った", "鍋", "ごろごろ"], "extract": ex,
+                                                     "plan": {"use": "main", "features": ["黙っていても平気"], "overlapMain": 0, "overlapAlt": 1}}}
+    d = c.define_setup(body, "TEST-INT", "相手：やさしい", None)
+    assert d["pre"][0]["phrase"] == "気を張らずに話せる" and d["pre"][0]["narrowing"] == c.DEFINE_VALUES["natural_talk"]["generic"], d["pre"][0]
+    assert d["pre"][1]["phrase"] == "だらっとできる" and d["frame"] == "none" and d["seed"] is False and d["interview"]["x"] == "natural_talk"
+    assert c.define_closing(2, d) is None and c.define_next_prompt(2, d) is None
+    body["defineTalk"]["frame"] = "F4"
+    assert "気を張らずに話せる" in c.define_closing(2, c.define_setup(body, "TEST-INT", "相手", None))[0]
+    assert c.define_interview_check({"x": "natural_talk", "y": "natural_talk"}) is None
+    assert len(c.INTERVIEW_QUESTIONS) == 6
+    from tools.offline import sim_user as su
+    assert "面接" in su.parse_interview("1：a人\n2：先週\n3：平気だった\n4：疲れた\n5：鍋\n6：寝る")["pretalk"]
+
+
+try:
+    _interview_check(); check("interview: own phrase in dialogue, registered meaning, no request at turn 2", True)
+except AssertionError as e:
+    check(f"interview setup ({e})", False)
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

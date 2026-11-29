@@ -114,6 +114,17 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_meaning_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_meaning(text, body["options"], bool(body.get("scene"))), latencyMs=latency))
                     return
+                if int(body.get("turn", 1)) == 0 and body.get("kind") == "interview":   # 埋め込んだ面接に答える（11/30）
+                    text, _raw, latency = core.call_model(sim_user.build_interview_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
+                    self.send_json(200, dict(sim_user.parse_interview(text), latencyMs=latency))
+                    return
+                if int(body.get("turn", 1)) == 0 and body.get("kind") == "guess":   # 答えたあと：どれが使われそうか、何を調べていると思うか（埋め込みの深さの確かめ）
+                    text, _raw, latency = core.call_model(sim_user.build_guess_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
+                    self.send_json(200, dict(sim_user.parse_guess(text), latencyMs=latency))
+                    return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "extract":   # 面接の答えから X・Y と本人の句を取り出すだけ（開発用）
+                    self.send_json(200, {"extract": core.define_interview_extract([str(a) for a in body.get("answers", [])][:6], sim_model(body, core.ANALYSIS_MODEL))})
+                    return
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "define":   # 試作：対話の前の短いやり取り（言葉を選び、自分たちの場合の様子を書く）
                     body["options"] = [{"id": k, "label": v["phrase"]} for k, v in core.DEFINE_VALUES.items()]
                     text, _raw, latency = core.call_model(sim_user.build_define_talk_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
