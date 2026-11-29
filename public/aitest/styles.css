@@ -692,7 +692,9 @@ html[data-flow2] .send-confirm-note { position: absolute; top: 17px; left: 46px;
 
 /* 短い試し：実験者用の設定項目を見せない（値は入っている） */
 html[data-pilot] #setupForm > .field, html[data-pilot] #setupForm > fieldset, html[data-pilot] #setupForm .fullscreen-check,
-html[data-pilot] #setupForm #resumeButton, html[data-pilot] #setupForm .keyboard-note { display: none; }
+html[data-pilot] #setupForm .keyboard-note { display: none; }
+/* 短い試し：画面の使い方の図（「3 / 6」や例の言葉が出る）と、手順の番号は出さない */
+html[data-pilot] .ui-flow-guide, html[data-pilot] .instruction-card .prep-heading > span { display: none; }
 .prechat-form .prechat-cook { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* define：課題の画面で言葉を選ぶ欄（10 語を 5 列で） */

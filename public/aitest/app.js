@@ -1651,7 +1651,7 @@ els.prepForm.addEventListener("submit", (event) => {
 els.resumeButton.addEventListener("click", () => {
   const stored = loadStoredSession();
   if (!stored) return;
-  if (!confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
+  if (!PILOT && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
   session = stored;
   if (session.status === "pretest") showOnly(els.prepScreen);
   else if (session.status === "instructions") prepareInstructions();
@@ -1894,7 +1894,7 @@ let setupPreset = {};
   const stored = loadStoredSession();
   if (stored && stored.status !== "finished") {
     els.resumeButton.hidden = false;
-    els.resumeButton.textContent = "実験者：前回の未完了記録を確認";
+    els.resumeButton.textContent = PILOT ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
   }
   showOnly(els.setupScreen);
 })();
