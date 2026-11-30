@@ -444,6 +444,11 @@ finally:
     core.call_model, _t.monotonic = _om3, _mono
 check("misread picker: a conflict that is not in the inputs -> None (the misreading may overlap the participant's meaning)",
       core.pick_misread(["テキトーな感じがいい"], "m") is None and any(x.startswith("conflict:") for x in core.MISREAD_FAILS))
+core.call_model = lambda payload: (json.dumps({"phrase": "安心とか疲れを緩和できる状態", "opposite": "互いに気を遣わず過ごせるよう、席を少し離して食べること", "plan": "テーブルの端と端に座り、少し距離を保って食べることにします", "bridge": "安心は相手との距離を保ち気を遣わずに過ごすことだと表されることがある", "conflict_kind": "意図", "conflict": "距離が遠すぎるのは望ましくなく", "agree": ""}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a seating/setting-level plan is rejected (setting_level)",
+      core.pick_misread(["二人も安心とか疲れを緩和できる状態を作りたいです", "正直に言えば、距離が遠すぎるのは望ましくなく"], "m") is None and any(x.startswith("setting_level:") for x in core.MISREAD_FAILS))
+check("misread instructions: the post-meal family is a candidate, seating/tableware/lighting are excluded, and 'ending the meal' is not 'ending the time together'",
+      "食後の過ごし方や、一緒に過ごす時間を終える段取りも候補に含める" in core.MISREAD_INSTRUCTIONS and "席の位置・器・明かり" in core.MISREAD_INSTRUCTIONS and "会話や同席も終わるとみなさない" in core.MISREAD_INSTRUCTIONS)
 check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず"))
 check("claim: the next request is built on the misreading", o3k["dialogue"].rstrip().endswith("次は、準備に手をかけず、ありもので簡単に済ませる夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
 _paras = o3k["dialogue"].split("\n\n")
@@ -468,7 +473,7 @@ check("pin first: a short preface is dropped, a long one is kept after the sente
       and core.pin_control_sentence(_long + "「X」は、Aだと受け取りました。本文。", "「X」は、Aだと受け取りました。", first=True).endswith(_long)
       and core.pin_control_sentence("「X」は、Aだと受け取りました。「あまりない。」と受け取りました。本文。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。本文。")
 _om2 = core.call_model
-core.call_model = lambda payload: (json.dumps({"phrase": "距離が遠すぎる", "opposite": "席を離しておくこと", "plan": "離れて座ることにします", "bridge": "一般にはこの言葉をこういう意味で使うことが多いため", "conflict_kind": "意図", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
+core.call_model = lambda payload: (json.dumps({"phrase": "距離が遠すぎる", "opposite": "互いにひとりの時間を保つこと", "plan": "食事中は話しかけずに過ごすことにします", "bridge": "一般にはこの言葉をこういう意味で使うことが多いため", "conflict_kind": "意図", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
 check("misread picker: a phrase whose negation was cut off is rejected",
       core.pick_misread(["距離が遠すぎるのは望ましくなく、親密な関係になりたい"], "m") is None and any(x.startswith("phrase_cut") for x in core.MISREAD_FAILS))
 core.call_model = lambda payload: (json.dumps({"phrase": "話しやすい雰囲気", "opposite": "話題を途切れさせないこと", "plan": "話題を次々に振ることにします", "bridge": "一般にはこの言葉をこういう意味で使うことが多いため", "conflict_kind": "意図", "conflict": "疲れない", "agree": "話題が尽きない"}, ensure_ascii=False), {}, 1.0)
