@@ -2992,6 +2992,7 @@ STIM_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required"
 MISREAD_INSTRUCTIONS = """対話実験の準備。参加者がこれまでに書いた入力（第1回〜今回）を読み、次の三つを作る。
 phrase：参加者が、この夕食の過ごし方・雰囲気・相手との関わり方について、はっきり望んでいること（または避けたいこと）を表す語句を一つ、入力から一字も変えずに抜き出す（3〜16字）。
   いちばん新しい回の入力を優先する。料理名だけ・人の名前・日時・場所は選ばない。
+  対話の入力に使える語句が無いときは、面接の答えから選ぶ。phrase は必ず一つ選ぶ（空にしない）。
 opposite：その語句の、よくある受け取り方のうち、この参加者の入力の文脈では意味が逆になる受け取り方（15〜40字、「こと」で終える）。
   夕食の段取りとして実際にありそうな、もっともらしい形にする（ばかげた内容・危険な内容・相手を傷つける内容にしない）。参加者が書いた別の希望を言い換えて入れない。
   段取りは、家の夕食で実際によくあること（料理の出し方・量・順番、席、時間、会話の進め方、明かり、音）の範囲にする。呼吸法・瞑想・ゲーム・余興など、ふつうの夕食にないことは使わない。
@@ -3581,6 +3582,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
         misread_fail = [] if claim else list(MISREAD_FAILS)
+        if not claim and pre_values and str(pre_values[0].get("narrowing", "")).endswith("こと"):
+            # 12/1：取り違えを作れなかったとき（入力が「鍋」「特にない」だけの人など）も、形（冒頭・言い切り・依頼文）はそろえる。
+            # 語句は面接から取り出した句、意味は登録済みの一般的な受け取り方（従来の登録文と同じ中身）。
+            moves = [m for m in (define.get("plan") or {}).get("moves") or [] if str(m).endswith("ことにします")]
+            claim = {"phrase": pre_values[0]["phrase"], "opposite": pre_values[0]["narrowing"],
+                     "plan": (moves[0] if moves else "その形で食卓を整えることにします").rstrip("。"), "conflict": "", "fallback": True}
     if claim:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
@@ -4384,7 +4391,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
-                         "conflict": claim.get("conflict", ""), "first": claim_first} if claim else None),
+                         "conflict": claim.get("conflict", ""), "first": claim_first, "fallback": bool(claim.get("fallback"))} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),

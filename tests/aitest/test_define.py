@@ -433,6 +433,13 @@ core.pick_misread = lambda inputs, model, extra=None: (_cap.update(extra=extra) 
 run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim"})
 core.pick_misread = _orig_pick
 check("claim: the interview answers are passed to the picker as a fallback source", isinstance(_cap.get("extra"), list) and len(_cap["extra"]) == 6)
+core.pick_misread = lambda inputs, model, extra=None: None
+o3f, _ = run(3, talk=IV_TALK, anchor_text=IV_ANCHOR, user="特にない", extra={"t3Mode": "claim"})
+core.pick_misread = _orig_pick
+check("claim fallback: when no misreading can be made, the same shape is kept with the interview phrase and the registered meaning",
+      (o3f["meta"].get("misread") or {}).get("fallback") is True and o3f["dialogue"].startswith("「") and "だと受け取りました。" in o3f["dialogue"].split("。")[0] + "。"
+      and o3f["dialogue"].rstrip().endswith("夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
+
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
