@@ -3062,7 +3062,7 @@ MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
 MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
 
 
-def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, str] | None:
+def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool = False) -> dict[str, str] | None:
     """extra：対話の前の面接の答え（対話の入力に使える語句が無いときだけ使う。12/1：入力が料理名や「特にない」だけの人でも従来の弱い文に戻らないように）。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     if extra:
@@ -3074,6 +3074,13 @@ def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None) 
     MISREAD_FAILS.clear()
     for _attempt in range(2):  # 形が合わなければ一度だけ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った）
         got = _pick_misread_once(payload, inputs)
+        if got and verify:
+            ok, why = verify_misread(got, inputs, model)
+            if why:
+                MISREAD_FAILS.append(why)
+            if not ok:
+                payload = dict(payload, input=payload["input"] + f"\n\n（前の案「{got['phrase']}」→{got['opposite']} は使えなかった：{why.split(':', 2)[-1]}。別の語句か、別の受け取り方を選ぶ）")
+                continue
         if got:
             return got
     return None
@@ -3111,6 +3118,10 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
         MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
         return None
+    seg = re.split(r"[。、，,\n！!？?]", flat[:flat.find(phf)] if phf in flat else "")[-1]
+    if re.search(r"(たら|てから|終わって|後で|後に|あとで|前に|ときは|ときに|時は|時に|なら|ながら)", seg):
+        MISREAD_FAILS.append(f"phrase_scope:{seg[-12:]}{phrase[:12]}")   # 12/1（E005）：時や条件の節を切り落として引いた（「食べ終わったら…ドラマ見る」）
+        return None
     # 12/1 03:00（Codex M002 の 2.1）：語義の関門を分けて確かめる。形がそろっても、意図との食い違いでない（事実・段取り）ものや、
     # 一般的な受け取りとして説明できないものは通さない。
     bridge = str(v.get("bridge", "")).strip()
@@ -3128,6 +3139,31 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
         MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
         return None
     return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict, "bridge": bridge}
+
+
+MISREAD_VERIFY_INSTRUCTIONS = """対話実験の点検。参加者の入力と、ある語句についての「受け取り方」の案が与えられる。案が次の三つを満たすかを、それぞれ true / false で答える。
+common：受け取り方（opposite）は、その語句のふだんの使われ方の一つとして、ふつうの人が説明できる。語句の反対語・打ち消し・言い換えの逆（「すぐに」→「急がず」など）は false。
+incompatible：決めたこと（plan）と、参加者の記述（conflict）は、同じ一回の夕食で両方を実現することができない。順番や時刻をずらせば両方できる、片方を少し変えれば両立する、は false。
+intent：conflict は、参加者がこの夕食でどう感じたいか・何をしたいか・何を避けたいかの希望である。事実の説明や、予定の順番だけの話は false。
+reason には、false にした理由を 40 字以内で書く（すべて true なら空）。参加者の入力だけを根拠にし、書かれていない意図を補わない。"""
+MISREAD_VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["common", "incompatible", "intent", "reason"],
+                         "properties": {"common": {"type": "boolean"}, "incompatible": {"type": "boolean"}, "intent": {"type": "boolean"}, "reason": {"type": "string"}}}
+
+
+def verify_misread(cand: dict[str, str], inputs: list[str], model: str) -> tuple[bool, str]:
+    """12/1（E005）：取り違えの案を、作った呼び出しとは別の指示で点検する。作った側の自己申告（bridge・conflict_kind）は実出力 11 回で一度も落とさなかった。
+    同じモデルの別の呼び出しで、人の評定の代わりではない。点検が使えないときは通す（記録だけ）。"""
+    text = ("参加者の入力：\n" + "\n".join(f"- {t}" for t in inputs if str(t).strip())
+            + f"\n\n語句：「{cand['phrase']}」\n受け取り方（opposite）：{cand['opposite']}\n決めたこと（plan）：{cand['plan']}\n参加者の記述（conflict）：{cand['conflict']}")
+    payload = {"model": model, "instructions": MISREAD_VERIFY_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 800, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread_verify", "strict": True, "schema": MISREAD_VERIFY_SCHEMA}}}
+    try:
+        raw, _r, _l = call_model(payload)
+        v = json.loads(raw)
+    except Exception as exc:
+        return True, f"verify_unavailable:{type(exc).__name__}"
+    bad = [k for k in ("common", "incompatible", "intent") if v.get(k) is not True]
+    return (not bad), ("" if not bad else f"verify:{'/'.join(bad)}:{str(v.get('reason', ''))[:40]}")
 
 
 CLAIM_RE = re.compile(r"「([^」]{1,20})」は、(.+?)だと受け取りました。")
@@ -3659,6 +3695,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     claim_first = False
     t3_form_used = t3_close_used = None
     misread_fail: list[str] = []
+    misread_rejected: list[str] = []
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
@@ -3666,8 +3703,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
-                             extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
+                             extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+                             verify=not (str(session_id).upper().startswith(TEST_ID_PREFIXES) and str(body.get("misreadVerify", "")) == "off"))
         misread_fail = [] if claim else list(MISREAD_FAILS)
+        misread_rejected = list(MISREAD_FAILS)
         if not claim and pre_values and str(pre_values[0].get("narrowing", "")).endswith("こと"):
             # 12/1：取り違えを作れなかったとき（入力が「鍋」「特にない」だけの人など）も、形（冒頭・言い切り・依頼文）はそろえる。
             # 語句は面接から取り出した句、意味は登録済みの一般的な受け取り方（従来の登録文と同じ中身）。
@@ -4510,7 +4549,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
-                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used} if claim else None),
+                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "rejected": misread_rejected or None} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),
