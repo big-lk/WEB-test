@@ -3738,7 +3738,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                             verify=(lambda v: False if v == "off" else v if v in ("strict", "anchored") else "loose")(
+                             verify=(lambda v: False if v == "off" else v if v in ("strict", "loose") else "anchored")(
                                  str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
