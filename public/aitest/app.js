@@ -1468,6 +1468,8 @@ function createNextInputExample() {
   logEvent("example_generated", {
     at: round.exampleGeneratedAt,
     textLength: text.length,
+    text,   // 12/1（M016 2.3）：表示した例文の履歴を残す（round.exampleText は最後の一つだけ）。表示しなかった文は無い（例文はボタンとカードから決まる）
+    criteriaIds: criteria.map((item) => item.id),
     generationCount: round.exampleGenerationCount,
     delegation: { ...round.delegation },
     source: fromButtons.text ? "buttons" : "template",
