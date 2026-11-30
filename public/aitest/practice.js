@@ -217,6 +217,7 @@
     els.chatStage.append(message("user", "あなた", text), message("ai", "AI", P.reply));
     els.chatStage.scrollTop = els.chatStage.scrollHeight;
     els.messageInput.value = "";
+    if (els.charCount) els.charCount.textContent = "0 / 500";   // 12/1：練習の字数が本番の第1回に残っていた（表示だけ）
     els.messageInput.disabled = true;
     els.sendButton.disabled = true;
     setTimeout(showTransition, 1200);

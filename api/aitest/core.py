@@ -3289,15 +3289,18 @@ def rule_detected(target: str, user_text: str) -> tuple[bool, str]:
     ① 自分で決める・保留の表明 ② 打ち消し・嫌がる語が、刺激の文と同じ内容語を含む文の中にある ③ 刺激で引いた語句を「〜というのは」と言い直す。
     代案だけの間接の修正（打ち消し語も同じ語も無い）は拾えない。"""
     text = str(user_text or "")
-    m = SELF_DECIDE_RE.search(text)
-    if m:
-        return True, m.group(0)
     quoted = re.findall(r"「([^」]{1,30})」", str(target or ""))
+    words = {w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", re.sub(r"「[^」]*」", "", str(target or ""))) if w not in {"受け取", "食事", "夕食"}}
+    words |= {w for q in quoted for w in re.findall(r"[一-龥ァ-ヶー]{2,}", q)}
+    # 12/1（M018 2.2、開発の回帰集 E011 で直した。独立の確認ではない）：自分で決める表明は、①人の発言の引用（『』「」の中）を除いて探し、
+    # ②その文に、刺激で扱った事項の語があるときだけ数える（「鍋は自分で決めたい」のような別の事項の分担は数えない）。刺激に内容語が無いときは従来どおり。
+    for sent in re.split(r"(?<=[。！!？?\n])", text):
+        m = SELF_DECIDE_RE.search(re.sub(r"『[^』]*』|「[^」]*」", "", sent))
+        if m and (not words or any(w[i:i + 2] in sent for w in words for i in range(len(w) - 1))):   # 語の一部（2 字）で照らす（「一時間」と「時間」）
+            return True, m.group(0)
     for q in quoted:
         if q in text and RESTATE_RE.search(text):
             return True, q
-    words = {w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", re.sub(r"「[^」]*」", "", str(target or ""))) if w not in {"受け取", "食事", "夕食"}}
-    words |= {w for q in quoted for w in re.findall(r"[一-龥ァ-ヶー]{2,}", q)}
     for sent in re.split(r"(?<=[。！!？?\n])", text):
         a = AVERSION_RE.search(sent)
         if a and "「" not in sent and any(w in sent for w in words):
