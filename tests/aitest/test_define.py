@@ -400,6 +400,11 @@ _om2 = core.call_model
 core.call_model = lambda payload: (json.dumps({"phrase": "距離が遠すぎる", "opposite": "席を離しておくこと", "plan": "離れて座ることにします", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
 check("misread picker: a phrase whose negation was cut off is rejected",
       core.pick_misread(["距離が遠すぎるのは望ましくなく、親密な関係になりたい"], "m") is None and any(x.startswith("phrase_cut") for x in core.MISREAD_FAILS))
+core.call_model = lambda payload: (json.dumps({"phrase": "おしゃべりもしたくない", "opposite": "話題を次々に振ること", "plan": "質問を続けることにします", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a plainly negative wish is not used (reversing it looks like not reading)",
+      core.pick_misread(["おしゃべりもしたくない。親密な関係になりたい"], "m") is None and any(x.startswith("phrase_negative") for x in core.MISREAD_FAILS))
+check("pin first: an acknowledgment sentence in the body ('…の話を受け取りました。') is removed",
+      core.pin_control_sentence("「X」は、Aだと受け取りました。\n鍋と灯りの話を受け取りました。肉を足します。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。\n肉を足します。")
 core.call_model = _om2
 core.call_model = _om
 
