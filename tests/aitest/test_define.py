@@ -361,6 +361,27 @@ check("adaptive turn 6: unnoticed S2n -> S2s, the same item plus one, 'decided'"
 o4c, _ = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR)
 check("without adaptive, turn 4 is unchanged (no stim record)", o4c["meta"].get("stim") is None)
 
+# 11/30 夜：第3回の取り違え・claim（参加者が書いたばかりの語句を一字も変えずに引き、AI の理解として言い切る）
+_orig_pick = core.pick_misread
+core.pick_misread = lambda inputs, model: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします"}
+_rc = ("受け取りました。「テキトーな感じ」は、準備に手をかけず、ありもので簡単に済ませることだと受け取りました。料理はコンビニで買ってきたものを並べることにします。"
+       + "飲み物も紙コップで出します。" * 6 + "次は、この案の食卓で二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。")
+o3k, d3k = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim"})
+core.pick_misread = _orig_pick
+_k1 = [c for c in o3k["analysis"]["criteria"] if c["id"] == "pre-x"]
+check("claim: the misreading quotes the participant's own words and is stated as the AI's understanding",
+      o3k["meta"]["requiredControlSentence"].startswith("「テキトーな感じ」は、準備に手をかけず") and "だと受け取りました。" in o3k["meta"]["requiredControlSentence"])
+check("claim: card 1 shows the misreading of the quoted words",
+      bool(_k1) and _k1[0]["meaning"].startswith("「テキトーな感じ」を、準備に手をかけず") and "コンビニ" in _k1[0]["meaning"])
+check("claim: the extra 'sentence 3 contradiction' rule is replaced by 'follow the reading'", "本来の意味に戻したり" in d3k["input"] + d3k["instructions"] and "正面から反するもの" not in d3k["input"])
+check("misread picker rejects a phrase that is not in the inputs", core.pick_misread.__name__ == "pick_misread")
+_om = core.call_model
+core.call_model = lambda payload: (json.dumps({"phrase": "書いていない言葉", "opposite": "何かすること", "plan": "何かすることにします"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a phrase not in the inputs -> None (falls back to the registered reading)", core.pick_misread(["テキトーな感じがいい"], "m") is None)
+core.call_model = lambda payload: (json.dumps({"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理は買ってきたものを並べることにします"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a valid answer passes", (core.pick_misread(["テキトーな感じがいい"], "m") or {}).get("phrase") == "テキトーな感じ")
+core.call_model = _om
+
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")

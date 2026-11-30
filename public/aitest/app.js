@@ -1553,6 +1553,8 @@ async function submitTurn() {
         ...(/^v[1-9]$/.test(QUERY.get("prompt") || "") ? { analysisPrompt: QUERY.get("prompt") } : INTERVIEW ? { analysisPrompt: "v8" } : FLOW2 ? { analysisPrompt: "v7" } : {}),
         // 長い版（面接）だけ：カードの点検（規則＋モデル）。短い試しは変えない（使用者 11/30）
         ...(INTERVIEW && !PILOT ? { cardCheck: "on" } : {}),
+        // 面接の版：第3回の取り違えは claim（参加者が書いたばかりの語句を引き、AI の理解として言い切る）。?t3=registered で従来の形（11/30 夜）
+        ...(INTERVIEW && QUERY.get("t3") !== "registered" ? { t3Mode: "claim" } : {}),
         // 長い版（面接）だけ：第3〜6回の機動的な刺激。出した刺激の記録を送り返し、次の刺激をサーバーが決める（使用者 11/30）
         ...(INTERVIEW && !PILOT ? { adaptive: "on", stimHistory: session.stimHistory || [] } : {}),
         // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）

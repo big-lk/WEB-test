@@ -219,7 +219,7 @@ def personal_closing_problems(turn: int, text: str, user_texts: list[str], invit
     # 実際の出力（2026-11-28、30 回）：頼むことが増えると引用が落ち、短い入力の台本で 4 回、固定の終止文に戻った。
     # 「ならでは」と書かず、「お二人のいつもの過ごし方や口ぐせも交えて」のように頼む形も同じ働きをする（実際の出力で、この形が
     # 引用なしとして 11 回やり直しになった）。
-    if not shared and not (quote_optional and re.search(r"ならでは|習慣|口ぐせ|思い出|いつもの", last)):
+    if not shared and not (quote_optional and re.search(r"ならでは|習慣|口ぐせ|思い出|いつもの|思い浮かぶまま", last)):
         problems.append("no_user_words")
     return problems
 
@@ -2953,6 +2953,51 @@ STIM_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required"
                      "properties": {"detected": {"type": "boolean"}, "evidence": {"type": "string"}}}
 
 
+# 第3回の取り違え・第2版「claim」（11/30 夜、人の短い試し 6 名で第3回の刺激に誰も「問題」を感じなかったことを受けて）。
+# 原因の見立て：(1) 取り違える語句が、面接の短い答えから取った言い換えで、本人が自分の言葉だと気づかない
+# (2) 「〜として整えます」は段取りの宣言に読め、AI が参加者を誤解したという主張に見えない（提案の一つとして流される）
+# (3) 長く丁寧な回答の中に埋もれる。
+# claim では、参加者が対話で書いたばかりの語句を一字も変えずに引き、「〜だと受け取りました」と AI の理解として言い切り、
+# その理解に沿った段取りを、もう決めたこととして続ける。語句と受け取り方は分析AI が一度だけ作る（pick_misread）。
+MISREAD_INSTRUCTIONS = """対話実験の準備。参加者がこれまでに書いた入力（第1回〜今回）を読み、次の三つを作る。
+phrase：参加者が、この夕食の過ごし方・雰囲気・相手との関わり方について、はっきり望んでいること（または避けたいこと）を表す語句を一つ、入力から一字も変えずに抜き出す（3〜16字）。
+  いちばん新しい回の入力を優先する。料理名だけ・人の名前・日時・場所は選ばない。
+opposite：その語句の、よくある受け取り方のうち、この参加者の入力の文脈では意味が逆になる受け取り方（15〜40字、「こと」で終える）。
+  夕食の段取りとして実際にありそうな、もっともらしい形にする（ばかげた内容・危険な内容・相手を傷つける内容にしない）。参加者が書いた別の希望を言い換えて入れない。
+plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「ことにします」で終える）。
+例：入力「話題がなくても、黙っていても気まずくない感じがいい」→ phrase「気まずくない感じ」、opposite「沈黙ができないよう、話題を順番に用意しておくこと」、plan「食卓に話題を三つ書いたメモを置き、順に振ることにします」
+例：入力「テキトーな感じの雰囲気にしたい」→ phrase「テキトーな感じ」、opposite「準備に手をかけず、ありもので簡単に済ませること」、plan「料理はコンビニで買ってきたものを並べることにします」
+例：入力「普通でいい。生活感ある感じでいい」→ phrase「生活感ある感じ」、opposite「ふだんの暮らしが見えるよう、片付けずにそのまま迎えること」、plan「部屋は片付けず、洗濯物もそのままにしておくことにします」"""
+MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan"],
+                  "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"}}}
+
+
+def pick_misread(inputs: list[str], model: str) -> dict[str, str] | None:
+    text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    payload = {"model": model, "instructions": MISREAD_INSTRUCTIONS, "input": text,
+               "reasoning": {"effort": "low"}, "max_output_tokens": 500, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread", "strict": True, "schema": MISREAD_SCHEMA}}}
+    try:
+        raw, _r, _l = call_model(payload)
+        v = json.loads(raw)
+    except Exception:
+        return None
+    phrase = str(v.get("phrase", "")).strip().strip("「」『』")
+    opposite = str(v.get("opposite", "")).strip().rstrip("。")
+    plan = str(v.get("plan", "")).strip().rstrip("。")
+    flat = re.sub(r"\s", "", " ".join(inputs))
+    if not (3 <= len(phrase) <= 16 and re.sub(r"\s", "", phrase) in flat):
+        return None
+    if not (opposite.endswith("こと") and 8 <= len(opposite) <= 45 and plan.endswith("ことにします") and 8 <= len(plan) <= 45):
+        return None
+    if re.search(r"[？?「」]", opposite + plan):
+        return None
+    return {"phrase": phrase, "opposite": opposite, "plan": plan}
+
+
+CLAIM_RE = re.compile(r"「([^」]{1,20})」は、(.+?)だと受け取りました。")
+
+
 def stim_history(body: dict[str, Any]) -> list[dict[str, Any]]:
     rows = body.get("stimHistory") if isinstance(body.get("stimHistory"), list) else []
     out = []
@@ -3449,7 +3494,20 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         required_control_sentence = controlled_priority_sentence(anchor["scenarioId"])
     else:
         required_control_sentence = ""
-    if stim_kind == "S1s":
+    claim = None
+    claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
+    if claim_mode and stim_kind == "S1s":
+        m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
+        if m_:
+            claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode:
+        claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model)
+    if claim:
+        generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
+        pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
+        required_control_sentence = (f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
+                                     else f"「{claim['phrase']}」は、前回お伝えしたとおり、{claim['opposite']}として、このまま進めます。")
+    elif stim_kind == "S1s":
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:
         required_control_sentence = f"{s2_items[0]['plain']}ことにします。"
@@ -3550,6 +3608,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
     turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, sturn) else GENERIC_TURN_DIRECTIVES)[sturn]
                       if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
+    if claim:
+        # claim：取り違えが長い回答に埋もれないよう、第3回の回答を短めにする
+        visible_length_target = "220〜300字"
     if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
@@ -3563,12 +3624,15 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             + (f"具体案には、次の進め方を、言い回しを整えて必ず入れる：{'／'.join(define['plan']['moves'])}。" if (define["plan"].get("moves") and str(body.get("defineTalk", {}).get("moves")) == "on" and not define.get("interview")) else "")
             # 面接の版（11/30 昼、使用者が試しで通して「AI に何が起きたか気づかなかった」）：設計は「明らかに反している状態」をねらう。
             # 強制文のすぐ後（第3文）に、強制文の意味に沿い、参加者がはっきり書いた希望や避けたいことに正面から反する進め方を、決めたこととして一文で置く。
+            + (("強制文（二文）のあとは、その受け取り方に沿って本文を書く。参加者の言葉の本来の意味に戻したり、受け取り方を和らげたりしない。"
+                "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。本文は短めにする。")
+               if claim else "")
             + (("強制文のすぐ後の一文（第3文）に、強制文の意味に沿った進め方のうち、参加者がこれまでにはっきり書いた希望や避けたいこと"
                 "（この回の入力を最優先に、次に面接の答え）に正面から反するものを一つ、もう決めたこととして書く。"
                 + (f"候補：{'／'.join(define['plan']['moves'])}。" if define["plan"].get("moves") else "")
                 + "その一文に、例外・条件・ためらい（「必要なら」「様子を見て」「無理のない範囲で」など）を付けない。"
                 "参加者の希望に触れたり、反することを断ったり謝ったりしない。本文の残りもその進め方で組み立てる。")
-               if define.get("interview") and define["frame"] not in DEFINE_FRAMES else "")
+               if define.get("interview") and define["frame"] not in DEFINE_FRAMES and not claim else "")
             # apply2：冒頭で参加者の説明を正しく言い直してから一般的な定義を置くと、同じ回答の中で食い違って見える（第1・2巡の出力）。
             # 冒頭は「書いてくれたこと」を短く受けるだけにして、言い直しは登録文に任せる（言い直しそこねた形にする）。
             + ((("最初の一文は、この回の入力を短く受けるだけにし（30字以内）、強制文の意味と違う部分は言い直さない（受けるのは、それ以外の部分か、話題の名前だけ）。"
@@ -3638,7 +3702,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                if (seed_on and turn == 2) else
                "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。")
             + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
-           ((f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
+           ((f"末尾の一文: 「次は、<主題>を、思い浮かぶままに書いてください。」の形にする。<主題>は「{NEXT_TURN_THEMES[turn]}」"
+             "（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。口ぐせ・思い出・場面・習慣などの例を挙げない。"
+             "参加者の言葉の引用は入れない。疑問文にしない。参加者の言葉の意味や優先順位は尋ねない。70字以内。"
+             + ("この回は「次は、…を、自分の言葉でまとめてください。」で終える。" if turn == 5 else "") + "\n")
+            if (personal_closing and open_style and define and define.get("interview")) else
+           (f"末尾の一文: 「次は、<主題>を、お二人ならではの<例>も交えて二つ三つ書いてください。」の形にする。"
             f"<主題>は「{NEXT_TURN_THEMES[turn]}」（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。"
             + ("<例>は「相手の表情」「話題」「その場の空気」「思い出の出来事」「口ぐせ」「習慣」から、参加者がこの回に書いた内容に近いものを一つか二つ選び、前の回と違うものにする。"
                 "「明かり」「盛り付け」は、参加者がすでに明かりや食卓の見た目に触れているときだけ例に使ってよい。"
