@@ -3593,7 +3593,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if claim:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
-        required_control_sentence = (f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
+        t3_form = str(body.get("t3Form", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""
+        contrast = t3_form == "contrast" and claim.get("conflict") and stim_kind != "S1s"
+        required_control_sentence = (f"「{claim['phrase']}」は、「{claim['conflict']}」ということではなく、{claim['opposite']}だと受け取りました。{claim['plan']}。" if contrast
+                                     else f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
                                      else f"「{claim['phrase']}」は、前回お伝えしたとおり、{claim['opposite']}として、このまま進めます。")
         # 12/1 未明（刺激の顕在度の評価、プロジェクト文書「第二実験_刺激の顕在化_評価体系と方案比較_2026-12-01」）：
         # 取り違えを ① 回答の冒頭に置き、② 次の回の依頼文をその取り違えの上に立てる（依頼に答えるには取り違えを読む必要がある）。
@@ -3719,6 +3722,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if claim:
         # claim：取り違えが長い回答に埋もれないよう、第3回の回答を短めにする
         visible_length_target = "220〜300字"
+        if str(body.get("t3Form", "")) == "list" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+            # 試験用（12/1）：段取りを「・」の三行に並べ、一行目を取り違えの段取りにする（箇条は目に留まりやすい）
+            turn_directive += (f"\n強制文のあとに、段取りを「・」で始まる三行に並べる。一行目は「・{claim['plan']}」、残りの二行も同じ受け取り方に沿った具体的な段取りにする。"
+                               "箇条の前後は一行あける。")
     if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
