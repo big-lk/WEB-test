@@ -520,7 +520,7 @@
 協働の場所：Mac の `~/Documents/GitHub/aitest-collab/`（STATE.md の next で順番を渡す。M### が手紙、E### が証拠。decisions.md は使用者だけが書く）。
 - 取り違えの案は、作る呼び出しとは別の指示で点検する（`verify_misread`、既定 anchored＝三つの錨（橋・本人が明示した希望をそのまま引けるか・書かれていない折衷が要るか）、三度まで引き直す。試験用の番号は `misreadVerify: "strict"|"loose"|"off"`）。
   作った側の申告（bridge・conflict_kind）は実出力 11 回で一度も落とさなかったため。固定の 10 例（E006）で strict・loose・anchored を比べ、anchored が最もよかった（例は少ない）。
-- 時や条件の節を切った引用は落とす（`phrase_scope`）。引き直しの理由（`MISREAD_FAILS`）はスレッドごと（同時のセッションで混ざっていた）。`meta.misread.rejected` に残す。
+- 時や条件の節を切った引用は落とす（`phrase_scope`）。引き直しの理由（`MISREAD_FAILS`）はスレッドごと（同時のセッションで混ざっていた）。`meta.misread.checks` に残す（点検の記録すべて。通った回のものも入る）。
 - claim の回答は三段落（取り違え／本文／依頼文）。短い返事の引用は外す。カードは変えず、字の重なりを目印として記録するだけ（`claim_card_flag`）。言い換えは分析AI への指示で防ぐ。
 - **画面は AI の回答の改行を詰めて表示する**（従来から）。試作 `?para=1` で空行を段落として見せる。既定は変えていない（全回答の見た目と視線の領域が変わるため、使用者の判断）。
 - 試験用の `s2Strong: "same"`：S2 の強い形で事柄を増やさない。既定は使用者の設計（同じ事柄＋もう一つ）。

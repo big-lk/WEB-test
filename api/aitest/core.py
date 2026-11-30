@@ -4591,7 +4591,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
-                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "rejected": misread_rejected or None} if claim else None),
+                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),
