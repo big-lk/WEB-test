@@ -3587,7 +3587,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if turn == 3 and str(body.get("t3Shape", "")) != "plain":
             claim_first = True
             adn = re.sub(r"こと$", "", claim["opposite"])
-            define_close = (f"次は、{adn}夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
+            # 試験用の番号の t3Close: "check"：依頼文に「〜でよいかどうかも含めて」を入れる（前提をそのまま受け入れて答えるのを減らす案。
+            # ただし AI の立場が「決定」から「確認」に寄る。既定にするかは使用者が決める）
+            check_ = "でよいかどうかも含めて" if (str(body.get("t3Close", "")) == "check" and str(session_id).upper().startswith(TEST_ID_PREFIXES)) else "で"
+            define_close = (f"次は、{adn}夕食{check_}、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
     elif stim_kind == "S1s":
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:

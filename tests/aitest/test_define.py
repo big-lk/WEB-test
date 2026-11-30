@@ -408,6 +408,11 @@ check("pin first: an acknowledgment sentence in the body ('…の話を受け取
 core.call_model = _om2
 core.call_model = _om
 
+core.pick_misread = lambda inputs, model: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします", "conflict": "x"}
+o3kc, _ = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim", "t3Close": "check"})
+core.pick_misread = _orig_pick
+check("claim t3Close=check (test numbers only): the request invites checking the reading",
+      o3kc["dialogue"].rstrip().endswith("済ませる夕食でよいかどうかも含めて、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
