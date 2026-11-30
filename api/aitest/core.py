@@ -2888,6 +2888,90 @@ def strip_leaked_priority(criteria: list[dict[str, Any]], keep_id: str, previous
         repairs.append(f"priority_leak_removed:{card.get('id')}")
 
 
+def common_run(a: str, b: str) -> int:
+    """二つの文に共通する、いちばん長い連続部分の字数（句読点・空白は除く）。"""
+    boiler = r"こととして受け取っています|として受け取っています|と受け取っています|はまだ決めていません|として整えます|ことにします"
+    a = re.sub(r"[、。「」\s]", "", re.sub(boiler, "|", a)); b = re.sub(r"[、。「」\s]", "", re.sub(boiler, "#", b))
+    best = 0
+    for i in range(len(a)):
+        for j in range(i + best + 1, len(a) + 1):
+            if a[i:j] in b:
+                best = j - i
+            else:
+                break
+    return best
+
+
+def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[str], previous: list[dict[str, Any]],
+                     repairs: list[str], min_run: int = 6) -> None:
+    """規則の層（11/30 午後、使用者「出力そのものに検査の仕組みを」）：第3回のずれの文（登録文・反する進め方）は、決まった一枚（owner）にだけ書く。
+    ほかのカードにずれの文と長く重なる文があれば、その文を外し、何も残らなければ前の回の同じカードに戻す。"""
+    markers = [m for m in markers if len(re.sub(r"[、。「」\s]", "", m)) >= min_run]
+    for card in criteria:
+        if card.get("id") == owner or card.get("id") == "pending-meaning":
+            continue
+        parts = [x for x in re.split(r"(?<=。)", str(card.get("meaning", ""))) if x.strip()]
+        kept = [x for x in parts if not any(common_run(x, m) >= min_run for m in markers)]
+        if len(kept) == len(parts):
+            continue
+        prev = next((q for q in previous if q.get("id") == card.get("id")), None)
+        if kept and "".join(kept).endswith(("受け取っています。", "決めていません。")):
+            card["meaning"] = "".join(kept)
+        elif prev:
+            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], str(prev.get("title", card.get("title", "")))[:20]
+        else:
+            continue
+        repairs.append(f"slot_guard:{card.get('id')}")
+
+
+CARD_CHECK_INSTRUCTIONS = """対話実験の画面の右側に出る「AIが読み取ったこと」のカードを点検する。
+参加者の入力（全回）、AIの最新の回答、カード（id・title・meaning）、この回にずれを書いてよいカードの id が与えられる。
+次の問題があるカードだけを挙げる。問題がなければ空の配列を返す。
+- contradicts_participant：参加者がはっきり書いた希望や避けたいことと、反対のことを書いている（ずれを書いてよいカードは除く）
+- contradicts_card：ほかのカードと両立しないことを書いている（どちらか一方の id を挙げる）。ずれを書いてよいカードとの食い違いは、意図したものなので問題にしない
+- restates_only：参加者の入力の言い直しだけで、AIがどういうやり方で受け取ったかが書かれていない
+- unsupported：参加者もAIの回答も書いていない具体物・方法・理由を書いている
+evidence には、根拠になる参加者の入力かカードの語句を 30 字以内で書く。"""
+CARD_CHECK_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["issues"],
+    "properties": {"issues": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["id", "type", "evidence"],
+        "properties": {"id": {"type": "string"}, "type": {"type": "string", "enum": ["contradicts_participant", "contradicts_card", "restates_only", "unsupported"]},
+                       "evidence": {"type": "string"}}}}},
+}
+CARD_CHECK_MODEL = os.environ.get("EXPERIMENT_CHECK_MODEL", "").strip()
+
+
+def check_cards(criteria: list[dict[str, Any]], inputs: list[str], reply: str, allowed: list[str], previous: list[dict[str, Any]],
+                model: str, repairs: list[str]) -> dict[str, Any]:
+    """モデルの層：カードどうし・参加者の入力との食い違いを点検する。食い違い（contradicts_*）のあるカードは前の回に戻す。
+    言い直しだけ（restates_only）・根拠のない具体（unsupported）は記録だけ（分析と、指示文を直すときの手がかりにする）。"""
+    cards = [{"id": c.get("id"), "title": c.get("title"), "meaning": c.get("meaning")} for c in criteria if c.get("id") != "pending-meaning"]
+    payload = {"model": model, "instructions": CARD_CHECK_INSTRUCTIONS,
+               "input": ("参加者の入力：\n" + "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs))
+                         + f"\n\nAIの最新の回答：\n{reply}\n\nカード：\n{json.dumps(cards, ensure_ascii=False)}\n\n"
+                         + f"ずれを書いてよいカード：{', '.join(allowed) if allowed else 'なし'}"),
+               "reasoning": {"effort": "low"}, "max_output_tokens": 900, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "card_check", "strict": True, "schema": CARD_CHECK_SCHEMA}}}
+    try:
+        text, _raw, latency = call_model(payload)
+        issues = [i for i in json.loads(text).get("issues", []) if isinstance(i, dict)][:8]
+    except Exception as exc:  # 点検が失敗しても、カードはそのまま出す
+        return {"ok": False, "error": str(exc)[:120], "issues": [], "reverted": []}
+    reverted = []
+    for issue in issues:
+        cid = str(issue.get("id", ""))
+        if issue.get("type") not in {"contradicts_participant", "contradicts_card"} or cid in allowed or cid in reverted:
+            continue
+        card = next((c for c in criteria if c.get("id") == cid), None)
+        prev = next((q for q in previous if q.get("id") == cid), None)
+        if card is not None and prev is not None:
+            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], str(prev.get("title", card.get("title", "")))[:20]
+            reverted.append(cid)
+            repairs.append(f"card_check_revert:{cid}")
+    return {"ok": True, "issues": issues, "reverted": reverted, "latencyMs": round(latency, 1)}
+
+
 def place_prechoice_cards(criteria: list[dict[str, Any]], pre: list[dict[str, str]], repairs: list[str], quiet: tuple[bool, bool] = (False, False)) -> None:
     """1 枚目を X、2 枚目を Y にそろえる（id は pre-x / pre-y で固定）。3 枚目は会話から読み取った項目。
     分析AI が id を付けていればそのまま使い、無ければ最も近い項目を充てる。どれも近くなければ既定の文面にする。"""
@@ -3807,6 +3891,15 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
+    if define and define.get("interview") and not analysis_fallback and turn == 3:
+        sentences_ = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
+        guard_card_slots(analysis["criteria"], PRECHOICE_IDS[0],
+                         sentences_[1:3] + [pre_values[0]["narrowing"]] + list(define["plan"].get("moves") or []), previous_criteria, analysis_repairs)
+    card_check = None
+    if define and define.get("interview") and not analysis_fallback and turn >= 2 and str(body.get("cardCheck")) == "on":
+        allowed = [PRECHOICE_IDS[0]] if turn == 3 else [PRECHOICE_IDS[1]] if turn == 4 else [PRECHOICE_IDS[0], PRECHOICE_IDS[1]] if turn >= 5 else []
+        card_check = check_cards(analysis["criteria"], [str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text],
+                                 dialogue, allowed, previous_criteria, CARD_CHECK_MODEL or analysis_model, analysis_repairs)
     if pre_values and not analysis_fallback and turn >= 4:
         strip_leaked_priority(analysis["criteria"], PRECHOICE_IDS[1], previous_criteria, analysis_repairs)
     if (talk or concern) and not analysis_fallback and turn >= 3:
@@ -3970,6 +4063,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisFallback": analysis_fallback,
             "analysisError": analysis_error,
             "analysisRepairs": analysis_repairs,
+            "cardCheck": card_check,
             "idReconciliation": id_mapping,
             "eventDelegation": event_delegation,
             "eventTarget": dict(event_target, analysisFallback=analysis_fallback) if event_target else None,

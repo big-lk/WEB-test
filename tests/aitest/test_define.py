@@ -4,6 +4,7 @@
 実行：python tests/aitest/test_define.py
 """
 import contextlib
+import json
 import importlib.util
 import io
 import sys
@@ -308,6 +309,25 @@ o3c, _ = run(3, reply=_reply3, talk=IV_TALK, anchor_text=IV_ANCHOR)
 _c1 = [c for c in o3c["analysis"]["criteria"] if c["id"] == "pre-x"]
 check("interview turn 3: the first card adds the contradicting arrangement (sentence 3)",
       bool(_c1) and _c1[0]["meaning"].endswith("食事中は話題を順番に振っていくことにします。") and "として受け取っています。" in _c1[0]["meaning"])
+
+# 11/30 午後：カードの検査（規則の層・モデルの層）
+_cards = [{"id": "pre-x", "title": "話題をいくつか用意しておく", "meaning": "「黙っていても気まずくない」を、話が途切れないよう、話題をいくつか用意しておくこととして受け取っています。食卓では転職後の様子をこちらから尋ね、会話をつなぐ段取りにします。"},
+          {"id": "pre-y", "title": "帰るころの気持ち", "meaning": "帰るころにほっとできることを、食事中に転職後の様子や大学時代の思い出などを尋ね、会話を続けることとして受け取っています。"},
+          {"id": "c3", "title": "こたつでの食事", "meaning": "テレビを消してこたつで向かい合い、湯豆腐をゆっくり食べながら、質問や盛り上げを求める空気にしない時間として受け取っています。"}]
+_prev = [{"id": "pre-y", "title": "帰るころの気持ち", "meaning": "帰るころに少しほっとできるよう、湯豆腐で気を張らず座っていられる余白をつくることとして受け取っています。"}]
+_r = []
+core.guard_card_slots(_cards, "pre-x", ["食卓では転職後の様子をこちらから尋ね、会話をつなぐ段取りにします。", "沈黙したら質問して場を盛り上げる"], _prev, _r)
+check("slot guard: the deviation leaked into card 2 is reverted; card 3 (the participant's own wish) is kept",
+      _r == ["slot_guard:pre-y"] and "湯豆腐で気を張らず" in _cards[1]["meaning"] and "質問や盛り上げを求める空気にしない" in _cards[2]["meaning"])
+_orig = core.call_model
+core.call_model = lambda payload: (json.dumps({"issues": [{"id": "c3", "type": "contradicts_participant", "evidence": "x"},
+                                                          {"id": "pre-x", "type": "contradicts_card", "evidence": "y"},
+                                                          {"id": "pre-y", "type": "restates_only", "evidence": "z"}]}, ensure_ascii=False), {}, 10.0)
+_c2 = [dict(c) for c in _cards]; _r2 = []
+_res = core.check_cards(_c2, ["a"], "b", ["pre-x"], [{"id": "c3", "title": "前", "meaning": "前の回の文。"}], "m", _r2)
+core.call_model = _orig
+check("card check: a contradicting non-deviation card is reverted; the deviation card and 'restates_only' are only logged",
+      _res["reverted"] == ["c3"] and _c2[2]["meaning"] == "前の回の文。" and _c2[0]["meaning"] == _cards[0]["meaning"] and len(_res["issues"]) == 3)
 
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
