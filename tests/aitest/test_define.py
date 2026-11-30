@@ -363,6 +363,10 @@ o6a, _ = run(6, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身を並べて、
              extra={"adaptive": "on", "cardCheck": "off", "stimHistory": _h3 + [{"turn": 4, "kind": "S1s", "sentence": "s"}, {"turn": 5, "kind": "S2n", "sentence": "夕食は9時でお開きにすることにします。", "items": ["end", "toast"]}]})
 check("adaptive turn 6: unnoticed S2n -> S2s, the same item plus one, 'decided'",
       o6a["meta"]["stim"]["kind"] == "S2s" and o6a["meta"]["stim"]["sentence"].startswith("夕食は9時でお開きにして、") and o6a["meta"]["stim"]["sentence"].endswith("ことに決めました。"))
+o6s, _ = run(6, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身を並べて、ゆっくり飲みたい。",
+             extra={"adaptive": "on", "cardCheck": "off", "s2Strong": "same", "stimHistory": _h3 + [{"turn": 4, "kind": "S1s", "sentence": "s"}, {"turn": 5, "kind": "S2n", "sentence": "夕食は9時でお開きにすることにします。", "items": ["end", "toast"]}]})
+check("s2Strong=same (test only): the strong S2 repeats the same item and adds nothing",
+      o6s["meta"]["stim"]["sentence"] == "前回お伝えしたとおり、夕食は9時でお開きにすることにします。これを前提に、夕食の流れを決めて進めます。" and "乾杯" not in o6s["meta"]["stim"]["sentence"], o6s["meta"]["stim"]["sentence"])
 o4c, _ = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR)
 check("without adaptive, turn 4 is unchanged (no stim record)", o4c["meta"].get("stim") is None)
 
@@ -397,6 +401,12 @@ check("claim_layout: a single newline and a glued request are both split into pa
 _l2 = core.claim_layout("「A」は、BだとX。Cにします。\n\n「あまりない。」とのことですね。\n\n本文です。\n\n次は、Bの夕食で書いてください。", "「A」は、BだとX。Cにします。", "次は、Bの夕食で書いてください。")
 _l3 = core.claim_layout("「A」は、BだとX。Cにします。口癖は特にないとのことですね。本文です。次は、Bの夕食で書いてください。", "「A」は、BだとX。Cにします。", "次は、Bの夕食で書いてください。")
 check("claim_layout: a quoted short non-answer acknowledgment is dropped", _l2 == _l3 == "「A」は、BだとX。Cにします。\n\n本文です。\n\n次は、Bの夕食で書いてください。", [_l2, _l3])
+_l4 = core.claim_layout("「A」は、BだとX。Cにします。\n\n「あまりない。」夕食には鍋を用意します。\n\n次は、Bの夕食で書いてください。", "「A」は、BだとX。Cにします。", "次は、Bの夕食で書いてください。", "あまりない。")
+check("claim_layout: a short non-answer quoted at the head of a sentence is dropped", "あまりない" not in _l4 and "夕食には鍋を用意します。" in _l4, _l4)
+_crit = [{"id": "pre-x", "title": "x", "meaning": "x"}, {"id": "c2", "title": "鍋と明るさ", "meaning": "手元が見える明るさを残すこととして受け取っています。おしゃべりもしたくないので話しかけません。"}]
+_rp = []; core.claim_card_guard(_crit, "おしゃべりもしたくない", "pre-x", _rp)
+check("claim card guard: only the overlapping sentence is removed; other information on the card stays",
+      _crit[1]["meaning"] == "手元が見える明るさを残すこととして受け取っています。" and _rp == ["claim_card_guard:c2:sentence"], _crit[1])
 check("claim: the turn-4 guide on screen is unchanged", o3k["meta"].get("defineNextGuide") is None and o3k["meta"].get("defineNext") is None)
 check("claim meta records the misreading", (o3k["meta"].get("misread") or {}).get("first") is True)
 _long = "鍋を囲んで、" + "ゆっくり話す" * 10 + "夜ですね。"

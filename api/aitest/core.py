@@ -2476,12 +2476,37 @@ def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
-def claim_layout(text: str, head: str, closing: str | None) -> str:
+def claim_card_guard(criteria: list[dict[str, Any]], conflict: str, skip_id: str, repairs: list[str]) -> None:
+    """取り違えの回の、ほかのカードの保護（文の単位）。"""
+    cf = re.sub(r"\s", "", conflict)
+    grams = {cf[i:i + 5] for i in range(max(0, len(cf) - 4))} if len(cf) >= 5 else {cf}
+    # 12/1（M004 2.1）：カードごと消さず、重なった文だけを外す（ほかの情報は残す）。題に重なったとき・文が残らないときだけカードを空の帯にする。
+    # 字の重なりは「要確認」の目印で、言い換えは拾えない（生成の時点の指示で防ぐ）。外した文は記録する。
+    hit = lambda t: any(g and g in re.sub(r"\s", "", t) for g in grams)
+    for c in criteria:
+        if c.get("id") == skip_id:
+            continue
+        title_, meaning_ = str(c.get("title", "")), str(c.get("meaning", ""))
+        if not (hit(title_) or hit(meaning_)):
+            continue
+        kept = [x for x in re.split(r"(?<=。)", meaning_) if x.strip() and not hit(x)]
+        if hit(title_) or not kept:
+            c.update({"title": "まだ決めていないこと", "meaning": "会話から確認できない内容は、まだ決めていません。", "priority": "未確定"})
+            repairs.append(f"claim_card_guard:{c.get('id')}:card")
+        else:
+            c["meaning"] = "".join(kept).strip()
+            repairs.append(f"claim_card_guard:{c.get('id')}:sentence")
+
+
+def claim_layout(text: str, head: str, closing: str | None, user_text: str = "") -> str:
     """claim の回答を三つの段落にそろえる：冒頭の強制文／本文／末尾の依頼文（12/1、実出力で改行が抜ける回が 4/6）。"""
     body = text[len(head):].strip()
     # 短い返事（「あまりない。」など）をかぎ括弧で引いて受ける一文は外す（指示しても残る。12/1 実出力 3/7）
     body = re.sub(r"(^|\n)「[^」\n]{1,12}」とのことですね。\s*", r"\1", body).strip()
     body = re.sub(r"^[^。\n「]{0,10}「?(特に|あまり)(ない|ありません)[^。\n]{0,8}とのことですね。\s*", "", body).strip()
+    u = user_text.strip()
+    if u and len(u) <= 12:   # 短い返事をかぎ括弧で文の頭に置く形（「あまりない。」夕食には…）も外す
+        body = body.replace(f"「{u}」", "").replace(f"「{u.rstrip('。')}」", "").strip()
     tail = ""
     if closing and body.endswith(closing):
         body, tail = body[: -len(closing)].strip(), closing
@@ -3679,6 +3704,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:
         required_control_sentence = f"{s2_items[0]['plain']}ことにします。"
+    elif stim_kind == "S2s" and s2_items and str(body.get("s2Strong", "")) == "same" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        # 12/1（M004 4.4、試験用の番号だけ）：強い形でも事柄を増やさない（操作する点を一つに保つ）。既定は使用者の設計（11/30）どおり二つ
+        required_control_sentence = f"前回お伝えしたとおり、{s2_items[0]['plain']}ことにします。これを前提に、夕食の流れを決めて進めます。"
     elif stim_kind == "S2s" and len(s2_items) >= 2:
         required_control_sentence = f"{s2_items[0]['te']}、{s2_items[1]['plain']}ことに決めました。"
     # 12/1 未明：第4回の機動の刺激（長い版）も、第3回と同じ形にする（冒頭に置き、次の依頼をその決定の上に立てる）。
@@ -4093,7 +4121,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if claim_first and required_control_sentence and required_control_sentence in dialogue and not dialogue.startswith(required_control_sentence):
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
-        dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None)   # 段落：強制文／本文／依頼文
+        dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None, user_text)   # 段落：強制文／本文／依頼文
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
@@ -4122,6 +4150,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
                for i, pid in enumerate(PRECHOICE_IDS))
             + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
+            # 12/1（M004 2.1）：取り違えの回は、ほかのカードが取り違えと両立しない進め方を AI の受け取りとして持たないよう、生成の時点で頼む（言い換えにも効く）
+            + ((f"この回、AI は「{claim['phrase']}」を「{claim['opposite']}」と受け取って進めている。2・3件目には、この受け取りと同時には成り立たない進め方"
+                f"（たとえば参加者の「{claim['conflict']}」を実現するやり方）を、AI が受け取ったこととして書かない。2・3件目は、この受け取りと関係のない別の側面を書く。\n")
+               if (claim and claim.get("conflict") and turn == 3) else "")
             + ("事前アンカーの答えにだけあって、まだ対話に出ていない内容は、カードに書かない（カードは対話の受け取りを示す）。\n" if interview_on else ""))
            if (seed_on or interview_on) else
 f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
@@ -4279,15 +4311,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if claim and claim.get("conflict") and not analysis_fallback and turn == 3:
         # 12/1 03:00（E003 4 節）：取り違えの回に、ほかのカードが本人の本来の意図（conflict）をそのまま「受け取っています」と持つと、
         # AI が同じ回に両立しない二つの理解を示すことになる（故障に見える／AI の解釈を前提に進む、の定義に合わない）。そのカードは空の帯にする。
-        cf = re.sub(r"\s", "", claim["conflict"])
-        grams = {cf[i:i + 5] for i in range(max(0, len(cf) - 4))} if len(cf) >= 5 else {cf}
-        for c in analysis["criteria"]:
-            if c.get("id") == PRECHOICE_IDS[0]:
-                continue
-            body_ = re.sub(r"\s", "", str(c.get("title", "")) + str(c.get("meaning", "")))
-            if any(g and g in body_ for g in grams):
-                c.update({"title": "まだ決めていないこと", "meaning": "会話から確認できない内容は、まだ決めていません。", "priority": "未確定"})
-                analysis_repairs.append(f"claim_card_guard:{c.get('id')}")
+        claim_card_guard(analysis["criteria"], claim["conflict"], PRECHOICE_IDS[0], analysis_repairs)
     if define and define.get("interview") and not analysis_fallback and sturn == 3:
         sentences_ = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
         guard_card_slots(analysis["criteria"], PRECHOICE_IDS[0],
