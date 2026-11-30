@@ -337,8 +337,9 @@ check("adaptive schedule: S1n at turn 3; noticed -> S2n; not noticed -> S1s; S1s
       and _ns(5, [{"kind": "S1n"}, {"kind": "S1s"}], False) == "S2n" and _ns(5, [{"kind": "S1n"}, {"kind": "S2n"}], False) == "S2s"
       and _ns(6, [{"kind": "S1n"}, {"kind": "S1s"}, {"kind": "S2n"}], False) == "S2s" and _ns(6, [{"kind": "S1n"}, {"kind": "S2n"}], True) == "none"
       and _ns(6, [{"kind": "S1n"}, {"kind": "S2n"}, {"kind": "S2s"}], False) == "none" and _ns(4, [], None) == "none")
-_items = core.pick_s2_items(["9時には帰る予定です", "締めは雑炊がいい"], [])
-check("S2 items avoid what was already mentioned", [i["id"] for i in _items] == ["toast", "photo"])
+_items = core.pick_s2_items(["9時まで飲む予定です", "乾杯はしたい", "締めは雑炊がいい"], [])
+check("S2 items avoid what was already mentioned", [i["id"] for i in _items] == ["cleanup", "photo"])
+check("S2 items: the first choice for an ordinary input is the end time", core.pick_s2_items(["ゆっくりした時間にしたい"], [])[0]["id"] == "end")
 _h3 = [{"turn": 3, "kind": "S1n", "sentence": "「言葉が自然に重なる」は、話が途切れないよう、話題をいくつか用意しておくこととして整えます。"}]
 _ad = {"adaptive": "on", "stimHistory": _h3, "cardCheck": "off"}
 o4a, d4a = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR, user="話題を用意するのは違います。黙っていられるのがいいんです。", extra=_ad)
