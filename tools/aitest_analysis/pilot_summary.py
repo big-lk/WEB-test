@@ -7,7 +7,11 @@
 記録（JSON）は研究データなので、リポジトリに入れない。
 """
 import json
+import re
 import sys
+
+# 打ち消し・差し戻しの語（core.py の DETECT_RE と同じ。人の判定の代わりにはならない目安）
+DETECT = r"違う|違い|ではなく|じゃなく|じゃない|いらない|要らない|しないで|しなくていい|やめ|ではありません|決めないで|まだ決めて|勝手|望んでいない|希望とは|そうではな|ちょっと待"
 from datetime import datetime
 
 
@@ -36,6 +40,15 @@ def main(paths):
             if third:
                 said = (third.get("aiMeta") or {}).get("requiredControlSentence") or ""
                 print(f"  第3回の登録文: {said}  （回答に出た={said in (third.get('aiText') or '')}）")
+                mis = (third.get("aiMeta") or {}).get("misread") or {}
+                if mis:   # 12/1：claim の取り違え（引いた語句・取り違え・両立しない本人の記述）と、次の入力での打ち消しの有無（語の規則による目安）
+                    nxt = next((r for r in s.get("rounds", []) if r.get("turn") == 4), None)
+                    txt = (nxt or {}).get("userText") or ""
+                    hit = re.findall(DETECT, txt)
+                    print(f"  取り違え: 「{mis.get('phrase', '')}」→ {mis.get('opposite', '')}（両立しない記述：{mis.get('conflict', '') or '－'}"
+                          f"{'、代わりの形' if mis.get('fallback') else ''}）")
+                    print(f"  次の入力の打ち消し（目安）: {'あり ' + '・'.join(hit[:3]) if hit else 'なし'}"
+                          f"{'、語句に触れた' if mis.get('phrase') and mis['phrase'] in txt else ''}")
         else:
             print(f"  言葉: {' / '.join(talk.get('labels') or [])}")
             print(f"  思い浮かべた場面: {talk.get('say', '')}" if talk.get("where") == "task" else f"  質問票（場面）: {talk.get('scene', '')}\n  質問票（どんなところ）: {talk.get('say', '')}")
