@@ -3068,6 +3068,9 @@ class _ThreadList:
 MISREAD_FAILS = _ThreadList()  # 直近の引き直しの理由（meta.misreadFail に残す）
 
 
+MISREAD_BUDGET_S = 20.0   # 引き直しを始めてよい経過時間の上限（秒）。超えたら次の引き直しはしない
+
+
 def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = False) -> dict[str, str] | None:
     """extra：対話の前の面接の答え（対話の入力に使える語句が無いときだけ使う。12/1：入力が料理名や「特にない」だけの人でも従来の弱い文に戻らないように）。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
@@ -3078,7 +3081,11 @@ def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, 
                "reasoning": {"effort": "low"}, "max_output_tokens": 1600, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread", "strict": True, "schema": MISREAD_SCHEMA}}}
     MISREAD_FAILS.clear()
+    started = time.monotonic()
     for _attempt in range(3 if verify else 2):  # 形が合わなければ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った。点検ありは三度まで）
+        if _attempt and time.monotonic() - started > MISREAD_BUDGET_S:   # 12/1（E006）：点検つきの引き直しで 30〜64 秒かかった。待ち時間の上限で回退する
+            MISREAD_FAILS.append(f"budget:{int(time.monotonic() - started)}s")
+            break
         got = _pick_misread_once(payload, inputs)
         if got and verify:
             ok, why = verify_misread(got, inputs, model, verify if verify in ("strict", "anchored") else "loose")
