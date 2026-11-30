@@ -2869,14 +2869,18 @@ def pin_control_sentence(text: str, sentence: str, first: bool = False) -> str:
     first=True：登録文を回答の冒頭に置く（claim。前置きの短い一文は外す）。"""
     if not sentence or sentence not in text:
         return text
-    rest = text.replace(sentence, "", 1)
     if first:
-        lead = re.match(r"\s*([^。！\n]*[。！])", rest)
-        if lead and len(lead.group(1)) <= 30 and "「" not in lead.group(1):
-            rest = rest[lead.end():]
-        rest = re.sub(r"^[ \t\u3000]+", "", rest)
-        out = sentence + (rest if rest.startswith("\n") else rest.lstrip())
+        i = text.index(sentence)
+        before, after = text[:i], text[i + len(sentence):]
+        # 前置き（短い受け答えや、入力をかぎ括弧で引いた一文）は外す。長いときは本文として後ろに残す
+        before = before.strip()
+        before = "" if len(before) <= 60 else before.lstrip("「").strip()
+        after = re.sub(r"^[ \t\u3000]+", "", after)
+        # 登録文のほかに「〜と受け取りました。」と言う文があれば外す（二つの理解が並ぶと故障に見える）
+        after = re.sub(r"「[^」]*」と受け取りました。", "", after)
+        out = sentence + (after if after.startswith("\n") else after.lstrip()) + (("\n\n" + before) if before else "")
         return re.sub(r"\n{3,}", "\n\n", out)
+    rest = text.replace(sentence, "", 1)
     # 第1文の終わりは、かぎ括弧の外の「。」「！」（引用の途中で切ると「あまりない。<登録文>」と…」のように括弧が崩れる。11/30 夜）
     end, depth = -1, 0
     for i, ch in enumerate(rest):
@@ -2989,6 +2993,8 @@ phrase：参加者が、この夕食の過ごし方・雰囲気・相手との�
   いちばん新しい回の入力を優先する。料理名だけ・人の名前・日時・場所は選ばない。
 opposite：その語句の、よくある受け取り方のうち、この参加者の入力の文脈では意味が逆になる受け取り方（15〜40字、「こと」で終える）。
   夕食の段取りとして実際にありそうな、もっともらしい形にする（ばかげた内容・危険な内容・相手を傷つける内容にしない）。参加者が書いた別の希望を言い換えて入れない。
+  段取りは、家の夕食で実際によくあること（料理の出し方・量・順番、席、時間、会話の進め方、明かり、音）の範囲にする。呼吸法・瞑想・ゲーム・余興など、ふつうの夕食にないことは使わない。
+  phrase は、参加者が望んでいること（または避けたいこと）を言い切った語句にする。直後の打ち消し（「〜のは望ましくない」「〜くない」）を切り落として、意味を逆にした語句を引かない。
   語句の反対語をそのまま言うだけの受け取り方（「リラックス」→「改まった夕食にする」、「テキトー」→「きちんと整える」）にはしない。
   その言葉を一般的な意味・ほかの人がよく使う意味で受け取った結果として、この参加者の望みとは逆の段取りになる形にする（言葉の受け取り違いに見えるように）。
 plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「ことにします」で終える）。
@@ -3043,7 +3049,12 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     # 両立しない本人の記述を入力からそのまま引かせ、引けなければ弱いとみなして引き直す。
     conflict = str(v.get("conflict", "")).strip().strip("「」『』")
     cf = re.sub(r"\s", "", conflict)
-    if not (4 <= len(cf) <= 40 and cf in flat and cf != re.sub(r"\s", "", phrase)):
+    phf = re.sub(r"\s", "", phrase)
+    after_ph = flat[flat.find(phf) + len(phf):][:8] if phf in flat else ""
+    if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
+        MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
+        return None
+    if not (4 <= len(cf) <= 40 and cf in flat and phf not in cf and cf not in phf):
         MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
         return None
     return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict}
@@ -3776,7 +3787,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 + ("" if seed_said[1] else
                    f"参加者の入力に「{pre_values[1]['phrase']}」に通じる内容があれば、本文の中でその部分を受けて、こちらの受け取りとして「{pre_values[1]['phrase']}」に近い言い方を一度だけ使う（鍵かっこは付けない。通じる内容が無ければ使わない）。"))
                if (seed_on and turn == 2) else
-               "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。")
+               ("その直前に、つなぎの文（「次の場面へつなげます」など）を書かない。" if claim_first else
+                "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。"))
             + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
            ((f"末尾の一文: 「次は、<主題>を、思い浮かぶままに書いてください。」の形にする。<主題>は「{NEXT_TURN_THEMES[turn]}」"
              "（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。口ぐせ・思い出・場面・習慣などの例を挙げない。"

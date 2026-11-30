@@ -391,7 +391,16 @@ check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].star
 check("claim: the next request is built on the misreading", o3k["dialogue"].rstrip().endswith("次は、準備に手をかけず、ありもので簡単に済ませる夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
 check("claim: the turn-4 guide on screen is unchanged", o3k["meta"].get("defineNextGuide") is None and o3k["meta"].get("defineNext") is None)
 check("claim meta records the misreading", (o3k["meta"].get("misread") or {}).get("first") is True)
-check("pin first: a short preface is dropped, a long one is kept", core.pin_control_sentence("ですね。本文です。「X」は、Aだと受け取りました。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。本文です。")
+_long = "鍋を囲んで、" + "ゆっくり話す" * 10 + "夜ですね。"
+check("pin first: a short preface is dropped, a long one is kept after the sentence, a second 'I took it as' sentence is removed",
+      core.pin_control_sentence("ですね。「X」は、Aだと受け取りました。本文。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。本文。"
+      and core.pin_control_sentence(_long + "「X」は、Aだと受け取りました。本文。", "「X」は、Aだと受け取りました。", first=True).endswith(_long)
+      and core.pin_control_sentence("「X」は、Aだと受け取りました。「あまりない。」と受け取りました。本文。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。本文。")
+_om2 = core.call_model
+core.call_model = lambda payload: (json.dumps({"phrase": "距離が遠すぎる", "opposite": "席を離しておくこと", "plan": "離れて座ることにします", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a phrase whose negation was cut off is rejected",
+      core.pick_misread(["距離が遠すぎるのは望ましくなく、親密な関係になりたい"], "m") is None and any(x.startswith("phrase_cut") for x in core.MISREAD_FAILS))
+core.call_model = _om2
 core.call_model = _om
 
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
