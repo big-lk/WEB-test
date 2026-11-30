@@ -806,6 +806,8 @@ const EMBED_MODE = QUERY.get("embed") === "1" || window.self !== window.top;
 const LAYOUT_VARIANT = FLOW2 ? "flow" : ["side", "flow"].includes(QUERY.get("layout")) ? QUERY.get("layout") : "default";
 document.documentElement.dataset.layout = LAYOUT_VARIANT;
 if (FLOW2) document.documentElement.dataset.flow2 = "1";
+// 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
+if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
 const LAYOUT_NAME = FLOW2 ? "flow2" : LAYOUT_VARIANT;  // 記録用の名前
 // 回答の書き方：flow2 は "open"（長め・入力に合わせる）。比較用に ?style=open|default で切り替えられる。
 const DIALOGUE_STYLE = ["open", "default"].includes(QUERY.get("style")) ? QUERY.get("style") : (FLOW2 ? "open" : "default");
