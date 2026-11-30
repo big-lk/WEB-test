@@ -402,6 +402,13 @@ core.call_model = _vm
 _got = core.pick_misread(["テキトーな感じがいい。相手の好物を作りたい"], "m", verify=True)
 check("misread verifier: a rejected first candidate is redrawn with the reason; the second, verified one is used",
       bool(_got) and len(_vc) == 4 and any(x.startswith("verify:common:") for x in core.MISREAD_FAILS))
+_om2 = core.call_model
+core.call_model = lambda payload: (json.dumps({"bridge": True, "changed_wish": "書いていない希望", "needs_compromise": True, "verdict": "強い食い違い", "reason": ""}, ensure_ascii=False), {}, 1.0)
+_ok, _why = core.verify_misread({"phrase": "a", "opposite": "b", "plan": "c", "conflict": "d"}, ["いつまでも話せる"], "m", "anchored")
+check("anchored verifier: a changed wish that is not in the participant's inputs does not pass", _ok is False and "(入力に無い)" in _why, _why)
+core.call_model = lambda payload: (json.dumps({"bridge": True, "changed_wish": "いつまでも話せる", "needs_compromise": True, "verdict": "強い食い違い", "reason": ""}, ensure_ascii=False), {}, 1.0)
+check("anchored verifier: a quoted wish with a strong verdict passes", core.verify_misread({"phrase": "a", "opposite": "b", "plan": "c", "conflict": "d"}, ["いつまでも話せる"], "m", "anchored")[0] is True)
+core.call_model = _om2
 check("misread picker: a conflict that is not in the inputs -> None (the misreading may overlap the participant's meaning)",
       core.pick_misread(["テキトーな感じがいい"], "m") is None and any(x.startswith("conflict:") for x in core.MISREAD_FAILS))
 check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず"))
@@ -418,8 +425,8 @@ _l4 = core.claim_layout("「A」は、BだとX。Cにします。\n\n「あま�
 check("claim_layout: a short non-answer quoted at the head of a sentence is dropped", "あまりない" not in _l4 and "夕食には鍋を用意します。" in _l4, _l4)
 _crit = [{"id": "pre-x", "title": "x", "meaning": "x"}, {"id": "c2", "title": "鍋と明るさ", "meaning": "手元が見える明るさを残すこととして受け取っています。おしゃべりもしたくないので話しかけません。"}]
 _rp = []; core.claim_card_guard(_crit, "おしゃべりもしたくない", "pre-x", _rp)
-check("claim card guard: only the overlapping sentence is removed; other information on the card stays",
-      _crit[1]["meaning"] == "手元が見える明るさを残すこととして受け取っています。" and _rp == ["claim_card_guard:c2:sentence"], _crit[1])
+check("claim card flag (M006 2.5): an overlap is only recorded; the card text is not changed",
+      _crit[1]["meaning"] == "手元が見える明るさを残すこととして受け取っています。おしゃべりもしたくないので話しかけません。" and _rp == ["claim_card_flag:c2"], _crit[1])
 check("claim: the turn-4 guide on screen is unchanged", o3k["meta"].get("defineNextGuide") is None and o3k["meta"].get("defineNext") is None)
 check("claim meta records the misreading", (o3k["meta"].get("misread") or {}).get("first") is True)
 _long = "鍋を囲んで、" + "ゆっくり話す" * 10 + "夜ですね。"
@@ -493,8 +500,8 @@ _fa_obj["criteria"][1]["meaning"] = "相手の好物を作りたいというこ�
 _fa = json.dumps(_fa_obj, ensure_ascii=False)
 o3g, _ = run(3, reply=_rc, analysis=_fa, talk=IV_TALK, anchor_text=IV_ANCHOR, user="相手の好物を作りたい。テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim"})
 _titles = [c["title"] for c in o3g["analysis"]["criteria"]]
-check("card guard: another card holding the participant's conflicting intention becomes an empty band",
-      "相手の好物" not in _titles and any(x.startswith("claim_card_guard:") for x in o3g["meta"].get("analysisRepairs", [])))
+check("card flag: another card holding the participant's conflicting intention is flagged, not changed; the analysis AI is told not to write it",
+      "相手の好物" in _titles and any(x.startswith("claim_card_flag:") for x in o3g["meta"].get("analysisRepairs", [])))
 o3t, _ = run(3, reply=_rc.replace("ことだと受け取りました。料理は", "ことだと受け取りました。この理解で、料理は"), talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim", "t3Form": "two"})
 check("t3Form=two (test only): understanding and decision are two lines", o3t["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず、ありもので簡単に済ませることだと受け取りました。\n\nこの理解で、料理は"))
 o3n, _ = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim", "t3Close": "neutral"})

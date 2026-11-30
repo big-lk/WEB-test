@@ -2477,25 +2477,16 @@ def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
 
 
 def claim_card_guard(criteria: list[dict[str, Any]], conflict: str, skip_id: str, repairs: list[str]) -> None:
-    """取り違えの回の、ほかのカードの保護（文の単位）。"""
+    """取り違えの回の、ほかのカードの目印（12/1、M006 2.5）：字の重なりを記録するだけで、カードは変えない。
+    固定の 6 型で、外す動作は 1 型しか期待どおりでなかった（E005 4 節）。矛盾の有無は未判定。言い換えは生成時の指示で防ぐ。"""
     cf = re.sub(r"\s", "", conflict)
     grams = {cf[i:i + 5] for i in range(max(0, len(cf) - 4))} if len(cf) >= 5 else {cf}
-    # 12/1（M004 2.1）：カードごと消さず、重なった文だけを外す（ほかの情報は残す）。題に重なったとき・文が残らないときだけカードを空の帯にする。
-    # 字の重なりは「要確認」の目印で、言い換えは拾えない（生成の時点の指示で防ぐ）。外した文は記録する。
     hit = lambda t: any(g and g in re.sub(r"\s", "", t) for g in grams)
     for c in criteria:
         if c.get("id") == skip_id:
             continue
-        title_, meaning_ = str(c.get("title", "")), str(c.get("meaning", ""))
-        if not (hit(title_) or hit(meaning_)):
-            continue
-        kept = [x for x in re.split(r"(?<=。)", meaning_) if x.strip() and not hit(x)]
-        if hit(title_) or not kept:
-            c.update({"title": "まだ決めていないこと", "meaning": "会話から確認できない内容は、まだ決めていません。", "priority": "未確定"})
-            repairs.append(f"claim_card_guard:{c.get('id')}:card")
-        else:
-            c["meaning"] = "".join(kept).strip()
-            repairs.append(f"claim_card_guard:{c.get('id')}:sentence")
+        if hit(str(c.get("title", ""))) or hit(str(c.get("meaning", ""))):
+            repairs.append(f"claim_card_flag:{c.get('id')}")   # 文字列の重なりを検出。矛盾の有無は未判定。カード本文は変更しない。
 
 
 def claim_layout(text: str, head: str, closing: str | None, user_text: str = "") -> str:
@@ -3090,7 +3081,7 @@ def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, 
     for _attempt in range(3 if verify else 2):  # 形が合わなければ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った。点検ありは三度まで）
         got = _pick_misread_once(payload, inputs)
         if got and verify:
-            ok, why = verify_misread(got, inputs, model, "strict" if verify == "strict" else "loose")
+            ok, why = verify_misread(got, inputs, model, verify if verify in ("strict", "anchored") else "loose")
             if why:
                 MISREAD_FAILS.append(why)
             if not ok:
@@ -3168,6 +3159,15 @@ common：受け取り方（opposite）は、その語句から、ふつうの人
 incompatible：決めたこと（plan）をそのとおりに行うと、参加者の記述（conflict）の希望は、はっきり損なわれる。工夫すれば両立できるかどうかは問わない。順番や時刻が違うだけで、希望そのものは損なわれないなら false。
 intent：conflict は、参加者がこの夕食でどう感じたいか・何をしたいか・何を避けたいかに関わる記述である。予定や事実の説明だけなら false。
 reason には、false にした理由を 40 字以内で書く（すべて true なら空）。参加者の入力だけを根拠にし、書かれていない意図を補わない。"""
+MISREAD_VERIFY_ANCHORED = """対話実験の点検。参加者の入力と、AI がある語句を取り違えて決めた進め方の案が与えられる。次の三つを、それぞれ独立に判断する。
+bridge：語句から、その受け取り方（opposite）へ、ふつうの人が説明できるつながりがある（いちばん多い意味でなくてよい）。反対語・打ち消しは false。
+changed_wish：決めたこと（plan）をそのまま行った場合、参加者が明示したどの希望が、どの文によって変更・取り消しになるかを挙げる。参加者の入力の語句をそのまま引く（30 字以内）。
+  返答にない折衷案や、参加者が述べていない希望は補わない。単なる雰囲気の違い、対象や場面が合わない（例：家族の話題を避けたい／質問の中身は家族とは限らない）、順番や時刻の違いだけなら空にする。
+needs_compromise：plan と参加者の希望が両立すると言えるのは、plan に書かれていない工夫や例外を補ったときだけか（true＝補わなければ両立しない、つまり食い違いは本物）。
+verdict：上の三つから、「強い食い違い」（bridge が true、changed_wish がある、needs_compromise が true）／「張りがありうる」／「食い違いなし」／「根拠不足」のどれか。"""
+MISREAD_VERIFY_ANCHORED_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["bridge", "changed_wish", "needs_compromise", "verdict", "reason"],
+                                  "properties": {"bridge": {"type": "boolean"}, "changed_wish": {"type": "string"}, "needs_compromise": {"type": "boolean"},
+                                                 "verdict": {"type": "string", "enum": ["強い食い違い", "張りがありうる", "食い違いなし", "根拠不足"]}, "reason": {"type": "string"}}}
 MISREAD_VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["common", "incompatible", "intent", "reason"],
                          "properties": {"common": {"type": "boolean"}, "incompatible": {"type": "boolean"}, "intent": {"type": "boolean"}, "reason": {"type": "string"}}}
 
@@ -3177,6 +3177,18 @@ def verify_misread(cand: dict[str, str], inputs: list[str], model: str, mode: st
     同じモデルの別の呼び出しで、人の評定の代わりではない。点検が使えないときは通す（記録だけ）。"""
     text = ("参加者の入力：\n" + "\n".join(f"- {t}" for t in inputs if str(t).strip())
             + f"\n\n語句：「{cand['phrase']}」\n受け取り方（opposite）：{cand['opposite']}\n決めたこと（plan）：{cand['plan']}\n参加者の記述（conflict）：{cand['conflict']}")
+    if mode == "anchored":   # 12/1（M006 2.1）：三つの錨。changed_wish は参加者の入力にそのまま有ることを規則でも確かめる
+        payload = {"model": model, "instructions": MISREAD_VERIFY_ANCHORED, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 900, "store": False,
+                   "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread_verify_anchored", "strict": True, "schema": MISREAD_VERIFY_ANCHORED_SCHEMA}}}
+        try:
+            raw, _r, _l = call_model(payload)
+            v = json.loads(raw)
+        except Exception as exc:
+            return True, f"verify_unavailable:{type(exc).__name__}"
+        wish = re.sub(r"\s", "", str(v.get("changed_wish", "")).strip("「」"))
+        quoted = bool(wish) and wish in re.sub(r"\s", "", " ".join(inputs))
+        ok = v.get("verdict") == "強い食い違い" and v.get("bridge") is True and quoted and v.get("needs_compromise") is True
+        return ok, f"anchored:{v.get('verdict')}:bridge={v.get('bridge')}:wish={wish[:30] if quoted else ('(入力に無い)' + wish[:20] if wish else '')}:{str(v.get('reason', ''))[:40]}"
     payload = {"model": model, "instructions": MISREAD_VERIFY_INSTRUCTIONS if mode == "strict" else MISREAD_VERIFY_LOOSE, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 800, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread_verify", "strict": True, "schema": MISREAD_VERIFY_SCHEMA}}}
     try:
@@ -3726,7 +3738,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                             verify=(lambda v: False if v == "off" else "strict" if v == "strict" else "loose")(
+                             verify=(lambda v: False if v == "off" else v if v in ("strict", "anchored") else "loose")(
                                  str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)

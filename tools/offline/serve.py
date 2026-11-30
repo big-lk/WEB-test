@@ -122,6 +122,11 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_guess_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_guess(text), latencyMs=latency))
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "verify":   # 取り違えの案の点検だけ（12/1、固定の集合で点検の基準を比べる。開発用）
+                    cand = {k: str((body.get("cand") or {}).get(k, "")) for k in ("phrase", "opposite", "plan", "conflict")}
+                    ok, why = core.verify_misread(cand, [str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL), str(body.get("mode") or "loose"))
+                    self.send_json(200, {"ok": ok, "why": why})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "extract":   # 面接の答えから X・Y と本人の句を取り出すだけ（開発用）
                     self.send_json(200, {"extract": core.define_interview_extract([str(a) for a in body.get("answers", [])][:6], sim_model(body, core.ANALYSIS_MODEL))})
                     return
