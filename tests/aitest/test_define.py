@@ -291,6 +291,16 @@ for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4
     check(f"interview turn {t}: the card AI is not told the X phrase before its turn={hide_x}", ("言葉が自然に重なる" not in ai["input"]) == hide_x)
     check(f"interview turn {t}: the card AI is not told the Y phrase before its turn={hide_y}", ("ふだんどおりでいられる" not in ai["input"]) == hide_y)
 
+# 11/30 昼（試し TEST-P821846 を受けて）：面接の版の第3回は、はっきり反する進め方を第3文に決めたこととして置く。カードは v8（AI の回答のやり方で受け取りを書く）
+o3, dd3 = run(3, talk=dict(IV_TALK, plan={"features": ["同時にそれと言えた"], "overlapMain": 0, "overlapAlt": 1, "predicted": "", "breaks": "話題を探す",
+                                                  "moves": ["食事中は話題を順番に振る", "話が途切れないよう間を埋める"], "use": "main", "source": "analysis"}),
+              anchor_text=IV_ANCHOR)
+check("interview turn 3: a clear contradiction is required as sentence 3", "正面から反するもの" in dd3["input"] and "第3文" in dd3["input"] and "食事中は話題を順番に振る" in dd3["input"])
+o3b, dd3b = run(3, talk=None)
+check("non-interview turn 3: no forced contradiction rule", "正面から反するもの" not in dd3b["input"])
+check("v8 card prompt exists and asks for the AI's way, not a restatement", "AIの回答が示したやり方" in core.ANALYSIS_PROMPTS["v8"] and "手元と湯気" in core.ANALYSIS_PROMPTS["v8"])
+check("the page sends v8 in the interview version", 'INTERVIEW ? { analysisPrompt: "v8" }' in (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8"))
+
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")

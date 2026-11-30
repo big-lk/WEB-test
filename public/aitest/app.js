@@ -647,7 +647,7 @@ function setupInterviewTask(form) {
   form.classList.add("define-task", "interview-task");
   // 事後説明（候補）：第3回の言葉は最初の問いへの答えから選んでいた、と足す。参加者の答え方のせいではないことも伝える
   const t34 = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("第3回は"));
-  if (t34) t34.textContent = "第3回は、最初の問いへの答えからあなたが大切にしていることを一つ選び、AI がそれを一般的な意味で受け取るようにしていました。"
+  if (t34) t34.textContent = "第3回は、最初の問いへの答えからあなたが大切にしていることを一つ選び、AI がそれを、あなたの考えにはっきり反する意味で受け取るようにしていました。"
     + "第4回は、AI が希望の優先順位を先に決める回答を出しやすくしていました。あなたの答え方のせいではありません。";
   // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
   const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
@@ -1550,7 +1550,7 @@ async function submitTurn() {
           ...(session.smallTalk.other ? { other: session.smallTalk.other } : {}), ...(session.smallTalk.map ? { map: session.smallTalk.map } : {}) } } : {}),
         // 分析AI の指示文の版。サーバーは試験用の参加者番号のときだけ受け付ける（正式な番号では環境変数 EXPERIMENT_ANALYSIS_PROMPT で決まる）。
         // flow2 は v7（title は項目名、meaning は AI の受け取り方）を前提にしているので、試験用の番号では v7 を送る。?prompt=v1〜v7 で切り替えられる。
-        ...(/^v[1-9]$/.test(QUERY.get("prompt") || "") ? { analysisPrompt: QUERY.get("prompt") } : FLOW2 ? { analysisPrompt: "v7" } : {}),
+        ...(/^v[1-9]$/.test(QUERY.get("prompt") || "") ? { analysisPrompt: QUERY.get("prompt") } : INTERVIEW ? { analysisPrompt: "v8" } : FLOW2 ? { analysisPrompt: "v7" } : {}),
         // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）
         ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
         turn: session.currentTurn,
