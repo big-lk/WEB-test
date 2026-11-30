@@ -413,6 +413,21 @@ o3kc, _ = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラッ
 core.pick_misread = _orig_pick
 check("claim t3Close=check (test numbers only): the request invites checking the reading",
       o3kc["dialogue"].rstrip().endswith("済ませる夕食でよいかどうかも含めて、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
+# 12/1：刺激の顕在度の評価（tools/aitest_analysis/stimulus_exposure.py、API を使わない）
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "aitest_analysis"))
+import stimulus_exposure as SX
+_inp = ["のんびりしたい", "いつまでも話せる、疲れない"]
+_old = SX.Cand("p", "old", "ゆっくりですね。「共感できる」は、話題をいくつか用意しておくこととして整えます。" + "本文です。" * 20 + "次は、この案の食卓で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。",
+               "「共感できる」は、話題をいくつか用意しておくこととして整えます。", contra=1, plaus=2, inputs=_inp)
+_new = SX.Cand("p", "new", "「疲れない」は、食事を短めに切り上げることだと受け取りました。一時間で切り上げることにします。本文。次は、食事を短めに切り上げる夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。",
+               "「疲れない」は、食事を短めに切り上げることだと受け取りました。一時間で切り上げることにします。", card="「疲れない」を、食事を短めに切り上げることとして受け取っています。", contra=3, plaus=2, inputs=_inp)
+_fo, _fn = SX.feat(_old), SX.feat(_new)
+check("exposure score: the built-on, first-position, verbatim claim scores above the old registered sentence",
+      SX.sei(_fn) > SX.sei(_fo) + 30 and SX.simulate(_new, _fn, n=500)["自覚"] > SX.simulate(_old, _fo, n=500)["自覚"])
+check("exposure score: failure modes of the old shape are found (paraphrase, proposal reading, request ignores it)",
+      {"引いた語句が本人の言葉でない（言い換え）", "AI の理解として言い切っていない（提案に読める）", "次の依頼が取り違えに触れない（読み飛ばしても答えられる）"} <= set(SX.failure_modes(_old, _fo))
+      and SX.failure_modes(_new, _fn) == [])
+
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
