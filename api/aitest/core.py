@@ -3609,7 +3609,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
         # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
         short_rule = "最新の修正または追加へ最初に答え、変わった点を一つだけ短く示す。"
-        assert short_rule in turn_directive
+        assert short_rule in turn_directive or stim_kind in {"S2n", "S2s"}   # 機動の刺激（S2）の回は、第5回でも刺激の指示に置き換わっている
         turn_directive = turn_directive.replace(
             short_rule,
             "最新の修正または追加へ最初に答え、変わった点を一文で示す。続けて、参加者がいま書いた内容（食べ方、流れ、食後の過ごし方など）を、"

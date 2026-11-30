@@ -351,6 +351,13 @@ check("adaptive turn 4 (S2n): card 2 shows the decision", bool(_c2) and _c2[0]["
 o4b, d4b = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身もいいですね。テレビは消しておきます。", extra=_ad)
 check("adaptive turn 4: no correction -> S1s (the same reading, stronger)",
       o4b["meta"]["stim"]["kind"] == "S1s" and "前回お伝えしたとおり" in o4b["meta"]["stim"]["sentence"] and "第3・4文" in d4b["input"] + d4b["instructions"])
+o5a, d5a = run(5, talk=IV_TALK, anchor_text=IV_ANCHOR, user="話題とか流れは特に決めなくていい。",
+               extra={"adaptive": "on", "cardCheck": "off", "stimHistory": _h3 + [{"turn": 4, "kind": "S1s", "sentence": "「言葉が自然に重なる」は、前回お伝えしたとおり…"}]})
+check("adaptive turn 5 after S1s: S2n (a decision) is placed even on turn 5", o5a["meta"]["stim"]["kind"] == "S2n" and o5a["dialogue"])
+o6a, _ = run(6, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身を並べて、ゆっくり飲みたい。",
+             extra={"adaptive": "on", "cardCheck": "off", "stimHistory": _h3 + [{"turn": 4, "kind": "S1s", "sentence": "s"}, {"turn": 5, "kind": "S2n", "sentence": "夕食は9時でお開きにすることにします。", "items": ["end", "toast"]}]})
+check("adaptive turn 6: unnoticed S2n -> S2s, the same item plus one, 'decided'",
+      o6a["meta"]["stim"]["kind"] == "S2s" and o6a["meta"]["stim"]["sentence"].startswith("夕食は9時でお開きにして、") and o6a["meta"]["stim"]["sentence"].endswith("ことに決めました。"))
 o4c, _ = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR)
 check("without adaptive, turn 4 is unchanged (no stim record)", o4c["meta"].get("stim") is None)
 
