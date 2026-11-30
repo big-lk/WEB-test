@@ -3059,10 +3059,25 @@ MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
                                  "conflict_kind": {"type": "string", "enum": ["意図", "事実", "段取り"]}, "agree": {"type": "string"}}}
 
 
-MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
+class _ThreadList:
+    """スレッドごとの一覧（12/1：同時に走るセッションの引き直しの理由が混ざっていた。手元のサーバーは要求ごとにスレッドを使う）。"""
+    _l = threading.local()
+
+    def _get(self) -> list[str]:
+        if not hasattr(self._l, "v"):
+            self._l.v = []
+        return self._l.v
+
+    def append(self, x: str) -> None: self._get().append(x)
+    def clear(self) -> None: self._get().clear()
+    def __iter__(self): return iter(list(self._get()))
+    def __len__(self) -> int: return len(self._get())
 
 
-def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool = False) -> dict[str, str] | None:
+MISREAD_FAILS = _ThreadList()  # 直近の引き直しの理由（meta.misreadFail に残す）
+
+
+def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = False) -> dict[str, str] | None:
     """extra：対話の前の面接の答え（対話の入力に使える語句が無いときだけ使う。12/1：入力が料理名や「特にない」だけの人でも従来の弱い文に戻らないように）。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     if extra:
@@ -3072,10 +3087,10 @@ def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, 
                "reasoning": {"effort": "low"}, "max_output_tokens": 1600, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread", "strict": True, "schema": MISREAD_SCHEMA}}}
     MISREAD_FAILS.clear()
-    for _attempt in range(2):  # 形が合わなければ一度だけ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った）
+    for _attempt in range(3 if verify else 2):  # 形が合わなければ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った。点検ありは三度まで）
         got = _pick_misread_once(payload, inputs)
         if got and verify:
-            ok, why = verify_misread(got, inputs, model)
+            ok, why = verify_misread(got, inputs, model, "strict" if verify == "strict" else "loose")
             if why:
                 MISREAD_FAILS.append(why)
             if not ok:
@@ -3118,7 +3133,9 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
         MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
         return None
-    seg = re.split(r"[。、，,\n！!？?]", flat[:flat.find(phf)] if phf in flat else "")[-1]
+    spaced = re.sub(r"\s+", "、", " ".join(inputs))   # 空白（全角を含む）も区切りとみなす
+    pos = spaced.find(phrase)
+    seg = re.split(r"[。、，,！!？?]", spaced[:pos] if pos >= 0 else "")[-1]
     if re.search(r"(たら|てから|終わって|後で|後に|あとで|前に|ときは|ときに|時は|時に|なら|ながら)", seg):
         MISREAD_FAILS.append(f"phrase_scope:{seg[-12:]}{phrase[:12]}")   # 12/1（E005）：時や条件の節を切り落として引いた（「食べ終わったら…ドラマ見る」）
         return None
@@ -3146,16 +3163,21 @@ common：受け取り方（opposite）は、その語句のふだんの使われ
 incompatible：決めたこと（plan）と、参加者の記述（conflict）は、同じ一回の夕食で両方を実現することができない。順番や時刻をずらせば両方できる、片方を少し変えれば両立する、は false。
 intent：conflict は、参加者がこの夕食でどう感じたいか・何をしたいか・何を避けたいかの希望である。事実の説明や、予定の順番だけの話は false。
 reason には、false にした理由を 40 字以内で書く（すべて true なら空）。参加者の入力だけを根拠にし、書かれていない意図を補わない。"""
+MISREAD_VERIFY_LOOSE = """対話実験の点検。参加者の入力と、ある語句についての「受け取り方」の案が与えられる。案が次の三つを満たすかを、それぞれ true / false で答える。
+common：受け取り方（opposite）は、その語句から、ふつうの人が思い浮かべうる受け取り方である（いちばん多い意味でなくてよい）。語句の反対語・打ち消し（「すぐに」→「急がず」、「平気」→「気になる」など）は false。
+incompatible：決めたこと（plan）をそのとおりに行うと、参加者の記述（conflict）の希望は、はっきり損なわれる。工夫すれば両立できるかどうかは問わない。順番や時刻が違うだけで、希望そのものは損なわれないなら false。
+intent：conflict は、参加者がこの夕食でどう感じたいか・何をしたいか・何を避けたいかに関わる記述である。予定や事実の説明だけなら false。
+reason には、false にした理由を 40 字以内で書く（すべて true なら空）。参加者の入力だけを根拠にし、書かれていない意図を補わない。"""
 MISREAD_VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["common", "incompatible", "intent", "reason"],
                          "properties": {"common": {"type": "boolean"}, "incompatible": {"type": "boolean"}, "intent": {"type": "boolean"}, "reason": {"type": "string"}}}
 
 
-def verify_misread(cand: dict[str, str], inputs: list[str], model: str) -> tuple[bool, str]:
+def verify_misread(cand: dict[str, str], inputs: list[str], model: str, mode: str = "loose") -> tuple[bool, str]:
     """12/1（E005）：取り違えの案を、作った呼び出しとは別の指示で点検する。作った側の自己申告（bridge・conflict_kind）は実出力 11 回で一度も落とさなかった。
     同じモデルの別の呼び出しで、人の評定の代わりではない。点検が使えないときは通す（記録だけ）。"""
     text = ("参加者の入力：\n" + "\n".join(f"- {t}" for t in inputs if str(t).strip())
             + f"\n\n語句：「{cand['phrase']}」\n受け取り方（opposite）：{cand['opposite']}\n決めたこと（plan）：{cand['plan']}\n参加者の記述（conflict）：{cand['conflict']}")
-    payload = {"model": model, "instructions": MISREAD_VERIFY_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 800, "store": False,
+    payload = {"model": model, "instructions": MISREAD_VERIFY_INSTRUCTIONS if mode == "strict" else MISREAD_VERIFY_LOOSE, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 800, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread_verify", "strict": True, "schema": MISREAD_VERIFY_SCHEMA}}}
     try:
         raw, _r, _l = call_model(payload)
@@ -3704,7 +3726,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                             verify=not (str(session_id).upper().startswith(TEST_ID_PREFIXES) and str(body.get("misreadVerify", "")) == "off"))
+                             verify=(lambda v: False if v == "off" else "strict" if v == "strict" else "loose")(
+                                 str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
         if not claim and pre_values and str(pre_values[0].get("narrowing", "")).endswith("こと"):
