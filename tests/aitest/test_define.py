@@ -400,6 +400,9 @@ _om2 = core.call_model
 core.call_model = lambda payload: (json.dumps({"phrase": "距離が遠すぎる", "opposite": "席を離しておくこと", "plan": "離れて座ることにします", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
 check("misread picker: a phrase whose negation was cut off is rejected",
       core.pick_misread(["距離が遠すぎるのは望ましくなく、親密な関係になりたい"], "m") is None and any(x.startswith("phrase_cut") for x in core.MISREAD_FAILS))
+core.call_model = lambda payload: (json.dumps({"phrase": "話しやすい雰囲気", "opposite": "話題を途切れさせないこと", "plan": "話題を次々に振ることにします", "conflict": "疲れない", "agree": "話題が尽きない"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a misreading that agrees with another wish of the participant is rejected",
+      core.pick_misread(["話しやすい雰囲気。疲れない、話題が尽きない"], "m") is None and any(x.startswith("agree:") for x in core.MISREAD_FAILS))
 core.call_model = lambda payload: (json.dumps({"phrase": "おしゃべりもしたくない", "opposite": "話題を次々に振ること", "plan": "質問を続けることにします", "conflict": "親密な関係になりたい"}, ensure_ascii=False), {}, 1.0)
 check("misread picker: a plainly negative wish is not used (reversing it looks like not reading)",
       core.pick_misread(["おしゃべりもしたくない。親密な関係になりたい"], "m") is None and any(x.startswith("phrase_negative") for x in core.MISREAD_FAILS))

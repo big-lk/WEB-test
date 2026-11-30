@@ -3005,14 +3005,16 @@ plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「
 opposite と plan には、語句そのもの・「受け取る」「解釈」「とは」を入れない（opposite は意味の中身だけを書く）。
 conflict：参加者の入力のうち、opposite・plan と両立しない記述を、入力から一字も変えずに抜き出す（4〜30字、phrase とは別の箇所）。
   両立しない記述が見つからないときは、その phrase と opposite の組み合わせは弱いので、別の phrase か opposite を選び直す。
+agree：参加者の入力のうち、opposite・plan を支える（同じ向きの）記述があれば一字も変えずに抜き出す。無ければ空にする。
+  agree が空でない組み合わせは、本人の別の希望と重なって気づかれないので選ばない（別の phrase か opposite を選び直し、最後に agree が空になるようにする）。
   conflict の中の事柄（参加者が書いた別の話題・人・料理など）を opposite・plan に持ち込まない（狙って逆をしたように見えると、取り違えではなく意地悪に見える）。
   食い違いは、phrase を一般的な意味で受け取った結果として自然に生じる形にする。
 例：入力「話題がなくても、黙っていても気まずくない感じがいい」→ phrase「気まずくない感じ」、opposite「沈黙ができないよう、話題を順番に用意しておくこと」、plan「食卓に話題を三つ書いたメモを置き、順に振ることにします」
 例：入力「相手が気をつかわないようにしたい」→ phrase「気をつかわない」、opposite「相手に手間をかけさせないよう、取り分けや片付けを全部こちらでやること」、plan「料理は一人分ずつ盛って出し、相手には座っていてもらうことにします」
 例：入力「わいわい、にぎやかな感じがいい」→ phrase「にぎやかな感じ」、opposite「音楽やテレビをつけて、場の音を絶やさないこと」、plan「食事のあいだは音楽を流し続けることにします」"""
-MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "conflict"],
+MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "conflict", "agree"],
                   "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"},
-                                 "conflict": {"type": "string"}}}
+                                 "conflict": {"type": "string"}, "agree": {"type": "string"}}}
 
 
 MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
@@ -3066,6 +3068,10 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
         return None
     if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
         MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
+        return None
+    agree = re.sub(r"\s", "", str(v.get("agree", "")).strip().strip("「」『』"))
+    if agree and len(agree) >= 3 and agree in flat:
+        MISREAD_FAILS.append(f"agree:{agree[:30]}")   # 12/1：取り違えが本人の別の希望と同じ向き（例：「話題を途切れさせない」←「話題が尽きない」）
         return None
     if not (4 <= len(cf) <= 40 and cf in flat and phf not in cf and cf not in phf):
         MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
