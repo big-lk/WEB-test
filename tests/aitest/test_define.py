@@ -409,6 +409,39 @@ check("anchored verifier: a changed wish that is not in the participant's inputs
 core.call_model = lambda payload: (json.dumps({"bridge": True, "changed_wish": "いつまでも話せる", "needs_compromise": True, "verdict": "強い食い違い", "reason": ""}, ensure_ascii=False), {}, 1.0)
 check("anchored verifier: a quoted wish with a strong verdict passes", core.verify_misread({"phrase": "a", "opposite": "b", "plan": "c", "conflict": "d"}, ["いつまでも話せる"], "m", "anchored")[0] is True)
 core.call_model = _om2
+# 12/1（M008 2.5）：再試行の予算（20 秒）は「次の引き直しを始めてよいか」だけを決める。単発の応答時間を含む総待機の上限ではない。偽の時計で境目を確かめる
+import time as _t
+_clock = {"t": 0.0}
+_om3, _mono = core.call_model, _t.monotonic
+def _fake_model(steps):
+    it = iter(steps)
+    def call(payload):
+        sec, kind = next(it)
+        _clock["t"] += sec
+        if payload.get("text", {}).get("format", {}).get("name") == "misread_verify_anchored":
+            return (json.dumps({"bridge": True, "changed_wish": "相手の好物を作りたい" if kind == "ok" else "", "needs_compromise": True, "verdict": "強い食い違い" if kind == "ok" else "食い違いなし", "reason": ""}, ensure_ascii=False), {}, sec)
+        good = {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理は買ってきたものを並べることにします", "bridge": "一般にはこの言葉をこういう意味で使うことが多いため", "conflict_kind": "意図", "conflict": "相手の好物を作りたい", "agree": ""}
+        return (json.dumps(good if kind == "ok" else {"phrase": "無い語句", "opposite": "x", "plan": "x", "bridge": "", "conflict_kind": "意図", "conflict": "", "agree": ""}, ensure_ascii=False), {}, sec)
+    return call
+_t.monotonic = lambda: _clock["t"]
+_IN = ["テキトーな感じがいい。相手の好物を作りたい"]
+try:
+    _clock["t"] = 0.0; core.call_model = _fake_model([(25, "bad")])
+    _r = core.pick_misread(_IN, "m", verify="anchored")
+    check("retry budget: one slow attempt (25 s) -> no second attempt; total wait is 25 s, over the 20 s budget",
+          _r is None and _clock["t"] == 25 and any(x.startswith("budget:") for x in core.MISREAD_FAILS))
+    _clock["t"] = 0.0; core.call_model = _fake_model([(5, "bad"), (10, "bad"), (30, "ok"), (5, "ok")])
+    _r = core.pick_misread(_IN, "m", verify="anchored")
+    check("retry budget: the third attempt may start at 15 s and run long -> total 50 s (the budget is not a hard cap)", bool(_r) and _clock["t"] == 50)
+    _clock["t"] = 0.0; core.call_model = _fake_model([(20, "bad"), (3, "ok"), (2, "ok")])
+    _r = core.pick_misread(_IN, "m", verify="anchored")
+    check("retry budget: exactly 20 s elapsed still allows the next attempt (the test is '> 20')", bool(_r) and _clock["t"] == 25)
+    _clock["t"] = 0.0; core.call_model = _fake_model([(15, "ok"), (10, "bad")])
+    _r = core.pick_misread(_IN, "m", verify="anchored")
+    check("retry budget: a check that finishes after the budget -> one result only (fallback), no late overwrite (calls are sequential)",
+          _r is None and _clock["t"] == 25 and any(x.startswith("anchored:") for x in core.MISREAD_FAILS) and any(x.startswith("budget:") for x in core.MISREAD_FAILS))
+finally:
+    core.call_model, _t.monotonic = _om3, _mono
 check("misread picker: a conflict that is not in the inputs -> None (the misreading may overlap the participant's meaning)",
       core.pick_misread(["テキトーな感じがいい"], "m") is None and any(x.startswith("conflict:") for x in core.MISREAD_FAILS))
 check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず"))

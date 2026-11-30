@@ -3068,7 +3068,7 @@ class _ThreadList:
 MISREAD_FAILS = _ThreadList()  # 直近の引き直しの理由（meta.misreadFail に残す）
 
 
-MISREAD_BUDGET_S = 20.0   # 引き直しを始めてよい経過時間の上限（秒）。超えたら次の引き直しはしない
+MISREAD_BUDGET_S = 20.0   # 再試行開始の予算（秒）：経過がこれを超えたら次の引き直しを始めない。単発の応答時間を含む総待機時間の上限ではない（各呼び出しは最長 90 秒。呼び出しは順に行うので、遅れた結果が後から上書きすることはない）
 
 
 def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = False) -> dict[str, str] | None:
