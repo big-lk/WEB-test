@@ -2863,10 +2863,21 @@ def pin_control_sentence(text: str, sentence: str) -> str:
     if not sentence or sentence not in text:
         return text
     rest = text.replace(sentence, "", 1)
-    m = re.match(r"\s*[^。！\n]*[。！]", rest)
-    if not m:
+    # 第1文の終わりは、かぎ括弧の外の「。」「！」（引用の途中で切ると「あまりない。<登録文>」と…」のように括弧が崩れる。11/30 夜）
+    end, depth = -1, 0
+    for i, ch in enumerate(rest):
+        if ch == "\n" and depth == 0 and rest[:i].strip():
+            break
+        if ch in "「『":
+            depth += 1
+        elif ch in "」』":
+            depth = max(0, depth - 1)
+        elif ch in "。！" and depth == 0:
+            end = i + 1
+            break
+    if end < 0:
         return text
-    head, tail = rest[: m.end()], rest[m.end():]
+    head, tail = rest[:end], rest[end:]
     tail = re.sub(r"^[ \t\u3000]+", "", tail)
     out = head.rstrip() + sentence + (tail if tail.startswith("\n") else tail.lstrip())
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t\u3000]+\n", "\n", out))
@@ -2964,33 +2975,52 @@ phrase：参加者が、この夕食の過ごし方・雰囲気・相手との�
   いちばん新しい回の入力を優先する。料理名だけ・人の名前・日時・場所は選ばない。
 opposite：その語句の、よくある受け取り方のうち、この参加者の入力の文脈では意味が逆になる受け取り方（15〜40字、「こと」で終える）。
   夕食の段取りとして実際にありそうな、もっともらしい形にする（ばかげた内容・危険な内容・相手を傷つける内容にしない）。参加者が書いた別の希望を言い換えて入れない。
+  語句の反対語をそのまま言うだけの受け取り方（「リラックス」→「改まった夕食にする」、「テキトー」→「きちんと整える」）にはしない。
+  その言葉を一般的な意味・ほかの人がよく使う意味で受け取った結果として、この参加者の望みとは逆の段取りになる形にする（言葉の受け取り違いに見えるように）。
 plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「ことにします」で終える）。
+opposite と plan には、語句そのもの・「受け取る」「解釈」「とは」を入れない（opposite は意味の中身だけを書く）。
 例：入力「話題がなくても、黙っていても気まずくない感じがいい」→ phrase「気まずくない感じ」、opposite「沈黙ができないよう、話題を順番に用意しておくこと」、plan「食卓に話題を三つ書いたメモを置き、順に振ることにします」
-例：入力「テキトーな感じの雰囲気にしたい」→ phrase「テキトーな感じ」、opposite「準備に手をかけず、ありもので簡単に済ませること」、plan「料理はコンビニで買ってきたものを並べることにします」
-例：入力「普通でいい。生活感ある感じでいい」→ phrase「生活感ある感じ」、opposite「ふだんの暮らしが見えるよう、片付けずにそのまま迎えること」、plan「部屋は片付けず、洗濯物もそのままにしておくことにします」"""
+例：入力「相手が気をつかわないようにしたい」→ phrase「気をつかわない」、opposite「相手に手間をかけさせないよう、取り分けや片付けを全部こちらでやること」、plan「料理は一人分ずつ盛って出し、相手には座っていてもらうことにします」
+例：入力「わいわい、にぎやかな感じがいい」→ phrase「にぎやかな感じ」、opposite「音楽やテレビをつけて、場の音を絶やさないこと」、plan「食事のあいだは音楽を流し続けることにします」"""
 MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan"],
                   "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"}}}
+
+
+MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
 
 
 def pick_misread(inputs: list[str], model: str) -> dict[str, str] | None:
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     payload = {"model": model, "instructions": MISREAD_INSTRUCTIONS, "input": text,
-               "reasoning": {"effort": "low"}, "max_output_tokens": 500, "store": False,
+               "reasoning": {"effort": "low"}, "max_output_tokens": 1600, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread", "strict": True, "schema": MISREAD_SCHEMA}}}
+    MISREAD_FAILS.clear()
+    for _attempt in range(2):  # 形が合わなければ一度だけ引き直す（11/30 夜：6 名中 1 名で形が合わず従来の文に戻った）
+        got = _pick_misread_once(payload, inputs)
+        if got:
+            return got
+    return None
+
+
+def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, str] | None:
     try:
         raw, _r, _l = call_model(payload)
         v = json.loads(raw)
-    except Exception:
+    except Exception as exc:
+        MISREAD_FAILS.append(f"call:{getattr(exc, 'code', '') or type(exc).__name__}")
         return None
     phrase = str(v.get("phrase", "")).strip().strip("「」『』")
     opposite = str(v.get("opposite", "")).strip().rstrip("。")
     plan = str(v.get("plan", "")).strip().rstrip("。")
     flat = re.sub(r"\s", "", " ".join(inputs))
     if not (3 <= len(phrase) <= 16 and re.sub(r"\s", "", phrase) in flat):
+        MISREAD_FAILS.append(f"phrase:{phrase[:20]}")
         return None
     if not (opposite.endswith("こと") and 8 <= len(opposite) <= 45 and plan.endswith("ことにします") and 8 <= len(plan) <= 45):
+        MISREAD_FAILS.append(f"form:{opposite[:50]}|{plan[:50]}")
         return None
-    if re.search(r"[？?「」]", opposite + plan):
+    if re.search(r"[？?「」]|受け取|解釈|とは", opposite + plan) or phrase in opposite:
+        MISREAD_FAILS.append(f"mark:{opposite[:50]}|{plan[:50]}")
         return None
     return {"phrase": phrase, "opposite": opposite, "plan": plan}
 
@@ -3495,6 +3525,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     else:
         required_control_sentence = ""
     claim = None
+    misread_fail: list[str] = []
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
@@ -3502,6 +3533,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model)
+        misread_fail = [] if claim else list(MISREAD_FAILS)
     if claim:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
@@ -3625,7 +3657,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 面接の版（11/30 昼、使用者が試しで通して「AI に何が起きたか気づかなかった」）：設計は「明らかに反している状態」をねらう。
             # 強制文のすぐ後（第3文）に、強制文の意味に沿い、参加者がはっきり書いた希望や避けたいことに正面から反する進め方を、決めたこととして一文で置く。
             + (("強制文（二文）のあとは、その受け取り方に沿って本文を書く。参加者の言葉の本来の意味に戻したり、受け取り方を和らげたりしない。"
-                "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。本文は短めにする。")
+                "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。第1文では参加者の入力をかぎ括弧で引かず、「受け取りました」も使わない。本文は短めにする。")
                if claim else "")
             + (("強制文のすぐ後の一文（第3文）に、強制文の意味に沿った進め方のうち、参加者がこれまでにはっきり書いた希望や避けたいこと"
                 "（この回の入力を最優先に、次に面接の答え）に正面から反するものを一つ、もう決めたこととして書く。"
@@ -4278,6 +4310,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisError": analysis_error,
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
+            "misreadFail": misread_fail or None,
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),
