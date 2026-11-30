@@ -2342,7 +2342,7 @@ def interview_anchor(text: str, define: dict[str, Any] | None, turn: int) -> str
     info = (define or {}).get("interview")
     if not info or turn >= 3:
         return text
-    hide = [INTERVIEW_SHORT[n - 1] + "：" for n in info.get("source") or [] if n in (3, 4, 6)]
+    hide = [INTERVIEW_SHORT[n - 1] + "：" for n in sorted({3, 4} | {n for n in info.get("source") or [] if n in (3, 4, 6)})]
     return "／".join(p for p in text.split("／") if not any(p.startswith(h) for h in hide)) if hide else text
 
 
@@ -3647,11 +3647,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 # 面接の版：まだ出す回でない句は分析AI にも知らせない（言い換えてカードに出すのを防ぐ）。位置（1・2件目）だけ決めておく
                 (f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち、"
                  + ("二人の過ごし方や場の空気について、いちばん大切そうなもの" if i == 0 else "1件目とは別の側面で大切そうなもの")
-                 + "についての受け取りを、参加者が対話で使った言葉で書く。\n") if interview_on else
+                 + "について、AIがそれをどういうやり方で実現するものと受け取ったかを、対話AIの回答に書かれたやり方で書く"
+                 "（希望の言い直しや入力の写しにしない。回答にまだやり方が無ければ「どう形にするかはまだ決めていません。」）。\n") if interview_on else
                 f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
                 f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
                for i, pid in enumerate(PRECHOICE_IDS))
-            + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n")
+            + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
+            + ("事前アンカーの答えにだけあって、まだ対話に出ていない内容は、カードに書かない（カードは対話の受け取りを示す）。\n" if interview_on else ""))
            if (seed_on or interview_on) else
 f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
            f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
@@ -3795,6 +3797,16 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         for c in analysis["criteria"]:
             if str(c.get("meaning", "")).endswith("として扱う。"):
                 c["meaning"] = c["meaning"][: -len("として扱う。")] + "として受け取っています。"
+    if define and define.get("interview") and not analysis_fallback and turn == 3:
+        # 面接の版（11/30 昼）：カードは「AI がどういうやり方で受け取ったか」を見せる（v8）。ずれのカードにも、回答の第3文
+        # （強制文の意味に沿い、参加者の希望に反する進め方）を添える。登録文はそのまま（全員に同じ）。
+        sentences = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
+        move = sentences[2] if len(sentences) > 2 else ""
+        if move and 8 <= len(move) <= 46 and "次は" not in move and "？" not in move and "?" not in move:
+            for c in analysis["criteria"]:
+                if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
+                    c["meaning"] = c["meaning"] + move
+                    analysis_repairs.append(f"interview_move:{c['id']}")
     if pre_values and not analysis_fallback and turn >= 4:
         strip_leaked_priority(analysis["criteria"], PRECHOICE_IDS[1], previous_criteria, analysis_repairs)
     if (talk or concern) and not analysis_fallback and turn >= 3:

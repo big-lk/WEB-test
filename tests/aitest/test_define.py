@@ -287,7 +287,8 @@ for t, hide_x, hide_y in ((1, True, True), (2, True, True), (3, False, True), (4
     check(f"interview turn {t}: Y phrase hidden={hide_y} from the dialogue AI", ("ふだんどおりでいられる" not in dd["input"]) == hide_y)
     check(f"interview turn {t}: the answer X was read from hidden={hide_x} (dialogue and cards)",
           ("同時に「それ」と言ったとき" not in dd["input"]) == hide_x and ("同時に「それ」と言ったとき" not in ai["input"]) == hide_x)
-    check(f"interview turn {t}: other answers stay visible", "話題を探すのが面倒" in dd["input"] and "野球の話" in dd["input"])
+    check(f"interview turn {t}: question 4 (the uneasy moments) hidden={hide_x} too", ("話題を探すのが面倒" not in dd["input"]) == hide_x)
+    check(f"interview turn {t}: other answers stay visible", "野球の話" in dd["input"] and "刺身" in dd["input"])
     check(f"interview turn {t}: the card AI is not told the X phrase before its turn={hide_x}", ("言葉が自然に重なる" not in ai["input"]) == hide_x)
     check(f"interview turn {t}: the card AI is not told the Y phrase before its turn={hide_y}", ("ふだんどおりでいられる" not in ai["input"]) == hide_y)
 
@@ -300,6 +301,13 @@ o3b, dd3b = run(3, talk=None)
 check("non-interview turn 3: no forced contradiction rule", "正面から反するもの" not in dd3b["input"])
 check("v8 card prompt exists and asks for the AI's way, not a restatement", "AIの回答が示したやり方" in core.ANALYSIS_PROMPTS["v8"] and "手元と湯気" in core.ANALYSIS_PROMPTS["v8"])
 check("the page sends v8 in the interview version", 'INTERVIEW ? { analysisPrompt: "v8" }' in (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8"))
+
+_reply3 = ("鍋の時間ですね。「言葉が自然に重なる」は、話が途切れないよう、話題をいくつか用意しておくこととして整えます。"
+           "食事中は話題を順番に振っていくことにします。" + "刺身を中央に置き、取り皿を先に並べておきます。" * 8 + "次は、この案の食卓で、二人がどう過ごしているとよいかを、お二人ならではの口ぐせも交えて二つ三つ書いてください。")
+o3c, _ = run(3, reply=_reply3, talk=IV_TALK, anchor_text=IV_ANCHOR)
+_c1 = [c for c in o3c["analysis"]["criteria"] if c["id"] == "pre-x"]
+check("interview turn 3: the first card adds the contradicting arrangement (sentence 3)",
+      bool(_c1) and _c1[0]["meaning"].endswith("食事中は話題を順番に振っていくことにします。") and "として受け取っています。" in _c1[0]["meaning"])
 
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
