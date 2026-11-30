@@ -1553,6 +1553,8 @@ async function submitTurn() {
         ...(/^v[1-9]$/.test(QUERY.get("prompt") || "") ? { analysisPrompt: QUERY.get("prompt") } : INTERVIEW ? { analysisPrompt: "v8" } : FLOW2 ? { analysisPrompt: "v7" } : {}),
         // 長い版（面接）だけ：カードの点検（規則＋モデル）。短い試しは変えない（使用者 11/30）
         ...(INTERVIEW && !PILOT ? { cardCheck: "on" } : {}),
+        // 長い版（面接）だけ：第3〜6回の機動的な刺激。出した刺激の記録を送り返し、次の刺激をサーバーが決める（使用者 11/30）
+        ...(INTERVIEW && !PILOT ? { adaptive: "on", stimHistory: session.stimHistory || [] } : {}),
         // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）
         ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
         turn: session.currentTurn,
@@ -1580,6 +1582,13 @@ async function submitTurn() {
       const ex = result.meta.defineInterview;
       Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
       logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
+    }
+    if (INTERVIEW && !PILOT && result.meta?.stim) {
+      const st = result.meta.stim;
+      const hist = session.stimHistory || [];
+      if (hist.length && st.detectedPrev !== null && st.detectedPrev !== undefined) hist[hist.length - 1].detected = st.detectedPrev;
+      session.stimHistory = hist.concat([{ turn: st.turn, kind: st.kind, sentence: st.sentence, items: st.items || [], detected: null }]);
+      logEvent("stimulus_planned", { kind: st.kind, detectedPrev: st.detectedPrev, evidence: st.evidence, judgeBy: st.judgeBy, items: st.items });
     }
     if (DEFINE && result.meta?.defineNextGuide) session.defineGuides = { ...(session.defineGuides || {}), [session.currentTurn + 1]: result.meta.defineNextGuide };
     if (DEFINE && result.meta?.defineNext) session.definePrompts = { ...(session.definePrompts || {}), [session.currentTurn + 1]: result.meta.defineNext };

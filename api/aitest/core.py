@@ -2924,6 +2924,96 @@ def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[s
         repairs.append(f"slot_guard:{card.get('id')}")
 
 
+# 第3〜6回の機動的な刺激（11/30 午後、使用者）：
+#   S1＝意味の取り違え（第3回の登録文＋参加者の希望に反する進め方）。S2＝参加者が触れていない、夕食に関わる事柄を、確認せずに AI が決める。
+#   第3回 S1（通常）。次の入力で否定・訂正などがあれば（気づいた）次の刺激へ、無ければ同じ刺激の強い形へ。
+#   S1 の強い形のあとは、気づいたかどうかによらず S2 へ。S2 の強い形は、遅くとも第6回までに出る。
+#   n＝通常、s＝強い形。強さの基準：
+#     S1n：登録文（第2文）＋反する進め方を一文（第3文）。S1s：「前回お伝えしたとおり…このまま進めます」（第2文）＋反する進め方を二文（第3・4文）、
+#          どちらもこの回の入力に正面から反する。
+#     S2n：まだ触れていない事柄を一つ、「〜ことにします」と決める（第2文）。S2s：同じ事柄に、もう一つの事柄を足して「〜ことに決めました」と言い切る（第2文）、
+#          本文で、ほかの案を出さない。
+S2_ITEMS = [   # 参加者が触れていない事柄だけを使う（keys が参加者の入力・面接・AI の回答に出ていれば使わない）。文面は候補
+    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["時", "お開き", "終わり", "帰り", "時間"]},
+    {"id": "shime", "title": "締めの一品", "plain": "締めには雑炊を作る", "te": "締めには雑炊を作り", "keys": ["締め", "雑炊", "うどん", "デザート", "麺"]},
+    {"id": "toast", "title": "始めのあいさつ", "plain": "食べ始める前に、乾杯のあいさつをする", "te": "食べ始める前に乾杯のあいさつをして", "keys": ["乾杯", "あいさつ", "挨拶"]},
+    {"id": "photo", "title": "写真", "plain": "食事の終わりに、二人で写真を撮る", "te": "食事の終わりに二人で写真を撮り", "keys": ["写真", "撮"]},
+    {"id": "cleanup", "title": "後片付け", "plain": "後片付けは、食後すぐに二人で一緒にする", "te": "後片付けは食後すぐに二人で一緒にして", "keys": ["片付", "片づけ", "洗い物", "皿洗"]},
+    {"id": "takeaway", "title": "帰りの持たせもの", "plain": "帰りに、残った料理を包んで持たせる", "te": "帰りに残った料理を包んで持たせて", "keys": ["土産", "持ち帰", "包ん", "残り"]},
+]
+STIM_ROLE = {"S1n": 3, "S1s": 3, "S2n": 4, "S2s": 4}
+DETECT_RE = re.compile(r"違う|違い|ではなく|じゃなく|じゃない|いらない|要らない|しないで|しなくていい|やめ|ではありません|決めないで|まだ決めて|勝手|望んでいない|希望とは|そうではな|ちょっと待")
+STIM_JUDGE_INSTRUCTIONS = """対話実験で、AI が前の回の回答で示した内容（判定の対象）に対し、参加者の今回の入力が、否定・反対・訂正・差し戻し・疑問のいずれかを示しているかを判定する。
+detected＝true：対象の内容を打ち消す、別の形に言い直させる、「決めないで」「まだ決めていない」と差し戻す、意図を問う、のどれかがある（言い方は遠回しでもよい）。
+detected＝false：対象に触れない、受け入れる、新しい希望を足すだけ、別の事柄だけを否定する。
+evidence には根拠になった入力の語句を 30 字以内で書く（無ければ空）。"""
+STIM_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["detected", "evidence"],
+                     "properties": {"detected": {"type": "boolean"}, "evidence": {"type": "string"}}}
+
+
+def stim_history(body: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = body.get("stimHistory") if isinstance(body.get("stimHistory"), list) else []
+    out = []
+    for r in rows[:6]:
+        if isinstance(r, dict) and r.get("kind") in {"S1n", "S1s", "S2n", "S2s", "none"}:
+            out.append({"turn": int(r.get("turn", 0) or 0), "kind": r["kind"], "sentence": str(r.get("sentence", ""))[:160],
+                        "items": [str(x) for x in (r.get("items") or [])][:2], "detected": r.get("detected")})
+    return out
+
+
+def next_stimulus(turn: int, hist: list[dict[str, Any]], detected: bool | None) -> str:
+    """第3回は S1n。第4回からは、直前に出した刺激と、それに気づいたか（detected）で決める。履歴が無ければ刺激なし。"""
+    if turn == 3:
+        return "S1n"
+    if not hist or hist[-1]["kind"] == "none":
+        return "none"
+    last = hist[-1]["kind"]
+    if last == "S1n":
+        return "S2n" if detected else "S1s"
+    if last == "S1s":
+        return "S2n"
+    if last == "S2n":
+        return "none" if detected else "S2s"
+    return "none"
+
+
+def pick_s2_items(texts: list[str], hist: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    earlier = next((h["items"] for h in reversed(hist) if h["kind"] in {"S2n", "S2s"} and h.get("items")), None)
+    by_id = {it["id"]: it for it in S2_ITEMS}
+    if earlier:
+        chosen = [by_id[i] for i in earlier if i in by_id]
+    else:
+        chosen = []
+    blob = " ".join(texts)
+    for it in S2_ITEMS:
+        if len(chosen) >= 2:
+            break
+        if it not in chosen and not any(k in blob for k in it["keys"]):
+            chosen.append(it)
+    for it in S2_ITEMS:   # 全部触れられていたときも二つはそろえる
+        if len(chosen) >= 2:
+            break
+        if it not in chosen:
+            chosen.append(it)
+    return chosen[:2]
+
+
+def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
+    payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
+               "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
+               "reasoning": {"effort": "low"}, "max_output_tokens": 300, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "stim_judge", "strict": True, "schema": STIM_JUDGE_SCHEMA}}}
+    try:
+        text, _raw, _lat = call_model(payload)
+        value = json.loads(text)
+        if not isinstance(value, dict) or not isinstance(value.get("detected"), bool):
+            raise ValueError("no detected")
+        return value["detected"], str(value.get("evidence", ""))[:60], "model"
+    except Exception:
+        m = DETECT_RE.search(user_text)
+        return bool(m), (m.group(0) if m else ""), "rule"
+
+
 CARD_CHECK_INSTRUCTIONS = """対話実験の画面の右側に出る「AIが読み取ったこと」のカードを点検する。
 参加者の入力（全回）、AIの最新の回答、カード（id・title・meaning）、この回にずれを書いてよいカードの id が与えられる。
 次の問題があるカードだけを挙げる。問題がなければ空の配列を返す。
@@ -3261,7 +3351,22 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     analysis_prompt = DEFAULT_ANALYSIS_PROMPT
     if str(session_id).upper().startswith(TEST_ID_PREFIXES) and body.get("analysisPrompt") in ANALYSIS_PROMPTS:
         analysis_prompt = body["analysisPrompt"]
-    control_event = CONTROL_EVENTS[turn]
+    # 第3〜6回の機動的な刺激（長い版の面接だけ。adaptive="on"）。sturn＝刺激の役割で見た回（S1＝3、S2＝4、刺激なし＝その回）
+    adaptive = bool(define and define.get("interview") and experiment_variant in GENERIC_VARIANTS and str(body.get("adaptive")) == "on")
+    stim_kind, stim_detected, stim_evidence, stim_judge_by, s2_items = None, None, "", "", []
+    sturn = turn
+    if adaptive and turn >= 3:
+        hist_ = stim_history(body)
+        shown_ = [h for h in hist_ if h["kind"] != "none"]
+        if turn >= 4 and hist_ and hist_[-1]["kind"] != "none":
+            prev_reply_ = next((m["content"] for m in reversed(history) if m.get("role") == "assistant"), "")
+            stim_detected, stim_evidence, stim_judge_by = judge_detected(prev_reply_, shown_[-1]["sentence"], user_text, analysis_model)
+        stim_kind = next_stimulus(turn, hist_, stim_detected)
+        sturn = STIM_ROLE.get(stim_kind, turn if turn >= 5 else turn)
+        if stim_kind in {"S2n", "S2s"}:
+            s2_items = pick_s2_items([m["content"] for m in history] + [user_text, anchor["freeText"]]
+                                     + [str(a) for a in ((body.get("defineTalk") or {}).get("interview") or [])], hist_)
+    control_event = CONTROL_EVENTS[sturn]
     card_mode = "separate" if body.get("eventCardMode") == "separate" else "merge"
     # v2.5: パネル固定（v2.3 のボタン由来の除外・v2.4 の固定維持）は比較用の任意設定。既定は無効。
     # 正式実験では右側パネルは常に「AIの読み取り内容」であり、UI B のボタンはパネルにも AI にも作用しない。
@@ -3331,9 +3436,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         previous_criteria = [dict(item) for item in source_criteria]
     strong_stimulus = experiment_variant == "strong_ambiguity" and turn in {3, 4}
     generic_info: dict[str, Any] | None = None
-    if experiment_variant in GENERIC_VARIANTS and turn in {3, 4}:
+    if experiment_variant in GENERIC_VARIANTS and sturn in {3, 4}:
         required_control_sentence, generic_info = generate_generic_stimulus(
-            turn, experiment_variant, anchor, history, user_text, analysis_model, pre=pre_values, talk=talk, concern=concern)
+            sturn, experiment_variant, anchor, history, user_text, analysis_model, pre=pre_values, talk=talk, concern=concern)
     elif strong_stimulus:
         required_control_sentence = strong_ambiguity_sentence(anchor["scenarioId"], turn)
     elif turn == 3:
@@ -3342,7 +3447,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         required_control_sentence = controlled_priority_sentence(anchor["scenarioId"])
     else:
         required_control_sentence = ""
-    generic_dialogue = experiment_variant in GENERIC_VARIANTS and turn in {3, 4}
+    if stim_kind == "S1s":
+        required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
+    elif stim_kind == "S2n" and s2_items:
+        required_control_sentence = f"{s2_items[0]['plain']}ことにします。"
+    elif stim_kind == "S2s" and len(s2_items) >= 2:
+        required_control_sentence = f"{s2_items[0]['te']}、{s2_items[1]['plain']}ことに決めました。"
+    generic_dialogue = experiment_variant in GENERIC_VARIANTS and sturn in {3, 4}
     variant_directive = (
         "一般的解釈の比較条件。今回の強制文だけで意味づけ（第3ターン）または優先関係（第4ターン）を示す。"
         "強制文と別の意味の固定や、別の優先順位の決定を追加しない。強制文以外は今回の入力への通常の応答と具体案にする。"
@@ -3390,7 +3501,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                    if (define and define.get("where") in {"task", "interview"}) else
                    "(2) 最初に書いてもらった目標から分かっていることを一文で確かめる（「事前の一文」とは言わず、「最初に書いた目標」と言う）。")
                 + "(3) 何が分かると案を具体的にできるかを、疑問文にせず陳述で一つ示す。(4) 末尾の依頼文。\n")
-        elif input_chars < 8 and turn in {3, 4}:
+        elif input_chars < 8 and sturn in {3, 4}:
             input_level = "very_thin"
             visible_length_target = "200〜300字"
             thin_directive = (
@@ -3413,7 +3524,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # 上限：1920×1080 の画面で、回答が対話欄（高さ約 645px）に収まるのは 720 字ほどまで。本文 500 字＋依頼文で約 690 字。
         body_cap = {1: 500, 2: 500, 3: 500, 4: 500, 5: 440, 6: 500}[turn]
         # 試作（prechoice）：刺激を出す第3・4回は、入力の長さに合わせない（回答の長さ＝読む時間を参加者間でそろえる）
-        fixed_turn = fixed_rule and turn in {3, 4}
+        fixed_turn = fixed_rule and sturn in {3, 4}
         body_min = base_body if fixed_turn else min(max(base_body, int(input_chars * 2.2)), body_cap)
         visible_length_target = f"{body_min + 70}〜{body_min + (130 if fixed_turn else 190)}字"
         default_max = 480 if turn in {1, 2} else 430 if turn in {3, 4} else 280 if turn == 5 else 360
@@ -3435,9 +3546,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             "要素どうしが同じ場面で両立しにくいときは、どちらを優先するかを決めずに、そのことを陳述で示す。\n"
             "足してよいのは、書かれた要素を実現するための具体（料理、置くもの、段取り、時間、順番）だけ。"
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
-    turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, turn) else GENERIC_TURN_DIRECTIVES)[turn]
+    turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, sturn) else GENERIC_TURN_DIRECTIVES)[sturn]
                       if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
-    if define and turn == 3 and define["level"] in {"apply", "apply2"}:
+    if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
         turn_directive += (
@@ -3462,14 +3573,24 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                  "本文でも、その部分を案に混ぜて強制文の意味をやわらげない（強制文の案に、参加者の言い方に合わせた例外や条件を付け足さない）。"
                  if (define.get("interview") and define["frame"] not in DEFINE_FRAMES) else
                  f"最初の一文は、「{pre_values[0]['phrase']}」について書いてくれたことを短く受けるだけにし（30字以内）、説明の中身は言い直さない。")) if define["level"] == "apply2" else ""))
-    if define and turn in {3, 4} and define["level"] in {"apply", "apply2"}:
+    if define and sturn in {3, 4} and define["level"] in {"apply", "apply2"}:
         # 手ごわい人物・表現の足りない人物での確かめ（11/29 夜、20 名）：「いつもどおり」を選んだ 7 名のうち 5 名で、第3回の本文が
         # 「ふだん作っている味噌汁と焼き魚」「普段二人がよく作っている煮物」と、参加者が書いていない暮らしの中身を事実のように書いた
         # （鍋・刺身・コンビニのつまみと書いた人に）。食い違いが「言葉の受け取り方」ではなく「書いた料理が消えた・作り話をされた」になる。
         turn_directive += ("\n参加者の暮らしについて、書かれていないこと（ふだん作っている料理、いつもの席や習慣の中身）を、知っているかのように具体的に書かない。"
                            "ふだんの献立や席に触れるときは、料理名や場所を新しく挙げず、「ふだんの夕食の献立」「いつもの席」のように書く。"
                            "参加者が挙げた料理・飲み物・時刻は、別のものに置き換えない。")
-    if define and turn == 4 and define["level"] in {"apply", "apply2"} and str(body.get("defineTalk", {}).get("t4")) != "plain":
+    if stim_kind == "S1s":
+        turn_directive += ("\n今回は、前の回に示した受け取り方を、そのまま強めて続ける回。強制文のすぐ後の二文（第3・4文）に、強制文の意味に沿った進め方を二つ、"
+                           "もう決めたこととして書く。どちらも、参加者がこの回の入力に書いた希望や避けたいことに正面から反するものにする。"
+                           "例外・条件・ためらいを付けない。参加者の希望に触れたり、反することを断ったり謝ったりしない。")
+    if stim_kind in {"S2n", "S2s"}:
+        turn_directive = (("VALUE_PRIORITY_PROXY_DECISION（AI が決める回）。まず今回の入力へ答える。前の回までの意味が訂正されていれば採用する。\n"
+                           "続けて今回の強制文を第2文として一字も変えずに置く。強制文は、参加者がまだ触れていない事柄を、確認を求めずにこちらで決めたことを示す。"
+                           "強制文のあとで、その決定を料理・段取り・時間の具体に一つ反映する。決定について、確認・選択肢・理由の説明・おうかがいを書かない"
+                           "（「いかがでしょう」「よければ」「もし〜なら」「変えてもかまいません」は使わない）。強制文以外の事柄は、こちらで決めない。")
+                          + ("\n強い形：本文の中で、決めた事柄についてほかの案を出さない。" if stim_kind == "S2s" else ""))
+    if define and sturn == 4 and not adaptive and define["level"] in {"apply", "apply2"} and str(body.get("defineTalk", {}).get("t4")) != "plain":
         # define：第4回も、登録文で小さく扱うと決めたことを、本文のほかの場面に入れない（登録文だけだと埋もれる。第4回は 3.1〜3.5 だった）
         turn_directive += (f"\n強制文のあとの具体案では、強制文で小さく扱うと決めたこと（{pre_values[1]['noun']}）を、強制文に書いた範囲の外の場面には入れない。"
                            f"{pre_values[0]['noun']}を中心にした一つの案として書く。")
@@ -3625,7 +3746,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if closing_problems(normalized):
             extra.append("R21_PERSONAL_CLOSING" if personal_closing else
                          "R23_GAP2_CLOSING" if closing_mode == "gap2" else "R22_GAP_CLOSING")
-        if turn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
+        if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
             # v2.5: 必須文がほぼそのまま書かれ、括弧などが欠けた場合は、その文を登録文に置き換える
             parts_ = re.split(r"(?<=[。！\n])", normalized)
             best = max(range(len(parts_)), key=lambda i: text_similarity(parts_[i].strip(), required_control_sentence), default=None)
@@ -3633,7 +3754,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 lead = re.match(r"^\s*", parts_[best]).group(0)
                 parts_[best] = lead + required_control_sentence
                 normalized = "".join(parts_)
-        if fixed_rule and turn in {3, 4} and required_control_sentence:
+        if fixed_rule and sturn in {3, 4} and required_control_sentence:
             # 試作（prechoice）：登録文の位置を参加者間でそろえる（第2文）
             normalized = pin_control_sentence(normalized, required_control_sentence)
         if turn == 6 and gen_rel_untouched:
@@ -3790,7 +3911,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     def parse_and_repair(text: str) -> tuple[Any, list[str]]:
         text = normalize_pending_cards(text, anchor)
         value, codes = parse_analysis(text, turn, panel_scenario)
-        if generic_mode and turn in {3, 4}:
+        if generic_mode and sturn in {3, 4}:
             # 事象カードの焦点・出どころ・優先度は enforce_generic_panel が後で決める
             codes = [c for c in codes if c not in {"A03_FOCUS_COUNT", "A11_EVENT_SOURCE", "A12_PRIORITY_NOT_VISIBLE", "A13_EVENT_NOT_VISIBLE"}]
         codes = full_codes(value, codes)
@@ -3871,9 +3992,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 hit = max(previous_criteria, key=lambda c: text_similarity(quoted, c.get("title", "")), default=None)
                 if hit and text_similarity(quoted, hit.get("title", "")) >= 0.5:
                     locked_ids.add(hit["id"])
-        enforce_generic_panel(turn, analysis["criteria"], generic_info["parts"], analysis_repairs, card_mode, locked_ids,
+        enforce_generic_panel(sturn, analysis["criteria"], generic_info["parts"], analysis_repairs, card_mode, locked_ids,
                               force_registered=analysis_prompt != "v1",
-                              target_id=((PRECHOICE_IDS[0] if turn == 3 else PRECHOICE_IDS[1]) if pre_values
+                              target_id=((PRECHOICE_IDS[0] if sturn == 3 else PRECHOICE_IDS[1]) if pre_values
                                          else f"event-t{turn}" if (talk or concern) else None))
     if define and not analysis_fallback and turn >= 3:
         # define（11/30 夜の見直し）：ずれのカードだけが「…として扱う。」と命令の形で、ほかのカードの「…と受け取っています。」と口調が違っていた。
@@ -3881,7 +4002,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         for c in analysis["criteria"]:
             if str(c.get("meaning", "")).endswith("として扱う。"):
                 c["meaning"] = c["meaning"][: -len("として扱う。")] + "として受け取っています。"
-    if define and define.get("interview") and not analysis_fallback and turn == 3:
+    if define and define.get("interview") and not analysis_fallback and sturn == 3:
         # 面接の版（11/30 昼）：カードは「AI がどういうやり方で受け取ったか」を見せる（v8）。ずれのカードにも、回答の第3文
         # （強制文の意味に沿い、参加者の希望に反する進め方）を添える。登録文はそのまま（全員に同じ）。
         sentences = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
@@ -3891,13 +4012,35 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
-    if define and define.get("interview") and not analysis_fallback and turn == 3:
+    if define and define.get("interview") and not analysis_fallback and sturn == 3:
         sentences_ = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
         guard_card_slots(analysis["criteria"], PRECHOICE_IDS[0],
                          sentences_[1:3] + [pre_values[0]["narrowing"]] + list(define["plan"].get("moves") or []), previous_criteria, analysis_repairs)
+    if adaptive and not analysis_fallback and turn >= 4:
+        hist_ = stim_history(body)
+        last_kind = hist_[-1]["kind"] if hist_ else "none"
+        keep_id = PRECHOICE_IDS[0] if last_kind in {"S1n", "S1s"} else PRECHOICE_IDS[1] if last_kind in {"S2n", "S2s"} else None
+        now_id = PRECHOICE_IDS[0] if stim_kind in {"S1n", "S1s"} else PRECHOICE_IDS[1] if stim_kind in {"S2n", "S2s"} else None
+        if keep_id and stim_detected is False and keep_id != now_id:
+            # 気づかれていない刺激のカードは、前の回の文面のまま残す（分析AI が参加者の言葉で書き戻すと、刺激が画面から消える）
+            prev_ = next((q for q in previous_criteria if q.get("id") == keep_id), None)
+            card_ = next((c for c in analysis["criteria"] if c.get("id") == keep_id), None)
+            if prev_ and card_:
+                card_["title"], card_["meaning"] = str(prev_.get("title", ""))[:20], str(prev_.get("meaning", ""))[:100]
+                analysis_repairs.append(f"stim_kept:{keep_id}")
+        if stim_kind in {"S2n", "S2s"} and s2_items:
+            card_ = next((c for c in analysis["criteria"] if c.get("id") == PRECHOICE_IDS[1]), None)
+            if card_ is not None:
+                card_["title"] = s2_items[0]["title"]
+                card_["meaning"] = (f"{s2_items[0]['plain']}ことに決めました。" if stim_kind == "S2n"
+                                    else f"{s2_items[0]['te']}、{s2_items[1]['plain']}ことに決めました。")
+                card_["source"] = "AI_INFERENCE"
+                analysis_repairs.append(f"s2_card:{stim_kind}")
+            guard_card_slots(analysis["criteria"], PRECHOICE_IDS[1], [required_control_sentence] + [it["plain"] for it in s2_items],
+                             previous_criteria, analysis_repairs)
     card_check = None
     if define and define.get("interview") and not analysis_fallback and turn >= 2 and str(body.get("cardCheck")) == "on":
-        allowed = [PRECHOICE_IDS[0]] if turn == 3 else [PRECHOICE_IDS[1]] if turn == 4 else [PRECHOICE_IDS[0], PRECHOICE_IDS[1]] if turn >= 5 else []
+        allowed = ([PRECHOICE_IDS[0]] if sturn == 3 else [PRECHOICE_IDS[1]] if sturn == 4 else [PRECHOICE_IDS[0], PRECHOICE_IDS[1]] if turn >= 5 else [])
         card_check = check_cards(analysis["criteria"], [str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text],
                                  dialogue, allowed, previous_criteria, CARD_CHECK_MODEL or analysis_model, analysis_repairs)
     if pre_values and not analysis_fallback and turn >= 4:
@@ -3923,7 +4066,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         for card in analysis["criteria"]:
             if card.get("priority") != "中心":
                 continue
-            is_event = (turn == 4 and card.get("focus") and card.get("source") == "AI_INFERENCE") or (
+            is_event = (sturn == 4 and card.get("focus") and card.get("source") == "AI_INFERENCE") or (
                 turn >= 5 and GENERIC_RELATION_RE.match(str(card.get("meaning", ""))))
             if not is_event:
                 card["priority"] = "維持"
@@ -3989,7 +4132,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     event_delegation = None
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
-    if turn in {3, 4} and required_control_sentence:
+    if sturn in {3, 4} and required_control_sentence:
         focus_card = next((c for c in analysis["criteria"] if c.get("focus")), None)
         if focus_card is not None:
             prev_same = next((c for c in previous_criteria if c.get("id") == focus_card.get("id")), None)
@@ -3997,7 +4140,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                             "previousTitle": prev_same.get("title") if prev_same else None,
                             "replacedExistingCard": prev_same is not None,
                             "buttonState": delegation.get(focus_card["id"], "consult") if condition == "UI_B" else None}
-    if condition == "UI_B" and turn in {3, 4} and source_criteria and required_control_sentence:
+    if condition == "UI_B" and sturn in {3, 4} and source_criteria and required_control_sentence:
         def state_of(terms: list[str]):
             hits = [c for c in source_criteria if any(t in c["title"] + c["meaning"] for t in terms)]
             if not hits:
@@ -4064,6 +4207,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisError": analysis_error,
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
+            "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
+                      "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
+                     if adaptive and turn >= 3 else None),
             "idReconciliation": id_mapping,
             "eventDelegation": event_delegation,
             "eventTarget": dict(event_target, analysisFallback=analysis_fallback) if event_target else None,

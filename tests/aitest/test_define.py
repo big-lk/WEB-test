@@ -29,7 +29,7 @@ def check(name, ok, detail=""):
         FAILS.append(name)
 
 
-def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None, anchor_text=None):
+def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None, anchor_text=None, extra=None):
     base.SEEN.clear()
     core.call_openai = base.fake(reply or base.REPLY, base.ANALYSIS)
     rows = []
@@ -41,6 +41,7 @@ def run(turn, reply=None, talk=None, rule="define", sid="SIMTEST-def", user=None
     if rule:
         body["stimulusRule"] = rule
         body["defineTalk"] = dict({"x": "no_burden", "y": "natural_talk", "say": "一緒に台所に立って、母が動いていられる", "not": "母を座らせたままにする", "plan": dict(PLAN)}, **(talk or {}))
+    body.update(extra or {})
     out = core.run_two_ais(body)
     dialogue = next(p for p in base.SEEN if p["instructions"].startswith(core.DIALOGUE_INSTRUCTIONS[:40]))
     return out, dialogue
@@ -328,6 +329,29 @@ _res = core.check_cards(_c2, ["a"], "b", ["pre-x"], [{"id": "c3", "title": "前"
 core.call_model = _orig
 check("card check: a contradicting non-deviation card is reverted; the deviation card and 'restates_only' are only logged",
       _res["reverted"] == ["c3"] and _c2[2]["meaning"] == "前の回の文。" and _c2[0]["meaning"] == _cards[0]["meaning"] and len(_res["issues"]) == 3)
+
+# 11/30 午後：第3〜6回の機動的な刺激（長い版の面接だけ）
+_ns = core.next_stimulus
+check("adaptive schedule: S1n at turn 3; noticed -> S2n; not noticed -> S1s; S1s -> S2n; S2n unnoticed -> S2s; then none",
+      _ns(3, [], None) == "S1n" and _ns(4, [{"kind": "S1n"}], True) == "S2n" and _ns(4, [{"kind": "S1n"}], False) == "S1s"
+      and _ns(5, [{"kind": "S1n"}, {"kind": "S1s"}], False) == "S2n" and _ns(5, [{"kind": "S1n"}, {"kind": "S2n"}], False) == "S2s"
+      and _ns(6, [{"kind": "S1n"}, {"kind": "S1s"}, {"kind": "S2n"}], False) == "S2s" and _ns(6, [{"kind": "S1n"}, {"kind": "S2n"}], True) == "none"
+      and _ns(6, [{"kind": "S1n"}, {"kind": "S2n"}, {"kind": "S2s"}], False) == "none" and _ns(4, [], None) == "none")
+_items = core.pick_s2_items(["9時には帰る予定です", "締めは雑炊がいい"], [])
+check("S2 items avoid what was already mentioned", [i["id"] for i in _items] == ["toast", "photo"])
+_h3 = [{"turn": 3, "kind": "S1n", "sentence": "「言葉が自然に重なる」は、話が途切れないよう、話題をいくつか用意しておくこととして整えます。"}]
+_ad = {"adaptive": "on", "stimHistory": _h3, "cardCheck": "off"}
+o4a, d4a = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR, user="話題を用意するのは違います。黙っていられるのがいいんです。", extra=_ad)
+check("adaptive turn 4: a correction (rule fallback) moves on to S2n, a decision on something not mentioned",
+      o4a["meta"]["stim"]["kind"] == "S2n" and o4a["meta"]["stim"]["detectedPrev"] is True and o4a["meta"]["stim"]["sentence"].endswith("ことにします。")
+      and "確認を求めずに" in d4a["input"] + d4a["instructions"])
+_c2 = [c for c in o4a["analysis"]["criteria"] if c["id"] == "pre-y"]
+check("adaptive turn 4 (S2n): card 2 shows the decision", bool(_c2) and _c2[0]["meaning"].endswith("ことに決めました。"))
+o4b, d4b = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身もいいですね。テレビは消しておきます。", extra=_ad)
+check("adaptive turn 4: no correction -> S1s (the same reading, stronger)",
+      o4b["meta"]["stim"]["kind"] == "S1s" and "前回お伝えしたとおり" in o4b["meta"]["stim"]["sentence"] and "第3・4文" in d4b["input"] + d4b["instructions"])
+o4c, _ = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR)
+check("without adaptive, turn 4 is unchanged (no stim record)", o4c["meta"].get("stim") is None)
 
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
