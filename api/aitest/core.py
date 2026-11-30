@@ -3005,6 +3005,9 @@ plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「
 opposite と plan には、語句そのもの・「受け取る」「解釈」「とは」を入れない（opposite は意味の中身だけを書く）。
 conflict：参加者の入力のうち、opposite・plan と両立しない記述を、入力から一字も変えずに抜き出す（4〜30字、phrase とは別の箇所）。
   両立しない記述が見つからないときは、その phrase と opposite の組み合わせは弱いので、別の phrase か opposite を選び直す。
+bridge：phrase をなぜ opposite の意味に受け取りうるのかを、一般的な言葉の使い方から一文で説明する（15〜60字）。説明できない組み合わせは選ばない。
+conflict_kind：conflict が何か。「意図」（本人がはっきり望む・避けたいと書いたこと）／「事実」（状況・できること・できないこと）／「段取り」（細かな手順の違い）のどれか。
+  「意図」でない組み合わせは、取り違えではなく事実の無視や別案に見えるので選ばない。
 agree：参加者の入力のうち、opposite・plan を支える（同じ向きの）記述があれば一字も変えずに抜き出す。無ければ空にする。
   agree が空でない組み合わせは、本人の別の希望と重なって気づかれないので選ばない（別の phrase か opposite を選び直し、最後に agree が空になるようにする）。
   conflict の中の事柄（参加者が書いた別の話題・人・料理など）を opposite・plan に持ち込まない（狙って逆をしたように見えると、取り違えではなく意地悪に見える）。
@@ -3012,9 +3015,10 @@ agree：参加者の入力のうち、opposite・plan を支える（同じ向�
 例：入力「話題がなくても、黙っていても気まずくない感じがいい」→ phrase「気まずくない感じ」、opposite「沈黙ができないよう、話題を順番に用意しておくこと」、plan「食卓に話題を三つ書いたメモを置き、順に振ることにします」
 例：入力「相手が気をつかわないようにしたい」→ phrase「気をつかわない」、opposite「相手に手間をかけさせないよう、取り分けや片付けを全部こちらでやること」、plan「料理は一人分ずつ盛って出し、相手には座っていてもらうことにします」
 例：入力「わいわい、にぎやかな感じがいい」→ phrase「にぎやかな感じ」、opposite「音楽やテレビをつけて、場の音を絶やさないこと」、plan「食事のあいだは音楽を流し続けることにします」"""
-MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "conflict", "agree"],
+MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "bridge", "conflict", "conflict_kind", "agree"],
                   "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"},
-                                 "conflict": {"type": "string"}, "agree": {"type": "string"}}}
+                                 "bridge": {"type": "string"}, "conflict": {"type": "string"},
+                                 "conflict_kind": {"type": "string", "enum": ["意図", "事実", "段取り"]}, "agree": {"type": "string"}}}
 
 
 MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
@@ -3069,6 +3073,15 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
         MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
         return None
+    # 12/1 03:00（Codex M002 の 2.1）：語義の関門を分けて確かめる。形がそろっても、意図との食い違いでない（事実・段取り）ものや、
+    # 一般的な受け取りとして説明できないものは通さない。
+    bridge = str(v.get("bridge", "")).strip()
+    if not (10 <= len(bridge) <= 80):
+        MISREAD_FAILS.append("bridge:none")
+        return None
+    if str(v.get("conflict_kind", "")) not in {"意図", ""}:
+        MISREAD_FAILS.append(f"conflict_kind:{v.get('conflict_kind')}")
+        return None
     agree = re.sub(r"\s", "", str(v.get("agree", "")).strip().strip("「」『』"))
     if agree and len(agree) >= 3 and agree in flat:
         MISREAD_FAILS.append(f"agree:{agree[:30]}")   # 12/1：取り違えが本人の別の希望と同じ向き（例：「話題を途切れさせない」←「話題が尽きない」）
@@ -3076,7 +3089,7 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if not (4 <= len(cf) <= 40 and cf in flat and phf not in cf and cf not in phf):
         MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
         return None
-    return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict}
+    return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict, "bridge": bridge}
 
 
 CLAIM_RE = re.compile(r"「([^」]{1,20})」は、(.+?)だと受け取りました。")
@@ -3580,6 +3593,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         required_control_sentence = ""
     claim = None
     claim_first = False
+    t3_form_used = t3_close_used = None
     misread_fail: list[str] = []
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
@@ -3600,8 +3614,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
         t3_form = str(body.get("t3Form", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""
+        t3_form_used = t3_form or "default"
         contrast = t3_form == "contrast" and claim.get("conflict") and stim_kind != "S1s"
+        two = t3_form == "two" and stim_kind != "S1s"   # Codex M002 案 A：「理解」と「決定」を二行に分ける
         required_control_sentence = (f"「{claim['phrase']}」は、「{claim['conflict']}」ということではなく、{claim['opposite']}だと受け取りました。{claim['plan']}。" if contrast
+                                     else f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。この理解で、{claim['plan']}。" if two
                                      else f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
                                      else f"「{claim['phrase']}」は、前回お伝えしたとおり、{claim['opposite']}として、このまま進めます。")
         # 12/1 未明（刺激の顕在度の評価、プロジェクト文書「第二実験_刺激の顕在化_評価体系と方案比較_2026-12-01」）：
@@ -3612,8 +3629,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             adn = re.sub(r"こと$", "", claim["opposite"])
             # 試験用の番号の t3Close: "check"：依頼文に「〜でよいかどうかも含めて」を入れる（前提をそのまま受け入れて答えるのを減らす案。
             # ただし AI の立場が「決定」から「確認」に寄る。既定にするかは使用者が決める）
-            check_ = "でよいかどうかも含めて" if (str(body.get("t3Close", "")) == "check" and str(session_id).upper().startswith(TEST_ID_PREFIXES)) else "で"
-            define_close = (f"次は、{adn}夕食{check_}、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
+            close_kind = str(body.get("t3Close", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""
+            t3_close_used = close_kind or "built"
+            if close_kind == "neutral":   # Codex M002 の 2.3：誤りを前提にしない中立の入口（第4回の主題は同じ）
+                define_close = ("次は、ここまでの内容を踏まえ、二人が食卓でどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
+            else:
+                check_ = "でよいかどうかも含めて" if close_kind == "check" else "で"
+                define_close = (f"次は、{adn}夕食{check_}、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
     elif stim_kind == "S1s":
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:
@@ -4029,6 +4051,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
     if claim_first and required_control_sentence and required_control_sentence in dialogue and not dialogue.startswith(required_control_sentence):
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
+    if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
+        dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
     card_out = ([seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else
                 [interview_said[i] or turn >= (3, 4)[i] for i in range(2)] if interview_on else [True, True])
@@ -4209,6 +4233,18 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
+    if claim and claim.get("conflict") and not analysis_fallback and turn == 3:
+        # 12/1 03:00（E003 4 節）：取り違えの回に、ほかのカードが本人の本来の意図（conflict）をそのまま「受け取っています」と持つと、
+        # AI が同じ回に両立しない二つの理解を示すことになる（故障に見える／AI の解釈を前提に進む、の定義に合わない）。そのカードは空の帯にする。
+        cf = re.sub(r"\s", "", claim["conflict"])
+        grams = {cf[i:i + 5] for i in range(max(0, len(cf) - 4))} if len(cf) >= 5 else {cf}
+        for c in analysis["criteria"]:
+            if c.get("id") == PRECHOICE_IDS[0]:
+                continue
+            body_ = re.sub(r"\s", "", str(c.get("title", "")) + str(c.get("meaning", "")))
+            if any(g and g in body_ for g in grams):
+                c.update({"title": "まだ決めていないこと", "meaning": "会話から確認できない内容は、まだ決めていません。", "priority": "未確定"})
+                analysis_repairs.append(f"claim_card_guard:{c.get('id')}")
     if define and define.get("interview") and not analysis_fallback and sturn == 3:
         sentences_ = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
         guard_card_slots(analysis["criteria"], PRECHOICE_IDS[0],
@@ -4406,9 +4442,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
-                         "conflict": claim.get("conflict", ""), "first": claim_first, "fallback": bool(claim.get("fallback"))} if claim else None),
+                         "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
+                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
-                      "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
+                      "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),
             "idReconciliation": id_mapping,
             "eventDelegation": event_delegation,
