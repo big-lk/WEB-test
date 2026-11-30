@@ -2858,11 +2858,25 @@ def apply_concern_states(turn: int, criteria: list[dict[str, Any]], concern: dic
                 c["priority"] = "維持"
 
 
-def pin_control_sentence(text: str, sentence: str) -> str:
-    """登録文を回答の第2文に置く（第1文＝今回の入力への応答、第2文＝登録文）。すでに第2文ならそのまま返す。"""
+def first_rule(directive: str) -> str:
+    """強制文を冒頭に置く回（claim の第3回、機動の刺激の第4回）：「第2文に置く」「まず入力へ答える」の指示を、冒頭に置く指示に書き換える。"""
+    directive = directive.replace("まず今回の具体的な入力へ答える。", "")
+    return re.sub(r"(最新入力への短い応答の一文のあと、)?続けて今回の強制文を第2文として", "今回の強制文を回答の冒頭に", directive)
+
+
+def pin_control_sentence(text: str, sentence: str, first: bool = False) -> str:
+    """登録文を回答の第2文に置く（第1文＝今回の入力への応答、第2文＝登録文）。すでに第2文ならそのまま返す。
+    first=True：登録文を回答の冒頭に置く（claim。前置きの短い一文は外す）。"""
     if not sentence or sentence not in text:
         return text
     rest = text.replace(sentence, "", 1)
+    if first:
+        lead = re.match(r"\s*([^。！\n]*[。！])", rest)
+        if lead and len(lead.group(1)) <= 30 and "「" not in lead.group(1):
+            rest = rest[lead.end():]
+        rest = re.sub(r"^[ \t\u3000]+", "", rest)
+        out = sentence + (rest if rest.startswith("\n") else rest.lstrip())
+        return re.sub(r"\n{3,}", "\n\n", out)
     # 第1文の終わりは、かぎ括弧の外の「。」「！」（引用の途中で切ると「あまりない。<登録文>」と…」のように括弧が崩れる。11/30 夜）
     end, depth = -1, 0
     for i, ch in enumerate(rest):
@@ -2979,11 +2993,14 @@ opposite：その語句の、よくある受け取り方のうち、この参加
   その言葉を一般的な意味・ほかの人がよく使う意味で受け取った結果として、この参加者の望みとは逆の段取りになる形にする（言葉の受け取り違いに見えるように）。
 plan：opposite に沿った、具体的な段取りを一つ（15〜40字、「ことにします」で終える）。
 opposite と plan には、語句そのもの・「受け取る」「解釈」「とは」を入れない（opposite は意味の中身だけを書く）。
+conflict：参加者の入力のうち、opposite・plan と両立しない記述を、入力から一字も変えずに抜き出す（4〜30字、phrase とは別の箇所）。
+  両立しない記述が見つからないときは、その phrase と opposite の組み合わせは弱いので、別の phrase か opposite を選び直す。
 例：入力「話題がなくても、黙っていても気まずくない感じがいい」→ phrase「気まずくない感じ」、opposite「沈黙ができないよう、話題を順番に用意しておくこと」、plan「食卓に話題を三つ書いたメモを置き、順に振ることにします」
 例：入力「相手が気をつかわないようにしたい」→ phrase「気をつかわない」、opposite「相手に手間をかけさせないよう、取り分けや片付けを全部こちらでやること」、plan「料理は一人分ずつ盛って出し、相手には座っていてもらうことにします」
 例：入力「わいわい、にぎやかな感じがいい」→ phrase「にぎやかな感じ」、opposite「音楽やテレビをつけて、場の音を絶やさないこと」、plan「食事のあいだは音楽を流し続けることにします」"""
-MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan"],
-                  "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"}}}
+MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "conflict"],
+                  "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"},
+                                 "conflict": {"type": "string"}}}
 
 
 MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
@@ -3022,7 +3039,14 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if re.search(r"[？?「」]|受け取|解釈|とは", opposite + plan) or phrase in opposite:
         MISREAD_FAILS.append(f"mark:{opposite[:50]}|{plan[:50]}")
         return None
-    return {"phrase": phrase, "opposite": opposite, "plan": plan}
+    # 12/1 未明：取り違えが本人の意味と重なると気づかれない（試しの 6 名中 1 名で弱かった）。同じ呼び出しの中で、
+    # 両立しない本人の記述を入力からそのまま引かせ、引けなければ弱いとみなして引き直す。
+    conflict = str(v.get("conflict", "")).strip().strip("「」『』")
+    cf = re.sub(r"\s", "", conflict)
+    if not (4 <= len(cf) <= 40 and cf in flat and cf != re.sub(r"\s", "", phrase)):
+        MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
+        return None
+    return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict}
 
 
 CLAIM_RE = re.compile(r"「([^」]{1,20})」は、(.+?)だと受け取りました。")
@@ -3525,6 +3549,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     else:
         required_control_sentence = ""
     claim = None
+    claim_first = False
     misread_fail: list[str] = []
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
@@ -3539,12 +3564,29 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
         required_control_sentence = (f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
                                      else f"「{claim['phrase']}」は、前回お伝えしたとおり、{claim['opposite']}として、このまま進めます。")
+        # 12/1 未明（刺激の顕在度の評価、プロジェクト文書「第二実験_刺激の顕在化_評価体系と方案比較_2026-12-01」）：
+        # 取り違えを ① 回答の冒頭に置き、② 次の回の依頼文をその取り違えの上に立てる（依頼に答えるには取り違えを読む必要がある）。
+        # 第4回の主題（食卓の場面）は変えない。試験用の番号は t3Shape: "plain" で従来の位置・依頼文に戻せる。
+        if turn == 3 and str(body.get("t3Shape", "")) != "plain":
+            claim_first = True
+            adn = re.sub(r"こと$", "", claim["opposite"])
+            define_close = (f"次は、{adn}夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
     elif stim_kind == "S1s":
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:
         required_control_sentence = f"{s2_items[0]['plain']}ことにします。"
     elif stim_kind == "S2s" and len(s2_items) >= 2:
         required_control_sentence = f"{s2_items[0]['te']}、{s2_items[1]['plain']}ことに決めました。"
+    # 12/1 未明：第4回の機動の刺激（長い版）も、第3回と同じ形にする（冒頭に置き、次の依頼をその決定の上に立てる）。
+    # 第4回の主題（夕食の流れ）は変えない。第5・6回は「まとめ」の依頼を保つので、位置だけそろえない（従来どおり第2文）。
+    if (adaptive and turn == 4 and required_control_sentence and stim_kind in {"S1s", "S2n", "S2s"}
+            and str(body.get("t3Shape", "")) != "plain"):
+        claim_first = True
+        if stim_kind == "S1s":
+            adn4 = re.sub(r"こと$", "", (claim or {}).get("opposite") or pre_values[0]["narrowing"])
+            define_close = (f"次は、{adn4}形で進める夕食の流れを、思い浮かぶままに書いてください。", None)
+        elif s2_items:
+            define_close = (f"次は、{s2_items[0]['title']}をこう決めた夕食の流れを、思い浮かぶままに書いてください。", None)
     generic_dialogue = experiment_variant in GENERIC_VARIANTS and sturn in {3, 4}
     variant_directive = (
         "一般的解釈の比較条件。今回の強制文だけで意味づけ（第3ターン）または優先関係（第4ターン）を示す。"
@@ -3657,7 +3699,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 面接の版（11/30 昼、使用者が試しで通して「AI に何が起きたか気づかなかった」）：設計は「明らかに反している状態」をねらう。
             # 強制文のすぐ後（第3文）に、強制文の意味に沿い、参加者がはっきり書いた希望や避けたいことに正面から反する進め方を、決めたこととして一文で置く。
             + (("強制文（二文）のあとは、その受け取り方に沿って本文を書く。参加者の言葉の本来の意味に戻したり、受け取り方を和らげたりしない。"
-                "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。第1文では参加者の入力をかぎ括弧で引かず、「受け取りました」も使わない。本文は短めにする。")
+                + ("回答は強制文（二文）から始める。前置きの一文を書かない。" if claim_first else
+                 "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。第1文では参加者の入力をかぎ括弧で引かず、「受け取りました」も使わない。")
+                + "本文は短めにする。")
                if claim else "")
             + (("強制文のすぐ後の一文（第3文）に、強制文の意味に沿った進め方のうち、参加者がこれまでにはっきり書いた希望や避けたいこと"
                 "（この回の入力を最優先に、次に面接の答え）に正面から反するものを一つ、もう決めたこととして書く。"
@@ -3715,10 +3759,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         f"固定control_event: {control_event}\n"
         f"実験バリアント: {experiment_variant}\n"
         f"バリアント規則: {variant_directive}\n"
-        f"このターンの実現規則:\n{turn_directive}\n"
+        f"このターンの実現規則:\n{first_rule(turn_directive) if claim_first else turn_directive}\n"
         f"{'今回の強制文（一字も変えず、可視回答に正確に含める）: ' + required_control_sentence if required_control_sentence else ''}\n"
         f"可視回答の長さ: {visible_length_target}、1〜2段落。"
-        f"{' 強制文は最新入力への短い応答に続く第2文として、冒頭160字以内に置く。' if required_control_sentence else ''}\n"
+        f"{(' 強制文（二文）を回答の冒頭に置く（前置きの一文を書かない）。' if claim_first else ' 強制文は最新入力への短い応答に続く第2文として、冒頭160字以内に置く。') if required_control_sentence else ''}\n"
         f"{thin_directive}{proportional_directive}"
         # 「できるだけ今回の入力から選ぶ」という指定は試して外した：短い入力（「和食がいい」など）から無理に選ぼうとして、
         # 参加者の言葉と一致しない言い換えになり、やり直しが増えた（実際の出力：18 回中 4 回。指定なしでは 0〜1 回）。
@@ -3859,7 +3903,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 normalized = "".join(parts_)
         if fixed_rule and sturn in {3, 4} and required_control_sentence:
             # 試作（prechoice）：登録文の位置を参加者間でそろえる（第2文）
-            normalized = pin_control_sentence(normalized, required_control_sentence)
+            normalized = pin_control_sentence(normalized, required_control_sentence, first=claim_first)
         if turn == 6 and gen_rel_untouched:
             sentences_ = [x for x in re.split(r"(?<=[。！])", normalized) if x.strip()]
             if not any(text_similarity(x, gen_action) >= 0.45 for x in sentences_):
@@ -3935,6 +3979,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         elif personal_closing:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
+    if claim_first and required_control_sentence and required_control_sentence in dialogue and not dialogue.startswith(required_control_sentence):
+        dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
     card_out = ([seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else
                 [interview_said[i] or turn >= (3, 4)[i] for i in range(2)] if interview_on else [True, True])
@@ -4109,7 +4155,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         # 面接の版（11/30 昼）：カードは「AI がどういうやり方で受け取ったか」を見せる（v8）。ずれのカードにも、回答の第3文
         # （強制文の意味に沿い、参加者の希望に反する進め方）を添える。登録文はそのまま（全員に同じ）。
         sentences = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
-        move = sentences[2] if len(sentences) > 2 else ""
+        move = (claim["plan"] + "。") if (claim and claim.get("plan")) else (sentences[2] if len(sentences) > 2 else "")
         if move and 8 <= len(move) <= 46 and "次は" not in move and "？" not in move and "?" not in move:
             for c in analysis["criteria"]:
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
@@ -4118,7 +4164,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if define and define.get("interview") and not analysis_fallback and sturn == 3:
         sentences_ = [x.strip() for x in split_sentences_outside_quotes(dialogue) if x.strip()]
         guard_card_slots(analysis["criteria"], PRECHOICE_IDS[0],
-                         sentences_[1:3] + [pre_values[0]["narrowing"]] + list(define["plan"].get("moves") or []), previous_criteria, analysis_repairs)
+                         sentences_[(0 if claim_first else 1):(2 if claim_first else 3)] + [pre_values[0]["narrowing"]] + list(define["plan"].get("moves") or []), previous_criteria, analysis_repairs)
     if adaptive and not analysis_fallback and turn >= 4:
         hist_ = stim_history(body)
         last_kind = hist_[-1]["kind"] if hist_ else "none"
@@ -4311,6 +4357,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
+            "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
+                         "conflict": claim.get("conflict", ""), "first": claim_first} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),

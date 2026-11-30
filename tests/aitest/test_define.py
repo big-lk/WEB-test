@@ -351,6 +351,11 @@ check("adaptive turn 4 (S2n): card 2 shows the decision", bool(_c2) and _c2[0]["
 o4b, d4b = run(4, talk=IV_TALK, anchor_text=IV_ANCHOR, user="刺身もいいですね。テレビは消しておきます。", extra=_ad)
 check("adaptive turn 4: no correction -> S1s (the same reading, stronger)",
       o4b["meta"]["stim"]["kind"] == "S1s" and "前回お伝えしたとおり" in o4b["meta"]["stim"]["sentence"] and "第3・4文" in d4b["input"] + d4b["instructions"])
+check("adaptive turn 4 (12/1): the decision opens the reply and the next request is built on it",
+      o4a["dialogue"].startswith(o4a["meta"]["stim"]["sentence"]) and o4a["dialogue"].rstrip().endswith("をこう決めた夕食の流れを、思い浮かぶままに書いてください。")
+      and "回答の冒頭に" in d4a["input"] and "第2文として" not in d4a["input"].split("このターンの実現規則")[1].split("今回の強制文")[0])
+check("adaptive turn 4 (S1s, 12/1): the stronger repeat also opens the reply, and the request builds on the reading",
+      o4b["dialogue"].startswith("「") and o4b["dialogue"].rstrip().endswith("形で進める夕食の流れを、思い浮かぶままに書いてください。"))
 o5a, d5a = run(5, talk=IV_TALK, anchor_text=IV_ANCHOR, user="話題とか流れは特に決めなくていい。",
                extra={"adaptive": "on", "cardCheck": "off", "stimHistory": _h3 + [{"turn": 4, "kind": "S1s", "sentence": "「言葉が自然に重なる」は、前回お伝えしたとおり…"}]})
 check("adaptive turn 5 after S1s: S2n (a decision) is placed even on turn 5", o5a["meta"]["stim"]["kind"] == "S2n" and o5a["dialogue"])
@@ -378,8 +383,15 @@ check("misread picker rejects a phrase that is not in the inputs", core.pick_mis
 _om = core.call_model
 core.call_model = lambda payload: (json.dumps({"phrase": "書いていない言葉", "opposite": "何かすること", "plan": "何かすることにします"}, ensure_ascii=False), {}, 1.0)
 check("misread picker: a phrase not in the inputs -> None (falls back to the registered reading)", core.pick_misread(["テキトーな感じがいい"], "m") is None)
-core.call_model = lambda payload: (json.dumps({"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理は買ってきたものを並べることにします"}, ensure_ascii=False), {}, 1.0)
-check("misread picker: a valid answer passes", (core.pick_misread(["テキトーな感じがいい"], "m") or {}).get("phrase") == "テキトーな感じ")
+core.call_model = lambda payload: (json.dumps({"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理は買ってきたものを並べることにします", "conflict": "相手の好物を作りたい"}, ensure_ascii=False), {}, 1.0)
+check("misread picker: a valid answer passes", (core.pick_misread(["テキトーな感じがいい。相手の好物を作りたい"], "m") or {}).get("conflict") == "相手の好物を作りたい")
+check("misread picker: a conflict that is not in the inputs -> None (the misreading may overlap the participant's meaning)",
+      core.pick_misread(["テキトーな感じがいい"], "m") is None and any(x.startswith("conflict:") for x in core.MISREAD_FAILS))
+check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず"))
+check("claim: the next request is built on the misreading", o3k["dialogue"].rstrip().endswith("次は、準備に手をかけず、ありもので簡単に済ませる夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
+check("claim: the turn-4 guide on screen is unchanged", o3k["meta"].get("defineNextGuide") is None and o3k["meta"].get("defineNext") is None)
+check("claim meta records the misreading", (o3k["meta"].get("misread") or {}).get("first") is True)
+check("pin first: a short preface is dropped, a long one is kept", core.pin_control_sentence("ですね。本文です。「X」は、Aだと受け取りました。", "「X」は、Aだと受け取りました。", first=True) == "「X」は、Aだと受け取りました。本文です。")
 core.call_model = _om
 
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
