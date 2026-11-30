@@ -368,7 +368,7 @@ check("without adaptive, turn 4 is unchanged (no stim record)", o4c["meta"].get(
 
 # 11/30 夜：第3回の取り違え・claim（参加者が書いたばかりの語句を一字も変えずに引き、AI の理解として言い切る）
 _orig_pick = core.pick_misread
-core.pick_misread = lambda inputs, model: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします"}
+core.pick_misread = lambda inputs, model, extra=None: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします"}
 _rc = ("受け取りました。「テキトーな感じ」は、準備に手をかけず、ありもので簡単に済ませることだと受け取りました。料理はコンビニで買ってきたものを並べることにします。"
        + "飲み物も紙コップで出します。" * 6 + "次は、この案の食卓で二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。")
 o3k, d3k = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim"})
@@ -408,7 +408,7 @@ check("pin first: an acknowledgment sentence in the body ('…の話を受け取
 core.call_model = _om2
 core.call_model = _om
 
-core.pick_misread = lambda inputs, model: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします", "conflict": "x"}
+core.pick_misread = lambda inputs, model, extra=None: {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします", "conflict": "x"}
 o3kc, _ = run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim", "t3Close": "check"})
 core.pick_misread = _orig_pick
 check("claim t3Close=check (test numbers only): the request invites checking the reading",
@@ -428,6 +428,11 @@ check("exposure score: failure modes of the old shape are found (paraphrase, pro
       {"引いた語句が本人の言葉でない（言い換え）", "AI の理解として言い切っていない（提案に読める）", "次の依頼が取り違えに触れない（読み飛ばしても答えられる）"} <= set(SX.failure_modes(_old, _fo))
       and SX.failure_modes(_new, _fn) == [])
 
+_cap = {}
+core.pick_misread = lambda inputs, model, extra=None: (_cap.update(extra=extra) or {"phrase": "テキトーな感じ", "opposite": "準備に手をかけず、ありもので簡単に済ませること", "plan": "料理はコンビニで買ってきたものを並べることにします", "conflict": "x"})
+run(3, reply=_rc, talk=IV_TALK, anchor_text=IV_ANCHOR, user="リラックスして、テキトーな感じの雰囲気にしたい", extra={"t3Mode": "claim"})
+core.pick_misread = _orig_pick
+check("claim: the interview answers are passed to the picker as a fallback source", isinstance(_cap.get("extra"), list) and len(_cap["extra"]) == 6)
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")

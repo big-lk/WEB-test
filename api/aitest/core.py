@@ -3015,8 +3015,12 @@ MISREAD_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
 MISREAD_FAILS: list[str] = []  # 直近の引き直しの理由（meta.misreadFail に残す）
 
 
-def pick_misread(inputs: list[str], model: str) -> dict[str, str] | None:
+def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, str] | None:
+    """extra：対話の前の面接の答え（対話の入力に使える語句が無いときだけ使う。12/1：入力が料理名や「特にない」だけの人でも従来の弱い文に戻らないように）。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    if extra:
+        text += "\n（対話の前の面接の答え。対話の入力に使える語句が無いときだけ、ここから選ぶ）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
+        inputs = list(inputs) + [t for t in extra if str(t).strip()]
     payload = {"model": model, "instructions": MISREAD_INSTRUCTIONS, "input": text,
                "reasoning": {"effort": "low"}, "max_output_tokens": 1600, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread", "strict": True, "schema": MISREAD_SCHEMA}}}
@@ -3574,7 +3578,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
     elif claim_mode:
-        claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model)
+        claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
+                             extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
         misread_fail = [] if claim else list(MISREAD_FAILS)
     if claim:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
