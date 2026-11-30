@@ -389,6 +389,11 @@ check("misread picker: a conflict that is not in the inputs -> None (the misread
       core.pick_misread(["テキトーな感じがいい"], "m") is None and any(x.startswith("conflict:") for x in core.MISREAD_FAILS))
 check("claim: the misreading opens the reply (no preface)", o3k["dialogue"].startswith("「テキトーな感じ」は、準備に手をかけず"))
 check("claim: the next request is built on the misreading", o3k["dialogue"].rstrip().endswith("次は、準備に手をかけず、ありもので簡単に済ませる夕食で、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。"))
+_paras = o3k["dialogue"].split("\n\n")
+check("claim: the reply is laid out as three paragraphs (misreading / body / request)",
+      len(_paras) == 3 and _paras[0].endswith("ことにします。") and _paras[2].startswith("次は、"), _paras)
+_l = core.claim_layout("「A」は、BだとX。Cにします。\n本文です。次は、Bの夕食で書いてください。", "「A」は、BだとX。Cにします。", "次は、Bの夕食で書いてください。")
+check("claim_layout: a single newline and a glued request are both split into paragraphs", _l == "「A」は、BだとX。Cにします。\n\n本文です。\n\n次は、Bの夕食で書いてください。", _l)
 check("claim: the turn-4 guide on screen is unchanged", o3k["meta"].get("defineNextGuide") is None and o3k["meta"].get("defineNext") is None)
 check("claim meta records the misreading", (o3k["meta"].get("misread") or {}).get("first") is True)
 _long = "鍋を囲んで、" + "ゆっくり話す" * 10 + "夜ですね。"

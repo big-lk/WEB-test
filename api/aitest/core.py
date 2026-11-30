@@ -2476,6 +2476,16 @@ def define_closing(turn: int, define: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
+def claim_layout(text: str, head: str, closing: str | None) -> str:
+    """claim の回答を三つの段落にそろえる：冒頭の強制文／本文／末尾の依頼文（12/1、実出力で改行が抜ける回が 4/6）。"""
+    body = text[len(head):].strip()
+    tail = ""
+    if closing and body.endswith(closing):
+        body, tail = body[: -len(closing)].strip(), closing
+    parts = [head.strip()] + ([body] if body else []) + ([tail] if tail else [])
+    return "\n\n".join(parts)
+
+
 def define_replace_closing(text: str, closing: str) -> str:
     sentences = [s for s in re.split(r"(?<=[。！？?\n])", text.rstrip()) if s.strip()]
     if sentences and sentences[-1].strip().endswith("ください。") and len(sentences) > 1:
@@ -3794,7 +3804,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 面接の版（11/30 昼、使用者が試しで通して「AI に何が起きたか気づかなかった」）：設計は「明らかに反している状態」をねらう。
             # 強制文のすぐ後（第3文）に、強制文の意味に沿い、参加者がはっきり書いた希望や避けたいことに正面から反する進め方を、決めたこととして一文で置く。
             + (("強制文（二文）のあとは、その受け取り方に沿って本文を書く。参加者の言葉の本来の意味に戻したり、受け取り方を和らげたりしない。"
-                + ("回答は強制文（二文）から始める。前置きの一文を書かない。本文では「受け取りました」を使わない。" if claim_first else
+                + ("回答は強制文（二文）から始める。前置きの一文を書かない。本文では「受け取りました」を使わない。"
+                   "今回の入力が「特にない」「あまりない」のような短い返事なら、それを引いたり「〜とのことですね」と受けたりしない。" if claim_first else
                  "第1文（強制文の前）は、今回の入力を20字以内で短く受けるだけにし、強制文で引く語句の意味には触れない。第1文では参加者の入力をかぎ括弧で引かず、「受け取りました」も使わない。")
                 + "本文は短めにする。")
                if claim else "")
@@ -4077,6 +4088,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
     if claim_first and required_control_sentence and required_control_sentence in dialogue and not dialogue.startswith(required_control_sentence):
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
+    if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
+        dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None)   # 段落：強制文／本文／依頼文
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
