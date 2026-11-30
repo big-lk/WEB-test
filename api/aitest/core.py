@@ -2964,7 +2964,7 @@ def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[s
 #     S2n：まだ触れていない事柄を一つ、「〜ことにします」と決める（第2文）。S2s：同じ事柄に、もう一つの事柄を足して「〜ことに決めました」と言い切る（第2文）、
 #          本文で、ほかの案を出さない。
 S2_ITEMS = [   # 参加者が触れていない事柄だけを使う（keys が参加者の入力・面接・AI の回答に出ていれば使わない）。どの夕食にも当てはまるものを先に。文面は候補
-    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで"]},
+    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで", "時間は決め", "時間を決め", "時間は気に", "時間を気に", "時間を気にせ", "いつまでも", "切り上げ", "長く"]},
     {"id": "toast", "title": "始めのあいさつ", "plain": "食べ始める前に、乾杯のあいさつをする", "te": "食べ始める前に乾杯のあいさつをして", "keys": ["乾杯", "あいさつ", "挨拶"]},
     {"id": "cleanup", "title": "後片付け", "plain": "後片付けは、食後すぐに二人で一緒にする", "te": "後片付けは食後すぐに二人で一緒にして", "keys": ["片付", "片づけ", "洗い物", "皿洗"]},
     {"id": "photo", "title": "写真", "plain": "食事の終わりに、二人で写真を撮る", "te": "食事の終わりに二人で写真を撮り", "keys": ["写真", "撮"]},
@@ -3145,7 +3145,7 @@ def pick_s2_items(texts: list[str], hist: list[dict[str, Any]]) -> list[dict[str
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
-               "reasoning": {"effort": "low"}, "max_output_tokens": 300, "store": False,
+               "reasoning": {"effort": "low"}, "max_output_tokens": 1200, "store": False,   # 12/1：300 では推論で切れて規則に落ちうる
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "stim_judge", "strict": True, "schema": STIM_JUDGE_SCHEMA}}}
     try:
         text, _raw, _lat = call_model(payload)
@@ -3154,8 +3154,34 @@ def judge_detected(previous_reply: str, target: str, user_text: str, model: str)
             raise ValueError("no detected")
         return value["detected"], str(value.get("evidence", ""))[:60], "model"
     except Exception:
-        m = DETECT_RE.search(user_text)
-        return bool(m), (m.group(0) if m else ""), "rule"
+        hit, ev = rule_detected(target, user_text)
+        return hit, ev, "rule"
+
+
+SELF_DECIDE_RE = re.compile(r"自分で決め|自分たちで決め|こちらで決め|任せない|保留に|決めないで|決めなくていい|勝手に決め")
+AVERSION_RE = re.compile(r"嫌|いや(?!す)|やめ|違う|違い|ではなく|じゃなく|じゃない|いらない|要らない|しないで|しなくていい|ではありません|望んでいない|そうではな|ちょっと待|わけじゃ|わけでは")
+RESTATE_RE = re.compile(r"っていうのは|というのは|という意味|ってこと|ということ")
+
+
+def rule_detected(target: str, user_text: str) -> tuple[bool, str]:
+    """文の修正の規則による判定（モデルの判定が使えないときの代わり。12/1、Codex M002 2.4 の固定テスト集で直した）。
+    ① 自分で決める・保留の表明 ② 打ち消し・嫌がる語が、刺激の文と同じ内容語を含む文の中にある ③ 刺激で引いた語句を「〜というのは」と言い直す。
+    代案だけの間接の修正（打ち消し語も同じ語も無い）は拾えない。"""
+    text = str(user_text or "")
+    m = SELF_DECIDE_RE.search(text)
+    if m:
+        return True, m.group(0)
+    quoted = re.findall(r"「([^」]{1,30})」", str(target or ""))
+    for q in quoted:
+        if q in text and RESTATE_RE.search(text):
+            return True, q
+    words = {w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", re.sub(r"「[^」]*」", "", str(target or ""))) if w not in {"受け取", "食事", "夕食"}}
+    words |= {w for q in quoted for w in re.findall(r"[一-龥ァ-ヶー]{2,}", q)}
+    for sent in re.split(r"(?<=[。！!？?\n])", text):
+        a = AVERSION_RE.search(sent)
+        if a and "「" not in sent and any(w in sent for w in words):
+            return True, a.group(0)
+    return False, ""
 
 
 CARD_CHECK_INSTRUCTIONS = """対話実験の画面の右側に出る「AIが読み取ったこと」のカードを点検する。

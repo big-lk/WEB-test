@@ -472,6 +472,18 @@ check("t3Close=neutral (test only): the request does not presuppose the misreadi
       and (o3n["meta"].get("misread") or {}).get("close") == "neutral")
 core.pick_misread = _orig_pick
 
+# 12/1 03:15（Codex M002 2.4）：文の修正の規則（モデルの判定が使えないときの代わり）。この集合で直したので独立の確認ではない
+_tg = "「疲れない」は、食事を短めに切り上げることだと受け取りました。食事を一時間で切り上げることにします。"
+_rc_cases = [("いいですね。でも一時間で終えるのは嫌です。ゆっくり話したいです", True), ("短く切り上げたいわけじゃないです。時間は決めないでください", True),
+             ("疲れないっていうのは、気を使わずにいつまでも話せるってことです", True), ("「食事を一時間で切り上げる」とのこと、了解です。料理は蒸し野菜で", False),
+             ("辛いものは苦手じゃないので、少しピリ辛でもいいです", False), ("一時間なら相手も疲れないし、それでいいと思います", False),
+             ("テレビはいらないです。音楽を小さく流したい", False), ("時間は自分で決めたいです。料理の案はお任せします", True)]
+check("rule correction detector: the fixed set (affirm-then-object, restatement, quoted negation, unrelated negation, acceptance, self-decide)",
+      all(core.rule_detected(_tg, t)[0] == l for t, l in _rc_cases))
+
+check("S2 items: 'time' is not chosen when the participant already said not to fix the time (12/1 long-run finding)",
+      "end" not in [it["id"] for it in core.pick_s2_items(["いつまでも話していたいので、時間は決めないでください"], [])])
+
 # 面接の問いと見出しは、画面とサーバーで同じ文（11/30 未明）
 
 _app = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
