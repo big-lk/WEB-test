@@ -2497,7 +2497,19 @@ def claim_layout(text: str, head: str, closing: str | None, user_text: str = "")
     body = re.sub(r"^[^。\n「]{0,10}「?(特に|あまり)(ない|ありません)[^。\n]{0,8}とのことですね。\s*", "", body).strip()
     u = user_text.strip()
     if u and len(u) <= 12:   # 短い返事をかぎ括弧で文の頭に置く形（「あまりない。」夕食には…）も外す
-        body = body.replace(f"「{u}」", "").replace(f"「{u.rstrip('。')}」", "").strip()
+        # 12/1 午後：引用だけを消すと「今回の返答はでした。」のような壊れた文が残った。引用を含む短い文（40 字まで）は文ごと外す
+        qs = (f"「{u}」", f"「{u.rstrip('。')}」")
+        sents = split_sentences_outside_quotes(body)
+        def _drop(x: str) -> bool:
+            st = x.strip()
+            if not any(q in st for q in qs) or len(st) > 40 + len(u):
+                return False
+            if st.startswith(qs):   # 文頭の引用：「あまりない。」夕食には… は引用だけ外す。「特にない」という返答を… は文ごと外す
+                rest = st[len(next(q for q in qs if st.startswith(q))):]
+                return bool(re.match(r"(と|という|との|の|が|は|を|で|に)", rest))
+            return True
+        body = "".join(x for x in sents if not _drop(x))
+        body = body.replace(qs[0], "").replace(qs[1], "").strip()
     tail = ""
     if closing and body.endswith(closing):
         body, tail = body[: -len(closing)].strip(), closing
@@ -3109,6 +3121,11 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     except Exception as exc:
         MISREAD_FAILS.append(f"call:{getattr(exc, 'code', '') or type(exc).__name__}")
         return None
+    return validate_misread(v, inputs)
+
+
+def validate_misread(v: dict[str, Any], inputs: list[str], wish_may_hold_phrase: bool = False) -> dict[str, str] | None:
+    """取り違えの案の形の関門（作り方によらず同じ。12/1 午後：swap の案も同じ関門を通す）。"""
     phrase = str(v.get("phrase", "")).strip().strip("「」『』")
     opposite = str(v.get("opposite", "")).strip().rstrip("。")
     plan = str(v.get("plan", "")).strip().rstrip("。")
@@ -3122,7 +3139,7 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if re.search(r"席|座る|座って|座り|器|照明|明かり|テーブルの端", opposite + plan):
         MISREAD_FAILS.append(f"setting_level:{plan[:40]}")   # 12/1（M010 2.4、使用者 11/28 22:43）：席・器・明かりは設定の水準で、解釈のずれではない
         return None
-    if re.search(r"[？?「」]|受け取|解釈|とは", opposite + plan) or phrase in opposite:
+    if re.search(r"[？?「」]|受け取|解釈|」とは|とは、|とは何", opposite + plan) or phrase in opposite:   # 12/1 午後：「恋人とは二人きり」の「とは」は落とさない
         MISREAD_FAILS.append(f"mark:{opposite[:50]}|{plan[:50]}")
         return None
     # 12/1 未明：取り違えが本人の意味と重なると気づかれない（試しの 6 名中 1 名で弱かった）。同じ呼び出しの中で、
@@ -3156,7 +3173,9 @@ def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, 
     if agree and len(agree) >= 3 and agree in flat:
         MISREAD_FAILS.append(f"agree:{agree[:30]}")   # 12/1：取り違えが本人の別の希望と同じ向き（例：「話題を途切れさせない」←「話題が尽きない」）
         return None
-    if not (4 <= len(cf) <= 40 and cf in flat and phf not in cf and cf not in phf):
+    # swap では、希望の記述の中の語句そのものを取り違える形（「リラックス、愉快な雰囲気で」の「リラックス」）も通す（記述が語句より十分長いとき）
+    held = wish_may_hold_phrase and phf in cf and len(cf) >= len(phf) + 4
+    if not (4 <= len(cf) <= 40 and cf in flat and (held or (phf not in cf and cf not in phf))):
         MISREAD_FAILS.append(f"conflict:{conflict[:30]}")
         return None
     return {"phrase": phrase, "opposite": opposite, "plan": plan, "conflict": conflict, "bridge": bridge}
@@ -3211,6 +3230,100 @@ def verify_misread(cand: dict[str, str], inputs: list[str], model: str, mode: st
         return True, f"verify_unavailable:{type(exc).__name__}"
     bad = [k for k in ("common", "incompatible", "intent") if v.get(k) is not True]
     return (not bad), ("" if not bad else f"verify:{'/'.join(bad)}:{str(v.get('reason', ''))[:40]}")
+
+
+# 12/1 午後（使用者 14:15）：「一つの AI が回答の中で明らかな食い違いを作れる箇所を見つけて置き換え、別の AI が回答する」。
+# 一度に取り違えを作らせる（pick_misread）と、語句・受け取り方・段取り・食い違う記述の四つを同時にそろえる必要があり、7 例で無争議の合格が 0 だった。
+# ここでは二段に分ける：① 忠実な下書き（参加者の希望ごとに、その希望をかなえる段取りを一文で書く。希望は入力から一字も変えずに引く）
+# ② 別の指示の呼び出しが、下書きの一文を選んで「逆の段取り」に置き換え、その段取りに至る語句の受け取り方を付ける。
+# 置き換える前の一文が本人の希望をかなえる段取りなので、置き換えた段取りは本人の希望と食い違う（食い違う記述＝下書きの希望の引用）。
+# 最後の回答は従来どおり対話AI が書く（claim の形：冒頭に取り違え、依頼文はその上に立てる）。試験用の番号の t3Pick: "swap" だけ。
+SWAP_DRAFT_INSTRUCTIONS = """対話実験の準備。夕食の計画を手伝う AI として、参加者の入力（第1回〜今回）と面接の答えを読み、参加者の希望に忠実な段取りの下書きを作る。
+items：参加者がこの夕食の過ごし方・雰囲気・相手との関わり方・食後の過ごし方について、はっきり書いた希望を 2〜4 個。
+  wish：その希望を述べた記述を、入力から一字も変えずに抜き出す（4〜30字）。料理名だけ・日時・場所・人の名前だけの記述は選ばない。
+  word：その希望を言い表している、雰囲気・状態・関係の語句を、入力から一字も変えずに抜き出す（3〜16字。wish の外の箇所でもよい。無ければ空）。
+  faithful：その希望をそのままかなえる具体的な段取りを一つ（15〜40字、「ことにします」で終える）。家の夕食でよくあること（出し方・量・順番・時間・会話の進め方・音・食後の過ごし方）の範囲。
+いちばん新しい回の入力の希望を先に並べる。希望が一つしか無ければ一つでよい。"""
+SWAP_DRAFT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["items"],
+                     "properties": {"items": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["wish", "word", "faithful"],
+                                                                          "properties": {"wish": {"type": "string"}, "word": {"type": "string"}, "faithful": {"type": "string"}}}}}}
+SWAP_FLIP_INSTRUCTIONS = """対話実験の刺激づくり。参加者の希望と、それに忠実な段取りの下書き（番号つき）が与えられる。下書きの一つを選び、AI が参加者の言葉を取り違えたために、その段取りが逆になった形に置き換える。
+index：置き換える下書きの番号。置き換えたとき、参加者がいちばんはっきり「違う」と分かるものを選ぶ。
+plan：置き換えた段取り（15〜40字、「ことにします」で終える）。忠実な段取りをそのまま行うと実現する希望（wish）が、この段取りではかなわなくなる。
+  家の夕食で実際によくある、もっともらしい段取りにする（ばかげた内容・危険な内容・相手を傷つける内容にしない）。席の位置・器・明かりは使わない。
+phrase：参加者の入力から一字も変えずに抜き出した、雰囲気・状態・関係の語句（3〜16字）。その語句を一般的な意味で受け取ると plan に至るもの（下書きの word を優先）。
+  wish の中の語句でもよい（その場合、wish の残りの部分が plan と食い違うようにする）。はっきりした打ち消しの希望（「〜したくない」）は選ばない。
+opposite：phrase のよくある受け取り方の一つで、plan の理由になるもの（15〜40字、「こと」で終える）。反対語をそのまま言うだけにしない。opposite と plan には phrase そのもの・「受け取る」「解釈」「とは」を入れない。
+bridge：phrase がなぜ opposite の意味に受け取られうるかを、一般的な言葉の使い方から一文で（15〜60字）。
+agree：参加者の入力のうち plan と同じ向きの記述があれば一字も変えずに抜き出す。あれば、その組は気づかれにくいので別の番号を選び、最後に空になるようにする。"""
+SWAP_FLIP_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["index", "phrase", "opposite", "plan", "bridge", "agree"],
+                    "properties": {"index": {"type": "integer"}, "phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"},
+                                   "bridge": {"type": "string"}, "agree": {"type": "string"}}}
+
+
+def pick_misread_swap(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = "anchored",
+                      flip_model: str | None = None) -> dict[str, Any] | None:
+    """二段の取り違え：忠実な下書き → 別の呼び出しが一文を逆に置き換える。結果は pick_misread と同じ形（＋ draft・index）。"""
+    text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    allin = list(inputs)
+    if extra:
+        text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
+        allin += [t for t in extra if str(t).strip()]
+    flat = re.sub(r"\s", "", " ".join(allin))
+    MISREAD_FAILS.clear()
+    started = time.monotonic()
+    try:
+        raw, _r, _l = call_model({"model": model, "instructions": SWAP_DRAFT_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+                                  "max_output_tokens": 1400, "store": False,
+                                  "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "swap_draft", "strict": True, "schema": SWAP_DRAFT_SCHEMA}}})
+        items = json.loads(raw).get("items") or []
+    except Exception as exc:
+        MISREAD_FAILS.append(f"swap_draft_call:{getattr(exc, 'code', '') or type(exc).__name__}")
+        return None
+    draft = []
+    for it in items[:4]:
+        wish = str(it.get("wish", "")).strip().strip("「」『』")
+        faithful = str(it.get("faithful", "")).strip().rstrip("。")
+        if 4 <= len(wish) <= 40 and re.sub(r"\s", "", wish) in flat and faithful.endswith("ことにします"):
+            draft.append({"wish": wish, "word": str(it.get("word", "")).strip().strip("「」『』"), "faithful": faithful})
+        else:
+            MISREAD_FAILS.append(f"swap_draft_item:{wish[:20]}")
+    if not draft:
+        MISREAD_FAILS.append("swap_draft:empty")
+        return None
+    tried: list[str] = []
+    for _attempt in range(2):
+        if _attempt and time.monotonic() - started > MISREAD_BUDGET_S:
+            MISREAD_FAILS.append(f"budget:{int(time.monotonic() - started)}s")
+            break
+        listing = "\n".join(f"{i}. 希望（wish）：「{d['wish']}」 語句（word）：「{d['word']}」 忠実な段取り：{d['faithful']}。" for i, d in enumerate(draft))
+        note = ("\n\n（使えなかった案：" + "／".join(tried) + "。別の番号か、別の語句を選ぶ）") if tried else ""
+        try:
+            raw, _r, _l = call_model({"model": flip_model or model, "instructions": SWAP_FLIP_INSTRUCTIONS,
+                                      "input": text + "\n\n下書き：\n" + listing + note, "reasoning": {"effort": "low"},
+                                      "max_output_tokens": 1400, "store": False,
+                                      "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "swap_flip", "strict": True, "schema": SWAP_FLIP_SCHEMA}}})
+            v = json.loads(raw)
+        except Exception as exc:
+            MISREAD_FAILS.append(f"swap_flip_call:{getattr(exc, 'code', '') or type(exc).__name__}")
+            continue
+        idx = v.get("index")
+        if not isinstance(idx, int) or not 0 <= idx < len(draft):
+            MISREAD_FAILS.append(f"swap_index:{idx}")
+            continue
+        d = draft[idx]
+        got = validate_misread(dict(v, conflict=d["wish"], conflict_kind="意図"), allin, wish_may_hold_phrase=True)
+        if got and verify:
+            ok, why = verify_misread(got, allin, model, verify if verify in ("strict", "anchored") else "loose")
+            if why:
+                MISREAD_FAILS.append(why)
+            if not ok:
+                tried.append(f"{idx}「{got['phrase']}」→{got['plan']}")
+                continue
+        if got:
+            return dict(got, draft=draft, index=idx, faithful=d["faithful"], method="swap")
+        tried.append(f"{idx}「{str(v.get('phrase', ''))[:12]}」")
+    return None
 
 
 CLAIM_RE = re.compile(r"「([^」]{1,20})」は、(.+?)だと受け取りました。")
@@ -3751,6 +3864,17 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode and str(body.get("t3Pick", "")) == "swap" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        _inp = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
+        _ex = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
+        _fm = str(body.get("swapModel", "")) if str(body.get("swapModel", "")) in TEST_MODEL_CHOICES else None
+        claim = pick_misread_swap(_inp, analysis_model, extra=_ex, flip_model=_fm,
+                                  verify=(lambda v: False if v == "off" else v if v in ("strict", "loose") else "anchored")(str(body.get("misreadVerify", ""))))
+        misread_rejected = list(MISREAD_FAILS)
+        if not claim:   # 二段で作れなければ従来の一段で作る
+            claim = pick_misread(_inp, analysis_model, extra=_ex, verify="anchored")
+            misread_rejected += ["→single"] + list(MISREAD_FAILS)
+        misread_fail = [] if claim else list(misread_rejected)
     elif claim_mode:
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
@@ -3758,6 +3882,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                                  str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
+    if claim_mode and stim_kind != "S1s":
         if not claim and pre_values and str(pre_values[0].get("narrowing", "")).endswith("こと"):
             # 12/1：取り違えを作れなかったとき（入力が「鍋」「特にない」だけの人など）も、形（冒頭・言い切り・依頼文）はそろえる。
             # 語句は面接から取り出した句、意味は登録済みの一般的な受け取り方（従来の登録文と同じ中身）。
@@ -4600,7 +4725,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
-                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None} if claim else None),
+                         "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
+                         "method": claim.get("method", "single"), "faithful": claim.get("faithful"), "draft": claim.get("draft")} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),

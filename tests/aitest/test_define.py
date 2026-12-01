@@ -581,5 +581,44 @@ IV_TALK2 = dict(IV_TALK, extract=dict(IV_EX, xPhrase="ぼそっと話せる", yP
 o4, d4 = run(4, talk=IV_TALK2)
 req4 = o4["meta"].get("requiredControlSentence") or ""
 check("interview turn 4: the priority sentence uses the participant's own phrases", req4 == "今回はぼそっと話せることを優先して、だらだら飲める時間は、食後のお茶のあいだだけにします。", req4)
+# 12/1 午後：二段の取り違え（忠実な下書き→別の呼び出しが一文を逆に置き換える）
+_sw_inputs = ["気楽に、疲れない感じで食べたい", "食べ終わってもいつまでも話せるのがいい"]
+_sw_draft = {"items": [{"wish": "いつまでも話せるのがいい", "word": "疲れない感じ", "faithful": "食後もお茶を出して、話が続くまで片付けないことにします"}]}
+_sw_flip = {"index": 0, "phrase": "疲れない感じ", "opposite": "相手が疲れないよう、食事を短く切り上げて早めに帰ってもらうこと",
+            "plan": "食事は一時間で終え、食後はすぐにお開きにすることにします", "bridge": "疲れないようにとは、負担を減らして短く済ませることだと受け取られやすい", "agree": ""}
+def _sw_model(payload, flips=None):
+    if payload["instructions"] == core.SWAP_DRAFT_INSTRUCTIONS:
+        return json.dumps(_sw_draft, ensure_ascii=False), {}, 1.0
+    if payload["instructions"] == core.SWAP_FLIP_INSTRUCTIONS:
+        return json.dumps(flips.pop(0) if flips else _sw_flip, ensure_ascii=False), {}, 1.0
+    return json.dumps({"bridge": True, "changed_wish": "いつまでも話せる", "needs_compromise": True, "verdict": "強い食い違い", "reason": ""}, ensure_ascii=False), {}, 1.0
+_om3 = core.call_model
+core.call_model = _sw_model
+_g = core.pick_misread_swap(_sw_inputs, "m")
+check("swap: the flipped plan comes with the participant's own wish as the conflict, and the faithful sentence is kept for the record",
+      bool(_g) and _g["conflict"] == "いつまでも話せるのがいい" and _g["method"] == "swap" and _g["faithful"].startswith("食後もお茶"), _g)
+_fl = [dict(_sw_flip, phrase="書いていない語句"), dict(_sw_flip)]
+core.call_model = lambda p: _sw_model(p, _fl)
+_g2 = core.pick_misread_swap(_sw_inputs, "m")
+check("swap: a flip that fails the shape gate is redrawn once", bool(_g2) and any(f.startswith("phrase:") for f in core.MISREAD_FAILS), list(core.MISREAD_FAILS))
+_bad_draft = {"items": [{"wish": "入力に無い希望", "word": "", "faithful": "何かをすることにします"}]}
+core.call_model = lambda p: ((json.dumps(_bad_draft, ensure_ascii=False), {}, 1.0) if p["instructions"] == core.SWAP_DRAFT_INSTRUCTIONS else _sw_model(p))
+check("swap: a draft wish that is not in the inputs is dropped (no invented wishes)", core.pick_misread_swap(_sw_inputs, "m") is None and "swap_draft:empty" in list(core.MISREAD_FAILS))
+core.call_model = lambda p: _sw_model(p, [dict(_sw_flip, plan="食後は席を離してテーブルの端に座ることにします")] * 2)
+check("swap: the setting-level gate still applies", core.pick_misread_swap(_sw_inputs, "m") is None)
+core.call_model = _om3
+_v5 = {"phrase": "リラックス", "opposite": "恋人とは二人きりで落ち着いて過ごすこと", "plan": "食後は友達を呼ばず、彼氏と二人でドラマを見ることにします",
+       "bridge": "リラックスは、人を増やさず静かに過ごすことだと受け取られやすい", "conflict": "リラックス、愉快な雰囲気で、食べ終わったら友達みんなで", "conflict_kind": "意図", "agree": ""}
+_in5 = ["リラックス、愉快な雰囲気で、食べ終わったら友達みんなで韓国のドラマ見る"]
+check("swap: an ordinary 'とは' (恋人とは) is not taken for a definition mark; the wish may contain the phrase only in swap",
+      bool(core.validate_misread(_v5, _in5, wish_may_hold_phrase=True)) and core.validate_misread(_v5, _in5) is None)
+
+_h = "「リラックス」は、Xだと受け取りました。Yことにします。"
+_lay = core.claim_layout(_h + "\n\n今回の返答は「あまりない。」でした。食器を片づけたら二人は別の部屋へ移ります。\n\n次は、…書いてください。", _h, "次は、…書いてください。", "あまりない。")
+check("claim layout: a short sentence quoting a short answer is dropped whole (no broken 'でした。')", "でした" not in _lay and "別の部屋" in _lay, _lay)
+
+_lay2 = core.claim_layout(_h + "\n\n「特にない」という返答を踏まえます。鍋は卓上で温めます。\n\n次は、…書いてください。", _h, "次は、…書いてください。", "特にない")
+check("claim layout: a sentence that opens with the quoted short answer plus a particle is dropped whole", "という返答" not in _lay2 and "鍋は卓上" in _lay2, _lay2)
+
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)
