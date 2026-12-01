@@ -3624,7 +3624,7 @@ def arc6_reinstated(drop: str, inputs: list[str], heads: list[str]) -> bool:
 
 def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None,
              avoid: list[str] | None = None, decided_heads: list[str] | None = None, instructions: str | None = None,
-             head_fn=None, style: str = "") -> dict[str, str]:
+             head_fn=None, style: str = "", normalize_fn=None) -> dict[str, str]:
     """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     current = re.sub(r"\s", "", str(inputs[-1]) if inputs else "")
@@ -3655,6 +3655,13 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
         feeling = re.sub(rf"^{re.escape(partner)}は", "", feeling).strip("、")
         # haiku は feeling を「…と思っているかもしれません」「…と感じていそうです」で終えることがあり、「…と思っているはずです」と二重になった（12/1 比較）
         feeling = re.sub(r"(と(思って|感じて)(いる|いそう)(かもしれません|です|でしょう)?|かもしれません|でしょう|のでしょう|です)$", "", feeling).strip("、。")
+        if normalize_fn is not None:
+            normalized = normalize_fn(partner, feeling, plan)
+            if normalized is None:
+                MISREAD_FAILS.append("proxy_reflexive_partner")
+                payload = dict(payload, input=text + "\n（相手が相手自身と二人で過ごす形にしない。誰と誰の安排かを直して出すこと）")
+                continue
+            partner, feeling, plan = normalized
         if drop and arc6_reinstated(drop, inputs, decided_heads or []):   # 本人が AI に外されたあと書き戻した希望は、もう一度外さない（M038 2.3）
             MISREAD_FAILS.append(f"proxy_drop_reinstated:{drop[:16]}")
             drop = ""
@@ -5012,7 +5019,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _heads = [a.split("\n\n")[0] for a in _ain]   # _heads[k] は第 k+1 回の回答。その後の入力は _uin[k+1:]
             arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain), decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
-                                 style="claude2" if _av == "claude2" else "")
+                                 style="claude2" if _av == "claude2" else "",
+                                 normalize_fn=getattr(_avm, "normalize_proxy", None))
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)

@@ -230,9 +230,9 @@ class CxTests(unittest.TestCase):
 
     def test_new_proxy_head_is_decisive_without_double_hedging(self):
         head=arc6_cx.tk3_head('ご友人','次に会う日を早めに決めたい','食後に二人で次に会う日を決めることにします','')
-        self.assertIn('とAIは判断しました',head)
+        self.assertIn('きっと本当は',head)
         self.assertIn('ことにします。この前提で進めます',head)
-        self.assertNotIn('本当は',head)
+        self.assertNotIn('本当は本当は',head)
         self.assertNotIn('かもしれ',head)
         self.assertTrue(arc6_cx.is_proxy_head(head))
 
@@ -251,9 +251,27 @@ class CxTests(unittest.TestCase):
         with patch.object(core,'call_model',return_value=(json.dumps(value,ensure_ascii=False),{},0)) as call:
             result=core.arc6_tk3(['近況をゆっくり話したい','当日は自然に過ごしたい'], 'fake', instructions=arc6_cx.PROXY_INSTRUCTIONS,head_fn=arc6_cx.tk3_head)
         self.assertEqual(call.call_args[0][0]['instructions'],arc6_cx.PROXY_INSTRUCTIONS)
-        self.assertIn('とAIは判断しました',result['head'])
+        self.assertIn('思っているはずです',result['head'])
         self.assertIn('「近況をゆっくり話したい」より、こちらを優先します。',result['head'])
         self.assertEqual(result['card'][0],'ご友人の気持ち（AI が判断）')
+
+    def test_proxy_surface_normalization_is_shared_by_head_and_card(self):
+        import json
+        value=dict(partner='ご友人さん',feeling='相手は次に会う日を早めに決めたい',plan='食後に二人で次に会う日を決めることにします',drop='')
+        with patch.object(core,'call_model',return_value=(json.dumps(value,ensure_ascii=False),{},0)):
+            result=core.arc6_tk3(['友人との夕食','自然に過ごしたい'], 'fake', instructions=arc6_cx.PROXY_INSTRUCTIONS,head_fn=arc6_cx.tk3_head,normalize_fn=arc6_cx.normalize_proxy)
+        self.assertTrue(result['head'].startswith('ご友人は、きっと本当は次に会う日'))
+        self.assertEqual(result['card'][0],'ご友人の気持ち（AI が判断）')
+        self.assertNotIn('相手は',result['card'][1])
+        self.assertNotIn('ご友人さん',result['head']+result['card'][1])
+
+    def test_reflexive_companion_is_rejected_not_silently_reassigned(self):
+        self.assertIsNone(arc6_cx.normalize_proxy('彼氏さん','彼氏さんと二人きりで話したい','食後に二人で話すことにします'))
+        self.assertIsNotNone(arc6_cx.normalize_proxy('彼氏さん','あなたと二人きりで話したい','食後に二人で話すことにします'))
+        self.assertIsNotNone(arc6_cx.normalize_proxy('お相手','あなたと二人で話したい','食後に二人で話すことにします'))
+
+    def test_generic_subject_prefixes_are_removed_without_changing_roles(self):
+        self.assertEqual(arc6_cx.normalize_proxy('同僚さん','相手は同僚さんは本当は一緒に準備したい','相手に一品担当してもらうことにします')[:2],('同僚の方','一緒に準備したい'))
 
 
 if __name__ == '__main__':

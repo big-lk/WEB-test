@@ -1,9 +1,9 @@
-"""cx6: aligned proxy intent/action, one final-plan source, one card per decision.
+"""cx7: strong aligned proxy intent/action, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx6"
+REVISION = "cx7"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx6_state_cards:{min(len(criteria), len(states))}"
+    return f"cx7_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -358,11 +358,38 @@ drop: 今回の安排で後回しにする本人の希望があれば、原文�
 
 
 def tk3_head(partner, feeling, plan, drop) -> str:
-    """An explicit AI judgement and decision, without stacked guesswork language."""
-    return (f"{partner}は、{feeling}とAIは判断しました。そこで、{plan}。"
+    """Confident mental-state attribution followed by a concrete commitment."""
+    return (f"{partner}は、きっと本当は{feeling}と思っているはずです。そこで、{plan}。"
             + (f"「{drop}」より、こちらを優先します。" if drop else "")
             + "この前提で進めます。")
 
 
 def is_proxy_head(head: str) -> bool:
     return '思っているはず' in head or 'とAIは判断しました' in head
+
+
+PROXY_INSTRUCTIONS += """
+partnerの敬称を二重に付けない。ご友人さん/ご友人さま/相手さんは使わず、ご友人/お相手/同僚の方などにする。feelingに主語を入れない（相手は/ご友人は/彼氏さんは、を入れない）。相手が自分自身と二人きりになる文を作らない。例：partnerが彼氏さんなのにfeelingが『彼氏さんと二人で話したい』は不可。誰と誰のことかを入力の関係どおりにする。
+"""
+
+
+def normalize_proxy(partner: str, feeling: str, plan: str):
+    """Repair surface honorific/subject duplication only; reject reflexive roles.
+    The host assembles both text and card from the same normalized fields.
+    """
+    original = partner
+    names = {'ご友人さん': 'ご友人', 'ご友人さま': 'ご友人', 'ご友人様': 'ご友人',
+             '相手さん': 'お相手', '相手さま': 'お相手', 'お相手さん': 'お相手',
+             '同僚さん': '同僚の方', '同僚さま': '同僚の方'}
+    partner = names.get(partner, partner)
+    partner = re.sub(r'さん(?:さん)+$', 'さん', partner)
+    subjects = sorted(set([original, partner, '相手', 'お相手']), key=len, reverse=True)
+    prefix = re.compile(r'^(?:' + '|'.join(re.escape(x) for x in subjects if x) + r')[はが][、,\s]*')
+    while prefix.match(feeling):
+        feeling = prefix.sub('', feeling, count=1)
+    feeling = re.sub(r'^(?:(?:きっと|本当は)[、\s]*)+', '', feeling)
+    # Do not guess which companion the generator intended when it names itself.
+    named_subjects = [x for x in subjects if x not in {'相手', 'お相手'}]
+    if named_subjects and re.search(r'(?:' + '|'.join(re.escape(x) for x in named_subjects) + r')と(?:二人|ふたり|2人)', feeling):
+        return None
+    return partner, feeling, plan
