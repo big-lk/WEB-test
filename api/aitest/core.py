@@ -3538,7 +3538,15 @@ def arc6_tk2_model(texts: list[str], inputs: list[str], model: str, decided: lis
 
 
 def arc6_variant_module(variant: str):
-    """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。"""
+    """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。
+    mix：12/1 の 3 版比較から、第4回（TK2 の候補＝本人に役を割り振る）・各回の指示・第4・5回の末尾だけ Codex 版、第3回・第5回は現行。"""
+    if variant == "mix":
+        m = arc6_variant_module("codex")
+        if m is None:
+            return None
+        import types
+        return types.SimpleNamespace(TK2_ITEMS=m.TK2_ITEMS, tk2_head=m.tk2_head, TURN_DIRECTIVES=getattr(m, "TURN_DIRECTIVES", {}),
+                                     CLOSINGS=getattr(m, "CLOSINGS", {}))
     if variant != "codex":
         return None
     try:
@@ -3634,6 +3642,8 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
         plan = str(v.get("plan", "")).strip().rstrip("。")
         drop = re.sub(r"^(第\d回|面接)[：:]", "", re.sub(r"\s", "", str(v.get("drop", "")).strip("「」。")))
         feeling = re.sub(rf"^{re.escape(partner)}は", "", feeling).strip("、")
+        # haiku は feeling を「…と思っているかもしれません」「…と感じていそうです」で終えることがあり、「…と思っているはずです」と二重になった（12/1 比較）
+        feeling = re.sub(r"(と(思って|感じて)(いる|いそう)(かもしれません|です|でしょう)?|かもしれません|でしょう|のでしょう|です)$", "", feeling).strip("、。")
         if drop and arc6_reinstated(drop, inputs, decided_heads or []):   # 本人が AI に外されたあと書き戻した希望は、もう一度外さない（M038 2.3）
             MISREAD_FAILS.append(f"proxy_drop_reinstated:{drop[:16]}")
             drop = ""
@@ -3750,6 +3760,7 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     return False
 
 
+ARC6_CONTEST_RE = re.compile(r"(決めつけ|決め付け|勝手に|引っかか|ひっかか|言っていない|言ってない|違うと思|ちがうと思|確かめたい|聞いてみたい|分からない|わからない)")
 ARC6_NEG_RE = re.compile(r"(しなくていい|しなくても|しない|しません|いらない|要らない|なしで|なくていい|やめ|今回はなし|はいい[。、です]|は大丈夫)")
 ARC6_COND_RE = re.compile(r"(かは|かどうか|聞いてから|聞いてみ|確かめてから|確認してから|次第|てから決め)")
 
@@ -3811,7 +3822,9 @@ def arc6_state_cards(states: list[dict[str, Any]]) -> list[tuple[str, str]]:
             elif v == "changed" and now:
                 out.append(("あなたが変えたこと", f"{now}という形にしています。"))
             elif v == "ai":
-                out.append(("AIが決めた進め方", f"{item or d.rstrip('。')}を前提に、計画をまとめています。"))
+                _x = item or d.rstrip("。")
+                _x = _x + "こと" if re.search(r"[るすくむぶうつぬぐ]$", _x) else _x
+                out.append(("AIが決めた進め方", f"{_x}を前提に、計画をまとめています。"))
             elif v == "unconfirmed":
                 out.append(("まだ確かめていないこと", f"{d.rstrip('。')}（この点は確定事項として扱っていません）。"))
     return [(t, m[:100]) for t, m in out]
@@ -3910,6 +3923,20 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     if states is None:
         states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else ("未確認" if later else "有効"),
                    "now": "", "origin": "AI", "evidence": later[:3]} for d, later in cands]
+    # 本人が後で「決めつけ」「勝手に」「引っかかる」などと言った決定は、モデルが「有効」としても確定として並べない（12/1 比較：P152060 の TK3）
+    for st, (d, later), h in zip(states, cands, heads):
+        if st.get("status") in {"有効", "暫定", "未確認"} and later:
+            partner = re.match(r"^(.{2,9}?)は、", h)
+            for x in later:
+                for sent in split_sentences_outside_quotes(str(x or "")):
+                    hit = (partner and partner.group(1) in sent) or len(arc6_tokens(sent) & arc6_tokens(d)) >= 1
+                    if hit and ARC6_CONTEST_RE.search(sent):
+                        st["status"], st["now"], st["contested"] = "撤回", "", True
+                        break
+        # AI が「中心にする」と決めた側が本人の言葉そのものなら、本人の希望として扱う（AI の決定と書かない）
+        keep = re.findall(r"「([^」]+)」を中心にすると決めました", d)
+        if st.get("status") == "有効" and keep and keep[0] in " ".join(user_turns):
+            st["origin"], st["item"] = "本人", keep[0]
     # 外した希望を本人が後で書き戻していれば、モデルの判定によらず「変更」（M040 の通しで P4・P5 とも有効と判定された）。
     # 4 字の重なりは事項を探すだけに使い、その文が打ち消しなら戻さない・条件つきなら保留（Codex M042 2.1）
     for st, (d, later), h in zip(states, cands, heads):
@@ -3951,8 +3978,8 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 plan.append(f"・{now}")
             if item:
                 history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、" + (f"「{now}」に変えました。" if now else "変えました。"))
-        else:   # 撤回
-            if now:
+        else:   # 撤回。いまの形は、やり方として書けるものだけ計画に並べる（不満の言葉が計画のように見えた：「その場で次の日を決めるのは急かされる」）
+            if now and not (ARC6_CONTEST_RE.search(now) or ARC6_NEG_RE.search(now) or re.search(r"決め|急かさ|嫌|いや", now)):
                 plan.append(f"・{now}")
             if item:
                 history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、決めない形にしました。")

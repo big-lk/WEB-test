@@ -799,6 +799,22 @@ check("arc6 claude2 TK2: model-picked matter, head says the AI already decided i
 core.call_model = lambda payload: (json.dumps({"title": "お開き", "plain": "9時にお開きにする", "reason": "疲れを残さない"}, ensure_ascii=False), {}, 1)
 check("arc6 claude2 TK2: a time-of-day pick is refused (falls back to the rule list)", core.arc6_tk2_model(["a"], ["a"], "m") is None)
 check("arc6 variant: no codex module loaded unless asked", core.arc6_variant_module("") is None)
+# 12/1 3 版比較（haiku）で見つけた第6回の誤り
+core.call_model = lambda payload: (json.dumps({"items": [
+    {"i": 0, "item": "友達みんなで韓国ドラマを見る会にする", "status": "有効", "now": "", "origin": "AI"},
+    {"i": 1, "item": "次に集まる日は食後に決めてから別れる", "status": "撤回", "now": "その場で次の日を決めるのは急かされる", "origin": "AI"},
+    {"i": 2, "item": "食後の昔話で家族の近況を軽く聞く役", "status": "有効", "now": "", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+_o = core.arc6_summary(["「友達みんなで韓国のドラマ見る」を中心にすると決めました。「中国のことも話したい」は、今回の計画では扱いません。\n\n本文。",
+                        "それから、次に集まる日は今回の食後に決めてから別れることに決めました。\n\n本文。",
+                        "後輩は、昔の話をゆっくりしたいと思っているはずです。そこで、食後の昔話の時間に、お互いの家族の近況を軽く聞く役を決めることにします。この前提で進めます。\n\n本文。"],
+                       ["友達みんなで韓国のドラマ見る", "案B", "ドラマが楽しみ", "次の日をその場で決めるのは、まだ少し急かされる感じがします。",
+                        "右の「後輩の気持ち」の部分は、本当にそうなのか少し引っかかります。相手の気持ちを勝手に決めつけられている感じがしました。"], model="m")
+_plan = _o.split("変更の経緯")[0]
+check("arc6 summary: the AI's 'centre' that is the participant's own words is shown as their wish", "（あなたの希望）友達みんなで韓国のドラマ見る" in _plan, _o)
+check("arc6 summary: a complaint is not listed as a plan item", "急かされる" not in _plan, _o)
+check("arc6 summary: a proxy decision the participant called presumptuous is not left as settled", "家族の近況" not in _plan, _o)
+_m = core.arc6_variant_module("mix")
+check("arc6 mix: Codex TK2 items and closings, current TK1/TK3 instructions", _m is not None and _m.TK2_ITEMS and not hasattr(_m, "TAKEOVER_INSTRUCTIONS") and not hasattr(_m, "PROXY_INSTRUCTIONS"), _m)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
