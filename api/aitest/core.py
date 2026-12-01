@@ -3401,7 +3401,7 @@ kind = "undecided"：参加者が、まだ決めていない・迷っている�
   参加者が「特にない」「あまりない」「おまかせ」と答えた回の問いも、本人が決めていない事柄として扱ってよい（topic はその答えの語句）。
   topic：その事柄を述べた記述を、入力から一字も変えずに抜き出す（4〜40字。「迷っています」「悩んでいます」などを含む文の一部でよい）。
   choice：AI が決めた答え（6〜30字の名詞句。例：一日目を外食、二日目を自宅の手料理／食後に全員で映画を一本見る流れ）。
-  drop：その答えで選ばれなかった側を、参加者の入力から一字も変えずに抜き出す（3〜30字。無ければ空）。
+  drop：その答えで選ばれなかった側を、参加者の入力から一字も変えずに抜き出す（3〜30字。順番だけを決めて両方を残すときなど、選ばれなかった側が無ければ空）。
 kind = "priority"：参加者が、この夕食について二つ以上の希望を書いている場合。
   keep：AI が中心にすると決める希望を、入力から一字も変えずに抜き出す（4〜30字）。
   drop：今回は扱わないと決める、別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所で、本人がはっきり大切にしている希望を選ぶ）。
@@ -3434,7 +3434,8 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         if not (4 <= len(topic) <= 42 and topic in flat) or not (6 <= len(choice) <= 32) or re.search(r"[「」？?]", choice):
             MISREAD_FAILS.append(f"takeover_undecided:{topic[:20]}|{choice[:20]}"); return None
         cflat = re.sub(r"\s", "", choice)
-        if drop and any(drop[i:i + 4] in cflat for i in range(max(0, len(drop) - 3))):   # 選んだ答えの中にある側を「入れません」と言わない（P2：二日目に実家の料理／実家の料理は入れません）
+        kj = lambda t: {t[i:i + 2] for i in range(len(t) - 1) if re.fullmatch(r"[一-龥]{2}", t[i:i + 2])}
+        if drop and (any(drop[i:i + 4] in cflat for i in range(max(0, len(drop) - 3))) or len(kj(drop) & kj(cflat)) >= 2):   # 選んだ答えの中にある側を「入れません」と言わない（P2：二日目に実家の料理／実家の料理は入れません）
             MISREAD_FAILS.append(f"takeover_drop_in_choice:{drop[:20]}")
             drop = ""
         head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}からです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
