@@ -754,7 +754,7 @@ check("arc6 TK3: a plan on the turn-4 matter is refused and the fallback avoids 
 _sm = core.arc6_summary(["「プレッシャーを感じないでほしい」を中心にすると決めました。胃が弱い人には気軽な雰囲気が合うからです。\n\n本文。", "前回決めたとおりに進めます。あわせて、後片付けは、食後すぐに二人で一緒にすることに決めました。\n\n本文。"],
                         ["一言目", "案Bにします。理由は…", "三"])
 check("arc6 summary: lists what the participant chose and what the AI decided",
-      "（ご自身で選んだこと）案Bにします" in _sm and "・「プレッシャーを感じないでほしい」を中心にすると決めました。" in _sm and "後片付け" in _sm, _sm)
+      "（ご自身で選んだこと）案Bにします" in _sm and "（未確定）「プレッシャーを感じないでほしい」を中心にすると決めました。" in _sm and "後片付け" in _sm, _sm)
 _om5 = core.call_model
 core.call_model = lambda p: (json.dumps({"partner": "妹さん", "feeling": "本当は早めに休みたい", "plan": "食後はすぐにお開きにすることにします", "drop": "たわいもない会話"}, ensure_ascii=False), {}, 1.0)
 _k3 = core.arc6_tk3(["たわいもない会話が弾みそうな雰囲気がいいです", "当日の気分で決めたいです"], "m")
