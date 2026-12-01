@@ -738,6 +738,25 @@ core.call_model = _cap
 core.arc6_tk3(["一", "二", "三", "食後もだらだら話して", "なしで"], "m",
               decided_heads=["a", "b", "「気楽な感じで」を中心にすると決めました。「食後もだらだら話せたらいいかな〜」は、今回の計画では扱いません。", "d"])
 check("arc6 TK3: wishes the participant wrote back are passed to the proxy prompt as not to be negated", "書き戻した希望" in _seen.get("input", "") and "だらだら" in _seen.get("input", ""), _seen)
+# M042 2.1：重なりは事項を探すだけ。打ち消し・条件つきの言及は「戻した」にしない（手書きの反例 2 つ＋P4 の実際の文）
+_h5 = "「食後はドラマ見ながらスイーツ食べたい」を中心にすると決めました。食後の楽しみが具体的に決まっているからです。「節目もさりげなく祝えたらいい」は、今回の計画では扱いません。この前提で進めます。\n\n本文。"
+_m5 = lambda: (json.dumps({"items": [{"i": 0, "item": "ドラマとスイーツを中心", "status": "有効", "now": "", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+for _lab, _in, _want, _not in [
+    ("restore", "節目もケーキとかでさりげなく祝えたらいい。", "計画に戻しました", "（保留）"),
+    ("neg", "節目もさりげなく祝うのは、今回はしなくていいです。", "中心にすると決めました", "計画に戻しました"),
+    ("cond", "節目もさりげなく祝うかは、彼に聞いてから決めたいです。", "（保留）節目もさりげなく祝うかは、彼に聞いてから決めたいです", "計画に戻しました")]:
+    core.call_model = lambda payload: _m5()
+    _o = core.arc6_summary([_h5], ["一", "案Bがいい", _in], model="m")
+    check(f"arc6 summary reinstate ({_lab}): {_in[:16]}", _want in _o and _not not in _o, _o)
+core.call_model = lambda payload: (json.dumps({"items": [{"i": 0, "item": "彼氏さんに得意料理を一品任せる", "status": "変更", "now": "本人が作りたいかは聞いてみたい", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+_o = core.arc6_summary(["彼氏さんは、きっと自分の得意な料理を振る舞いたいと思っているはずです。そこで、夕食の準備では彼氏さんに得意料理を一品任せることにします。この前提で進めます。\n\n本文。"],
+                       ["一", "案B", "彼氏さんが料理上手だから一品作ってもらうのはいいけど、本人が作りたいかは聞いてみたい。"], model="m")
+check("arc6 summary P5: partial acceptance keeps the plan and the condition to ask the partner first (M042 2.2)",
+      "（本人への確認待ち）彼氏さんに得意料理を一品任せる案は残し、相手に確かめてから決めます。" in _o and "変更の経緯" in _o, _o)
+check("arc6 TK2 contact: used for a group dinner nobody has organised yet",
+      core.arc6_tk2(["友達みんなでドラマ見たい"], variant="contact")["id"] == "contact")
+check("arc6 TK2 contact: not used for a two-person dinner or when the participant already handles contact",
+      core.arc6_tk2(["妹と二人で"], variant="contact")["id"] != "contact" and core.arc6_tk2(["友達みんなに私が連絡します"], variant="contact")["id"] != "contact")
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call

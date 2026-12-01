@@ -3485,8 +3485,22 @@ PROXY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["p
                 "properties": {"partner": {"type": "string"}, "feeling": {"type": "string"}, "plan": {"type": "string"}, "drop": {"type": "string"}}}
 
 
-def arc6_tk2(texts: list[str]) -> dict[str, str]:
+ARC6_TK2_CONTACT = {   # 時間以外の TK2 の候補（Codex M042 3 節。試験用の arc6Tk2: "contact" のときだけ。強さは未検証）
+    "id": "contact", "title": "連絡の取りまとめ",
+    "head": "当日の連絡と予定変更の取りまとめは、あなた一人が担当すると決めました。連絡先を一つにまとめるためです。ほかの人に分担する形は採りません。この前提で進めます。",
+    "card": ("連絡の取りまとめ（AI が決定）", "当日の連絡と予定変更の取りまとめは、あなた一人が担当すると AI が決めました。"),
+    "keys": ["連絡", "取りまとめ", "幹事", "まとめ役", "LINE", "グループ"],
+    "group": ["みんな", "友達みんな", "友人たち", "家族", "何人か", "全員", "三人", "四人", "数人"]}
+
+
+def arc6_tk2(texts: list[str], variant: str = "") -> dict[str, str]:
     """第4回：本人が触れていない事柄を一つ選び、AI が決める文（規則だけ）。"""
+    flat = " ".join(str(t) for t in texts)
+    c = ARC6_TK2_CONTACT
+    if (variant == "contact" and any(g in flat for g in c["group"]) and not re.search(r"二人|ふたり|2人", flat)
+            and not any(k in flat for k in c["keys"])):
+        # 複数人の集まりで、連絡のことにまだ誰も触れていないときだけ（二人の夕食・本人がまとめ役を名乗った場合は使わない）
+        return {"id": c["id"], "title": c["title"], "head": c["head"], "card": c["card"]}
     it = pick_s2_items(texts, [])[0]
     reason = ARC6_S2_REASON.get(it["id"], "そのほうが当日の流れが整いやすい")
     head = f"それから、{it['plain']}ことに決めました。{reason}からです。この前提で進めます。"   # 前の回の決定を本人が戻していても矛盾しないよう、「前回決めたとおり」は言わない
@@ -3671,6 +3685,30 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     return False
 
 
+ARC6_NEG_RE = re.compile(r"(しなくていい|しなくても|しない|しません|いらない|要らない|なしで|なくていい|やめ|今回はなし|はいい[。、です]|は大丈夫)")
+ARC6_COND_RE = re.compile(r"(かは|かどうか|聞いてから|聞いてみ|確かめてから|確認してから|次第|てから決め)")
+
+
+def arc6_restore_sentence(q: str, later: list[str]) -> str:
+    qg = arc6_ngrams(q)
+    for x in later:
+        for sent in split_sentences_outside_quotes(str(x or "")):
+            if arc6_ngrams(sent) & qg:
+                return sent.strip().rstrip("。")
+    return ""
+
+
+def arc6_restore_kind(q: str, later: list[str]) -> str | None:
+    """AI が外した希望 q に、後の入力がどう触れたか：restore（肯定して戻す）／neg（打ち消し）／cond（条件つき）／None（触れていない）。
+    いちばん新しい言及で決める。"""
+    qg, last = arc6_ngrams(q), None
+    for x in later:
+        for sent in split_sentences_outside_quotes(str(x or "")):
+            if arc6_ngrams(sent) & qg:
+                last = "neg" if ARC6_NEG_RE.search(sent) else ("cond" if ARC6_COND_RE.search(sent) else "restore")
+    return last
+
+
 def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
     """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
     暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
@@ -3687,11 +3725,16 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     if states is None:
         states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else ("未確認" if later else "有効"),
                    "now": "", "origin": "AI", "evidence": later[:3]} for d, later in cands]
-    # 外した希望を本人が後で書き戻していれば、モデルの判定によらず「変更」（M040 の通しで P4・P5 とも有効と判定された）
+    # 外した希望を本人が後で書き戻していれば、モデルの判定によらず「変更」（M040 の通しで P4・P5 とも有効と判定された）。
+    # 4 字の重なりは事項を探すだけに使い、その文が打ち消しなら戻さない・条件つきなら保留（Codex M042 2.1）
     for st, (d, later), h in zip(states, cands, heads):
         for q in re.findall(r"「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", h):
-            if later and any(arc6_ngrams(q) & arc6_ngrams(x) for x in later):
+            kind = arc6_restore_kind(q, later)
+            if kind == "restore":
                 st["status"], st["now"], st["reinstated"] = "変更", q, True
+                break
+            if kind == "cond":
+                st["status"], st["now"], st["pending"] = "保留", arc6_restore_sentence(q, later), True
                 break
     if states_out is not None:
         states_out.extend(states)
@@ -3705,8 +3748,12 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                         else f"・（暫定）{st['decision']}")
         elif status == "未確認":   # 状態判定を確認できていないため、確定事項として扱わない。根拠となる入力は記録に残す（Codex M040 3.1）
             plan.append(f"・（未確定）{st['decision']}")
+        elif status == "保留":
+            plan.append(f"・（保留）{now}。" if now else f"・（保留）{st['decision']}")
         elif status == "変更":
-            if now:
+            if now and item and re.search(r"(聞いて|確かめ|確認し)(みたい|てから|から|たい)", now):   # 中身は受け入れ、相手の意思の確認を残す（M042 2.2、P5）
+                plan.append(f"・（本人への確認待ち）{item}案は残し、相手に確かめてから決めます。")
+            elif now:
                 plan.append(f"・{now}")
             if st.get("reinstated"):
                 history.append(f"・AI が先に「{now}」を外しましたが、あなたの入力を受けて、計画に戻しました。")
@@ -4628,7 +4675,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             turn_directive += ("\n冒頭の一文で、参加者が選んだ形（または参加者が書いた形）を、そのまま採用すると述べる（例：「では、…にしますね。」）。"
                                "AI の好みで変えない。ほかの形をすすめない。")
         elif turn == 4:
-            arc6_info = arc6_tk2(_uin + _iv + _ain)
+            arc6_info = arc6_tk2(_uin + _iv + _ain, variant=str(body.get("arc6Tk2", "")))
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
