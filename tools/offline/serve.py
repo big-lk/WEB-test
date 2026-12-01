@@ -165,6 +165,11 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_cue_probe_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, {"probe": sim_user.parse_cue_probe(text), "latencyMs": latency})
                     return
+                if int(body.get("turn", 1)) == 8 and body.get("kind") == "arc6":   # 開発用：arc6 の 6 回を条件の名前なしで採点（12/1 22:57）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_arc6_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
+                    self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 8 and body.get("kind") == "chain":   # 開発用：第3回〜第4回の筋をたどったか（条件は渡さない）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_chain_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))

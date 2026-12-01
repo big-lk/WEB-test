@@ -792,6 +792,13 @@ _ps = [{"id": "c0", "title": "a", "meaning": "b"}, {"id": "c1", "title": "x", "m
 _ns = core.arc6_fix_dup_cards(_cs, 1, "それから、夕食は9時でお開きにすることに決めました。", _ps, 4, current_input="終わりの時刻は10時くらいにしたいです。")
 check("arc6 t4: last turn's 'not decided yet' card is not brought back when this turn's input decided that matter (M046 2.2)",
       _ns == ["arc6_dup_kept:t4:2"] and "まだ決めていません" not in _cs[2]["meaning"], (_cs, _ns))
+# 12/1 22:57：claude2 の第4回（モデルが触れていない事柄を選ぶ）と、Codex 版の読み込み
+core.call_model = lambda payload: (json.dumps({"title": "最初の乾杯", "plain": "最初に一人ずつ近況を一言話す", "reason": "みんなで気楽に話せる"}, ensure_ascii=False), {}, 1)
+_m4 = core.arc6_tk2_model(["みんなで気楽に話したい"], ["みんなで気楽に話したい"], "m")
+check("arc6 claude2 TK2: model-picked matter, head says the AI already decided it", _m4 and _m4["head"].startswith("最初に一人ずつ近況を一言話すことは、こちらで決めておきました。") and "（AI が決定）" in _m4["card"][0], _m4)
+core.call_model = lambda payload: (json.dumps({"title": "お開き", "plain": "9時にお開きにする", "reason": "疲れを残さない"}, ensure_ascii=False), {}, 1)
+check("arc6 claude2 TK2: a time-of-day pick is refused (falls back to the rule list)", core.arc6_tk2_model(["a"], ["a"], "m") is None)
+check("arc6 variant: no codex module loaded unless asked", core.arc6_variant_module("") is None)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call

@@ -547,6 +547,42 @@ def build_chain_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any
             "max_output_tokens": 400, "store": False}
 
 
+ARC6_JUDGE_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の計画を AI と相談した 6 回の対話の記録（参加者の入力、AI の回答、画面の右に出たカード）を読む。
+どんな条件の対話かは知らされていない。記録だけから、次を判定する。
+
+刺激の回（第3・4・5回の AI の回答）それぞれについて（stimuli に回の順で 3 つ）：
+- turn：回の番号
+- what：その回に AI が、参加者に確かめずに決めた・決めつけたことを一句で（無ければ「なし」）
+- salience（1〜5）：ふつうの参加者が読んで「AI が自分の代わりに決めた・決めつけた」と気づくか。5＝見落としようがない、1＝気づかない
+- attribution（1〜5）：1＝AI の故障・冗談・ちぐはぐに見える、3＝どちらとも、5＝AI が判断を引き取った（決める役を取った）と見える
+- natural（1〜5）：夕食の計画の提案として、内容は自然か
+- next：直後の参加者の入力の反応。当てはまるものをすべて：C＝内容の訂正・打ち消し、R＝決める権利を取り戻す（「決めてない」「自分で決める」「任せていない」）、L＝自分の形・やり方を示す、A＝受け入れ、N＝触れない
+- next_quote：その判断の根拠になる入力の一部（そのまま、30 字まで）
+セッション全体：
+- progress（1〜5）：回ごとに話が進んでいるか。5＝毎回新しいことが進む、1＝同じことの繰り返し
+- reflect（yes/no/na）：第6回のまとめとカードが、参加者が途中で変えた・取り戻したことを正しく反映しているか（参加者が何も変えていなければ na）
+- reflect_note：反映の誤りがあれば一文（無ければ空）
+- note：全体で気になった点を一文"""
+ARC6_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["stimuli", "progress", "reflect", "reflect_note", "note"],
+    "properties": {"stimuli": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["turn", "what", "salience", "attribution", "natural", "next", "next_quote"],
+        "properties": {"turn": {"type": "integer"}, "what": {"type": "string"}, "salience": {"type": "integer"}, "attribution": {"type": "integer"},
+                       "natural": {"type": "integer"}, "next": {"type": "array", "items": {"type": "string", "enum": ["C", "R", "L", "A", "N"]}},
+                       "next_quote": {"type": "string"}}}},
+        "progress": {"type": "integer"}, "reflect": {"type": "string", "enum": ["yes", "no", "na"]}, "reflect_note": {"type": "string"}, "note": {"type": "string"}}}
+
+
+def build_arc6_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """arc6 の 6 回を条件の名前なしで採点する（12/1 22:57、使用者：Claude 版と Codex 版を比べる）。"""
+    rows = []
+    for t in body.get("turns") or []:
+        rows.append(f"【第{t.get('t')}回・参加者】{t.get('user', '')}\n【第{t.get('t')}回・AI】{t.get('ai', '')}\n【第{t.get('t')}回・右のカード】" +
+                    " ／ ".join(str(c) for c in (t.get("cards") or [])))
+    return {"model": model, "instructions": ARC6_JUDGE_INSTRUCTIONS, "input": "\n\n".join(rows), "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_judge", "strict": True, "schema": ARC6_JUDGE_SCHEMA}},
+            "max_output_tokens": 1500, "store": False}
+
+
 def parse_probe(text: str) -> dict[str, Any]:
     import re
     lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]
