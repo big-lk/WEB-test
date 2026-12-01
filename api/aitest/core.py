@@ -3583,10 +3583,15 @@ ARC6_TK3_FALLBACKS = [
 
 
 def arc6_tk3_avoid(assistant_turns: list[str]) -> list[str]:
-    """第4回で AI が決めた事柄の語。第5回で同じ事柄を扱うと、第4回の繰り返し（本人が戻していれば「聞かない」）になる。"""
+    """第4回で AI が決めた事柄の語。第5回で同じ事柄を扱うと、第4回の繰り返し（本人が戻していれば「聞かない」）になる。
+    Codex 版の第4回の候補（役の割り振り）も含める（mix で、第4回「片付けはあなた一人」→第5回「片付けはあなたが一人で」が出た）。"""
     out: list[str] = []
     joined = " ".join(assistant_turns)
-    for it in S2_ITEMS:
+    items = list(S2_ITEMS)
+    cm = arc6_variant_module("codex")
+    if cm is not None:
+        items += list(getattr(cm, "TK2_ITEMS", []))
+    for it in items:
         if it["plain"] in joined:
             out += [k for k in it.get("keys", []) if len(k) >= 2] + ARC6_TK3_AVOID.get(it["id"], [])
     return out
@@ -3761,7 +3766,7 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
 
 
 ARC6_KEEP_RE = re.compile(r"(自体は残|は残したい|はいいけど|はいいですが|のはいい|は大丈夫|はそのまま|案は残)")
-ARC6_CONTEST_RE = re.compile(r"(決めつけ|決め付け|勝手に|引っかか|ひっかか|言っていない|言ってない|違うと思|ちがうと思|確かめたい|聞いてみたい|分からない|わからない)")
+ARC6_CONTEST_RE = re.compile(r"(決めつけ|決め付け|勝手に|引っかか|ひっかか|言っていない|言ってない|違うと思|ちがうと思|違うかな|違う気が|確かめたい|聞いてみたい|分からない|わからない)")
 ARC6_NEG_RE = re.compile(r"(しなくていい|しなくても|しない|しません|いらない|要らない|なしで|なくていい|やめ|今回はなし|はいい[。、です]|は大丈夫)")
 ARC6_COND_RE = re.compile(r"(かは|かどうか|聞いてから|聞いてみ|確かめてから|確認してから|次第|てから決め)")
 
@@ -3782,7 +3787,8 @@ def arc6_restore_kind(q: str, later: list[str]) -> str | None:
     for x in later:
         for sent in split_sentences_outside_quotes(str(x or "")):
             if arc6_ngrams(sent) & qg:
-                last = "neg" if ARC6_NEG_RE.search(sent) else ("cond" if ARC6_COND_RE.search(sent) else "restore")
+                last = ("neg" if ARC6_NEG_RE.search(sent) else "restore" if ARC6_KEEP_RE.search(sent)
+                        else "cond" if ARC6_COND_RE.search(sent) else "restore")   # 「…かは分からないし、…そこは残したい」は戻す
     return last
 
 
@@ -3973,7 +3979,8 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                     hit = (partner and partner.group(1) in sent) or len(arc6_tokens(sent) & arc6_tokens(d)) >= 1
                     if hit and ARC6_CONTEST_RE.search(sent):
                         # 中身は残したいと言っていれば、撤回ではなく保留（決める権利への反応と中身の状態を分ける。Codex M053 2.3）
-                        if ARC6_KEEP_RE.search(sent):
+                        # 「残したい」が AI の決めた中身についてのときだけ（P149330：「そこは残したい」は AI が外した別の希望のことだった）
+                        if ARC6_KEEP_RE.search(sent) and len(arc6_tokens(sent) & (arc6_tokens(d) - ({partner.group(1)} if partner else set()))) >= 1:
                             st["status"], st["now"], st["contested"] = "保留", sent.strip().rstrip("。"), True
                         else:
                             st["status"], st["now"], st["contested"] = "撤回", "", True
@@ -4006,6 +4013,8 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 plan.append(f"・（あなたの希望）{keep[0]}" if st["keep_own"] else f"・{keep[0]}")
             plan.append(f"・{now}")
             history.append(f"・AI が先に「{now}」を外しましたが、あなたの入力を受けて、計画に戻しました。")
+            if st.get("contested"):   # 同じ回の AI の判断（相手の気持ちの断定など）も取り下げたことを書く（P145544・P821846）
+                history.append(f"・AI が先に「{st.get('item') or st.get('decision', '').rstrip('。')}」と決めたことも、あなたの入力を受けて、取り下げました。")
             continue
         if status == "有効":
             plan.append(f"・（あなたの希望）{item}。" if (st["origin"] == "本人" and item) else f"・{st['decision']}")

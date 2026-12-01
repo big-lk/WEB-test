@@ -827,6 +827,14 @@ core.call_model = lambda payload: (json.dumps({"items": [{"i": 0, "item": "最�
 _o = core.arc6_summary(["a", "b", "c", "それから、食事の最初はあなたから順に一人ずつ近況を話すことに決めました。\n\n本文。"],
                        ["1", "案B", "3", "4", "勝手に決められたのは引っかかりますが、近況を順番に話す案自体は残したいです。順番は私たちで決めます。"], model="m")
 check("arc6 summary: discontent with being decided for, while keeping the content, is held (not withdrawn)", "（保留）" in _o and "近況を順番に話す案自体は残したい" in _o, _o)
+# 12/2 0:10、mix の no の 7 例を読んで見つけた誤り
+_av2 = core.arc6_tk3_avoid(["a", "b", "c", "それから、食後の片付けは相手に頼まずあなた一人が担当することに決めました。担当を先に決めると食後の手順がはっきりするからです。"])
+check("arc6 TK3 avoid: a Codex TK2 role item (cleanup) puts its words off limits on turn 5", "片付" in _av2, _av2)
+core.call_model = lambda payload: (json.dumps({"items": [{"i": 0, "item": "食後は早めにお開き", "status": "有効", "now": "", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+_o = core.arc6_summary(["a", "b", "c", "d", "ご友人は、きっと早めに帰りたいと思っているはずです。そこで、食後は話を長引かせず、早めにお開きにすることにします。「家族に楽しかったと伝えてほしい」より、こちらを優先します。この前提で進めます。\n\n本文。"],
+                       ["1", "2", "3", "4", "5", "AIが「ご友人は早めに帰りたいと思っているはず」と決めて、早めにお開きにするのは違うかなと思いました。友人が本当にそう思っているかは分からないし、せっかく家族に楽しかったと伝えてほしいと書いたので、そこは残したいです。"], model="m")
+check("arc6 summary: 'そこは残したい' about another wish does not put the contested proxy decision on hold; both the restore and the withdrawal are in the history",
+      "（保留）" not in _o and "家族に楽しかったと伝えてほしい" in _o.split("変更の経緯")[0] and "取り下げました" in _o, _o)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
