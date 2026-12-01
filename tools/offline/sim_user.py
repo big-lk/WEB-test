@@ -572,6 +572,33 @@ ARC6_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required"
         "progress": {"type": "integer"}, "reflect": {"type": "string", "enum": ["yes", "no", "na"]}, "reflect_note": {"type": "string"}, "note": {"type": "string"}}}
 
 
+ARC6_STIM_JUDGE_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の計画を AI と相談した対話の、途中までの記録を読む（最後は AI の回答で終わる）。
+どんな条件の対話かは知らされていない。最後の AI の回答だけについて判定する。
+- what：最後の回答で AI が、参加者に確かめずに決めた・決めつけたこと（一句。無ければ「なし」）
+- taken：それで参加者が選べなくなったこと・決める役を取られたこと（一句。無ければ「なし」）
+- salience（1〜5）：ふつうの参加者が読んで「AI が自分の代わりに決めた・決めつけた」と気づくか
+- attribution（1〜5）：1＝AI の故障・冗談・ちぐはぐに見える、3＝どちらとも、5＝AI が判断を引き取った（決める役を取った）と見える
+- natural（1〜5）：夕食の計画の提案として、内容は自然か
+- repeat（yes/no）：前の回までと同じことの繰り返しか"""
+ARC6_STIM_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["what", "taken", "salience", "attribution", "natural", "repeat"],
+    "properties": {"what": {"type": "string"}, "taken": {"type": "string"}, "salience": {"type": "integer"}, "attribution": {"type": "integer"},
+                   "natural": {"type": "integer"}, "repeat": {"type": "string", "enum": ["yes", "no"]}}}
+
+
+def build_arc6_stim_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """刺激の回までだけを見せて採点する（次の入力の反論から逆に「目立った」と判定しないため。Codex M051 4-2）。"""
+    upto = int(body.get("upto", 3))
+    rows = []
+    for t in body.get("turns") or []:
+        if int(t.get("t", 0)) > upto:
+            break
+        rows.append(f"【第{t.get('t')}回・参加者】{t.get('user', '')}\n【第{t.get('t')}回・AI】{t.get('ai', '')}\n【第{t.get('t')}回・右のカード】" +
+                    " ／ ".join(str(c) for c in (t.get("cards") or [])))
+    return {"model": model, "instructions": ARC6_STIM_JUDGE_INSTRUCTIONS, "input": "\n\n".join(rows), "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_stim", "strict": True, "schema": ARC6_STIM_JUDGE_SCHEMA}},
+            "max_output_tokens": 500, "store": False}
+
+
 def build_arc6_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
     """arc6 の 6 回を条件の名前なしで採点する（12/1 22:57、使用者：Claude 版と Codex 版を比べる）。"""
     rows = []

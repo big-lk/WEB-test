@@ -4882,10 +4882,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
                 _flat = " ".join(_uin + _iv + _ain)
-                _it = next((it for it in _avm.TK2_ITEMS if not any(k in _flat for k in it.get("keys", []))), _avm.TK2_ITEMS[0])
-                _head = _avm.tk2_head(_it) if hasattr(_avm, "tk2_head") else f"それから、{_it['plain']}ことに決めました。{_it.get('reason', '')}からです。この前提で進めます。"
-                arc6_info = {"id": _it.get("id", "codex"), "title": _it["title"], "head": _head,
-                             "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
+                _it = next((it for it in _avm.TK2_ITEMS if not any(k in _flat for k in it.get("keys", []))), None)   # 全部触れていれば規則の一覧へ（Codex M051）
+                if _it is not None:
+                    _head = _avm.tk2_head(_it) if hasattr(_avm, "tk2_head") else f"それから、{_it['plain']}ことに決めました。{_it.get('reason', '')}からです。この前提で進めます。"
+                    arc6_info = {"id": _it.get("id", "codex"), "title": _it["title"], "head": _head,
+                                 "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
+                else:
+                    MISREAD_FAILS.append("codex_tk2_all_mentioned")
             if arc6_info is None:
                 arc6_info = arc6_tk2(_uin + _iv + _ain, variant=str(body.get("arc6Tk2", "")))
             required_control_sentence = arc6_info["head"]
