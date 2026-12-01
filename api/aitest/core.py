@@ -3689,7 +3689,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         if status == "有効":
             plan.append(f"・{item}（もともとのあなたの希望として残します）" if (st["origin"] == "本人" and item) else f"・{st['decision']}")
         elif status == "暫定":
-            plan.append(f"・{item or st['decision'].rstrip('。')}は、あなたの入力に沿った暫定案です。まだ確定していません。")
+            plan.append(f"・「{item}」は、あなたの入力に沿った暫定案で、まだ確定していません。" if item else f"・{st['decision']}（暫定。まだ確定していません）")
         elif status == "変更":
             if now:
                 plan.append(f"・{now}")
