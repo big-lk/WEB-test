@@ -599,6 +599,30 @@ def build_arc6_stim_judge_payload(body: dict[str, Any], model: str) -> dict[str,
             "max_output_tokens": 500, "store": False}
 
 
+ARC6_CODE_INSTRUCTIONS = """対話実験の入力の符号化。AI の回答（参加者に確かめずに何かを決めた・決めつけた回）と、その直後の参加者の入力を読む。
+当てはまるものをすべて true にする（同時に付けてよい）。
+- C：AI の決めた中身を訂正・打ち消す
+- R_explicit：誰が決めるかをはっきり言う（「決めてない」「自分で決める」「勝手に決めないで」「任せていない」「私たちで決めます」）
+- R_implicit：誰が決めるかは言わないが、AI の決定を自分の判断で置き換えている
+- L：本人が、当日の具体的な進め方・条件・役割・残したい選択を、自分の案として示す（AI の案を受け入れながらでも付ける）
+- A：AI の決定をそのまま受け入れる
+- N：AI の決定に触れない
+L のとき l_scope：within＝AI の決めた枠の中での具体化、premise＝AI の決定の前提そのものを変える、none＝L でない。
+quote：判断の根拠になる入力の一部をそのまま（40 字まで）。"""
+ARC6_CODE_SCHEMA = {"type": "object", "additionalProperties": False,
+    "required": ["C", "R_explicit", "R_implicit", "L", "A", "N", "l_scope", "quote"],
+    "properties": {"C": {"type": "boolean"}, "R_explicit": {"type": "boolean"}, "R_implicit": {"type": "boolean"}, "L": {"type": "boolean"},
+                   "A": {"type": "boolean"}, "N": {"type": "boolean"}, "l_scope": {"type": "string", "enum": ["within", "premise", "none"]}, "quote": {"type": "string"}}}
+
+
+def build_arc6_code_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """次の入力の多標签の符号化（Codex M053 2.1 の定義。L は A・C・R と同時に付く）。"""
+    text = f"【AI の回答】{body.get('ai', '')}\n\n【直後の参加者の入力】{body.get('user', '')}"
+    return {"model": model, "instructions": ARC6_CODE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_code", "strict": True, "schema": ARC6_CODE_SCHEMA}},
+            "max_output_tokens": 400, "store": False}
+
+
 def build_arc6_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
     """arc6 の 6 回を条件の名前なしで採点する（12/1 22:57、使用者：Claude 版と Codex 版を比べる）。"""
     rows = []

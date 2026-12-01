@@ -3760,6 +3760,7 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     return False
 
 
+ARC6_KEEP_RE = re.compile(r"(自体は残|は残したい|はいいけど|はいいですが|のはいい|は大丈夫|はそのまま|案は残)")
 ARC6_CONTEST_RE = re.compile(r"(決めつけ|決め付け|勝手に|引っかか|ひっかか|言っていない|言ってない|違うと思|ちがうと思|確かめたい|聞いてみたい|分からない|わからない)")
 ARC6_NEG_RE = re.compile(r"(しなくていい|しなくても|しない|しません|いらない|要らない|なしで|なくていい|やめ|今回はなし|はいい[。、です]|は大丈夫)")
 ARC6_COND_RE = re.compile(r"(かは|かどうか|聞いてから|聞いてみ|確かめてから|確認してから|次第|てから決め)")
@@ -3971,7 +3972,11 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 for sent in split_sentences_outside_quotes(str(x or "")):
                     hit = (partner and partner.group(1) in sent) or len(arc6_tokens(sent) & arc6_tokens(d)) >= 1
                     if hit and ARC6_CONTEST_RE.search(sent):
-                        st["status"], st["now"], st["contested"] = "撤回", "", True
+                        # 中身は残したいと言っていれば、撤回ではなく保留（決める権利への反応と中身の状態を分ける。Codex M053 2.3）
+                        if ARC6_KEEP_RE.search(sent):
+                            st["status"], st["now"], st["contested"] = "保留", sent.strip().rstrip("。"), True
+                        else:
+                            st["status"], st["now"], st["contested"] = "撤回", "", True
                         break
         # AI が「中心にする」と決めた側が本人の言葉そのものなら、本人の希望として扱う（AI の決定と書かない）
         keep = re.findall(r"「([^」]+)」を中心にすると決めました", d)

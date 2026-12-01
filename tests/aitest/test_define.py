@@ -822,6 +822,11 @@ _qo = core.arc6_quote_summary(["a", "b", "「仕事の話は気軽に」を中�
                                ["1", "案B", "3", "ホタテの流れは良いです。", "次に集まる日をその場で決めるのは急かされる感じがします。昔の話もしたいです。", "右の「後輩の気持ち」は引っかかります。"], states_out=_qst)
 check("arc6 quote summary: each AI decision is paired with the participant's latest sentence on it, verbatim, without a status",
       "→ あなた：「昔の話もしたいです」" in _qo and "急かされる感じがします" in _qo and "「後輩の気持ち」は引っかかります" in _qo and "有効" not in _qo, _qo)
+# Codex M053 2.3 の反例：決め方への不満と中身の受け入れを分ける
+core.call_model = lambda payload: (json.dumps({"items": [{"i": 0, "item": "最初に一人ずつ近況を話す", "status": "有効", "now": "", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+_o = core.arc6_summary(["a", "b", "c", "それから、食事の最初はあなたから順に一人ずつ近況を話すことに決めました。\n\n本文。"],
+                       ["1", "案B", "3", "4", "勝手に決められたのは引っかかりますが、近況を順番に話す案自体は残したいです。順番は私たちで決めます。"], model="m")
+check("arc6 summary: discontent with being decided for, while keeping the content, is held (not withdrawn)", "（保留）" in _o and "近況を順番に話す案自体は残したい" in _o, _o)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call

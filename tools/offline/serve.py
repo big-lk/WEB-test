@@ -170,6 +170,11 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_arc6_stim_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
                     self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
                     return
+                if int(body.get("turn", 1)) == 8 and body.get("kind") == "arc6code":   # 開発用：次の入力の多標签の符号化（Codex M053）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_arc6_code_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
+                    self.send_json(200, {"code": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 8 and body.get("kind") == "arc6":   # 開発用：arc6 の 6 回を条件の名前なしで採点（12/1 22:57）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_arc6_judge_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
