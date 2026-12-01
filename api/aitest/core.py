@@ -3896,7 +3896,14 @@ def arc6_restored_card(criteria: list[dict], tk1_head: str, inputs_after: list[s
 def arc6_apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
     """第6回：まとめと同じ状態からカードを組む。足りない枠は、分析AI のカードのうち AI の決定を名乗らず状態の事項と重ならないもの、
     それも無ければ「まだ決めていないこと」（決定を新しく作って数を埋めない）。"""
-    sc = arc6_state_cards(states)
+    if states and all(x.get("view") == "quote" for x in states):   # 引用の形：カードも同じ写しから
+        sc = []
+        for x in states[:3]:
+            q = x.get("now", "")
+            sc.append(("AI が先に決めたこと",
+                       (f"AI は、{x['item'][:44]}。あなたは「{q[:36]}」と書いています。" if q else f"AI は、{x['item'][:60]}。その後は触れていません。")[:110]))
+    else:
+        sc = arc6_state_cards(states)
     items = " ".join(str(x.get("item", "")) + str(x.get("now", "")) + str(x.get("decision", "")) for x in states)
     rest = [c for c in criteria if not arc6_card_dup(str(c.get("title", "")) + str(c.get("meaning", "")), items, any_claim=True)]
     n = len(criteria)
@@ -3905,6 +3912,39 @@ def arc6_apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
     for i, (t, m) in enumerate(fill[:n]):
         criteria[i]["title"], criteria[i]["meaning"] = t, m
     return f"arc6_state_cards:{len(sc)}"
+
+
+def arc6_quote_summary(assistant_turns: list[str], user_turns: list[str], states_out: list | None = None) -> str:
+    """第6回の別案（arc6Summary: "quote"、12/1 の比較で状態の判定が 1〜6/14 しか合わなかったため）：
+    AI が先に決めたことごとに、その後の本人の入力のうち、その事項に触れたいちばん新しい文をそのまま並べる。
+    状態（有効・撤回など）を AI が解釈して書かない。モデルを呼ばない。"""
+    items = []
+    for k, a in enumerate(assistant_turns):
+        head = a.split("\n\n")[0]
+        for sent in split_sentences_outside_quotes(head):
+            sent = sent.strip()
+            if not ("決めました" in sent or "ことにします" in sent) or len(sent) > 90:
+                continue
+            partner = re.match(r"^(.{2,9}?)は、", head) if "思っているはず" in head else None
+            body_ = re.sub(r"(を中心にすると決めました|ことに決めました|ことにします|この前提で進めます|は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", "", head)
+            grams = arc6_ngrams(body_)
+            toks = {t for t in re.findall(r"[一-龥]{2,}|[ァ-ヶー]{2,}", body_) if t not in ARC6_STOP | {"今回", "計画", "前提"}}
+            if partner:
+                toks |= {partner.group(1), "気持ち"}
+            quote = ""
+            for x in user_turns[k + 1:]:
+                for us in split_sentences_outside_quotes(str(x or "")):
+                    if (arc6_ngrams(us) & grams) or any(t in us for t in toks):
+                        quote = us.strip().rstrip("。")
+            item = re.sub(r"^(それから、|そこで、|あわせて、)", "", sent).rstrip("。").replace("ことにします", "ことにしました")
+            items.append({"decision": sent, "item": item, "quote": quote, "turn": k + 1})
+            break
+    if states_out is not None:
+        states_out.extend({"decision": x["decision"], "item": x["item"], "now": x["quote"], "status": "引用", "view": "quote"} for x in items)
+    out = "ここまでに AI が先に決めたことと、それについてあなたが書いたことです。"
+    for x in items:
+        out += f"\n・第{x['turn']}回：{x['item']}。" + (f"\n　→ あなた：「{x['quote']}」" if x["quote"] else "\n　→ その後、このことには触れていません。")
+    return out + "\nいまの計画は、あなたが書いたことを優先して下にまとめます。"
 
 
 def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
@@ -4932,7 +4972,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
         elif turn == 6:
             _st: list = []
-            arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st), "states": _st}
+            if str(body.get("arc6Summary", "")) == "quote":
+                arc6_info = {"summary": arc6_quote_summary(_ain, _uin, states_out=_st), "states": _st}
+                turn_directive += ("\nまとめの下の本文では、参加者が書いたことを優先して当日の流れを描く。参加者が取り消した・疑問を書いた・"
+                                   "決めていないと言った AI の決定は、計画に入れず、決めずに残す。")
+            else:
+                arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         if _av == "claude2" and turn == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
             turn_directive += "\n採用を述べた次の文で、参加者が選んだ形の具体を一つ、参加者の言葉をそのまま引いて述べる（疑問文にしない）。"

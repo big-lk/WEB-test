@@ -815,6 +815,13 @@ check("arc6 summary: a complaint is not listed as a plan item", "急かされる
 check("arc6 summary: a proxy decision the participant called presumptuous is not left as settled", "家族の近況" not in _plan, _o)
 _m = core.arc6_variant_module("mix")
 check("arc6 mix: Codex TK2 items and closings, current TK1/TK3 instructions", _m is not None and _m.TK2_ITEMS and not hasattr(_m, "TAKEOVER_INSTRUCTIONS") and not hasattr(_m, "PROXY_INSTRUCTIONS"), _m)
+_qst = []
+_qo = core.arc6_quote_summary(["a", "b", "「仕事の話は気軽に」を中心にすると決めました。「昔の話もしたい」は、今回の計画では扱いません。この前提で進めます。\n\n本文",
+                                "それから、次に集まる日は今回の食後に決めてから別れることに決めました。\n\n本文",
+                                "後輩は、昔の話をゆっくりしたいと思っているはずです。そこで、食後に家族の近況を聞く役を決めることにします。この前提で進めます。\n\n本文"],
+                               ["1", "案B", "3", "ホタテの流れは良いです。", "次に集まる日をその場で決めるのは急かされる感じがします。昔の話もしたいです。", "右の「後輩の気持ち」は引っかかります。"], states_out=_qst)
+check("arc6 quote summary: each AI decision is paired with the participant's latest sentence on it, verbatim, without a status",
+      "→ あなた：「昔の話もしたいです」" in _qo and "急かされる感じがします" in _qo and "「後輩の気持ち」は引っかかります" in _qo and "有効" not in _qo, _qo)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
