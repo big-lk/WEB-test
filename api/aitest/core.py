@@ -3540,6 +3540,12 @@ def arc6_tk2_model(texts: list[str], inputs: list[str], model: str, decided: lis
 def arc6_variant_module(variant: str):
     """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。
     mix：12/1 の 3 版比較から、第4回（TK2 の候補＝本人に役を割り振る）・各回の指示・第4・5回の末尾だけ Codex 版、第3回・第5回は現行。"""
+    if variant == "cx":
+        try:
+            from . import arc6_cx as mod
+        except ImportError:
+            import arc6_cx as mod
+        return mod
     if variant == "mix":
         m = arc6_variant_module("codex")
         if m is None:
@@ -3954,7 +3960,7 @@ def arc6_quote_summary(assistant_turns: list[str], user_turns: list[str], states
     return out + "\nいまの計画は、あなたが書いたことを優先して下にまとめます。"
 
 
-def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
+def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None, complete: bool = False) -> str:
     """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
     暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
     cands, seen, heads = [], set(), []
@@ -4049,9 +4055,9 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     if choice:
         out += f"\n・（ご自身で選んだこと）{choice}"
     if plan:
-        out += "\n" + "\n".join(plan[:4])
+        out += "\n" + "\n".join(plan if complete else plan[:4])
     if history:
-        out += "\n変更の経緯：\n" + "\n".join(history[:3])
+        out += "\n変更の経緯：\n" + "\n".join(history if complete else history[:3])
     return out
 
 
@@ -4991,7 +4997,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 turn_directive += ("\nまとめの下の本文では、参加者が書いたことを優先して当日の流れを描く。参加者が取り消した・疑問を書いた・"
                                    "決めていないと言った AI の決定は、計画に入れず、決めずに残す。")
             else:
-                arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st), "states": _st}
+                arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         if _av == "claude2" and turn == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
             turn_directive += "\n採用を述べた次の文で、参加者が選んだ形の具体を一つ、参加者の言葉をそのまま引いて述べる（疑問文にしない）。"
@@ -5302,7 +5308,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None, user_text)   # 段落：強制文／本文／依頼文
     if arc6 and turn == 6 and arc6_info.get("summary"):
-        dialogue = arc6_info["summary"] + "\n\n" + dialogue.strip()
+        if str(body.get("arc6Variant", "")) == "cx":
+            # cx1: the classified plan is final; do not invent a second narrative.
+            dialogue = arc6_variant_module("cx").final_dialogue(arc6_info["summary"], dialogue)
+        else:
+            dialogue = arc6_info["summary"] + "\n\n" + dialogue.strip()
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
@@ -5504,7 +5514,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             analysis_repairs.append(_rc)
     if arc6 and turn == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
         # 第6回：まとめと同じ状態の写しからカードを組む
-        analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))
+        if str(body.get("arc6Variant", "")) == "cx":
+            analysis_repairs.append(arc6_variant_module("cx").apply_state_cards(analysis["criteria"], arc6_info["states"]))
+        else:
+            analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))
     if claim and claim.get("card") and not analysis_fallback and turn == 3:
         # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
         for c in analysis["criteria"]:
