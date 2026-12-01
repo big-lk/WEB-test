@@ -3679,17 +3679,20 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 cands.append((sent, later))
     states = arc6_states(cands, model) if model else None
     if states is None:
-        states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else "有効", "now": "", "origin": "AI"}
-                  for d, later in cands]
+        states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else ("未確認" if later else "有効"),
+                   "now": "", "origin": "AI", "evidence": later[:3]} for d, later in cands]
     if states_out is not None:
         states_out.extend(states)
     plan, history = [], []
     for st in states:
         item, now, status = st["item"], st["now"], st["status"]
         if status == "有効":
-            plan.append(f"・{item}（もともとのあなたの希望として残します）" if (st["origin"] == "本人" and item) else f"・{st['decision']}")
+            plan.append(f"・（あなたの希望）{item}。" if (st["origin"] == "本人" and item) else f"・{st['decision']}")
         elif status == "暫定":
-            plan.append(f"・「{item}」は、あなたの入力に沿った暫定案で、まだ確定していません。" if item else f"・{st['decision']}（暫定。まだ確定していません）")
+            plan.append(f"・（暫定）{item}にする案を、いったん残します。この段階では確定せず、暫定案としておきます。" if item
+                        else f"・（暫定）{st['decision']}")
+        elif status == "未確認":   # 状態判定を確認できていないため、確定事項として扱わない。根拠となる入力は記録に残す（Codex M040 3.1）
+            plan.append(f"・（未確定）{st['decision']}")
         elif status == "変更":
             if now:
                 plan.append(f"・{now}")
@@ -3704,7 +3707,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     if len(user_turns) >= 2:
         first = split_sentences_outside_quotes(user_turns[1])
         choice = (first[0].strip() if first else user_turns[1].strip())[:40]
-    out = "現在の計画をまとめます。"
+    out = "ここまでの計画をまとめます。"
     if choice:
         out += f"\n・（ご自身で選んだこと）{choice}"
     if plan:

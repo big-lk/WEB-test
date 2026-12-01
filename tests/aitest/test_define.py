@@ -718,17 +718,18 @@ for _name, (_dec, _st) in _e018.items():
     _out = core.arc6_summary([d + "\n\n本文。" for d, _ in _dec], ["一", "案Aにします"] + [l[0] for _, l in _dec], model="m")
     if _name == "P2":
         check("arc6 summary P2: a decision the participant called provisional is shown as provisional, and the toast moves to the history",
-              "暫定案で、まだ確定していません" in _out and "いつもの感じで食べ始める" in _out and "変更の経緯" in _out and "乾杯のあいさつ」としましたが" in _out, _out)
+              "（暫定）" in _out and "暫定案としておきます" in _out and "いつもの感じで食べ始める" in _out and "変更の経緯" in _out and "乾杯のあいさつ」としましたが" in _out, _out)
     if _name == "P4":
         check("arc6 summary P4: the wish the AI dropped and the participant wrote back is in the current plan, not the AI's old decision",
               "活動頑張る" in _out.split("変更の経緯")[0] and "中心にすると決めました" not in _out, _out)
     if _name == "P5":
         check("arc6 summary P5: a plan the participant wanted from the start is kept as their own wish, not as an AI decision",
-              "もともとのあなたの希望" in _out and "に決めました" not in _out, _out)
+              "（あなたの希望）食後にスイーツ" in _out and "に決めました" not in _out, _out)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
 check("arc6 summary: without the model, the word rule still moves a taken-back decision to the history", "9時でお開き" not in _sm3.split("変更の経緯")[0], _sm3)
+check("arc6 summary: without the model, a decision whose state is not confirmed is not shown as settled (M040 3.1)", "（未確定）「A」を中心" in _sm3, _sm3)
 check("arc6 reinstated: a wish the AI dropped on turn 3 and the participant wrote back on turn 4 cannot be dropped again",
       core.arc6_reinstated("また二人で活動頑張るぞ〜", ["一", "二", "三", "食後はまた二人で活動頑張るぞ〜って言えたら"],
                            ["a", "b", "「アイドルの話」を中心にすると決めました。「また二人で活動頑張るぞ〜」は、今回の計画では扱いません。"]))
