@@ -53,7 +53,7 @@ class CxTests(unittest.TestCase):
         states = [dict(decision=turns[2], item='ドラマを中心にする', now='節目を祝いたい', status='変更', origin='本人', reinstated=True, contested=True),
                   dict(decision=turns[3], item='近況を順番に話す', now='', status='撤回', origin='AI'),
                   dict(decision=turns[4], item='食後は二人だけで話す', now='', status='撤回', origin='AI')]
-        with patch.object(core, 'arc6_states', side_effect=lambda *_: copy.deepcopy(states)):
+        with patch.object(core, 'arc6_states', side_effect=lambda *_: copy.deepcopy(states)), patch.object(core, 'arc6_cx_states', side_effect=lambda *_: copy.deepcopy(states)):
             old = core.arc6_summary(turns, ['初回', '案A'], model='fake')
             new = core.arc6_summary(turns, ['初回', '案A'], model='fake', complete=True)
         self.assertNotIn('食後は二人だけで話す', old)
@@ -143,6 +143,55 @@ class CxTests(unittest.TestCase):
         summary = arc6_cx.render_summary([st], ['夕食', '案A'])
         self.assertIn('（あなたの希望）気楽に話したい', summary)
         self.assertNotIn('中心にする', summary)
+
+    def contextual_fixture(self, **overrides):
+        decision = 'そこで、食後に次の日程を決めることにします。'
+        head = 'ご友人は、次に会う日を決めたいと思っているはずです。'+decision
+        later = ['次の日程を勝手に決めるのは困ります。ご友人の気持ちは分からないです。']
+        row = dict(i=0, item='次の日程を決める', status='撤回', now='', status_evidence=later[0], origin='AI', origin_evidence='', premise='unconfirmed', premise_evidence='ご友人の気持ちは分からないです', restoration='none', restore_quote='', restore_evidence='')
+        row.update(overrides)
+        return row, [(decision,later)], [head], ['夕食','案A']+later
+
+    def test_context_payload_contains_feeling_and_drop_not_only_decision(self):
+        import json
+        row, decisions, heads, users = self.contextual_fixture()
+        payload = json.loads(arc6_cx.state_input(decisions, heads, users))
+        self.assertEqual(payload['decisions'][0]['full_head'], heads[0])
+        self.assertIn('participant_inputs', payload)
+
+    def test_state_adapter_uses_single_mocked_call(self):
+        import json
+        row, decisions, heads, users = self.contextual_fixture()
+        with patch.object(core, 'call_model', return_value=(json.dumps({'items':[row]},ensure_ascii=False),{},0)) as call:
+            states = core.arc6_cx_states(decisions, heads, users, 'fake')
+        self.assertEqual(call.call_count, 1)
+        self.assertEqual(states[0]['status'], '撤回')
+        self.assertEqual(call.call_args[0][0]['text']['format']['name'], 'cx_states')
+
+    def test_invented_evidence_cannot_certify_status_or_new_plan(self):
+        import json
+        row, decisions, heads, users = self.contextual_fixture(status='有効', status_evidence='架空の了承', now='架空の予定', premise='rejected', premise_evidence='架空の否定')
+        states = arc6_cx.parse_states(json.dumps({'items':[row]},ensure_ascii=False),decisions,heads,users)
+        self.assertEqual(states[0]['status'], '未確認')
+        self.assertEqual(states[0]['now'], '')
+        self.assertEqual(states[0]['cx_premise'], 'none')
+
+    def test_missing_state_does_not_default_to_effective(self):
+        states = arc6_cx.parse_states('{"items":[]}', [('夕食を決めました。',['返答'])], ['夕食を決めました。'], ['返答'])
+        self.assertEqual(states[0]['status'], '未確認')
+
+    def test_context_none_restoration_cancels_legacy_token_overlap(self):
+        st = dict(status='変更',now='食後にドラマ',reinstated=True,cx_context=True,cx_status='有効',cx_now='',cx_premise='none',cx_restoration='removed')
+        arc6_cx.prepare_states([st],[('ドラマを決めました。',['食べながら静かに流す'])],['ドラマを決めました。'])
+        self.assertNotIn('reinstated',st)
+        self.assertEqual(st['status'],'有効')
+
+    def test_rejected_premise_and_explicitly_kept_content_are_separate(self):
+        st = dict(view='ai',cx_context=True,proxy_contested=True,proxy_rejected=True,decision='そこで、食後にお茶を飲むことにします。',item='食後にお茶を飲む')
+        summary = arc6_cx.render_summary([st],['夕食','案A'])
+        self.assertIn('内容の案を残す',summary)
+        self.assertIn('読み取りは取り下げています',summary)
+        self.assertIn('内容の案は残しています',arc6_cx.decision_card(st)[1])
 
 
 if __name__ == '__main__':

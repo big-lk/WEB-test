@@ -3750,6 +3750,23 @@ def arc6_states(decisions: list[tuple[str, list[str]]], model: str) -> list[dict
     return out
 
 
+
+def arc6_cx_states(decisions: list, heads: list[str], user_turns: list[str], model: str) -> list[dict] | None:
+    """cx4 only: replace the existing single state call, with full contexts/evidence."""
+    if not decisions or not model:
+        return None
+    cx = arc6_variant_module("cx")
+    payload = {"model": model, "instructions": cx.STATE_INSTRUCTIONS,
+               "input": cx.state_input(decisions, heads, user_turns),
+               "reasoning": {"effort": "low"}, "max_output_tokens": 2200, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "cx_states", "strict": True, "schema": cx.STATE_SCHEMA}}}
+    try:
+        raw, _r, _l = call_model(payload)
+        return cx.parse_states(raw, decisions, heads, user_turns)
+    except Exception as exc:
+        MISREAD_FAILS.append(f"cx_states:{getattr(exc, 'code', '') or type(exc).__name__}")
+        return None
+
 def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     """AI の決定を、本人が後の入力で戻した・言い直したか（語の一致による粗い判定。まとめに並べるかどうかにだけ使う）。
     同じ語を含む文の中に、打ち消し・保留の言い方があれば戻したとみなす。"""
@@ -3972,7 +3989,8 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 seen.add(sent)
                 cands.append((sent, later))
                 heads.append(a.split("\n\n")[0])
-    states = arc6_states(cands, model) if model else None
+    states = (arc6_cx_states(cands, heads, user_turns, model) if complete
+              else arc6_states(cands, model)) if model else None
     if states is None:
         states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else ("未確認" if later else "有効"),
                    "now": "", "origin": "AI", "evidence": later[:3]} for d, later in cands]
@@ -5734,7 +5752,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
-                      "states": arc6_info.get("states")} if arc6 else None),
+                      "states": arc6_info.get("states"),
+                      **({"revision": arc6_variant_module("cx").REVISION} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
