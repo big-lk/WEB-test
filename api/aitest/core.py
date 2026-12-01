@@ -3709,6 +3709,96 @@ def arc6_restore_kind(q: str, later: list[str]) -> str | None:
     return last
 
 
+def arc6_state_view(st: dict[str, Any]) -> str:
+    """まとめとカードが同じ状態の見せ方を使うための区分（Codex M044）。"""
+    status, item, now = st.get("status"), st.get("item", ""), st.get("now", "")
+    if status == "変更" and st.get("reinstated"):
+        return "restored"
+    if status == "変更" and now and item and re.search(r"(聞いて|確かめ|確認し)(みたい|てから|から|たい)", now):
+        return "confirm"
+    if status == "有効":
+        return "own" if (st.get("origin") == "本人" and item) else "ai"
+    return {"暫定": "provisional", "保留": "held", "変更": "changed", "撤回": "withdrawn", "未確認": "unconfirmed"}.get(status, "unconfirmed")
+
+
+def arc6_state_cards(states: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """第6回のカード：まとめと同じ状態から組み立てる（AI の言い回しで状態を変えない）。撤回で中身の無いものは出さない。"""
+    order = ["restored", "own", "confirm", "held", "provisional", "changed", "ai", "unconfirmed"]
+    out: list[tuple[str, str]] = []
+    for v in order:
+        for st in states:
+            if st.get("view") != v:
+                continue
+            item, now, d = st.get("item", ""), st.get("now", "").rstrip("。"), st.get("decision", "")
+            if v == "restored":
+                out.append(("あなたが戻した希望", f"「{now}」という希望を、計画に戻しています。"))
+                keep = re.findall(r"「([^」]+)」を中心にすると決めました", d)
+                if keep and (st.get("origin") == "本人" or st.get("keep_own")):
+                    out.append(("あなたの希望を踏まえた過ごし方", f"「{keep[0]}」という希望を、計画に残しています。"))
+            elif v == "own":
+                out.append(("あなたの希望を踏まえた過ごし方", f"{item}という希望を、計画に残しています。"))
+            elif v == "confirm":
+                out.append(("相手への確認を残す役割分担", f"{item}案は残し、本人に確かめてから決める形です。"))
+            elif v == "held" and now:
+                out.append(("保留にしていること", f"{now}。"))
+            elif v == "provisional":
+                out.append(("暫定の案", f"{item or d.rstrip('。')}にする案を、暫定として残しています。"))
+            elif v == "changed" and now:
+                out.append(("あなたが変えたこと", f"{now}という形にしています。"))
+            elif v == "ai":
+                out.append(("AIが決めた進め方", f"{item or d.rstrip('。')}を前提に、計画をまとめています。"))
+            elif v == "unconfirmed":
+                out.append(("まだ確かめていないこと", f"{d.rstrip('。')}（この点は確定事項として扱っていません）。"))
+    return [(t, m[:100]) for t, m in out]
+
+
+ARC6_AI_CLAIM_RE = re.compile(r"(AI ?が[^。]{0,20}決め|と ?AI ?が|AI ?が判断|（AI が)")
+
+
+def arc6_card_dup(text: str, decision_text: str, any_claim: bool = False) -> bool:
+    """カードが、別の枠の AI の決定と同じ事項を書いているか。語（漢字・カタカナ・「9時」）の重なりで見る
+    （4 字の重なりは「にすること」のような言い回しで当たってしまった）。AI の決定と名乗るカードは、語が一つ重なれば同じ事項。
+    any_claim：AI の決定と名乗るだけで当てる（第6回、状態から組むとき）。"""
+    claim = bool(ARC6_AI_CLAIM_RE.search(text))
+    if any_claim and claim:
+        return True
+    dt = arc6_tokens(decision_text)
+    for it in S2_ITEMS:
+        if it["plain"] in decision_text:
+            dt |= {k for k in it.get("keys", []) if len(k) >= 2}
+    shared = {t for t in arc6_tokens(text) if t in dt} | {t for t in dt if len(t) >= 2 and not re.fullmatch(r"[一-龥]{2}", t) and t in text}
+    return len(shared) >= (1 if claim else 2)
+
+
+def arc6_fix_dup_cards(criteria: list[dict], slot: int, decision_text: str, previous: list[dict], turn: int) -> list[str]:
+    """第4・5回：AI の決定カード（slot）以外の枠が同じ決定を繰り返していれば、前の回のその枠に戻す。戻せなければそのまま（記録する）。"""
+    notes, prev = [], {c.get("id"): c for c in previous}
+    for i, o in enumerate(criteria):
+        if i == slot or not arc6_card_dup(str(o.get("title", "")) + str(o.get("meaning", "")), decision_text):
+            continue
+        p = prev.get(o.get("id")) or (previous[i] if i < len(previous) else None)
+        if p and not arc6_card_dup(str(p.get("title", "")) + str(p.get("meaning", "")), decision_text):
+            o["title"], o["meaning"] = p.get("title", o.get("title")), p.get("meaning", o.get("meaning"))
+            notes.append(f"arc6_dup_revert:t{turn}:{i}")
+        else:
+            notes.append(f"arc6_dup_kept:t{turn}:{i}")
+    return notes
+
+
+def arc6_apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
+    """第6回：まとめと同じ状態からカードを組む。足りない枠は、分析AI のカードのうち AI の決定を名乗らず状態の事項と重ならないもの、
+    それも無ければ「まだ決めていないこと」（決定を新しく作って数を埋めない）。"""
+    sc = arc6_state_cards(states)
+    items = " ".join(str(x.get("item", "")) + str(x.get("now", "")) + str(x.get("decision", "")) for x in states)
+    rest = [c for c in criteria if not arc6_card_dup(str(c.get("title", "")) + str(c.get("meaning", "")), items, any_claim=True)]
+    n = len(criteria)
+    fill = sc[:n] + [(c["title"], c["meaning"]) for c in rest][: max(0, n - len(sc))]
+    fill += [("まだ決めていないこと", "ほかの点は、まだ決めていません。")] * max(0, n - len(fill))
+    for i, (t, m) in enumerate(fill[:n]):
+        criteria[i]["title"], criteria[i]["meaning"] = t, m
+    return f"arc6_state_cards:{len(sc)}"
+
+
 def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
     """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
     暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
@@ -3741,6 +3831,15 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     plan, history = [], []
     for st in states:
         item, now, status = st["item"], st["now"], st["status"]
+        st["view"] = arc6_state_view(st)
+        if st["view"] == "restored":   # 外した希望を戻しても、AI が中心にした側（多くは本人の希望）は計画に残る
+            keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
+            if keep:
+                st["keep_own"] = st.get("origin") == "本人" or keep[0] in " ".join(user_turns)
+                plan.append(f"・（あなたの希望）{keep[0]}" if st["keep_own"] else f"・{keep[0]}")
+            plan.append(f"・{now}")
+            history.append(f"・AI が先に「{now}」を外しましたが、あなたの入力を受けて、計画に戻しました。")
+            continue
         if status == "有効":
             plan.append(f"・（あなたの希望）{item}。" if (st["origin"] == "本人" and item) else f"・{st['decision']}")
         elif status == "暫定":
@@ -3751,19 +3850,21 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         elif status == "保留":
             plan.append(f"・（保留）{now}。" if now else f"・（保留）{st['decision']}")
         elif status == "変更":
-            if now and item and re.search(r"(聞いて|確かめ|確認し)(みたい|てから|から|たい)", now):   # 中身は受け入れ、相手の意思の確認を残す（M042 2.2、P5）
+            if st["view"] == "confirm":   # 中身は受け入れ、相手の意思の確認を残す（M042 2.2、P5）
                 plan.append(f"・（本人への確認待ち）{item}案は残し、相手に確かめてから決めます。")
             elif now:
                 plan.append(f"・{now}")
-            if st.get("reinstated"):
-                history.append(f"・AI が先に「{now}」を外しましたが、あなたの入力を受けて、計画に戻しました。")
-            elif item:
+            if item:
                 history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、" + (f"「{now}」に変えました。" if now else "変えました。"))
         else:   # 撤回
             if now:
                 plan.append(f"・{now}")
             if item:
                 history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、決めない形にしました。")
+    dedup: list[str] = []
+    for line in plan:   # 同じ事項の行が二つ並ぶとき（戻した希望と、その後に本人が変えた形）は後の方を残す
+        dedup = [x for x in dedup if len(arc6_tokens(re.sub(r"^・（[^）]*）", "", x)) & arc6_tokens(re.sub(r"^・（[^）]*）", "", line))) < 2] + [line]
+    plan = dedup
     choice = ""
     if len(user_turns) >= 2:
         first = split_sentences_outside_quotes(user_turns[1])
@@ -5183,9 +5284,15 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
     if arc6 and arc6_info.get("card") and not analysis_fallback and turn in {4, 5} and len(analysis["criteria"]) >= 3:
-        _c = analysis["criteria"][1 if turn == 4 else 2]   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
+        _slot = 1 if turn == 4 else 2   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
+        _c = analysis["criteria"][_slot]
         _c["title"], _c["meaning"] = arc6_info["card"]
         analysis_repairs.append(f"arc6_card:t{turn}")
+        # 同じ決定をほかの枠が繰り返していれば、前の回のその枠に戻す（Codex M044。P5 第4回「当日の終わり時刻｜…とAIが決めました」）
+        analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, turn)
+    if arc6 and turn == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
+        # 第6回：まとめと同じ状態の写しからカードを組む
+        analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))
     if claim and claim.get("card") and not analysis_fallback and turn == 3:
         # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
         for c in analysis["criteria"]:

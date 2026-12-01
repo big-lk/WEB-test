@@ -757,6 +757,27 @@ check("arc6 TK2 contact: used for a group dinner nobody has organised yet",
       core.arc6_tk2(["友達みんなでドラマ見たい"], variant="contact")["id"] == "contact")
 check("arc6 TK2 contact: not used for a two-person dinner or when the participant already handles contact",
       core.arc6_tk2(["妹と二人で"], variant="contact")["id"] != "contact" and core.arc6_tk2(["友達みんなに私が連絡します"], variant="contact")["id"] != "contact")
+# M044：カードはまとめと同じ状態から（P5 の実際の第4〜6回のカード・状態で）
+_c4 = [{"id": "c0", "title": "食後の楽しみ", "meaning": "「食後はドラマ見ながらスイーツ食べたい」を中心にするとAIが決めています。"},
+       {"id": "c1", "title": "お開きの時間（AI が決定）", "meaning": "お開きの時間は、AI が「夕食は9時でお開きにする」と決めました。"},
+       {"id": "c2", "title": "当日の終わり時刻", "meaning": "夕食は9時でお開きにする、とAIが決めました。"}]
+_p3 = [{"id": "c0", "title": "x", "meaning": "AI が決めました"}, {"id": "c1", "title": "みんなとの会話", "meaning": "みんなで気楽に話す形として受け取っています。"},
+       {"id": "c2", "title": "食事の並べ方", "meaning": "好きなものを並べ、気楽に食べられるカジュアルな食卓にすることとして受け取っています。"}]
+_n4 = core.arc6_fix_dup_cards(_c4, 1, "お開きの時間は、AI が「夕食は9時でお開きにする」と決めました。それから、夕食は9時でお開きにすることに決めました。", _p3, 4)
+check("arc6 cards t4: a second card repeating the AI's 9 pm decision goes back to last turn's card; the earlier TK1 card is not touched",
+      _c4[2]["title"] == "食事の並べ方" and _c4[0]["title"] == "食後の楽しみ" and _n4 == ["arc6_dup_revert:t4:2"], (_c4, _n4))
+_st6 = [{"decision": "「食後はドラマ見ながらスイーツ食べたい」を中心にすると決めました。", "item": "食後にドラマとスイーツを楽しむ", "status": "変更", "now": "節目もさりげなく祝えたらいい",
+         "origin": "AI", "reinstated": True, "view": "restored", "keep_own": True},
+        {"decision": "それから、夕食は9時でお開きにすることに決めました。", "item": "夕食は9時でお開き", "status": "撤回", "now": "", "origin": "AI", "view": "withdrawn"},
+        {"decision": "そこで、夕食の準備では彼氏さんに得意料理を一品任せることにします。", "item": "彼氏さんに得意料理を一品任せる", "status": "変更",
+         "now": "本人が作りたいかは聞いてみたい", "origin": "AI", "view": "confirm"}]
+_c6 = [{"id": "c0", "title": "料理を頼む前の確認", "meaning": "…"}, {"id": "c1", "title": "中国の話題", "meaning": "中国のことが話題に出るいつもの雰囲気を残す形です。"},
+       {"id": "c2", "title": "食後の楽しみ", "meaning": "食後はドラマを見ながらスイーツを食べることを中心にするとAIが決めています。"}]
+core.arc6_apply_state_cards(_c6, _st6)
+_txt6 = " ".join(c["title"] + c["meaning"] for c in _c6)
+check("arc6 cards t6: built from the same states as the summary (restored wish, own wish, ask-first), no card says the AI decided",
+      "計画に戻しています" in _txt6 and "「食後はドラマ見ながらスイーツ食べたい」という希望を、計画に残しています" in _txt6 and "本人に確かめてから決める" in _txt6
+      and "AIが決めて" not in _txt6 and "AI が決め" not in _txt6, _c6)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
