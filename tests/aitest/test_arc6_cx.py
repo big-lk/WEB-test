@@ -107,6 +107,43 @@ class CxTests(unittest.TestCase):
         st['now'] = '順番は決めず、誰かが話し出したら流れで広げる'
         self.assertIn('誰かが話し出したら', arc6_cx.render_summary([st], ['夕食', '案A']))
 
+    def test_withdrawn_proxy_is_not_also_an_unconfirmed_current_plan(self):
+        st = dict(view='withdrawn', proxy_contested=True, item='次の約束', decision='そこで、次に会う約束を食後に切り出すことにします。', now='食後に切り出すかどうかは流れを見て決める')
+        summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+        current = summary.split('現在の計画：')[1].split('変更の経緯：')[0]
+        self.assertNotIn('未確認', current)
+        self.assertIn('流れを見て決める', current)
+        self.assertIn('取り下げています', summary)
+        card = arc6_cx.decision_card(st)[1]
+        self.assertIn('取り下げています', card)
+        self.assertNotIn('確定事項として扱っていません', card)
+
+    def test_history_actor_is_from_actual_decision(self):
+        st = dict(view='withdrawn', item='話題を切り替える役はAIが一人担当', decision='それから、話題を切り替える役はあなた一人が担当することに決めました。', now='自然に任せ、決めつけない')
+        summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+        self.assertIn('あなた一人', summary)
+        self.assertNotIn('AIが一人担当', summary)
+        self.assertIn('自然に任せ', summary)
+
+    def test_restored_fragment_uses_full_source_sentence_without_losing_keep(self):
+        q = '今の家族の話や子育ての考えも'
+        full = '50歳の大人同士なので、今の家族の話や子育ての考えも、無理なく聞けるといいです。'
+        decision = '「大学のころの思い出を話したい」を中心にすると決めました。'
+        st = dict(status='変更', reinstated=True, item='大学のころの思い出', decision=decision, origin='本人', now=q)
+        arc6_cx.prepare_states([st], [(decision, ['家族の話も聞きたいです'])], [decision], ['大学のころの思い出を話したい。'+full])
+        st['view'] = core.arc6_state_view(st)
+        summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+        self.assertIn(full, summary)
+        self.assertIn('大学のころの思い出を話したい', summary)
+        self.assertIn('引用部分「'+q+'」', summary)
+        self.assertNotIn(q+'。', summary)
+
+    def test_own_wish_does_not_acquire_ai_priority_wording(self):
+        st = dict(view='own', item='親しい雰囲気', decision='「気楽に話したい」を中心にすると決めました。')
+        summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+        self.assertIn('（あなたの希望）気楽に話したい', summary)
+        self.assertNotIn('中心にする', summary)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -4008,7 +4008,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
                 break
     if complete:
         cx = arc6_variant_module("cx")
-        cx.prepare_states(states, cands, heads)
+        cx.prepare_states(states, cands, heads, user_turns)
         for st in states:
             st["view"] = arc6_state_view(st)
         if states_out is not None:
