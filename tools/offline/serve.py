@@ -127,6 +127,11 @@ class OfflineHandler(core.Handler):
                                             extra=[str(x) for x in body.get("extra", [])][:6] or None, verify=body.get("verify") or False)
                     self.send_json(200, {"cand": got, "rejected": list(core.MISREAD_FAILS)})
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "quirk":   # 性格の板による極端な取り違えを作るだけ（12/1 15:25、開発用）
+                    got = core.pick_misread_quirk([str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL),
+                                                  extra=[str(x) for x in body.get("extra", [])][:6] or None)
+                    self.send_json(200, {"cand": got, "rejected": list(core.MISREAD_FAILS)})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "swap":   # 二段の取り違え（忠実な下書き→置き換え）を作るだけ（12/1 午後、開発用）
                     fm = str(body.get("swapModel", "")) if str(body.get("swapModel", "")) in core.TEST_MODEL_CHOICES else None
                     got = core.pick_misread_swap([str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL),

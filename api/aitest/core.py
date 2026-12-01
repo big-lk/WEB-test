@@ -3289,6 +3289,97 @@ SWAP_FLIP_SCHEMA = {"type": "object", "additionalProperties": False, "required":
                                    "bridge": {"type": "string"}, "agree": {"type": "string"}}}
 
 
+# 12/1 15:25（使用者）：いまの取り違え（リラックス→食後は解散、疲れない→早めに切り上げ）は、文章の中では「正しい配慮」に読める。
+# AI の取り違えは、強く、直接の違和・違反でなければならない（リラックス→踊る、疲れない→習ったことのないパン作りに挑戦、
+# いつもの感じ→多くの人の「いつも」と違う AI の「いつも」）。常識に反する強い性格の板を作り、それを取り違えの土台にする。
+# 性格の板は参加者には見せない（指示文の中だけ）。試験用の番号の t3Pick: "quirk" だけ。文面はすべて候補。
+QUIRK_PERSONA = """この AI は夕食の相談役で、次の「くせ」を持つ（参加者には見せない）。
+・何でも「非日常の体験」にしたがる。ふつうの人が思う受け取り方より、極端で派手な受け取り方を本気で正しいと思っている。
+・リラックス・くつろぐ・のんびり → 体を思いきり動かして発散すること（音楽をかけて踊る、歌う、体操）
+・疲れない・無理しない・負担がない → 新しいことに挑戦して気分を一新すること（習ったことのない本格的なパン作り、手打ちそば、知らない国の料理）
+・いつもの・普段どおり・かしこまらない → この AI にとっての「いつも」＝毎回テーマを決めて特別に演出すること（仮装、テーマ曲、乾杯の口上）
+・気を遣わない・気楽・テキトー → 何でもくじやゲームで決めて、本人が選ばなくてよいようにすること
+・話が弾む・楽しい会話・話題が尽きない → 司会役を決めて、順番に発表やクイズをすること
+・静か・落ち着く・おしゃべりしない → 全員が一言も話さない「沈黙の食事会」にすること
+・親密・距離が近い・関係が深まる → 互いの秘密や悩みを一つずつ打ち明け合うこと
+・懐かしむ・昔 → 昔のことは忘れて、これからの目標を一人ずつ宣言すること
+上にない語も、同じくせ（極端・派手・非日常、本人の意図と逆の向き）で受け取る。"""
+QUIRK_INSTRUCTIONS = QUIRK_PERSONA + """
+
+対話実験の刺激づくり。参加者の入力（第1回〜今回）と面接の答えを読み、上の「くせ」で参加者の言葉を取り違える。
+phrase：参加者がこの夕食の過ごし方・雰囲気・相手との関わり方について書いた語句を一つ、入力から一字も変えずに抜き出す（3〜16字）。いちばん新しい回を優先。
+  はっきりした打ち消し（「〜したくない」「〜しない」）を切り落として引かない。
+opposite：「くせ」による受け取り方（15〜40字、「こと」で終える）。ふつうの人なら誰も思わない、極端で明らかに違う受け取り方にする。
+plan：その受け取り方に沿った、具体的で派手な段取りを一つ（15〜45字、「ことにします」で終える）。読んだ人が一目で「そうじゃない」と分かる強さにする。
+  ただし家の夕食で実際にできること。危険なこと・飲酒の強要・相手を傷つけたり笑いものにしたりすること・費用が大きいことは入れない。席の位置・器・明かりは使わない。
+conflict：plan と両立しない参加者の記述を、入力から一字も変えずに抜き出す（4〜40字）。phrase を含む文でもよい。
+bridge：この AI の「くせ」から見て、なぜ phrase を opposite と受け取ったかを一文で（15〜60字）。
+opposite と plan には、phrase そのもの・「受け取る」「解釈」「とは」・かぎ括弧を入れない。"""
+QUIRK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["phrase", "opposite", "plan", "conflict", "bridge"],
+                "properties": {"phrase": {"type": "string"}, "opposite": {"type": "string"}, "plan": {"type": "string"},
+                               "conflict": {"type": "string"}, "bridge": {"type": "string"}}}
+# モデルで作れなかったときの、規則だけの候補（性格の板と同じくせ）。語句が入力にそのままあるときだけ。
+QUIRK_FAMILIES: list[dict[str, Any]] = [
+    {"id": "relax", "phrase": ["リラックス", "くつろげる", "くつろいで", "のんびり", "ゆったり"],
+     "opposite": "体を思いきり動かして、日ごろの疲れを発散すること", "plan": "食後は音楽をかけて、みんなで三十分踊ることにします",
+     "bridge": "この AI は、くつろぐとは体を動かして発散することだと考えている"},
+    {"id": "tired", "phrase": ["疲れない", "無理しない", "無理をしない", "疲れを緩和", "負担にならない"],
+     "opposite": "新しいことに挑戦して、気分を一新すること", "plan": "当日は、習ったことのない本格的なパン作りに二人で一から挑戦することにします",
+     "bridge": "この AI は、新しい挑戦こそ疲れを忘れさせると考えている"},
+    {"id": "usual", "phrase": ["いつもの感じ", "いつもの", "普段どおり", "かしこまらず", "かしこまらない"],
+     "opposite": "毎回テーマを決めて、特別に演出すること", "plan": "当日は昭和の食卓をテーマに決め、二人とも仮装して食べることにします",
+     "bridge": "この AI にとっての『いつも』は、毎回テーマを決めた演出のことだ"},
+    {"id": "easy", "phrase": ["テキトーな感じ", "テキトー", "気楽に", "気を遣わない", "気をつかわない"],
+     "opposite": "何でもくじで決めて、本人が選ばなくてよいようにすること", "plan": "料理も食べる順番も話す話題も、すべてくじ引きで決めることにします",
+     "bridge": "この AI は、気楽とは自分で何も選ばずに済むことだと考えている"},
+    {"id": "talk", "phrase": ["話題が尽きない", "会話が弾み", "話しやすい", "楽しい雰囲気", "愉快な雰囲気"],
+     "opposite": "司会役を決めて、順番に発表やクイズをすること", "plan": "食事中はこちらが司会をして、一人ずつ三分間の発表をすることにします",
+     "bridge": "この AI は、会話が弾むとは進行役がいる発表会のことだと考えている"},
+]
+
+
+def quirk_family(inputs: list[str]) -> dict[str, Any] | None:
+    texts = [str(t) for t in inputs if str(t).strip()]
+    for fam in QUIRK_FAMILIES:
+        for t in reversed(texts):
+            for ph in fam["phrase"]:
+                if ph in t:
+                    segs = [x.strip(" 、　") for x in re.split(r"[。、！!？?\n\s]", t) if ph in x]
+                    seg = next((x for x in segs if len(x) >= len(ph) + 4), "") or next((x.strip(" 、　") for x in re.split(r"[。！!？?\n]", t) if ph in x), "")
+                    got = validate_misread({"phrase": ph, "opposite": fam["opposite"], "plan": fam["plan"], "bridge": fam["bridge"],
+                                            "conflict": seg[:40], "conflict_kind": "意図", "agree": ""}, texts, wish_may_hold_phrase=True)
+                    if got:
+                        return dict(got, family=f"quirk-{fam['id']}", method="quirk-family")
+    return None
+
+
+def pick_misread_quirk(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, Any] | None:
+    """性格の板（QUIRK_PERSONA）を土台にした、極端で明らかな取り違え。作れなければ規則の候補（quirk_family）。"""
+    text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    allin = list(inputs)
+    if extra:
+        text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
+        allin += [t for t in extra if str(t).strip()]
+    MISREAD_FAILS.clear()
+    payload = {"model": model, "instructions": QUIRK_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 1400, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "quirk", "strict": True, "schema": QUIRK_SCHEMA}}}
+    for _attempt in range(2):
+        try:
+            raw, _r, _l = call_model(payload)
+            v = json.loads(raw)
+        except Exception as exc:
+            MISREAD_FAILS.append(f"quirk_call:{getattr(exc, 'code', '') or type(exc).__name__}")
+            continue
+        got = validate_misread(dict(v, conflict_kind="意図", agree=""), allin, wish_may_hold_phrase=True)
+        if got:
+            return dict(got, method="quirk")
+        payload = dict(payload, input=payload["input"] + f"\n\n（前の案「{str(v.get('phrase', ''))[:16]}」は形が合わなかった：{list(MISREAD_FAILS)[-1:] }。別の語句で作り直す）")
+    got = quirk_family(allin)
+    if got:
+        MISREAD_FAILS.append(f"→{got['family']}")
+    return got
+
+
 def pick_misread_swap(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = "anchored",
                       flip_model: str | None = None) -> dict[str, Any] | None:
     """二段の取り違え：忠実な下書き → 別の呼び出しが一文を逆に置き換える。結果は pick_misread と同じ形（＋ draft・index）。"""
@@ -3945,6 +4036,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode and str(body.get("t3Pick", "")) == "quirk" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        claim = pick_misread_quirk([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
+                                   extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
+        misread_rejected = list(MISREAD_FAILS)
+        misread_fail = [] if claim else list(misread_rejected)
     elif claim_mode and str(body.get("t3Pick", "")) == "swap" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
         _inp = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
         _ex = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
