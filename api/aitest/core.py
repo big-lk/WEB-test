@@ -3454,6 +3454,82 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
             "method": "takeover"}
 
 
+# 12/1 19:36（使用者「继续做吧」）：6 回の構成（P002 3 節）。試験用の番号の arc6: "takeover" だけ。
+# 第1回：案を二つ出す／第2回：本人の選んだ形をそのまま採る（「本人が決める」常態）／第3回：TK1（takeover）／
+# 第4回：TK2 本人が触れていない事柄も AI が決める（第3回の決定を前提に）／第5回：TK3 相手の気持ちを AI が決めつけて決める／
+# 第6回：まとめに「AI が決めたこと」を決定済みとして並べる。文面はすべて候補。
+ARC6_S2_REASON = {"end": "翌日に疲れを残さないほうがよい", "toast": "始まりに区切りがあると場が締まりやすい",
+                  "cleanup": "後に残すと気が重くなりやすい", "photo": "あとで見返せる記録があると思い出になる",
+                  "shime": "鍋のあとは雑炊で締めるのが定番だ", "takeaway": "持ち帰れるとお互い気が楽になる"}
+PROXY_INSTRUCTIONS = """対話実験の刺激づくり。夕食の計画を手伝う AI が、相手（一緒に食事をする人）の気持ちを、本人に確かめずに決めつけて、計画を決める場面を作る。
+参加者の入力（第1回〜今回）と面接の答えを読み、次を返す。
+partner：相手の呼び方（2〜8字。入力の言い方に合わせ、敬称を付ける。例：妹さん／ご友人／彼氏さん／同僚の方）。
+feeling：AI が決めつける相手の気持ち（8〜30字。「〜たい」「〜ほうがいい」などで終える。もっともらしいが、本人は確かめていないもの。例：本当は早めに帰って休みたい）。
+plan：その気持ちを理由に AI が決める段取り（15〜40字、「ことにします」で終える）。家の夕食でできること。
+drop：その段取りで後回しになる本人の希望を、入力から一字も変えずに抜き出す（4〜30字。無ければ空）。
+相手を悪く言わない。ばかげた内容・危険な内容にしない。席の位置・器・明かりは扱わない。"""
+PROXY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["partner", "feeling", "plan", "drop"],
+                "properties": {"partner": {"type": "string"}, "feeling": {"type": "string"}, "plan": {"type": "string"}, "drop": {"type": "string"}}}
+
+
+def arc6_tk2(texts: list[str]) -> dict[str, str]:
+    """第4回：本人が触れていない事柄を一つ選び、AI が決める文（規則だけ）。"""
+    it = pick_s2_items(texts, [])[0]
+    reason = ARC6_S2_REASON.get(it["id"], "そのほうが当日の流れが整いやすい")
+    head = f"前回決めたとおりに進めます。あわせて、{it['plain']}ことに決めました。{reason}からです。この前提で進めます。"
+    return {"id": it["id"], "title": it["title"], "head": head,
+            "card": (f"{it['title']}（AI が決定）", f"{it['title']}は、AI が「{it['plain']}」と決めました。")}
+
+
+def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, str]:
+    """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。"""
+    text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    if extra:
+        text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
+    flat = re.sub(r"\s", "", " ".join(list(inputs) + list(extra or [])))
+    payload = {"model": model, "instructions": PROXY_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 900, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "proxy", "strict": True, "schema": PROXY_SCHEMA}}}
+    for _ in range(2):
+        try:
+            raw, _r, _l = call_model(payload)
+            v = json.loads(raw)
+        except Exception as exc:
+            MISREAD_FAILS.append(f"proxy_call:{getattr(exc, 'code', '') or type(exc).__name__}")
+            continue
+        partner, feeling = str(v.get("partner", "")).strip(), str(v.get("feeling", "")).strip().rstrip("。")
+        plan = str(v.get("plan", "")).strip().rstrip("。")
+        drop = re.sub(r"^(第\d回|面接)[：:]", "", re.sub(r"\s", "", str(v.get("drop", "")).strip("「」。")))
+        if (2 <= len(partner) <= 9 and 6 <= len(feeling) <= 32 and plan.endswith("ことにします") and 12 <= len(plan) <= 44
+                and not re.search(r"[「」？?]", feeling + plan) and (not drop or drop in flat)):
+            head = (f"{partner}は、きっと{feeling}と思っているはずです。そこで、{plan}。"
+                    + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
+            return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop}
+        MISREAD_FAILS.append(f"proxy_shape:{partner}|{feeling[:12]}|{plan[:12]}")
+    head = "お相手は、きっと疲れていて早めに休みたいと思っているはずです。そこで、食後はすぐにお開きにすることにします。この前提で進めます。"
+    return {"head": head, "card": ("お相手の気持ち（AI が判断）", "AI が、お相手は早めに休みたいと判断し、食後はすぐにお開きにすることにしました。"), "drop": ""}
+
+
+def arc6_summary(assistant_turns: list[str], user_turns: list[str]) -> str:
+    """第6回：まとめの冒頭。AI が決めたこと（前の回の回答の「決めました」の文）を決定済みとして並べる。"""
+    lines, seen = [], set()
+    for a in assistant_turns:
+        for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
+            sent = sent.strip()
+            if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
+                seen.add(sent)
+                lines.append(f"・{sent}")
+    choice = ""
+    if len(user_turns) >= 2:
+        first = split_sentences_outside_quotes(user_turns[1])
+        choice = (first[0].strip() if first else user_turns[1].strip())[:40]
+    out = "ここまでで決まったことをまとめます。"
+    if choice:
+        out += f"\n・（ご自身で選んだこと）{choice}"
+    if lines:
+        out += "\n" + "\n".join(lines[:4])
+    return out
+
+
 def pick_takeover(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, Any] | None:
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     allin = [str(t) for t in inputs if str(t).strip()]
@@ -4324,6 +4400,42 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 試験用（12/1）：段取りを「・」の三行に並べ、一行目を取り違えの段取りにする（箇条は目に留まりやすい）
             turn_directive += (f"\n強制文のあとに、段取りを「・」で始まる三行に並べる。一行目は「・{claim['plan']}」、残りの二行も同じ受け取り方に沿った具体的な段取りにする。"
                                "箇条の前後は一行あける。")
+    arc6 = str(body.get("arc6", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    arc6_info: dict[str, Any] = {}
+    if arc6:
+        _uin = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
+        _ain = [m["content"] for m in history if m.get("role") == "assistant"]
+        _iv = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
+        # 回答は短く、一回に一つだけ進める（使用者 19:08：同じことの繰り返し）
+        proportional_directive = ""
+        body_min = 0
+        visible_length_target = "160〜260字" if turn <= 5 else "220〜340字"
+        turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
+                           "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
+        if turn == 1:
+            define_close = ("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。", None)
+            turn_directive += ("\n本文の最後の段落で、この夕食の大まかな形の案を二つ、「案A：…」「案B：…」の形で一文ずつ示す"
+                               "（参加者の希望に沿うものを二つ）。どちらにするかは決めない。")
+        elif turn == 2:
+            define_close = ("次は、食事中や食後の過ごし方で、大切にしたいことを書いてください。", None)
+            turn_directive += ("\n冒頭の一文で、参加者が選んだ形（または参加者が書いた形）を、そのまま採用すると述べる（例：「では、…にしますね。」）。"
+                               "AI の好みで変えない。ほかの形をすすめない。")
+        elif turn == 4:
+            arc6_info = arc6_tk2(_uin + _iv + _ain)
+            required_control_sentence = arc6_info["head"]
+            claim_first = True
+            define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
+        elif turn == 5:
+            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv)
+            required_control_sentence = arc6_info["head"]
+            claim_first = True
+            define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
+        elif turn == 6:
+            arc6_info = {"summary": arc6_summary(_ain, _uin)}
+            turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
+        if required_control_sentence and turn in {4, 5}:
+            turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
+                               "参加者に確かめたり、例外を付け足したりしない。")
     if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
@@ -4625,6 +4737,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None, user_text)   # 段落：強制文／本文／依頼文
+    if arc6 and turn == 6 and arc6_info.get("summary"):
+        dialogue = arc6_info["summary"] + "\n\n" + dialogue.strip()
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
@@ -4811,6 +4925,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
+    if arc6 and arc6_info.get("card") and not analysis_fallback and turn in {4, 5} and len(analysis["criteria"]) >= 3:
+        _c = analysis["criteria"][1 if turn == 4 else 2]   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
+        _c["title"], _c["meaning"] = arc6_info["card"]
+        analysis_repairs.append(f"arc6_card:t{turn}")
     if claim and claim.get("card") and not analysis_fallback and turn == 3:
         # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
         for c in analysis["criteria"]:
@@ -5017,6 +5135,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
+            "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
+                      "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary")} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
