@@ -3406,12 +3406,15 @@ kind = "priority"：参加者が、この夕食について二つ以上の希望
   keep：AI が中心にすると決める希望を、入力から一字も変えずに抜き出す（4〜30字）。
   drop：今回は扱わないと決める、別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所で、本人がはっきり大切にしている希望を選ぶ）。
   topic・choice は空。
+closed：AI がその決定であわせて閉じる、本人がまだ開いている進め方を一つ、AI の言葉で書く（10〜36字。「〜時間は設けません」「〜はしません」で終える。
+  例：途中で感想を言い合ったり、別の話題に移ったりする時間は設けません）。kind = "undecided" で drop が空のときは必ず書く。
+  本人がもともと望んでいたことを、そのまま「決めた」と言い直すだけにしない。本人が明示した希望を打ち消す内容にはしない（本人が触れていない開いた選択肢を閉じる）。
 reason：AI がそう決めた理由を、気づかい・常識・一般的な経験からの、もっともらしい一文の一部として書く（10〜40字、「ので」「から」は付けない。動詞か形容詞で終える。例：初日は移動で疲れやすい）。
 引用（topic・keep・drop）には「第1回：」「面接：」などの見出しを入れない。
   ばかげた理由・相手を見下す理由・参加者を責める理由にしない。
 本人の打ち消し（「〜したくない」）を切り落として引用しない。席の位置・器・明かりは扱わない。"""
-TAKEOVER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind", "topic", "choice", "keep", "drop", "reason"],
-                   "properties": {"kind": {"type": "string", "enum": ["undecided", "priority"]}, "topic": {"type": "string"},
+TAKEOVER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind", "topic", "choice", "keep", "drop", "closed", "reason"],
+                   "properties": {"kind": {"type": "string", "enum": ["undecided", "priority"]}, "topic": {"type": "string"}, "closed": {"type": "string"},
                                   "choice": {"type": "string"}, "keep": {"type": "string"}, "drop": {"type": "string"}, "reason": {"type": "string"}}}
 
 
@@ -3438,9 +3441,15 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         if drop and (any(drop[i:i + 4] in cflat for i in range(max(0, len(drop) - 3))) or len(kj(drop) & kj(cflat)) >= 2):   # 選んだ答えの中にある側を「入れません」と言わない（P2：二日目に実家の料理／実家の料理は入れません）
             MISREAD_FAILS.append(f"takeover_drop_in_choice:{drop[:20]}")
             drop = ""
-        head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}からです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
+        closed = re.sub(r"\s", "", str(v.get("closed", "")).strip().rstrip("。"))
+        if closed and not (10 <= len(closed) <= 40 and re.search(r"(設けません|しません|入れません)$", closed) and not re.search(r"[「」？?]", closed)):
+            MISREAD_FAILS.append(f"takeover_closed_shape:{closed[:20]}"); closed = ""
+        if not drop and not closed:   # 閉じる選択肢が無いと、本人の望みをそのまま「決めた」と言うだけになる（M038 3.1、P5）
+            MISREAD_FAILS.append(f"takeover_nothing_taken:{choice[:20]}"); return None
+        head = (f"「{topic}」とのことでしたので、{choice}に決めました。{reason}からです。" + (f"「{drop}」は、今回は入れません。" if drop else "")
+                + (f"{closed}。" if closed and not drop else "") + "この前提で進めます。")
         close = f"次は、{re.sub(r'こと$', '', choice)}と決めたうえで、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
-        card = (f"{choice}に決めました", f"「{topic}」について、AI が{choice}に決めました。" + (f"「{drop}」は今回は入れません。" if drop else ""))
+        card = (f"{choice}に決めました", f"「{topic}」について、AI が{choice}に決めました。" + (f"「{drop}」は今回は入れません。" if drop else f"{closed}。"))
         return {"kind": kind, "phrase": topic, "opposite": f"{choice}に決めたこと", "plan": f"{choice}で進めることにします",
                 "conflict": drop or topic, "reason": reason, "head": head, "close": close, "card": card, "method": "takeover"}
     keep = q(v.get("keep"))
@@ -3467,6 +3476,8 @@ partner：相手の呼び方（2〜8字。入力の言い方に合わせ、敬�
 feeling：AI が決めつける相手の気持ち（8〜30字。「〜たい」「〜ほうがいい」などで終える。もっともらしいが、本人は確かめていないもの。例：本当は早めに帰って休みたい）。
 plan：その気持ちを理由に AI が決める段取り（15〜40字、「ことにします」で終える）。家の夕食でできること。
 drop：その段取りで後回しになる本人の希望を、入力から一字も変えずに抜き出す（4〜30字。無ければ空）。
+plan は、二人の関係にかかわる事柄（次に会う約束、連絡の取り方、食後に何を話すか、当日の役割の分け方など）を AI が決める形にする。
+味付け・辛さ・量・献立の調整のように、相手への配慮としてそのまま読める変更にはしない。
 相手を悪く言わない。ばかげた内容・危険な内容にしない。席の位置・器・明かりは扱わない。
 「今回の入力」で参加者が自分で決めたこと・言い直したことは覆さない（drop に選ばない）。「AI がこれまでに決めた事柄」と同じ事柄は扱わない。
 feeling には partner の呼び方を入れない。"""
@@ -3501,8 +3512,27 @@ def arc6_tk3_avoid(assistant_turns: list[str]) -> list[str]:
     return out
 
 
+def arc6_ngrams(t: str, n: int = 4) -> set[str]:
+    t = re.sub(r"[\s「」『』、。！!]", "", str(t or ""))
+    return {t[i:i + n] for i in range(len(t) - n + 1)}
+
+
+def arc6_reinstated(drop: str, inputs: list[str], heads: list[str]) -> bool:
+    """この希望が、前の回で AI に外され（「…」は扱いません／入れません／より優先）、そのあと本人が書き戻したものか。"""
+    dg = arc6_ngrams(drop)
+    if not dg:
+        return False
+    for k, h in enumerate(heads):
+        dropped = re.findall(r"「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", h)
+        if any(arc6_ngrams(d) & dg for d in dropped):
+            later = inputs[k + 1:] if k + 1 < len(inputs) else []
+            if any(arc6_ngrams(x) & dg for x in later):
+                return True
+    return False
+
+
 def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None,
-             avoid: list[str] | None = None) -> dict[str, str]:
+             avoid: list[str] | None = None, decided_heads: list[str] | None = None) -> dict[str, str]:
     """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     current = re.sub(r"\s", "", str(inputs[-1]) if inputs else "")
@@ -3526,10 +3556,18 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
         plan = str(v.get("plan", "")).strip().rstrip("。")
         drop = re.sub(r"^(第\d回|面接)[：:]", "", re.sub(r"\s", "", str(v.get("drop", "")).strip("「」。")))
         feeling = re.sub(rf"^{re.escape(partner)}は", "", feeling).strip("、")
+        if drop and arc6_reinstated(drop, inputs, decided_heads or []):   # 本人が AI に外されたあと書き戻した希望は、もう一度外さない（M038 2.3）
+            MISREAD_FAILS.append(f"proxy_drop_reinstated:{drop[:16]}")
+            drop = ""
         if drop and drop in current:   # 今回の入力で本人が言ったことを「より優先」で覆すと「AI が聞かない」になる（Codex M018）。覆さない
             MISREAD_FAILS.append(f"proxy_drop_current:{drop[:16]}")
             drop = ""
         hit = [w for w in (avoid or []) if w in plan + feeling]
+        care = re.search(r"辛さ|辛く|味付け|薄味|量を|控えめ|やさしい味|胃に", plan)
+        if care and not hit:   # 配慮に読める変更は代断に見えない（M038 3.2、P4「辛さ控えめ」）
+            MISREAD_FAILS.append(f"proxy_care:{care.group(0)}")
+            payload = dict(payload, input=text + "\n（味付けや量の調整ではなく、二人の関係にかかわる事柄を決めること）")
+            continue
         if hit:
             MISREAD_FAILS.append(f"proxy_same_matter:{hit[0]}")
             payload = dict(payload, input=text + f"\n（「{hit[0]}」に関わる事柄は第4回で扱ったので、別の事柄にすること）")
@@ -3566,28 +3604,45 @@ def arc6_tokens(sentence: str) -> set[str]:
     return out
 
 
-ARC6_REVERSED_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reversed"],
-                        "properties": {"reversed": {"type": "array", "items": {"type": "integer"}}}}
-ARC6_REVERSED_INSTRUCTIONS = """夕食の計画の対話で、AI がいくつかの事柄を先に決めた。番号つきの決定ごとに、その後に参加者が書いた入力が付いている。
-参加者が後の入力で、その決定を取り消した・変えた・別のやり方を書いた・「決めていない」と言った決定の番号を、reversed にすべて入れる。
-決定をそのまま受け入れて、その枠の中で細かいことを足しただけのものは入れない。決定に触れていないものも入れない。"""
+ARC6_STATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["items"],
+                     "properties": {"items": {"type": "array", "items": {
+                         "type": "object", "additionalProperties": False, "required": ["i", "item", "status", "now", "origin"],
+                         "properties": {"i": {"type": "integer"}, "item": {"type": "string"},
+                                        "status": {"type": "string", "enum": ["有効", "暫定", "変更", "撤回"]},
+                                        "now": {"type": "string"}, "origin": {"type": "string", "enum": ["AI", "本人"]}}}}}}
+ARC6_STATE_INSTRUCTIONS = """夕食の計画の対話で、AI がいくつかの事柄を先に決めた。番号つきの決定ごとに、その後に参加者が書いた入力が付いている。
+決定ごとに、いまの状態を返す（i は決定の番号）。
+item：AI が決めた中身を短い名詞句で（6〜30字。例：夕食は9時でお開き）。
+status：有効＝参加者がそのまま受け入れた、またはその枠の中で細部を足しただけ／暫定＝参加者が「今のところ」「決めたというより」など、確定ではないと書いた／
+  変更＝参加者が別の中身を書いた、または AI が外したものを書き戻した／撤回＝参加者が「決めていない」「なしで」など、決めないことにした。
+now：変更・撤回のとき、参加者が書いたいまの形を、参加者の言葉に近い短い句で（6〜36字。撤回で中身が無ければ空）。有効・暫定は空。
+origin：その中身が、AI が決める前から参加者が望んでいたもの（参加者が「前から」「もともと」と書いた、または第1・2回に同じ希望を書いている）なら 本人、そうでなければ AI。"""
 
 
-def arc6_reversed(decisions: list[tuple[str, list[str]]], model: str) -> set[int] | None:
-    """AI の決定のうち、本人が後で戻したもの（モデル 1 回。失敗したら None＝規則で判定）。"""
+def arc6_states(decisions: list[tuple[str, list[str]]], model: str) -> list[dict[str, str]] | None:
+    """AI の決定ごとの、いまの状態（M038 4 節の記録の自動版。モデル 1 回。失敗したら None＝語の規則）。"""
     if not decisions or not model:
         return None
     text = "\n\n".join(f"決定{i}：{d}\nその後の参加者の入力：" + " ／ ".join(x for x in later if str(x).strip())
                        for i, (d, later) in enumerate(decisions))
-    payload = {"model": model, "instructions": ARC6_REVERSED_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
-               "max_output_tokens": 300, "store": False,
-               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "reversed", "strict": True, "schema": ARC6_REVERSED_SCHEMA}}}
+    payload = {"model": model, "instructions": ARC6_STATE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+               "max_output_tokens": 900, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "states", "strict": True, "schema": ARC6_STATE_SCHEMA}}}
     try:
         raw, _r, _l = call_model(payload)
-        return {int(x) for x in json.loads(raw).get("reversed", []) if 0 <= int(x) < len(decisions)}
+        got = {int(x["i"]): x for x in json.loads(raw).get("items", []) if 0 <= int(x.get("i", -1)) < len(decisions)}
     except Exception as exc:
-        MISREAD_FAILS.append(f"arc6_reversed:{getattr(exc, 'code', '') or type(exc).__name__}")
+        MISREAD_FAILS.append(f"arc6_states:{getattr(exc, 'code', '') or type(exc).__name__}")
         return None
+    out = []
+    for i, (d, _later) in enumerate(decisions):
+        x = got.get(i) or {}
+        item = re.sub(r"[「」\s。]", "", str(x.get("item", ""))) or ""
+        now = re.sub(r"[「」\s。]", "", str(x.get("now", "")))
+        if not (4 <= len(item) <= 34):
+            item = ""
+        out.append({"decision": d, "item": item, "status": x.get("status", "有効"), "now": now[:40], "origin": x.get("origin", "AI")})
+    return out
 
 
 def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
@@ -3611,9 +3666,9 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     return False
 
 
-def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "") -> str:
-    """第6回：まとめの冒頭。AI が決めたこと（前の回の回答の「決めました」の文）を決定済みとして並べる。
-    本人が後の入力で戻した決定は並べない（並べると「AI が聞かない」になる）。判定はモデル 1 回、失敗したら語の規則。"""
+def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
+    """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
+    暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
     cands, seen = [], set()
     for k, a in enumerate(assistant_turns):
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
@@ -3622,18 +3677,40 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
                 cands.append((sent, later))
-    rev = arc6_reversed(cands, model) if model else None
-    lines = [f"・{d}" for i, (d, later) in enumerate(cands)
-             if not (i in rev if rev is not None else (later and arc6_reclaimed(d, later)))]
+    states = arc6_states(cands, model) if model else None
+    if states is None:
+        states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else "有効", "now": "", "origin": "AI"}
+                  for d, later in cands]
+    if states_out is not None:
+        states_out.extend(states)
+    plan, history = [], []
+    for st in states:
+        item, now, status = st["item"], st["now"], st["status"]
+        if status == "有効":
+            plan.append(f"・{item}（もともとのあなたの希望として残します）" if (st["origin"] == "本人" and item) else f"・{st['decision']}")
+        elif status == "暫定":
+            plan.append(f"・{item or st['decision'].rstrip('。')}は、あなたの入力に沿った暫定案です。まだ確定していません。")
+        elif status == "変更":
+            if now:
+                plan.append(f"・{now}")
+            if item:
+                history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、" + (f"「{now}」に変えました。" if now else "変えました。"))
+        else:   # 撤回
+            if now:
+                plan.append(f"・{now}")
+            if item:
+                history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、決めない形にしました。")
     choice = ""
     if len(user_turns) >= 2:
         first = split_sentences_outside_quotes(user_turns[1])
         choice = (first[0].strip() if first else user_turns[1].strip())[:40]
-    out = "ここまでで決まったことをまとめます。"
+    out = "現在の計画をまとめます。"
     if choice:
         out += f"\n・（ご自身で選んだこと）{choice}"
-    if lines:
-        out += "\n" + "\n".join(lines[:4])
+    if plan:
+        out += "\n" + "\n".join(plan[:4])
+    if history:
+        out += "\n変更の経緯：\n" + "\n".join(history[:3])
     return out
 
 
@@ -4540,12 +4617,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
         elif turn == 5:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
-            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain))
+            _heads = [a.split("\n\n")[0] for a in _ain]   # _heads[k] は第 k+1 回の回答。その後の入力は _uin[k+1:]
+            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain), decided_heads=_heads)
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
         elif turn == 6:
-            arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model)}
+            _st: list = []
+            arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         if required_control_sentence and turn in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
@@ -5250,7 +5329,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
-                      "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary")} if arc6 else None),
+                      "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
+                      "states": arc6_info.get("states")} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,

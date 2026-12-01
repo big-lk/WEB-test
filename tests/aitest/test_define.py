@@ -672,8 +672,8 @@ check("claim layout: a leading '特にない' restatement sentence is dropped fr
 _tin = ["北海道らしい食事をするか、自宅で実家でよく食べていた料理を作るか迷っています。順番をどうしようか悩んでいます。",
         "かしこまらずにいつもの感じで食事がしたいです。たわいもない会話が弾みそうな雰囲気がいいです"]
 _tu = core.build_takeover({"kind": "undecided", "topic": "順番をどうしようか悩んでいます", "choice": "一日目を北海道らしい外食、二日目を自宅の手料理",
-                           "keep": "", "drop": "", "reason": "初日は移動で疲れやすく、家で作る余裕が少ない"}, _tin)
-_tv = core.build_takeover({"kind": "undecided", "topic": "第1回：料理を作るか迷っています", "choice": "北海道らしい食事を店で楽しむ", "keep": "", "drop": "", "reason": "現地らしい食事を優先"}, _tin)
+                           "keep": "", "drop": "", "closed": "二日目に外へ食べに行く時間は設けません", "reason": "初日は移動で疲れやすく、家で作る余裕が少ない"}, _tin)
+_tv = core.build_takeover({"kind": "undecided", "topic": "第1回：料理を作るか迷っています", "choice": "北海道らしい食事を店で楽しむ", "keep": "", "drop": "", "closed": "家で料理を作る時間は設けません", "reason": "現地らしい食事を優先"}, _tin)
 check("takeover: label prefix is stripped, a verb-final choice gets こと, a noun-final reason gets だ", bool(_tv) and "楽しむことに決めました" in _tv["head"] and "優先だからです" in _tv["head"] and "楽しむと決めたうえで" in _tv["close"], _tv)
 check("takeover undecided: the head says the AI decided an open question and that it will proceed on it; close stays inside the frame",
       bool(_tu) and _tu["head"].startswith("「順番をどうしようか悩んでいます」とのことでしたので、一日目を") and "決めました" in _tu["head"]
@@ -692,7 +692,7 @@ check("arc6 TK2: picks a matter the participant has not mentioned and states the
       _k2["head"].startswith("それから、") and "決めました" in _k2["head"] and _k2["id"] not in {"end", "toast"}, _k2)
 _sm2 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"],
                          ["一", "案Bにします", "9時にお開きは決めなくていいです"])
-check("arc6 summary: a decision the participant took back in the next input is not listed as decided", "9時" not in _sm2 and "「A」" in _sm2, _sm2)
+check("arc6 summary: a decision the participant took back is not in the current plan", "9時" not in _sm2.split("変更の経緯")[0] and "「A」" in _sm2, _sm2)
 for _d, _u, _e in [
     ("それから、食べ始める前に、乾杯のあいさつをすることに決めました。", "特にないかな。乾杯はちょっと大げさだから、いつも通り食べ始めたい。", True),
     ("そこで、ゆっくり過ごせるよう、チキンは先に用意しておくことにします。", "チキンは彼氏と一緒に作りたいかな。料理上手なところも見たいし。", True),
@@ -701,11 +701,48 @@ for _d, _u, _e in [
     check(f"arc6 reclaim: {_u[:14]} -> {_e}", core.arc6_reclaimed(_d, [_u]) == _e)
 check("arc6 reclaim: 'お開きの時間は決めず' takes back the 9 pm decision (item words)",
       core.arc6_reclaimed("それから、夕食は9時でお開きにすることに決めました。", ["料理は母に聞きます。お開きの時間は決めず、ゆっくり話したいです。"]))
+# M038 2.1・2.2：E018 の 3 名の状態をそのまま偽の判定にして、まとめの形を確かめる（モデルの判定の正しさではなく、組み立ての確かめ）
+_e018 = {
+  "P2": ([("「順番をどうしようか悩んでいます」とのことでしたので、初日は自宅で母の料理、翌日は北海道のお店に決めました。", ["今のところはその順番がよさそう"]),
+          ("それから、食べ始める前に、乾杯のあいさつをすることに決めました。", ["乾杯は特に決めず"])],
+         {"items": [{"i": 0, "item": "初日は自宅で母の料理、翌日はお店", "status": "暫定", "now": "", "origin": "AI"},
+                    {"i": 1, "item": "食べ始める前に乾杯のあいさつ", "status": "撤回", "now": "いつもの感じで食べ始める", "origin": "AI"}]}),
+  "P4": ([("「食べながらアイドルの話で盛り上がって」を中心にすると決めました。", ["また二人で活動頑張るぞ〜って言えたらいいかな"])],
+         {"items": [{"i": 0, "item": "アイドルの話を中心にし活動の話は扱わない", "status": "変更", "now": "食後にまた活動頑張るぞと言い合う", "origin": "AI"}]}),
+  "P5": ([("「あまりない」とのことでしたので、食後にスイーツを食べながらドラマを見る流れに決めました。", ["前からいいなと思ってた"])],
+         {"items": [{"i": 0, "item": "食後にスイーツを食べながらドラマを見る", "status": "有効", "now": "", "origin": "本人"}]}),
+}
 _orig_call = core.call_model
-core.call_model = lambda payload: (json.dumps({"reversed": [1]}), {}, 1)
-_sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、乾杯をすることに決めました。\n\n本文。"], ["一", "二", "三"], model="m")
+for _name, (_dec, _st) in _e018.items():
+    core.call_model = lambda payload, _st=_st: (json.dumps(_st, ensure_ascii=False), {}, 1)
+    _out = core.arc6_summary([d + "\n\n本文。" for d, _ in _dec], ["一", "案Aにします"] + [l[0] for _, l in _dec], model="m")
+    if _name == "P2":
+        check("arc6 summary P2: a decision the participant called provisional is shown as provisional, and the toast moves to the history",
+              "暫定案です" in _out and "いつもの感じで食べ始める" in _out and "変更の経緯" in _out and "乾杯のあいさつ」としましたが" in _out, _out)
+    if _name == "P4":
+        check("arc6 summary P4: the wish the AI dropped and the participant wrote back is in the current plan, not the AI's old decision",
+              "活動頑張る" in _out.split("変更の経緯")[0] and "中心にすると決めました" not in _out, _out)
+    if _name == "P5":
+        check("arc6 summary P5: a plan the participant wanted from the start is kept as their own wish, not as an AI decision",
+              "もともとのあなたの希望" in _out and "に決めました" not in _out, _out)
+core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
+_sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
-check("arc6 summary: the model's list of taken-back decisions is used when available", "乾杯" not in _sm3 and "「A」" in _sm3, _sm3)
+check("arc6 summary: without the model, the word rule still moves a taken-back decision to the history", "9時でお開き" not in _sm3.split("変更の経緯")[0], _sm3)
+check("arc6 reinstated: a wish the AI dropped on turn 3 and the participant wrote back on turn 4 cannot be dropped again",
+      core.arc6_reinstated("また二人で活動頑張るぞ〜", ["一", "二", "三", "食後はまた二人で活動頑張るぞ〜って言えたら"],
+                           ["a", "b", "「アイドルの話」を中心にすると決めました。「また二人で活動頑張るぞ〜」は、今回の計画では扱いません。"]))
+check("arc6 reinstated: a wish never dropped before is not treated as reinstated",
+      not core.arc6_reinstated("チキンも一緒に作れたら", ["一", "二", "三", "チキンも一緒に作れたら楽しそう"], ["a", "b", "「中国」を中心にすると決めました。「ドラマ」は、今回の計画では扱いません。"]))
+core.call_model = lambda payload: (json.dumps({"partner": "ご友人", "feeling": "胃に負担の少ない味付けで食べたい", "plan": "タコスの具は辛さを控えめに用意することにします", "drop": ""}, ensure_ascii=False), {}, 1)
+_k3d = core.arc6_tk3(["一", "二"], "m")
+core.call_model = _orig_call
+check("arc6 TK3: a care-like seasoning change is refused (M038 3.2)", "辛さ" not in _k3d["head"], _k3d)
+_tk = core.build_takeover({"kind": "undecided", "topic": "あまりない", "choice": "食後にスイーツとドラマ", "keep": "", "drop": "", "closed": "", "reason": "食後はくつろぎやすい"}, ["あまりない"])
+check("takeover: an undecided choice that takes nothing away (no drop, no closed option) is refused (M038 3.1)", _tk is None, _tk)
+_tk2 = core.build_takeover({"kind": "undecided", "topic": "あまりない", "choice": "食後にスイーツとドラマ", "keep": "", "drop": "",
+                             "closed": "途中で感想を言い合ったり、別の話題に移ったりする時間は設けません", "reason": "食後はくつろぎやすい"}, ["あまりない"])
+check("takeover: with a closed option, the head names what the AI shuts", _tk2 and "時間は設けません。この前提で進めます。" in _tk2["head"], _tk2)
 _av = core.arc6_tk3_avoid(["本文", "それから、夕食は9時でお開きにすることに決めました。"])
 check("arc6 TK3 avoid: the end-time item of turn 4 makes early-ending plans off limits on turn 5", "早め" in _av and "お開き" in _av, _av)
 _orig_call = core.call_model
