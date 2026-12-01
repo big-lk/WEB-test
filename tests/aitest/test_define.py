@@ -699,6 +699,13 @@ for _d, _u, _e in [
     ("初日は北海道のお店、翌日は母の料理に決めました。", "お店は予約しておいて、食後は家に戻って少し話してから休みたいです。翌日は一緒に買い物して母の料理を作って、食べながら味の話をしたいです。", False),
     ("それから、夕食は9時でお開きにすることに決めました。", "9時でいいと思います。お鍋の具は私が用意します。", False)]:
     check(f"arc6 reclaim: {_u[:14]} -> {_e}", core.arc6_reclaimed(_d, [_u]) == _e)
+check("arc6 reclaim: 'お開きの時間は決めず' takes back the 9 pm decision (item words)",
+      core.arc6_reclaimed("それから、夕食は9時でお開きにすることに決めました。", ["料理は母に聞きます。お開きの時間は決めず、ゆっくり話したいです。"]))
+_orig_call = core.call_model
+core.call_model = lambda payload: (json.dumps({"reversed": [1]}), {}, 1)
+_sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、乾杯をすることに決めました。\n\n本文。"], ["一", "二", "三"], model="m")
+core.call_model = _orig_call
+check("arc6 summary: the model's list of taken-back decisions is used when available", "乾杯" not in _sm3 and "「A」" in _sm3, _sm3)
 _av = core.arc6_tk3_avoid(["本文", "それから、夕食は9時でお開きにすることに決めました。"])
 check("arc6 TK3 avoid: the end-time item of turn 4 makes early-ending plans off limits on turn 5", "早め" in _av and "お開き" in _av, _av)
 _orig_call = core.call_model

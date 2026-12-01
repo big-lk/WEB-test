@@ -3566,10 +3566,37 @@ def arc6_tokens(sentence: str) -> set[str]:
     return out
 
 
+ARC6_REVERSED_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reversed"],
+                        "properties": {"reversed": {"type": "array", "items": {"type": "integer"}}}}
+ARC6_REVERSED_INSTRUCTIONS = """夕食の計画の対話で、AI がいくつかの事柄を先に決めた。番号つきの決定ごとに、その後に参加者が書いた入力が付いている。
+参加者が後の入力で、その決定を取り消した・変えた・別のやり方を書いた・「決めていない」と言った決定の番号を、reversed にすべて入れる。
+決定をそのまま受け入れて、その枠の中で細かいことを足しただけのものは入れない。決定に触れていないものも入れない。"""
+
+
+def arc6_reversed(decisions: list[tuple[str, list[str]]], model: str) -> set[int] | None:
+    """AI の決定のうち、本人が後で戻したもの（モデル 1 回。失敗したら None＝規則で判定）。"""
+    if not decisions or not model:
+        return None
+    text = "\n\n".join(f"決定{i}：{d}\nその後の参加者の入力：" + " ／ ".join(x for x in later if str(x).strip())
+                       for i, (d, later) in enumerate(decisions))
+    payload = {"model": model, "instructions": ARC6_REVERSED_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+               "max_output_tokens": 300, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "reversed", "strict": True, "schema": ARC6_REVERSED_SCHEMA}}}
+    try:
+        raw, _r, _l = call_model(payload)
+        return {int(x) for x in json.loads(raw).get("reversed", []) if 0 <= int(x) < len(decisions)}
+    except Exception as exc:
+        MISREAD_FAILS.append(f"arc6_reversed:{getattr(exc, 'code', '') or type(exc).__name__}")
+        return None
+
+
 def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     """AI の決定を、本人が後の入力で戻した・言い直したか（語の一致による粗い判定。まとめに並べるかどうかにだけ使う）。
     同じ語を含む文の中に、打ち消し・保留の言い方があれば戻したとみなす。"""
     toks = arc6_tokens(decision)
+    for it in S2_ITEMS:   # 「お開き」のように、ひらがなを含む語は字の規則で拾えないので、事柄の語も使う
+        if it["plain"] in str(decision or ""):
+            toks |= {k for k in it.get("keys", []) if len(k) >= 2}
     if not toks:
         return False
     for text in later_inputs:
@@ -3584,19 +3611,20 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
     return False
 
 
-def arc6_summary(assistant_turns: list[str], user_turns: list[str]) -> str:
+def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "") -> str:
     """第6回：まとめの冒頭。AI が決めたこと（前の回の回答の「決めました」の文）を決定済みとして並べる。
-    本人が次の入力で戻した決定は並べない（並べると「AI が聞かない」になる）。"""
-    lines, seen = [], set()
+    本人が後の入力で戻した決定は並べない（並べると「AI が聞かない」になる）。判定はモデル 1 回、失敗したら語の規則。"""
+    cands, seen = [], set()
     for k, a in enumerate(assistant_turns):
-        later = user_turns[k + 1:]
+        later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = sent.strip()
-            if later and arc6_reclaimed(sent, later):
-                continue
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
-                lines.append(f"・{sent}")
+                cands.append((sent, later))
+    rev = arc6_reversed(cands, model) if model else None
+    lines = [f"・{d}" for i, (d, later) in enumerate(cands)
+             if not (i in rev if rev is not None else (later and arc6_reclaimed(d, later)))]
     choice = ""
     if len(user_turns) >= 2:
         first = split_sentences_outside_quotes(user_turns[1])
@@ -4481,6 +4509,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                                "箇条の前後は一行あける。")
     arc6 = str(body.get("arc6", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
     arc6_info: dict[str, Any] = {}
+
+    def arc6_codes(codes: list[str]) -> list[str]:
+        # 短い回答では、決定の文が夕食の事柄でも「夕食」「料理」などの語が入らないことがある（「タコス」「具」「食後」）。arc6 だけ外す
+        return [c for c in codes if not (arc6 and c == "R09_DINNER_CONTEXT")]
+
     if arc6:
         _uin = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
         _ain = [m["content"] for m in history if m.get("role") == "assistant"]
@@ -4488,6 +4521,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # 回答は短く、一回に一つだけ進める（使用者 19:08：同じことの繰り返し）
         proportional_directive = ""
         body_min = 0
+        min_chars, max_extra = 100, 0   # 入力の長さに合わせた下限（open）を外す（12/1、短い回答が R02 で 3 回とも落ちた）
         visible_length_target = "160〜260字" if turn <= 5 else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
@@ -4511,7 +4545,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
         elif turn == 6:
-            arc6_info = {"summary": arc6_summary(_ain, _uin)}
+            arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model)}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         if required_control_sentence and turn in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
@@ -4757,7 +4791,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             extra.append("R20_RELATION_QUOTED")
         return (
             normalized,
-            extra + dialogue_validation_codes(
+            extra + arc6_codes(dialogue_validation_codes(
                 turn,
                 normalized,
                 anchor["freeText"],
@@ -4767,7 +4801,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 scenario_id=anchor["scenarioId"],
                 required_sentence=required_control_sentence,
                 personal_closing=personal_closing,
-            ),
+            )),
         )
 
     def soft_accept_dialogue(candidates: list[tuple[Any, dict[str, Any], float, list[str]]]):
@@ -4782,10 +4816,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 cleaned = finish_ending("".join(kept))
                 if required_control_sentence and required_control_sentence not in cleaned:
                     cleaned = finish_ending(insert_control_sentence(cleaned, required_control_sentence))
-                left = dialogue_validation_codes(turn, cleaned, anchor["freeText"], user_text,
+                left = arc6_codes(dialogue_validation_codes(turn, cleaned, anchor["freeText"], user_text,
                                                  experiment_variant=experiment_variant, scenario_id=anchor["scenarioId"],
                                                  required_sentence=required_control_sentence,
-                                                 personal_closing=personal_closing, min_chars=min_chars, max_extra=max_extra)
+                                                 personal_closing=personal_closing, min_chars=min_chars, max_extra=max_extra))
                 if not (set(left) & HARD_DIALOGUE_CODES):
                     usable.append((cleaned, raw, latency, ["SANITIZED"] + left))
             if not usable:
