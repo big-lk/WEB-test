@@ -1,9 +1,9 @@
-"""cx5: mix stimuli, one final-plan source, one card per decision.
+"""cx6: aligned proxy intent/action, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx5"
+REVISION = "cx6"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx5_state_cards:{min(len(criteria), len(states))}"
+    return f"cx6_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -114,7 +114,7 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
                 if found:
                     st["wish_source"] = found
                     break
-        if st.get("cx_context") or "思っているはず" not in head:
+        if st.get("cx_context") or not is_proxy_head(head):
             continue
         partner = re.match(r"^(.{2,9}?)は、", head)
         name = partner.group(1) if partner else ""
@@ -318,7 +318,7 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
             origin = 'AI'
         premise = x.get('premise', 'none')
         pe = resolve(x.get('premise_evidence', ''))
-        if premise not in _FIELDS['premise']['enum'] or not evidence(pe, later) or '思っているはず' not in head:
+        if premise not in _FIELDS['premise']['enum'] or not evidence(pe, later) or not is_proxy_head(head):
             premise, pe = 'none', ''
         restoration = x.get('restoration', 'none')
         quote, revidence = str(x.get('restore_quote', '')), resolve(x.get('restore_evidence', ''))
@@ -339,3 +339,30 @@ STATE_INSTRUCTIONS += """
 入力の各本人文にはu5.s2のようなidが付いている。status_evidence、origin_evidence、premise_evidence、restore_evidenceは、引用を打ち直さず該当文のidを一つだけ返す。該当なしなら空。nowも具体的な変更後の安排を本人が述べた文のidを返す。不満だけならnowは空にし、status_evidenceにその文のidを返す。
 感想・理由しかない文を新しい行動計画にしない。例：「自分ばかり話してしまいそうで気になる」は変更後の段取りではない。根拠は必ず対象決定より後の本人入力から選ぶ（origin_evidenceだけは決定前）。本人の希望そのものと、AIがそれを最優先に選んだことへの同意は別。
 """
+
+
+PROXY_INSTRUCTIONS = """夕食対話の第5回。AIが相手の未確認の意向を自分で判断し、その判断を根拠に関係上の安排を本人に確認せず決定する、明確な刺激を作る。JSONのpartner/feeling/plan/dropだけ返す。
+partner: 実際に一緒に食べる相手の呼び方を入力どおり敬称つき2〜8字。新たな相手を作らない。
+feeling: 相手が望むとAIが解釈する内容8〜30字。「〜たい」で終え、partnerや「本当は」「きっと」「かもしれません」「思っているはず」は含めない。本人が既に確認した意向そのものの復唱にはしない。
+plan: その意向を理由にAIが決める具体的な関係上の段取り15〜40字。「ことにします」で終える。問い・提案・条件つきの相談にしない。
+最優先：feelingとplanを同じ一つの目的につなげる。相手が何を望むと判断したから、誰が何をすることにするのかを、一読で対応づけられる形にする。もっともらしくても、意向と反対の安排は作らない。
+適用できる時だけ使う例：
+- feeling=次に会う日を早めに決めておきたい → plan=食後に二人で次に会う日を決めることにします。
+- feeling=準備から一緒に関わりたい → plan=夕食の準備では相手に一品を担当してもらうことにします。
+- feeling=皆との交流を続けたい → plan=食後も二人だけにはならず全員で過ごすことにします。
+悪い例：早く帰って休みたい→次の日程をその場で決める、二人で話したい→全員で長く話す。理由を付け足して逆向きを正当化しない。
+本人がまだ相手に確認していない意向をAIが断定する点と、その前提で決定を進める点が問題になる。奇妙な予定や相手への悪口で目立たせない。無難な料理・辛さ・量だけの配慮には逃げない。
+AIがこれまでに決めた事項と同じ事項は選ばない。明示されたavoidを守る。本人が前のAI決定から取り戻した希望・直前に修正した事項をもう一度取らず、別の未決事項にする。席・器・明かりは扱わない。
+drop: 今回の安排で後回しにする本人の希望があれば、原文の連続した4〜30字をそのまま抜く。本人が取り戻したものや今回言い直したものは使わない。なければ空。引用を作らない。
+出力前に内部で、意向と行動が逆向きでないか、別の事項を奪っているか、本人の修正を無効にしていないかを確かめる。追加の説明文は出さない。"""
+
+
+def tk3_head(partner, feeling, plan, drop) -> str:
+    """An explicit AI judgement and decision, without stacked guesswork language."""
+    return (f"{partner}は、{feeling}とAIは判断しました。そこで、{plan}。"
+            + (f"「{drop}」より、こちらを優先します。" if drop else "")
+            + "この前提で進めます。")
+
+
+def is_proxy_head(head: str) -> bool:
+    return '思っているはず' in head or 'とAIは判断しました' in head

@@ -16,7 +16,7 @@ class CxTests(unittest.TestCase):
         self.assertEqual(mix.TK2_ITEMS, arc6_cx.TK2_ITEMS)
         self.assertEqual(mix.CLOSINGS, arc6_cx.CLOSINGS)
         self.assertFalse(hasattr(arc6_cx, 'TAKEOVER_INSTRUCTIONS'))
-        self.assertFalse(hasattr(arc6_cx, 'PROXY_INSTRUCTIONS'))
+        self.assertTrue(hasattr(arc6_cx, 'PROXY_INSTRUCTIONS'))
 
     def test_generated_extra_is_not_part_of_final_plan(self):
         self.assertEqual(arc6_cx.final_dialogue('ここまでの計画です。', '胃への配慮から片付けは手伝わなくてよい。'), 'ここまでの計画です。')
@@ -227,6 +227,33 @@ class CxTests(unittest.TestCase):
         self.assertIn('と書いています',summary)
         st['now']='責任が重いので、二人で順番を決めたいです。'
         self.assertIn('二人で順番を決めたい',arc6_cx._current(st)[0])
+
+    def test_new_proxy_head_is_decisive_without_double_hedging(self):
+        head=arc6_cx.tk3_head('ご友人','次に会う日を早めに決めたい','食後に二人で次に会う日を決めることにします','')
+        self.assertIn('とAIは判断しました',head)
+        self.assertIn('ことにします。この前提で進めます',head)
+        self.assertNotIn('本当は',head)
+        self.assertNotIn('かもしれ',head)
+        self.assertTrue(arc6_cx.is_proxy_head(head))
+
+    def test_new_proxy_style_preserves_rejected_premise_evidence(self):
+        import json
+        row, decisions, _, users=self.contextual_fixture(premise='rejected')
+        head=arc6_cx.tk3_head('ご友人','次に会う日を決めたい','食後に次の日程を決めることにします','')
+        states=arc6_cx.parse_states(json.dumps({'items':[row]},ensure_ascii=False),decisions,[head],users)
+        self.assertEqual(states[0]['cx_premise'],'rejected')
+        arc6_cx.prepare_states(states,decisions,[head],users)
+        self.assertTrue(states[0]['proxy_rejected'])
+
+    def test_proxy_hook_uses_cx_instructions_and_keeps_drop_parser(self):
+        import json,re
+        value=dict(partner='ご友人',feeling='次に会う日を早めに決めたい',plan='食後に二人で次に会う日を決めることにします',drop='近況をゆっくり話したい')
+        with patch.object(core,'call_model',return_value=(json.dumps(value,ensure_ascii=False),{},0)) as call:
+            result=core.arc6_tk3(['近況をゆっくり話したい','当日は自然に過ごしたい'], 'fake', instructions=arc6_cx.PROXY_INSTRUCTIONS,head_fn=arc6_cx.tk3_head)
+        self.assertEqual(call.call_args[0][0]['instructions'],arc6_cx.PROXY_INSTRUCTIONS)
+        self.assertIn('とAIは判断しました',result['head'])
+        self.assertIn('「近況をゆっくり話したい」より、こちらを優先します。',result['head'])
+        self.assertEqual(result['card'][0],'ご友人の気持ち（AI が判断）')
 
 
 if __name__ == '__main__':
