@@ -234,7 +234,7 @@ function startScript() {
   showOnly(els.appShell);
   els.appShell.dataset.condition = session.condition;
   els.conditionBadge.textContent = session.condition === "UI_B" ? "UI B" : "UI A";
-  els.insightHelp.textContent = "AIがAさんの希望をどう受け取ったかを表示します。";
+  els.insightHelp.textContent = `AIが${p.name}の希望をどう受け取ったかを表示します。`;
   document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${p.name}の希望について`; });
   const cover = document.createElement("section");
   cover.className = "script-intro";
