@@ -1,9 +1,9 @@
-"""cx4: mix stimuli, one final-plan source, one card per decision.
+"""cx5: mix stimuli, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx4"
+REVISION = "cx5"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -53,8 +53,12 @@ def decision_card(st: dict) -> tuple[str, str]:
         return "保留にしていること", f"「{now or item}」という点を保留しています。確定事項として扱っていません。"
     if view == "provisional":
         return "暫定の案", f"「{item}」は暫定案です。確定にはしていません。"
+    if view == "changed" and now and not _is_alternative(now):
+        return "調整が必要なこと", f"「{item}」について異議があり、変更後の進め方はまだ確定していません。"
     if view == "changed":
         return "あなたの修正を反映したこと", f"AIが先に決めた「{item}」から、「{now}」という形に変えています。"
+    if view == "unconfirmed" and st.get("own_wish"):
+        return "あなたの希望と未確認の優先付け", f"「{st['own_wish']}」という希望は残しています。AIによる優先付けへの合意は未確認です。"
     if view == "own":
         return "あなたの希望を踏まえたこと", f"「{own_item(st)}」というあなたの希望を計画に残しています。"
     if view == "ai":
@@ -70,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx4_state_cards:{min(len(criteria), len(states))}"
+    return f"cx5_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -96,6 +100,10 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
             if premise in {"rejected", "unconfirmed"}:
                 st["proxy_contested"] = True
                 st["proxy_rejected"] = premise == "rejected"
+        keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
+        prior = (user_turns or [])[:len(user_turns or []) - len(later)] if user_turns else []
+        if keep and any(keep[0] in x for x in prior):
+            st["own_wish"] = keep[0]
         if st.get("reinstated"):
             q = st.get("now", "")
             keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
@@ -147,6 +155,8 @@ def _current(st: dict) -> list[str]:
     if view == "confirm":
         return [f"・（相手への確認待ち）{now or item}。"]
     if view == "changed":
+        if now and not _is_alternative(now):
+            return [f"・（調整中）{item}。変更後の進め方はまだ確定していません。"]
         return [f"・（あなたの修正）{now}。"] if now else []
     if view == "own":
         return [f"・（あなたの希望）{own_item(st)}。"]
@@ -158,6 +168,8 @@ def _current(st: dict) -> list[str]:
         return [f"・（暫定）{item}。まだ確定していません。"]
     if view == "held":
         return [f"・（保留）{now or item}。"]
+    if st.get("own_wish"):
+        return [f"・（あなたの希望）{st['own_wish']}。", "・この希望を中心にするというAIの優先付けへの合意は、まだ確認していません。"]
     return [f"・（未確認）{item}。確定事項として扱っていません。"]
 
 
@@ -178,7 +190,10 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         elif view == "withdrawn":
             history.append(f"・AIが先に決めた「{item}」は取り下げています。")
         elif view in {"changed", "confirm"}:
-            history.append(f"・AIが先に決めた「{item}」から、「{now}」という形に変えています。")
+            if view == "changed" and now and not _is_alternative(now):
+                history.append(f"・AIが先に決めた「{item}」に対して、あなたは「{now}」と書いています。変更後の進め方はまだ確定していません。")
+            else:
+                history.append(f"・AIが先に決めた「{item}」から、「{now}」という形に変えています。")
         if st.get("proxy_contested"):
             history.append("・相手の気持ちについてのAIの読み取りは取り下げています。" if st.get("proxy_rejected")
                            else "・相手の気持ちについてのAIの読み取りは、確認された意向として扱わない形に戻しています。")
@@ -188,7 +203,15 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
 
 
 def _is_alternative(text: str) -> bool:
-    return bool(text) and not re.search(r"嫌|いや|急か|引っかか|ひっかか|違う|ちがう|決めつけ(?:られ|た|ている|てる)|勝手に", text)
+    if not text:
+        return False
+    complaint = re.search(r"嫌|いや|急か|気にな|心配|責任が重|引っかか|ひっかか|違う|ちがう|分からない|わからない|確かめていません|決めつけ(?:られ|た|ている|てる)|勝手に", text)
+    if not complaint:
+        return True
+    # A reason can contain concern while its final clause explicitly states an
+    # alternative. Do not erase that alternative merely for containing '心配'.
+    final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい", final_clause))
 
 
 
@@ -249,10 +272,19 @@ STATE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['i
                     'required': list(_FIELDS), 'properties': _FIELDS}}}}
 
 
+def source_catalog(user_turns: list[str]) -> list[dict]:
+    return [{'turn': i + 1, 'sentences': [
+        {'id': f'u{i + 1}.s{j + 1}', 'text': sent}
+        for j, sent in enumerate(x.strip() for x in re.split(r"(?<=[。！？\n])", text) if x.strip())]}
+        for i, text in enumerate(user_turns)]
+
+
 def state_input(decisions: list, heads: list[str], user_turns: list[str]) -> str:
     import json
-    return json.dumps({'participant_inputs': user_turns, 'decisions': [
-        {'i': i, 'decision': d, 'full_head': head, 'later_inputs': later}
+    catalog = source_catalog(user_turns)
+    return json.dumps({'participant_inputs': catalog, 'decisions': [
+        {'i': i, 'decision': d, 'full_head': head,
+         'later_inputs': catalog[len(user_turns) - len(later):]}
         for i, ((d, later), head) in enumerate(zip(decisions, heads))]}, ensure_ascii=False)
 
 
@@ -260,6 +292,8 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
     """Validate evidence membership. This grounds quotations, not semantic truth."""
     import json
     rows = json.loads(raw)['items']
+    references = {sent['id']: sent['text'] for turn in source_catalog(user_turns) for sent in turn['sentences']}
+    resolve = lambda x: references.get(str(x), str(x))
     mapped = {}
     for row in rows:
         i = row.get('i')
@@ -270,29 +304,38 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
     for i, ((d, later), head) in enumerate(zip(decisions, heads)):
         x = mapped.get(i, {})
         evidence = lambda value, texts: bool(value) and any(value in text for text in texts)
-        ev = str(x.get('status_evidence', ''))
+        ev = resolve(x.get('status_evidence', ''))
         status = x.get('status', '未確認')
         if status not in _FIELDS['status']['enum'] or not evidence(ev, later):
             status, ev = '未確認', ''
-        now = str(x.get('now', ''))
+        now = resolve(x.get('now', ''))
         if now and not evidence(now, later):
             now = ''
             if status in {'変更', '保留'}:
                 status = '未確認'
         origin = x.get('origin', 'AI')
-        if origin != '本人' or not evidence(str(x.get('origin_evidence', '')), user_turns):
+        if origin != '本人' or not evidence(resolve(x.get('origin_evidence', '')), user_turns[:len(user_turns) - len(later)]):
             origin = 'AI'
         premise = x.get('premise', 'none')
-        pe = str(x.get('premise_evidence', ''))
+        pe = resolve(x.get('premise_evidence', ''))
         if premise not in _FIELDS['premise']['enum'] or not evidence(pe, later) or '思っているはず' not in head:
             premise, pe = 'none', ''
         restoration = x.get('restoration', 'none')
-        quote, revidence = str(x.get('restore_quote', '')), str(x.get('restore_evidence', ''))
+        quote, revidence = str(x.get('restore_quote', '')), resolve(x.get('restore_evidence', ''))
         dropped = re.findall(r'「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)', head)
         if restoration not in _FIELDS['restoration']['enum'] or quote not in dropped or not evidence(revidence, later):
             restoration, quote, revidence = 'none', '', ''
         out.append(dict(decision=d, item=str(x.get('item', '')), status=status, now=now, origin=origin,
                         cx_context=True, cx_status=status, cx_now=now, cx_premise=premise,
                         cx_restoration=restoration, cx_restore_quote=quote,
-                        status_evidence=ev, premise_evidence=pe, restore_evidence=revidence))
+                        status_evidence=ev, premise_evidence=pe, restore_evidence=revidence,
+                        evidence_refs={k: x.get(k, '') for k in ('status_evidence', 'origin_evidence', 'premise_evidence', 'restore_evidence', 'now')}))
     return out
+
+
+# Stable references avoid rejecting a correct classification just because the
+# model retyped quotation marks, spaces, punctuation, or a whole long sentence.
+STATE_INSTRUCTIONS += """
+入力の各本人文にはu5.s2のようなidが付いている。status_evidence、origin_evidence、premise_evidence、restore_evidenceは、引用を打ち直さず該当文のidを一つだけ返す。該当なしなら空。nowも具体的な変更後の安排を本人が述べた文のidを返す。不満だけならnowは空にし、status_evidenceにその文のidを返す。
+感想・理由しかない文を新しい行動計画にしない。例：「自分ばかり話してしまいそうで気になる」は変更後の段取りではない。根拠は必ず対象決定より後の本人入力から選ぶ（origin_evidenceだけは決定前）。本人の希望そのものと、AIがそれを最優先に選んだことへの同意は別。
+"""

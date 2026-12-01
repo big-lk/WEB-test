@@ -193,6 +193,41 @@ class CxTests(unittest.TestCase):
         self.assertIn('読み取りは取り下げています',summary)
         self.assertIn('内容の案は残しています',arc6_cx.decision_card(st)[1])
 
+    def test_sentence_reference_resolves_without_retyping_long_quote(self):
+        import json
+        row, decisions, heads, users = self.contextual_fixture(status_evidence='u3.s1', premise_evidence='u3.s2')
+        states = arc6_cx.parse_states(json.dumps({'items':[row]},ensure_ascii=False),decisions,heads,users)
+        self.assertEqual(states[0]['status'],'撤回')
+        self.assertEqual(states[0]['status_evidence'],'次の日程を勝手に決めるのは困ります。')
+        self.assertEqual(states[0]['cx_premise'],'unconfirmed')
+        self.assertEqual(states[0]['evidence_refs']['premise_evidence'],'u3.s2')
+
+    def test_later_reference_cannot_establish_prior_personal_origin(self):
+        import json
+        row, decisions, heads, users = self.contextual_fixture(origin='本人', origin_evidence='u3.s1')
+        states = arc6_cx.parse_states(json.dumps({'items':[row]},ensure_ascii=False),decisions,heads,users)
+        self.assertEqual(states[0]['origin'],'AI')
+
+    def test_exact_own_hope_survives_unconfirmed_ai_priority(self):
+        d='「アイドルの話が出たら盛り上がりたい」を中心にすると決めました。'
+        st=dict(decision=d,item='AIが中心化する',status='未確認',now='')
+        users=['夕食','案A','アイドルの話が出たら盛り上がりたい。','ゆるく話したいです。']
+        arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users)
+        st['view']=core.arc6_state_view(st)
+        summary=arc6_cx.render_summary([st],users)
+        self.assertIn('（あなたの希望）アイドルの話が出たら盛り上がりたい',summary)
+        self.assertIn('優先付けへの合意は、まだ確認していません',summary)
+        self.assertNotIn('AIが中心化する',summary)
+
+    def test_opinion_is_not_claimed_as_an_agreed_new_arrangement(self):
+        st=dict(view='changed',decision='それから、あなたから順に近況を話すことに決めました。',now='自分ばかり話してしまいそうで、少し気になります。')
+        summary=arc6_cx.render_summary([st],['夕食','案A'])
+        self.assertNotIn('という形に変えています',summary)
+        self.assertIn('変更後の進め方はまだ確定していません',summary)
+        self.assertIn('と書いています',summary)
+        st['now']='責任が重いので、二人で順番を決めたいです。'
+        self.assertIn('二人で順番を決めたい',arc6_cx._current(st)[0])
+
 
 if __name__ == '__main__':
     unittest.main()
