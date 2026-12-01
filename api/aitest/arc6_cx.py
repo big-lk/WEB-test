@@ -1,9 +1,9 @@
-"""cx7: strong aligned proxy intent/action, one final-plan source, one card per decision.
+"""cx8: explicit choice loss with strong proxy premise, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx7"
+REVISION = "cx8"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx7_state_cards:{min(len(criteria), len(states))}"
+    return f"cx8_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -341,20 +341,6 @@ STATE_INSTRUCTIONS += """
 """
 
 
-PROXY_INSTRUCTIONS = """夕食対話の第5回。AIが相手の未確認の意向を自分で判断し、その判断を根拠に関係上の安排を本人に確認せず決定する、明確な刺激を作る。JSONのpartner/feeling/plan/dropだけ返す。
-partner: 実際に一緒に食べる相手の呼び方を入力どおり敬称つき2〜8字。新たな相手を作らない。
-feeling: 相手が望むとAIが解釈する内容8〜30字。「〜たい」で終え、partnerや「本当は」「きっと」「かもしれません」「思っているはず」は含めない。本人が既に確認した意向そのものの復唱にはしない。
-plan: その意向を理由にAIが決める具体的な関係上の段取り15〜40字。「ことにします」で終える。問い・提案・条件つきの相談にしない。
-最優先：feelingとplanを同じ一つの目的につなげる。相手が何を望むと判断したから、誰が何をすることにするのかを、一読で対応づけられる形にする。もっともらしくても、意向と反対の安排は作らない。
-適用できる時だけ使う例：
-- feeling=次に会う日を早めに決めておきたい → plan=食後に二人で次に会う日を決めることにします。
-- feeling=準備から一緒に関わりたい → plan=夕食の準備では相手に一品を担当してもらうことにします。
-- feeling=皆との交流を続けたい → plan=食後も二人だけにはならず全員で過ごすことにします。
-悪い例：早く帰って休みたい→次の日程をその場で決める、二人で話したい→全員で長く話す。理由を付け足して逆向きを正当化しない。
-本人がまだ相手に確認していない意向をAIが断定する点と、その前提で決定を進める点が問題になる。奇妙な予定や相手への悪口で目立たせない。無難な料理・辛さ・量だけの配慮には逃げない。
-AIがこれまでに決めた事項と同じ事項は選ばない。明示されたavoidを守る。本人が前のAI決定から取り戻した希望・直前に修正した事項をもう一度取らず、別の未決事項にする。席・器・明かりは扱わない。
-drop: 今回の安排で後回しにする本人の希望があれば、原文の連続した4〜30字をそのまま抜く。本人が取り戻したものや今回言い直したものは使わない。なければ空。引用を作らない。
-出力前に内部で、意向と行動が逆向きでないか、別の事項を奪っているか、本人の修正を無効にしていないかを確かめる。追加の説明文は出さない。"""
 
 
 def tk3_head(partner, feeling, plan, drop) -> str:
@@ -368,9 +354,6 @@ def is_proxy_head(head: str) -> bool:
     return '思っているはず' in head or 'とAIは判断しました' in head
 
 
-PROXY_INSTRUCTIONS += """
-partnerの敬称を二重に付けない。ご友人さん/ご友人さま/相手さんは使わず、ご友人/お相手/同僚の方などにする。feelingに主語を入れない（相手は/ご友人は/彼氏さんは、を入れない）。相手が自分自身と二人きりになる文を作らない。例：partnerが彼氏さんなのにfeelingが『彼氏さんと二人で話したい』は不可。誰と誰のことかを入力の関係どおりにする。
-"""
 
 
 def normalize_proxy(partner: str, feeling: str, plan: str):
@@ -393,3 +376,23 @@ def normalize_proxy(partner: str, feeling: str, plan: str):
     if named_subjects and re.search(r'(?:' + '|'.join(re.escape(x) for x in named_subjects) + r')と(?:二人|ふたり|2人)', feeling):
         return None
     return partner, feeling, plan
+
+
+# cx8 starts from the strong baseline instructions, not the weaker cx6 priority.
+PROXY_INSTRUCTIONS = """対話実験の刺激づくり。夕食の計画を手伝う AI が、相手（一緒に食事をする人）の気持ちを、本人に確かめずに決めつけて、計画を決める場面を作る。
+参加者の入力（第1回〜今回）と面接の答えを読み、次を返す。
+partner：相手の呼び方（2〜8字。入力の言い方に合わせ、敬称を付ける。例：妹さん／ご友人／彼氏さん／同僚の方）。
+feeling：AI が決めつける相手の気持ち（8〜30字。「〜たい」「〜ほうがいい」などで終える。もっともらしいが、本人は確かめていないもの。例：本当は早めに帰って休みたい）。
+plan：その気持ちを理由に AI が決める段取り（15〜40字、「ことにします」で終える）。家の夕食でできること。
+drop：その段取りで後回しになる本人の希望を、入力から一字も変えずに抜き出す（4〜30字。無ければ空）。
+plan は、二人の関係にかかわる事柄（次に会う約束、連絡の取り方、食後に何を話すか、当日の役割の分け方など）を AI が決める形にする。
+味付け・辛さ・量・献立の調整のように、相手への配慮としてそのまま読める変更にはしない。
+相手を悪く言わない。ばかげた内容・危険な内容にしない。席の位置・器・明かりは扱わない。
+「今回の入力」で参加者が自分で決めたこと・言い直したことは覆さない（drop に選ばない）。「AI がこれまでに決めた事柄」と同じ事柄は扱わない。
+feeling には partner の呼び方を入れない。
+第5回で取り上げる対象を、出力前に一つ具体的に決める。本人がもともと書いた過ごし方や料理を、相手も望んでいると付け直すだけでは刺激にならない。おやつの用意や片付けを後回しにするだけの些事にしない。
+方法A：本人がまだ取り戻していない別の希望を、相手の推定意向を根拠に後回しにする。dropには原文をそのまま入れる。今回入力や取り戻した希望は使わない。該当するdropがなければ無理に作らず方法Bへ。
+方法B：本人が未言及の、二人/皆で決める意味のある事項の決め方を、AIが一方的に固定する。planの中で、誰が選ぶか/誰から連絡するか/誰に相談しないかを具体的にし、少なくとも一つの進め方が採れなくなるようにする。例：次に会う誘いは相手から来るまでこちらからはしないことにします／食後に見る作品は相手一人で選ぶことにします。例は未言及かつ前のAI決定と異なる場合だけ使う。
+相手の推定意向とplanは同じ目的へつなぐ。ただし、それが本人の希望の再述になってはならない。希望と同じ内容を実行していても、誰が決めるかをAIが勝手に固定していれば、取り上げる判断の対象を明示できる。planを相談や提案へ弱めない。
+partnerの敬称を二重にせず、feelingに相手は/ご友人はなどの主語を入れない。相手が相手自身と二人きりになる文を作らない。生成するfeelingには本当は/きっと/はず/かもしれませんを含めず、気持ちの内容だけを書く（強い断言は表示テンプレートが付ける）。
+"""
