@@ -674,10 +674,10 @@ _tin = ["北海道らしい食事をするか、自宅で実家でよく食べ�
 _tu = core.build_takeover({"kind": "undecided", "topic": "順番をどうしようか悩んでいます", "choice": "一日目を北海道らしい外食、二日目を自宅の手料理",
                            "keep": "", "drop": "", "reason": "初日は移動で疲れやすく、家で作る余裕が少ない"}, _tin)
 _tv = core.build_takeover({"kind": "undecided", "topic": "第1回：料理を作るか迷っています", "choice": "北海道らしい食事を店で楽しむ", "keep": "", "drop": "", "reason": "現地らしい食事を優先"}, _tin)
-check("takeover: label prefix is stripped, a verb-final choice gets こと, a noun-final reason gets だ", bool(_tv) and "楽しむことに決めました" in _tv["head"] and "優先だからです" in _tv["head"] and "楽しむと決めた夕食" in _tv["close"], _tv)
+check("takeover: label prefix is stripped, a verb-final choice gets こと, a noun-final reason gets だ", bool(_tv) and "楽しむことに決めました" in _tv["head"] and "優先だからです" in _tv["head"] and "楽しむと決めたうえで" in _tv["close"], _tv)
 check("takeover undecided: the head says the AI decided an open question and that it will proceed on it; close stays inside the frame",
       bool(_tu) and _tu["head"].startswith("「順番をどうしようか悩んでいます」とのことでしたので、一日目を") and "決めました" in _tu["head"]
-      and _tu["head"].endswith("この前提で進めます。") and _tu["close"].startswith("次は、一日目を北海道らしい外食"), _tu)
+      and _tu["head"].endswith("この前提で進めます。") and _tu["close"].startswith("次は、一日目を北海道らしい外食") and "決めたうえで" in _tu["close"], _tu)
 _tp = core.build_takeover({"kind": "priority", "topic": "", "choice": "", "keep": "たわいもない会話が弾みそうな雰囲気",
                            "drop": "かしこまらずにいつもの感じで食事がしたい", "reason": "久しぶりの再会は会話の時間が何より大切になる"}, _tin)
 check("takeover priority: names what is kept and what is dropped (both verbatim), card says the AI decided",

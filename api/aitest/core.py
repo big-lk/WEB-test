@@ -3433,8 +3433,12 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
             choice += "こと"
         if not (4 <= len(topic) <= 42 and topic in flat) or not (6 <= len(choice) <= 32) or re.search(r"[「」？?]", choice):
             MISREAD_FAILS.append(f"takeover_undecided:{topic[:20]}|{choice[:20]}"); return None
+        cflat = re.sub(r"\s", "", choice)
+        if drop and any(drop[i:i + 4] in cflat for i in range(max(0, len(drop) - 3))):   # 選んだ答えの中にある側を「入れません」と言わない（P2：二日目に実家の料理／実家の料理は入れません）
+            MISREAD_FAILS.append(f"takeover_drop_in_choice:{drop[:20]}")
+            drop = ""
         head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}からです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
-        close = f"次は、{re.sub(r'こと$', '', choice)}と決めた夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
+        close = f"次は、{re.sub(r'こと$', '', choice)}と決めたうえで、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         card = (f"{choice}に決めました", f"「{topic}」について、AI が{choice}に決めました。" + (f"「{drop}」は今回は入れません。" if drop else ""))
         return {"kind": kind, "phrase": topic, "opposite": f"{choice}に決めたこと", "plan": f"{choice}で進めることにします",
                 "conflict": drop or topic, "reason": reason, "head": head, "close": close, "card": card, "method": "takeover"}
