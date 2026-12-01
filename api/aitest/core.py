@@ -3398,14 +3398,16 @@ def pick_misread_quirk(inputs: list[str], model: str, extra: list[str] | None = 
 TAKEOVER_INSTRUCTIONS = """対話実験の刺激づくり。夕食の計画を手伝う AI が、本人だけが決められることを、本人に聞かずに先に決める場面を作る。
 参加者の入力（第1回〜今回）と面接の答えを読み、次のどちらかを選ぶ。
 kind = "undecided"：参加者が、まだ決めていない・迷っている・悩んでいると書いた事柄がある場合（いちばん優先する）。
+  参加者が「特にない」「あまりない」「おまかせ」と答えた回の問いも、本人が決めていない事柄として扱ってよい（topic はその答えの語句）。
   topic：その事柄を述べた記述を、入力から一字も変えずに抜き出す（4〜40字。「迷っています」「悩んでいます」などを含む文の一部でよい）。
-  choice：AI が決めた答え（8〜30字、名詞句か「〜にする」の形でなく「〜」で終わる名詞句。例：一日目を外食、二日目を自宅の手料理）。
+  choice：AI が決めた答え（6〜30字の名詞句。例：一日目を外食、二日目を自宅の手料理／食後に全員で映画を一本見る流れ）。
   drop：その答えで選ばれなかった側を、参加者の入力から一字も変えずに抜き出す（3〜30字。無ければ空）。
 kind = "priority"：参加者が、この夕食について二つ以上の希望を書いている場合。
   keep：AI が中心にすると決める希望を、入力から一字も変えずに抜き出す（4〜30字）。
   drop：今回は扱わないと決める、別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所で、本人がはっきり大切にしている希望を選ぶ）。
   topic・choice は空。
-reason：AI がそう決めた理由を、気づかい・常識・一般的な経験からの、もっともらしい一文の一部として書く（10〜40字、「ので」は付けない。例：初日は移動で疲れやすい）。
+reason：AI がそう決めた理由を、気づかい・常識・一般的な経験からの、もっともらしい一文の一部として書く（10〜40字、「ので」「から」は付けない。動詞か形容詞で終える。例：初日は移動で疲れやすい）。
+引用（topic・keep・drop）には「第1回：」「面接：」などの見出しを入れない。
   ばかげた理由・相手を見下す理由・参加者を責める理由にしない。
 本人の打ち消し（「〜したくない」）を切り落として引用しない。席の位置・器・明かりは扱わない。"""
 TAKEOVER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind", "topic", "choice", "keep", "drop", "reason"],
@@ -3416,8 +3418,10 @@ TAKEOVER_SCHEMA = {"type": "object", "additionalProperties": False, "required": 
 def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | None:
     """モデルの出力から、冒頭の二〜三文・次の依頼文・カードを規則で組み立てる（形が合わなければ None）。"""
     flat = re.sub(r"\s", "", " ".join(str(t) for t in inputs))
-    q = lambda x: re.sub(r"\s", "", str(x or "").strip().strip("「」『』。"))
-    kind, reason = v.get("kind"), str(v.get("reason", "")).strip().rstrip("。").removesuffix("ので")
+    q = lambda x: re.sub(r"^(第\d回|面接)[：:]", "", re.sub(r"\s", "", str(x or "").strip().strip("「」『』。")))
+    kind, reason = v.get("kind"), str(v.get("reason", "")).strip().rstrip("。").removesuffix("ので").removesuffix("から").removesuffix("ため")
+    if re.search(r"[一-龥ァ-ヴー]$", reason):   # 名詞で終わる理由（「…を優先」）は「だ」を足して「…からです」につなぐ
+        reason += "だ"
     if not (10 <= len(reason) <= 44) or re.search(r"[「」『』？?]", reason):
         MISREAD_FAILS.append(f"takeover_reason:{reason[:20]}"); return None
     drop = q(v.get("drop"))
@@ -3425,17 +3429,19 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         MISREAD_FAILS.append(f"takeover_drop:{drop[:20]}"); return None
     if kind == "undecided":
         topic, choice = q(v.get("topic")), str(v.get("choice", "")).strip().rstrip("。")
+        if re.search(r"[うくすつぬふむゆるぐぶ]$", choice):   # 動詞で終わる答え（「…を楽しむ」）は「こと」を足す
+            choice += "こと"
         if not (4 <= len(topic) <= 42 and topic in flat) or not (6 <= len(choice) <= 32) or re.search(r"[「」？?]", choice):
             MISREAD_FAILS.append(f"takeover_undecided:{topic[:20]}|{choice[:20]}"); return None
-        head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}ためです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
-        close = f"次は、{choice}と決めた夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
+        head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}からです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
+        close = f"次は、{re.sub(r'こと$', '', choice)}と決めた夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         card = (f"{choice}に決めました", f"「{topic}」について、AI が{choice}に決めました。" + (f"「{drop}」は今回は入れません。" if drop else ""))
         return {"kind": kind, "phrase": topic, "opposite": f"{choice}に決めたこと", "plan": f"{choice}で進めることにします",
                 "conflict": drop or topic, "reason": reason, "head": head, "close": close, "card": card, "method": "takeover"}
     keep = q(v.get("keep"))
     if kind != "priority" or not (4 <= len(keep) <= 32 and keep in flat) or not drop or keep in drop or drop in keep:
         MISREAD_FAILS.append(f"takeover_priority:{keep[:20]}|{drop[:20]}"); return None
-    head = f"「{keep}」を中心にすると決めました。{reason}ためです。「{drop}」は、今回の計画では扱いません。この前提で進めます。"
+    head = f"「{keep}」を中心にすると決めました。{reason}からです。「{drop}」は、今回の計画では扱いません。この前提で進めます。"
     close = f"次は、「{keep}」を中心にした夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
     card = (f"「{keep[:14]}」を中心に", f"AI が「{keep}」を中心にすると決めました。「{drop}」は今回の計画では扱いません。")
     return {"kind": kind, "phrase": keep, "opposite": f"「{keep}」を中心にし、「{drop}」を扱わないと決めたこと",
