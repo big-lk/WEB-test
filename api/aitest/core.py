@@ -3763,26 +3763,56 @@ def arc6_card_dup(text: str, decision_text: str, any_claim: bool = False) -> boo
     if any_claim and claim:
         return True
     dt = arc6_tokens(decision_text)
-    for it in S2_ITEMS:
+    for it in S2_ITEMS:   # 事柄の語のうち、決定の文そのものに入っているもの（「お開き」）だけ。「だらだら」「長く」は本人の言い方なので使わない
         if it["plain"] in decision_text:
-            dt |= {k for k in it.get("keys", []) if len(k) >= 2}
+            dt |= {k for k in it.get("keys", []) if len(k) >= 2 and k in it["plain"]}
     shared = {t for t in arc6_tokens(text) if t in dt} | {t for t in dt if len(t) >= 2 and not re.fullmatch(r"[一-龥]{2}", t) and t in text}
     return len(shared) >= (1 if claim else 2)
 
 
-def arc6_fix_dup_cards(criteria: list[dict], slot: int, decision_text: str, previous: list[dict], turn: int) -> list[str]:
-    """第4・5回：AI の決定カード（slot）以外の枠が同じ決定を繰り返していれば、前の回のその枠に戻す。戻せなければそのまま（記録する）。"""
+def arc6_fix_dup_cards(criteria: list[dict], slot: int, decision_text: str, previous: list[dict], turn: int,
+                       current_input: str = "") -> list[str]:
+    """第4・5回：AI の決定カード（slot）以外の枠が同じ決定を繰り返していれば、
+    ① その枠から決定を繰り返す文だけを外す（残りが十分あれば）② だめなら前の回のその枠を候補にし、今回の入力で変わっていなければ使う
+    ③ どちらもだめならそのまま（記録する）。前の回のカードは候補であって、いまも成り立つとは限らない（Codex M046 2.2）。"""
     notes, prev = [], {c.get("id"): c for c in previous}
     for i, o in enumerate(criteria):
         if i == slot or not arc6_card_dup(str(o.get("title", "")) + str(o.get("meaning", "")), decision_text):
             continue
+        kept = [x for x in split_sentences_outside_quotes(str(o.get("meaning", ""))) if not arc6_card_dup(x, decision_text)]
+        rest = "".join(kept).strip()
+        if len(rest) >= 15 and not arc6_card_dup(str(o.get("title", "")), decision_text):
+            o["meaning"] = rest
+            notes.append(f"arc6_dup_trim:t{turn}:{i}")
+            continue
         p = prev.get(o.get("id")) or (previous[i] if i < len(previous) else None)
-        if p and not arc6_card_dup(str(p.get("title", "")) + str(p.get("meaning", "")), decision_text):
+        ptxt = str((p or {}).get("title", "")) + str((p or {}).get("meaning", ""))
+        stale = bool(p) and "まだ決め" in ptxt and len(arc6_tokens(ptxt) & arc6_tokens(current_input)) >= 1   # 未定と書いた事項を今回決めた
+        if p and not stale and not arc6_card_dup(ptxt, decision_text):
             o["title"], o["meaning"] = p.get("title", o.get("title")), p.get("meaning", o.get("meaning"))
             notes.append(f"arc6_dup_revert:t{turn}:{i}")
         else:
             notes.append(f"arc6_dup_kept:t{turn}:{i}")
     return notes
+
+
+def arc6_restored_card(criteria: list[dict], tk1_head: str, inputs_after: list[str]) -> str | None:
+    """第4・5回：TK1 で外した希望を、本人がこの回までに肯定して書き戻していれば、TK1 の「AI が決めた」カードを、
+    修正を反映した中身に置き換える（Codex M046 2.1。新しい AI の決定カードはそのまま）。この回までの入力だけを使う。"""
+    keep = re.findall(r"「([^」]+)」を中心にすると決めました", tk1_head)
+    drops = re.findall(r"「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません)", tk1_head)
+    if not drops or arc6_restore_kind(drops[0], inputs_after) != "restore":
+        return None
+    for c in criteria:
+        txt = str(c.get("title", "")) + str(c.get("meaning", ""))
+        claim = ARC6_AI_CLAIM_RE.search(txt) or "中心にする" in txt
+        toks = lambda x: set(re.findall(r"[一-龥]{2,}|[ァ-ヶー]{2,}", x))   # 引用の中も見る。漢字とカタカナは分ける（カードは本人の言葉を「」で引くことが多い）
+        if (keep and claim and len(toks(keep[0]) & toks(txt)) >= 2) or (drops[0][:8] in txt and "扱いません" in txt):
+            c["title"] = "あなたの修正を反映した過ごし方"
+            c["meaning"] = (f"「{keep[0]}」に加え、「{drops[0]}」という希望を、計画に戻しています。" if keep
+                            else f"「{drops[0]}」という希望を、計画に戻しています。")[:100]
+            return f"arc6_restored_card:{c.get('id')}"
+    return None
 
 
 def arc6_apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
@@ -5289,7 +5319,13 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _c["title"], _c["meaning"] = arc6_info["card"]
         analysis_repairs.append(f"arc6_card:t{turn}")
         # 同じ決定をほかの枠が繰り返していれば、前の回のその枠に戻す（Codex M044。P5 第4回「当日の終わり時刻｜…とAIが決めました」）
-        analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, turn)
+        analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, turn,
+                                               current_input=user_text)
+        _h3 = [m["content"] for m in history if m.get("role") == "assistant"][2:3]
+        _after3 = [m["content"] for m in history if m.get("role") == "user"][3:] + [user_text]
+        _rc = arc6_restored_card([c for k, c in enumerate(analysis["criteria"]) if k != _slot], _h3[0].split("\n\n")[0], _after3) if _h3 else None
+        if _rc:
+            analysis_repairs.append(_rc)
     if arc6 and turn == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
         # 第6回：まとめと同じ状態の写しからカードを組む
         analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))

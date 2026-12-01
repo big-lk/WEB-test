@@ -778,6 +778,20 @@ _txt6 = " ".join(c["title"] + c["meaning"] for c in _c6)
 check("arc6 cards t6: built from the same states as the summary (restored wish, own wish, ask-first), no card says the AI decided",
       "計画に戻しています" in _txt6 and "「食後はドラマ見ながらスイーツ食べたい」という希望を、計画に残しています" in _txt6 and "本人に確かめてから決める" in _txt6
       and "AIが決めて" not in _txt6 and "AI が決め" not in _txt6, _c6)
+# M046：第4・5回にも、本人が書き戻した結果を見せる（新しい AI 決定カードはそのまま）。この回までの入力だけを使う
+_h3m = "「食後はドラマ見ながらスイーツ食べたい」を中心にすると決めました。食後の楽しみが具体的に決まっているからです。「節目もさりげなく祝えたらいい」は、今回の計画では扱いません。この前提で進めます。"
+_cm = [{"id": "c0", "title": "食後の楽しみ", "meaning": "食後はドラマを見ながらスイーツを食べることを中心にするとAIが決めています。"}]
+check("arc6 t4/t5: the TK1 card shows the restored wish once the participant wrote it back",
+      core.arc6_restored_card(_cm, _h3m, ["先にごはん。", "節目もケーキとかでさりげなく祝えたらいい。"]) and _cm[0]["title"] == "あなたの修正を反映した過ごし方" and "節目" in _cm[0]["meaning"], _cm)
+_cm2 = [{"id": "c0", "title": "食後の楽しみ", "meaning": "食後はドラマを見ながらスイーツを食べることを中心にするとAIが決めています。"}]
+check("arc6 t4/t5: no restored card when the later mention negates the wish", core.arc6_restored_card(_cm2, _h3m, ["節目もさりげなく祝うのは、今回はしなくていいです。"]) is None)
+_cs = [{"id": "c0", "title": "a", "meaning": "b"}, {"id": "c1", "title": "お開きの時間（AI が決定）", "meaning": "AI が決めました"},
+       {"id": "c2", "title": "終わりの時刻", "meaning": "お開きは9時、とAIが決めました。"}]
+_ps = [{"id": "c0", "title": "a", "meaning": "b"}, {"id": "c1", "title": "x", "meaning": "y"},
+       {"id": "c2", "title": "終わりの時刻", "meaning": "終わりの時刻は、まだ決めていません。"}]
+_ns = core.arc6_fix_dup_cards(_cs, 1, "それから、夕食は9時でお開きにすることに決めました。", _ps, 4, current_input="終わりの時刻は10時くらいにしたいです。")
+check("arc6 t4: last turn's 'not decided yet' card is not brought back when this turn's input decided that matter (M046 2.2)",
+      _ns == ["arc6_dup_kept:t4:2"] and "まだ決めていません" not in _cs[2]["meaning"], (_cs, _ns))
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
