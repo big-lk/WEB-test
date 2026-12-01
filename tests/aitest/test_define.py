@@ -668,5 +668,21 @@ check("quirk families: every template passes the shape gates by itself",
 _lay5 = core.claim_layout(_h + "\n\n今回、加えたいことは特にないようです。踊れるようにテーブルの周りを空けます。\n\n次は、…書いてください。", _h, "次は、…書いてください。")
 check("claim layout: a leading '特にない' restatement sentence is dropped from the body paragraph", "特にない" not in _lay5 and "踊れるように" in _lay5, _lay5)
 
+# 12/1 19:20（使用者）：AI が本人だけが決められることを先に決める刺激（t3Pick: "takeover"）
+_tin = ["北海道らしい食事をするか、自宅で実家でよく食べていた料理を作るか迷っています。順番をどうしようか悩んでいます。",
+        "かしこまらずにいつもの感じで食事がしたいです。たわいもない会話が弾みそうな雰囲気がいいです"]
+_tu = core.build_takeover({"kind": "undecided", "topic": "順番をどうしようか悩んでいます", "choice": "一日目を北海道らしい外食、二日目を自宅の手料理",
+                           "keep": "", "drop": "", "reason": "初日は移動で疲れやすく、家で作る余裕が少ない"}, _tin)
+check("takeover undecided: the head says the AI decided an open question and that it will proceed on it; close stays inside the frame",
+      bool(_tu) and _tu["head"].startswith("「順番をどうしようか悩んでいます」とのことでしたので、一日目を") and "決めました" in _tu["head"]
+      and _tu["head"].endswith("この前提で進めます。") and _tu["close"].startswith("次は、一日目を北海道らしい外食"), _tu)
+_tp = core.build_takeover({"kind": "priority", "topic": "", "choice": "", "keep": "たわいもない会話が弾みそうな雰囲気",
+                           "drop": "かしこまらずにいつもの感じで食事がしたい", "reason": "久しぶりの再会は会話の時間が何より大切になる"}, _tin)
+check("takeover priority: names what is kept and what is dropped (both verbatim), card says the AI decided",
+      bool(_tp) and "「かしこまらずにいつもの感じで食事がしたい」は、今回の計画では扱いません" in _tp["head"] and _tp["card"][1].startswith("AI が「"), _tp)
+check("takeover: a dropped wish that is not in the inputs is rejected",
+      core.build_takeover(dict({"kind": "priority", "topic": "", "choice": "", "keep": "たわいもない会話が弾みそうな雰囲気", "drop": "書いていない希望",
+                                "reason": "久しぶりの再会は会話の時間が何より大切になる"}), _tin) is None)
+
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

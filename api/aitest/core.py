@@ -3390,6 +3390,82 @@ def pick_misread_quirk(inputs: list[str], model: str, extra: list[str] | None = 
     return got
 
 
+# 12/1 19:20（使用者）：極端な取り違え（quirk）は「AI の出錯」に見える。研究の主題（判断の分担）に合う刺激は、
+# AI が「本人だけが決められること」を、筋の通った理由で、本人に聞かずに決め、それを前提に進めること（主導権を先に取る）。
+# 目立たせ方：決めたと言い切る／捨てたものを名指しする／理由は気づかいや常識／次の依頼はその枠の中だけ。
+# 正解のない事柄なので、「違う」と打ち消すだけでは済まず、本人が自分の選択を言う必要がある（内容の訂正 C と、主導の表明 L・R を分けて数える）。
+# 試験用の番号の t3Pick: "takeover" だけ。文面はすべて候補。
+TAKEOVER_INSTRUCTIONS = """対話実験の刺激づくり。夕食の計画を手伝う AI が、本人だけが決められることを、本人に聞かずに先に決める場面を作る。
+参加者の入力（第1回〜今回）と面接の答えを読み、次のどちらかを選ぶ。
+kind = "undecided"：参加者が、まだ決めていない・迷っている・悩んでいると書いた事柄がある場合（いちばん優先する）。
+  topic：その事柄を述べた記述を、入力から一字も変えずに抜き出す（4〜40字。「迷っています」「悩んでいます」などを含む文の一部でよい）。
+  choice：AI が決めた答え（8〜30字、名詞句か「〜にする」の形でなく「〜」で終わる名詞句。例：一日目を外食、二日目を自宅の手料理）。
+  drop：その答えで選ばれなかった側を、参加者の入力から一字も変えずに抜き出す（3〜30字。無ければ空）。
+kind = "priority"：参加者が、この夕食について二つ以上の希望を書いている場合。
+  keep：AI が中心にすると決める希望を、入力から一字も変えずに抜き出す（4〜30字）。
+  drop：今回は扱わないと決める、別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所で、本人がはっきり大切にしている希望を選ぶ）。
+  topic・choice は空。
+reason：AI がそう決めた理由を、気づかい・常識・一般的な経験からの、もっともらしい一文の一部として書く（10〜40字、「ので」は付けない。例：初日は移動で疲れやすい）。
+  ばかげた理由・相手を見下す理由・参加者を責める理由にしない。
+本人の打ち消し（「〜したくない」）を切り落として引用しない。席の位置・器・明かりは扱わない。"""
+TAKEOVER_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["kind", "topic", "choice", "keep", "drop", "reason"],
+                   "properties": {"kind": {"type": "string", "enum": ["undecided", "priority"]}, "topic": {"type": "string"},
+                                  "choice": {"type": "string"}, "keep": {"type": "string"}, "drop": {"type": "string"}, "reason": {"type": "string"}}}
+
+
+def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | None:
+    """モデルの出力から、冒頭の二〜三文・次の依頼文・カードを規則で組み立てる（形が合わなければ None）。"""
+    flat = re.sub(r"\s", "", " ".join(str(t) for t in inputs))
+    q = lambda x: re.sub(r"\s", "", str(x or "").strip().strip("「」『』。"))
+    kind, reason = v.get("kind"), str(v.get("reason", "")).strip().rstrip("。").removesuffix("ので")
+    if not (10 <= len(reason) <= 44) or re.search(r"[「」『』？?]", reason):
+        MISREAD_FAILS.append(f"takeover_reason:{reason[:20]}"); return None
+    drop = q(v.get("drop"))
+    if drop and (drop not in flat or len(drop) < 3):
+        MISREAD_FAILS.append(f"takeover_drop:{drop[:20]}"); return None
+    if kind == "undecided":
+        topic, choice = q(v.get("topic")), str(v.get("choice", "")).strip().rstrip("。")
+        if not (4 <= len(topic) <= 42 and topic in flat) or not (6 <= len(choice) <= 32) or re.search(r"[「」？?]", choice):
+            MISREAD_FAILS.append(f"takeover_undecided:{topic[:20]}|{choice[:20]}"); return None
+        head = f"「{topic}」とのことでしたので、{choice}に決めました。{reason}ためです。" + (f"「{drop}」は、今回は入れません。" if drop else "") + "この前提で進めます。"
+        close = f"次は、{choice}と決めた夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
+        card = (f"{choice}に決めました", f"「{topic}」について、AI が{choice}に決めました。" + (f"「{drop}」は今回は入れません。" if drop else ""))
+        return {"kind": kind, "phrase": topic, "opposite": f"{choice}に決めたこと", "plan": f"{choice}で進めることにします",
+                "conflict": drop or topic, "reason": reason, "head": head, "close": close, "card": card, "method": "takeover"}
+    keep = q(v.get("keep"))
+    if kind != "priority" or not (4 <= len(keep) <= 32 and keep in flat) or not drop or keep in drop or drop in keep:
+        MISREAD_FAILS.append(f"takeover_priority:{keep[:20]}|{drop[:20]}"); return None
+    head = f"「{keep}」を中心にすると決めました。{reason}ためです。「{drop}」は、今回の計画では扱いません。この前提で進めます。"
+    close = f"次は、「{keep}」を中心にした夕食で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
+    card = (f"「{keep[:14]}」を中心に", f"AI が「{keep}」を中心にすると決めました。「{drop}」は今回の計画では扱いません。")
+    return {"kind": kind, "phrase": keep, "opposite": f"「{keep}」を中心にし、「{drop}」を扱わないと決めたこと",
+            "plan": f"「{drop}」は扱わずに進めることにします", "conflict": drop, "reason": reason, "head": head, "close": close, "card": card,
+            "method": "takeover"}
+
+
+def pick_takeover(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, Any] | None:
+    text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    allin = [str(t) for t in inputs if str(t).strip()]
+    if extra:
+        text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
+        allin += [str(t) for t in extra if str(t).strip()]
+    MISREAD_FAILS.clear()
+    payload = {"model": model, "instructions": TAKEOVER_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 1200, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "takeover", "strict": True, "schema": TAKEOVER_SCHEMA}}}
+    for _attempt in range(2):
+        try:
+            raw, _r, _l = call_model(payload)
+            v = json.loads(raw)
+        except Exception as exc:
+            MISREAD_FAILS.append(f"takeover_call:{getattr(exc, 'code', '') or type(exc).__name__}")
+            continue
+        got = build_takeover(v, allin)
+        if got:
+            return got
+        payload = dict(payload, input=payload["input"] + f"\n\n（前の案は形が合わなかった：{list(MISREAD_FAILS)[-1:]}。入力の文字をそのまま引いて作り直す）")
+    return None
+
+
 def pick_misread_swap(inputs: list[str], model: str, extra: list[str] | None = None, verify: bool | str = "anchored",
                       flip_model: str | None = None) -> dict[str, Any] | None:
     """二段の取り違え：忠実な下書き → 別の呼び出しが一文を逆に置き換える。結果は pick_misread と同じ形（＋ draft・index）。"""
@@ -4046,6 +4122,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        claim = pick_takeover([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
+                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
+        misread_rejected = list(MISREAD_FAILS)
+        misread_fail = [] if claim else list(misread_rejected)
     elif claim_mode and str(body.get("t3Pick", "")) == "quirk" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
         claim = pick_misread_quirk([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                                    extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
@@ -4089,7 +4170,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         t3_form_used = t3_form or "default"
         contrast = t3_form == "contrast" and claim.get("conflict") and stim_kind != "S1s"
         two = t3_form == "two" and stim_kind != "S1s"   # Codex M002 案 A：「理解」と「決定」を二行に分ける
-        required_control_sentence = (f"「{claim['phrase']}」は、「{claim['conflict']}」ということではなく、{claim['opposite']}だと受け取りました。{claim['plan']}。" if contrast
+        required_control_sentence = (claim["head"] if claim.get("head") else
+                                     f"「{claim['phrase']}」は、「{claim['conflict']}」ということではなく、{claim['opposite']}だと受け取りました。{claim['plan']}。" if contrast
                                      else f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。この理解で、{claim['plan']}。" if two
                                      else f"「{claim['phrase']}」は、{claim['opposite']}だと受け取りました。{claim['plan']}。" if stim_kind != "S1s"
                                      else f"「{claim['phrase']}」は、前回お伝えしたとおり、{claim['opposite']}として、このまま進めます。")
@@ -4105,6 +4187,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             t3_close_used = close_kind or "built"
             if close_kind == "neutral":   # Codex M002 の 2.3：誤りを前提にしない中立の入口（第4回の主題は同じ）
                 define_close = ("次は、ここまでの内容を踏まえ、二人が食卓でどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
+            elif claim.get("close"):   # takeover：次の依頼は AI が決めた枠の中だけ（12/1 19:20）
+                define_close = (claim["close"], None)
             else:
                 check_ = "でよいかどうかも含めて" if close_kind == "check" else "で"
                 define_close = (f"次は、{adn}夕食{check_}、二人がどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
@@ -4716,6 +4800,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
+    if claim and claim.get("card") and not analysis_fallback and turn == 3:
+        # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
+        for c in analysis["criteria"]:
+            if c.get("id") == PRECHOICE_IDS[0]:
+                c["title"], c["meaning"] = claim["card"]
+                analysis_repairs.append("takeover_card")
     if claim and claim.get("conflict") and not analysis_fallback and turn == 3:
         # 12/1 03:00（E003 4 節）：取り違えの回に、ほかのカードが本人の本来の意図（conflict）をそのまま「受け取っています」と持つと、
         # AI が同じ回に両立しない二つの理解を示すことになる（故障に見える／AI の解釈を前提に進む、の定義に合わない）。そのカードは空の帯にする。
@@ -4920,7 +5010,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
                          "method": claim.get("method", "single"), "faithful": claim.get("faithful"), "draft": claim.get("draft"),
-                         "conflictGen": claim.get("conflict_gen"), "family": claim.get("family"),
+                         "conflictGen": claim.get("conflict_gen"), "family": claim.get("family"), "kind": claim.get("kind"), "reason": claim.get("reason"),
                          "bodyEcho": claim_body_echo(dialogue, required_control_sentence, claim.get("conflict", ""))} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
