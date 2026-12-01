@@ -2519,6 +2519,7 @@ def claim_layout(text: str, head: str, closing: str | None, user_text: str = "")
         first = split_sentences_outside_quotes(paras[0])
         if len(first) > 1 and len(first[0].strip()) <= 30 and re.search(r"特に(ない|ありません|なし)", first[0]):
             paras[0] = "".join(first[1:]).strip()
+            body = "\n\n".join(x.strip() for x in paras)
     if len(paras) > 1:
         paras = [x for x in paras if not (len(x.strip()) <= 40 and x.strip().count("。") == 1 and (x.strip().endswith("ですね。")
                                           or re.search(r"特に(ない|ありません|なし)", x)))] or paras   # 「追加の希望は特にありません。」も
