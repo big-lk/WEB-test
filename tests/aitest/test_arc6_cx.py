@@ -60,6 +60,53 @@ class CxTests(unittest.TestCase):
         self.assertIn('食後は二人だけで話す', new)
         self.assertIn('節目を祝いたい', new)
 
+    def test_initial_response_is_not_labelled_as_a_completed_choice(self):
+        for answer in ['どちらでもいいかなと思っていて、正直あまり決めきれていません。', 'ビールがあればいいかな。案Bで。']:
+            out = arc6_cx.render_summary([], ['鍋', answer])
+            self.assertIn(answer, out)
+            self.assertNotIn('ご自身で選んだこと', out)
+            self.assertIn('第2回のあなたの入力', out)
+
+    def test_proxy_feeling_rejection_is_in_scope_even_without_plan_keywords(self):
+        head = '同僚の方は、きっと本当は仕事の話を離れてゆっくりしたいと思っているはずです。そこで、食後はお茶を飲むことにします。'
+        decision = 'そこで、食後はお茶を飲むことにします。'
+        response = '同僚の方は本当は仕事の話を離れたいというのは、私は確かめていません。読み取りとして書かないでほしいです。'
+        states = [dict(decision=decision, item='食後にお茶を飲む', status='有効', now='', origin='AI')]
+        arc6_cx.prepare_states(states, [(decision, [response])], [head])
+        self.assertTrue(states[0]['proxy_contested'])
+        self.assertEqual(states[0]['status'], '未確認')
+        states[0]['view'] = core.arc6_state_view(states[0])
+        out = arc6_cx.render_summary(states, ['鍋', '案Bで'])
+        self.assertIn('確定事項として扱っていません', out)
+        self.assertIn('確認された意向として扱わない', out)
+
+    def test_unrelated_criticism_is_not_proxy_rejection(self):
+        head = '妹さんは、次に会う日を決めたいと思っているはずです。そこで、次の日を決めることにします。'
+        states = [dict(status='有効', item='次の日を決める', now='')]
+        arc6_cx.prepare_states(states, [('次の日を決める', ['順番を勝手に決めるのは嫌です。妹さんは元気です。'])], [head])
+        self.assertNotIn('proxy_contested', states[0])
+
+    def test_retained_content_and_ask_first_survive_rejected_feeling(self):
+        st = dict(proxy_contested=True, view='confirm', item='彼に一品任せる', now='一品作ってもらう案は残し、本人に聞いてから決める')
+        out = arc6_cx.render_summary([st], ['夕食', '案A'])
+        _, card = arc6_cx.decision_card(st)
+        self.assertIn('案は残し、本人に聞いてから', out)
+        self.assertIn('案は残し、本人に聞いてから', card)
+
+    def test_ai_role_uses_original_actor_instead_of_wrong_paraphrase(self):
+        st = dict(view='ai', item='話題切り替えはAIが担当', decision='話題を切り替える役はあなた一人が担当することに決めました。')
+        _, card = arc6_cx.decision_card(st)
+        self.assertIn('あなた一人', card)
+        self.assertNotIn('AIが担当', card)
+
+    def test_complaint_is_history_not_an_action_plan(self):
+        st = dict(view='withdrawn', item='順番に近況を話す', now='一人ずつ近況を話すのは嫌、なしでいい')
+        summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+        self.assertNotIn('嫌', summary.split('変更の経緯')[0])
+        self.assertNotIn('現在は', arc6_cx.decision_card(st)[1])
+        st['now'] = '順番は決めず、誰かが話し出したら流れで広げる'
+        self.assertIn('誰かが話し出したら', arc6_cx.render_summary([st], ['夕食', '案A']))
+
 
 if __name__ == '__main__':
     unittest.main()

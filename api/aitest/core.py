@@ -4006,6 +4006,14 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
             if kind == "cond":
                 st["status"], st["now"], st["pending"] = "保留", arc6_restore_sentence(q, later), True
                 break
+    if complete:
+        cx = arc6_variant_module("cx")
+        cx.prepare_states(states, cands, heads)
+        for st in states:
+            st["view"] = arc6_state_view(st)
+        if states_out is not None:
+            states_out.extend(states)
+        return cx.render_summary(states, user_turns)
     if states_out is not None:
         states_out.extend(states)
     plan, history = [], []
