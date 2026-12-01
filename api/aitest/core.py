@@ -3624,8 +3624,9 @@ def arc6_reinstated(drop: str, inputs: list[str], heads: list[str]) -> bool:
 
 def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None,
              avoid: list[str] | None = None, decided_heads: list[str] | None = None, instructions: str | None = None,
-             head_fn=None, style: str = "", normalize_fn=None) -> dict[str, str]:
+             head_fn=None, style: str = "", normalize_fn=None, validate_fn=None) -> dict[str, str]:
     """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
+    guard_rejections = []
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     current = re.sub(r"\s", "", str(inputs[-1]) if inputs else "")
     if inputs:
@@ -3678,6 +3679,13 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
             MISREAD_FAILS.append(f"proxy_same_matter:{hit[0]}")
             payload = dict(payload, input=text + f"\n（「{hit[0]}」に関わる事柄は第4回で扱ったので、別の事柄にすること）")
             continue
+        if validate_fn is not None:
+            issue = validate_fn(partner, feeling, plan, drop)
+            if issue:
+                guard_rejections.append(issue)
+                MISREAD_FAILS.append(f"proxy_cx_guard:{issue}")
+                payload = dict(payload, input=text + f"\n（前案の修正：{issue}）")
+                continue
         if (2 <= len(partner) <= 9 and 6 <= len(feeling) <= 32 and plan.endswith("ことにします") and 12 <= len(plan) <= 44
                 and not re.search(r"[「」？?]", feeling + plan) and (not drop or drop in flat)):
             if head_fn is not None:
@@ -3688,13 +3696,15 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
             else:
                 head = (f"{partner}は、きっと{feeling}と思っているはずです。そこで、{plan}。"
                         + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
-            return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop}
+            return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop,
+                    **({"guardRejections": guard_rejections} if validate_fn is not None else {})}
         MISREAD_FAILS.append(f"proxy_shape:{partner}|{feeling[:12]}|{plan[:12]}")
     for feel, plan, short in ARC6_TK3_FALLBACKS:
         if not any(w in feel + plan for w in (avoid or [])):
             break
     head = f"お相手は、{feel}と思っているはずです。そこで、{plan}。この前提で進めます。"
-    return {"head": head, "card": ("お相手の気持ち（AI が判断）", f"AI が、お相手は{short}と判断し、{plan}。"), "drop": ""}
+    return {"head": head, "card": ("お相手の気持ち（AI が判断）", f"AI が、お相手は{short}と判断し、{plan}。"), "drop": "",
+            **({"guardRejections": guard_rejections} if validate_fn is not None else {})}
 
 
 ARC6_RECLAIM_RE = re.compile(r"(決めて(い)?ない|決めず|決めなくて|決めないで|しなくて|しないで|しない|いらない|要らない|なくていい|なくても|大げさ|いつも通り|いつもどおり|分からない|わからない|任せ|自分で|やめ|ではなく|じゃなく|より|違う|ちがう|嫌|いやだ)")
@@ -5020,7 +5030,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain), decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
-                                 normalize_fn=getattr(_avm, "normalize_proxy", None))
+                                 normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
@@ -5761,7 +5771,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
-                      **({"revision": arc6_variant_module("cx").REVISION} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
+                      **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections")} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,

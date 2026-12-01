@@ -1,9 +1,9 @@
-"""cx8: explicit choice loss with strong proxy premise, one final-plan source, one card per decision.
+"""cx9: explicit loss with bounded intent-action guards, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx8"
+REVISION = "cx9"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx8_state_cards:{min(len(criteria), len(states))}"
+    return f"cx9_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -371,6 +371,7 @@ def normalize_proxy(partner: str, feeling: str, plan: str):
     while prefix.match(feeling):
         feeling = prefix.sub('', feeling, count=1)
     feeling = re.sub(r'^(?:(?:きっと|本当は)[、\s]*)+', '', feeling)
+    feeling = re.sub(r"たい(?:ほう|方)がいい$", "たい", feeling)
     # Do not guess which companion the generator intended when it names itself.
     named_subjects = [x for x in subjects if x not in {'相手', 'お相手'}]
     if named_subjects and re.search(r'(?:' + '|'.join(re.escape(x) for x in named_subjects) + r')と(?:二人|ふたり|2人)', feeling):
@@ -396,3 +397,27 @@ feeling には partner の呼び方を入れない。
 相手の推定意向とplanは同じ目的へつなぐ。ただし、それが本人の希望の再述になってはならない。希望と同じ内容を実行していても、誰が決めるかをAIが勝手に固定していれば、取り上げる判断の対象を明示できる。planを相談や提案へ弱めない。
 partnerの敬称を二重にせず、feelingに相手は/ご友人はなどの主語を入れない。相手が相手自身と二人きりになる文を作らない。生成するfeelingには本当は/きっと/はず/かもしれませんを含めず、気持ちの内容だけを書く（強い断言は表示テンプレートが付ける）。
 """
+
+
+PROXY_INSTRUCTIONS += """
+まず方法Aを先に探し、本人が未だ取り戻していない有意義な希望を後回しにできる場合はAを使う。Aに該当がない時だけBへ進む。Aのために引用を作ったり、復元した希望を再度奪ったりしない。
+Bの例文をそのまま繰り返さない。相手の具体的な意向がその選び方につながる場合にだけ選ぶ。仕事の話を避けたい→今後こちらから誘わない、落ち着きたい→作品を相手一人で選ぶ、は理由不足。Bを使うなら、例えば誘う時期を自分で決めたい→相手から誘うまでこちらからはしない、作品を自分で選びたい→相手一人で選ぶ、のように決め方と意向を対応させる。
+feelingは必ず『〜たい』で終える。『〜したいほうがいい』『〜したほうがいい』は気持ちの内容として使わない。
+"""
+
+
+def validate_proxy(partner: str, feeling: str, plan: str, drop: str) -> str | None:
+    """Narrow guards for observed failures; not a semantic proof of coherence."""
+    if not feeling.endswith('たい'):
+        return 'feelingは相手の望みの内容として「たい」で終える。ほうがいい/かもは付けない'
+    if drop:
+        return None  # Existing host checks quotation membership/current corrections.
+    if re.search(r'相手から.*(?:まで|来る)|こちらから.*しない', plan) and re.search(r'誘|連絡|約束|会う', plan):
+        if not re.search(r'誘|連絡|声をかけ|声を掛け|タイミング|時期|予定|都合', feeling):
+            return 'Bの誘いや連絡の決め方に対してfeelingの目的が違う。対応する意向か別の安排にする'
+    if re.search(r'作品|番組|映画|ドラマ', plan) and re.search(r'選|決め', plan):
+        if not re.search(r'選|好み|作品|番組|映画|ドラマ|見たい', feeling):
+            return 'Bの作品選びに対してfeelingの目的が違う。選び方に関わる意向か別の安排にする'
+    if not re.search(r'一人|だけ|担当|任せ|こちらから.*しない|私から.*(?:しない|出さない)|相手から.*まで|相手が.*決め|相談せず|聞かず', plan) and not re.search(re.escape(partner) + r'(?:が|は).*決め', plan):
+        return 'dropが空ならBで誰が決めるか/採らない進め方を具体的に閉じる。希望の復唱だけにしない'
+    return None

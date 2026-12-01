@@ -273,6 +273,37 @@ class CxTests(unittest.TestCase):
     def test_generic_subject_prefixes_are_removed_without_changing_roles(self):
         self.assertEqual(arc6_cx.normalize_proxy('同僚さん','相手は同僚さんは本当は一緒に準備したい','相手に一品担当してもらうことにします')[:2],('同僚の方','一緒に準備したい'))
 
+    def test_wait_for_invitation_guard_distinguishes_intent_target(self):
+        plan='次に会う誘いは相手から来るまでこちらからはしないことにします'
+        self.assertIsNotNone(arc6_cx.validate_proxy('ご友人','今日は仕事の話は避けたい',plan,''))
+        self.assertIsNone(arc6_cx.validate_proxy('ご友人','次に誘う時期は自分で決めたい',plan,''))
+
+    def test_work_selection_guard_and_quote_path(self):
+        plan='食後に見る作品は相手一人で選ぶことにします'
+        self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','食後は落ち着いて過ごしたい',plan,''))
+        self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','好みの作品を自分で選びたい',plan,''))
+        self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','食後は落ち着いて過ごしたい',plan,'友達みんなで話したい'))
+
+    def test_no_loss_restatement_and_real_choice_closure_are_distinct(self):
+        self.assertIsNotNone(arc6_cx.validate_proxy('妹さん','柴犬の話をしながら過ごしたい','食後は柴犬の話をして過ごすことにします',''))
+        self.assertIsNone(arc6_cx.validate_proxy('後輩さん','食後の話題を自分で選びたい','食後の話題は後輩さんが決めることにします',''))
+
+    def test_desire_suffix_repairs_only_redundant_form(self):
+        self.assertEqual(arc6_cx.normalize_proxy('妹さん','食後は家で休みたいほうがいい','食後に休むことにします')[1],'食後は家で休みたい')
+        self.assertIsNotNone(arc6_cx.validate_proxy('妹さん','食後は家で休むほうがいい','食後は二人だけで休むことにします',''))
+
+    def test_guard_rejection_retries_with_reason_and_records_it(self):
+        import json
+        bad=dict(partner='ご友人',feeling='今日は仕事の話は避けたい',plan='次の誘いは相手から来るまでこちらからはしないことにします',drop='')
+        good=dict(bad,feeling='次に誘う時期は自分で決めたい')
+        replies=[(json.dumps(x,ensure_ascii=False),{},0) for x in (bad,good)]
+        with patch.object(core,'call_model',side_effect=replies) as call:
+            result=core.arc6_tk3(['友人との夕食','自然に過ごしたい'], 'fake', instructions=arc6_cx.PROXY_INSTRUCTIONS,head_fn=arc6_cx.tk3_head,normalize_fn=arc6_cx.normalize_proxy,validate_fn=arc6_cx.validate_proxy)
+        self.assertEqual(call.call_count,2)
+        self.assertEqual(len(result['guardRejections']),1)
+        self.assertIn('目的が違う',call.call_args_list[1][0][0]['input'])
+        self.assertIn('次に誘う時期',result['head'])
+
 
 if __name__ == '__main__':
     unittest.main()
