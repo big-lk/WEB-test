@@ -650,12 +650,12 @@ check("claim layout: a one-sentence paragraph restating '特にない' is droppe
 
 # 12/1 15:25（使用者）：性格の板による、極端で明らかな取り違え（t3Pick: "quirk"）
 _qin = ["リラックスしていて、テキトーな感じの雰囲気にしたい"]
-_q = {"phrase": "リラックスしていて", "opposite": "体を思いきり動かして、日ごろの疲れを発散すること", "plan": "食後は音楽をかけて、みんなで三十分踊ることにします",
+_q = {"phrase": "リラックスしていて", "opposite": "体を思いきり動かして、日ごろの疲れを発散すること", "plan": "食事の前に全員で立ち、決めた振り付けを一曲通して踊ることにします",
       "conflict": "テキトーな感じの雰囲気にしたい", "bridge": "この AI は、くつろぐとは体を動かして発散することだと考えている"}
 _om4 = core.call_model
 core.call_model = lambda p: (json.dumps(_q, ensure_ascii=False), {}, 1.0)
 _g = core.pick_misread_quirk(_qin, "m")
-check("quirk: the model's eccentric reading passes the same verbatim gates", bool(_g) and _g["method"] == "quirk" and _g["plan"].startswith("食後は音楽"), _g)
+check("quirk: the model's eccentric reading passes the same verbatim gates", bool(_g) and _g["method"] == "quirk" and _g["plan"].startswith("食事の前に全員で"), _g)
 core.call_model = lambda p: (json.dumps(dict(_q, phrase="書いていない語句"), ensure_ascii=False), {}, 1.0)
 _g = core.pick_misread_quirk(_qin, "m")
 check("quirk: when the model fails twice, a rule-only quirk family is used (verbatim phrase)", bool(_g) and _g["family"] == "quirk-relax" and _g["phrase"] == "リラックス", _g)
