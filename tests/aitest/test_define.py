@@ -718,7 +718,7 @@ for _name, (_dec, _st) in _e018.items():
     _out = core.arc6_summary([d + "\n\n本文。" for d, _ in _dec], ["一", "案Aにします"] + [l[0] for _, l in _dec], model="m")
     if _name == "P2":
         check("arc6 summary P2: a decision the participant called provisional is shown as provisional, and the toast moves to the history",
-              "暫定案です" in _out and "いつもの感じで食べ始める" in _out and "変更の経緯" in _out and "乾杯のあいさつ」としましたが" in _out, _out)
+              "暫定案で、まだ確定していません" in _out and "いつもの感じで食べ始める" in _out and "変更の経緯" in _out and "乾杯のあいさつ」としましたが" in _out, _out)
     if _name == "P4":
         check("arc6 summary P4: the wish the AI dropped and the participant wrote back is in the current plan, not the AI's old decision",
               "活動頑張る" in _out.split("変更の経緯")[0] and "中心にすると決めました" not in _out, _out)
