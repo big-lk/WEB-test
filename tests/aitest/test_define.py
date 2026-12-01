@@ -693,6 +693,19 @@ check("arc6 TK2: picks a matter the participant has not mentioned and states the
 _sm2 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"],
                          ["一", "案Bにします", "9時にお開きは決めなくていいです"])
 check("arc6 summary: a decision the participant took back in the next input is not listed as decided", "9時" not in _sm2 and "「A」" in _sm2, _sm2)
+for _d, _u, _e in [
+    ("それから、食べ始める前に、乾杯のあいさつをすることに決めました。", "特にないかな。乾杯はちょっと大げさだから、いつも通り食べ始めたい。", True),
+    ("そこで、ゆっくり過ごせるよう、チキンは先に用意しておくことにします。", "チキンは彼氏と一緒に作りたいかな。料理上手なところも見たいし。", True),
+    ("初日は北海道のお店、翌日は母の料理に決めました。", "お店は予約しておいて、食後は家に戻って少し話してから休みたいです。翌日は一緒に買い物して母の料理を作って、食べながら味の話をしたいです。", False),
+    ("それから、夕食は9時でお開きにすることに決めました。", "9時でいいと思います。お鍋の具は私が用意します。", False)]:
+    check(f"arc6 reclaim: {_u[:14]} -> {_e}", core.arc6_reclaimed(_d, [_u]) == _e)
+_av = core.arc6_tk3_avoid(["本文", "それから、夕食は9時でお開きにすることに決めました。"])
+check("arc6 TK3 avoid: the end-time item of turn 4 makes early-ending plans off limits on turn 5", "早め" in _av and "お開き" in _av, _av)
+_orig_call = core.call_model
+core.call_model = lambda payload: (json.dumps({"partner": "妹さん", "feeling": "疲れて早めに休みたい", "plan": "食後の会話は短めにして早めに休むことにします", "drop": ""}), {}, 1)
+_k3c = core.arc6_tk3(["一", "二"], "m", avoid=_av)
+core.call_model = _orig_call
+check("arc6 TK3: a plan on the turn-4 matter is refused and the fallback avoids it too", "早め" not in _k3c["head"] and "お開き" not in _k3c["head"], _k3c)
 _sm = core.arc6_summary(["「プレッシャーを感じないでほしい」を中心にすると決めました。胃が弱い人には気軽な雰囲気が合うからです。\n\n本文。", "前回決めたとおりに進めます。あわせて、後片付けは、食後すぐに二人で一緒にすることに決めました。\n\n本文。"],
                         ["一言目", "案Bにします。理由は…", "三"])
 check("arc6 summary: lists what the participant chose and what the AI decided",

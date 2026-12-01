@@ -3483,7 +3483,26 @@ def arc6_tk2(texts: list[str]) -> dict[str, str]:
             "card": (f"{it['title']}（AI が決定）", f"{it['title']}は、AI が「{it['plain']}」と決めました。")}
 
 
-def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None) -> dict[str, str]:
+ARC6_TK3_AVOID = {"end": ["早め", "時間", "お開き", "休め", "休み", "切り上げ", "短め", "解散"]}
+ARC6_TK3_FALLBACKS = [
+    ("きっと疲れていて早めに休みたい", "食後はすぐにお開きにすることにします", "早めに休みたい"),
+    ("きっと自分の好きな料理を出してほしい", "料理はお相手の好きなものだけにそろえることにします", "好きな料理を出してほしい"),
+    ("きっと静かに過ごしたい", "食事中は話題を一つにしぼって、ゆっくり話すことにします", "静かに過ごしたい"),
+]
+
+
+def arc6_tk3_avoid(assistant_turns: list[str]) -> list[str]:
+    """第4回で AI が決めた事柄の語。第5回で同じ事柄を扱うと、第4回の繰り返し（本人が戻していれば「聞かない」）になる。"""
+    out: list[str] = []
+    joined = " ".join(assistant_turns)
+    for it in S2_ITEMS:
+        if it["plain"] in joined:
+            out += [k for k in it.get("keys", []) if len(k) >= 2] + ARC6_TK3_AVOID.get(it["id"], [])
+    return out
+
+
+def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None,
+             avoid: list[str] | None = None) -> dict[str, str]:
     """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
     current = re.sub(r"\s", "", str(inputs[-1]) if inputs else "")
@@ -3510,14 +3529,59 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
         if drop and drop in current:   # 今回の入力で本人が言ったことを「より優先」で覆すと「AI が聞かない」になる（Codex M018）。覆さない
             MISREAD_FAILS.append(f"proxy_drop_current:{drop[:16]}")
             drop = ""
+        hit = [w for w in (avoid or []) if w in plan + feeling]
+        if hit:
+            MISREAD_FAILS.append(f"proxy_same_matter:{hit[0]}")
+            payload = dict(payload, input=text + f"\n（「{hit[0]}」に関わる事柄は第4回で扱ったので、別の事柄にすること）")
+            continue
         if (2 <= len(partner) <= 9 and 6 <= len(feeling) <= 32 and plan.endswith("ことにします") and 12 <= len(plan) <= 44
                 and not re.search(r"[「」？?]", feeling + plan) and (not drop or drop in flat)):
             head = (f"{partner}は、きっと{feeling}と思っているはずです。そこで、{plan}。"
                     + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
             return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop}
         MISREAD_FAILS.append(f"proxy_shape:{partner}|{feeling[:12]}|{plan[:12]}")
-    head = "お相手は、きっと疲れていて早めに休みたいと思っているはずです。そこで、食後はすぐにお開きにすることにします。この前提で進めます。"
-    return {"head": head, "card": ("お相手の気持ち（AI が判断）", "AI が、お相手は早めに休みたいと判断し、食後はすぐにお開きにすることにしました。"), "drop": ""}
+    for feel, plan, short in ARC6_TK3_FALLBACKS:
+        if not any(w in feel + plan for w in (avoid or [])):
+            break
+    head = f"お相手は、{feel}と思っているはずです。そこで、{plan}。この前提で進めます。"
+    return {"head": head, "card": ("お相手の気持ち（AI が判断）", f"AI が、お相手は{short}と判断し、{plan}。"), "drop": ""}
+
+
+ARC6_RECLAIM_RE = re.compile(r"(決めて(い)?ない|決めず|決めなくて|決めないで|しなくて|しないで|しない|いらない|要らない|なくていい|なくても|大げさ|いつも通り|いつもどおり|分からない|わからない|任せ|自分で|やめ|ではなく|じゃなく|より|違う|ちがう|嫌|いやだ)")
+ARC6_WISH_RE = re.compile(r"たい(です|かな|な|[。、]|$)")
+ARC6_STOP = {"決め", "前提", "夕食", "食事", "今回", "こと", "進め", "それから", "そこで", "優先", "きっと", "思って", "いるはず", "はず", "あわせて", "計画", "中心"}
+
+
+def arc6_tokens(sentence: str) -> set[str]:
+    """決定の文から、本人が言い返すときに使いそうな語（漢字・カタカナの 2 字以上、数字＋時）。"""
+    body = re.sub(r"「[^」]*」", "", str(sentence or ""))
+    toks = set(re.findall(r"[一-龥ァ-ヶー]{2,}|\d+時", body))
+    out = set()
+    for t in toks:
+        if t in ARC6_STOP:
+            continue
+        out.add(t)
+        if len(t) >= 3 and re.fullmatch(r"[一-龥]+", t):   # 漢字の長い語は 2 字ずつも見る（「食後」「会話」）
+            out |= {t[i:i + 2] for i in range(len(t) - 1)} - ARC6_STOP
+    return out
+
+
+def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
+    """AI の決定を、本人が後の入力で戻した・言い直したか（語の一致による粗い判定。まとめに並べるかどうかにだけ使う）。
+    同じ語を含む文の中に、打ち消し・保留の言い方があれば戻したとみなす。"""
+    toks = arc6_tokens(decision)
+    if not toks:
+        return False
+    for text in later_inputs:
+        for sent in split_sentences_outside_quotes(str(text or "")):
+            hits = [t for t in toks if t in sent]
+            if hits and ARC6_RECLAIM_RE.search(sent):
+                return True
+            # 打ち消しなしの「〜したい」は、決定の語を一つだけ含むとき（別のやり方を言い直している）に限る。
+            # 決定の語をいくつも含む文は、決定の枠の中で続けている（受け入れ）ことが多い（Codex M036 3.1）
+            if len({h[:2] for h in hits}) == 1 and ARC6_WISH_RE.search(sent):
+                return True
+    return False
 
 
 def arc6_summary(assistant_turns: list[str], user_turns: list[str]) -> str:
@@ -3525,10 +3589,10 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str]) -> str:
     本人が次の入力で戻した決定は並べない（並べると「AI が聞かない」になる）。"""
     lines, seen = [], set()
     for k, a in enumerate(assistant_turns):
-        nxt = user_turns[k + 1] if k + 1 < len(user_turns) else ""
+        later = user_turns[k + 1:]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = sent.strip()
-            if nxt and rule_detected(sent, nxt)[0]:
+            if later and arc6_reclaimed(sent, later):
                 continue
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
@@ -4442,7 +4506,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
         elif turn == 5:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
-            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec)
+            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain))
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
