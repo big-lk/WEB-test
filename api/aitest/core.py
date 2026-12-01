@@ -2515,6 +2515,10 @@ def claim_layout(text: str, head: str, closing: str | None, user_text: str = "")
         body, tail = body[: -len(closing)].strip(), closing
     # 12/1 午後（M026 4.4）：本文の段落が「〜の話題ですね。」の一文だけ（入力の言い返し）なら、ほかに本文の段落があるときは外す
     paras = [x for x in re.split(r"\n\s*\n", body) if x.strip()]
+    if paras:   # 本文の最初の文が「特にない」の言い返し（「今回、加えたいことは特にないようです。」）なら、その文だけ外す
+        first = split_sentences_outside_quotes(paras[0])
+        if len(first) > 1 and len(first[0].strip()) <= 30 and re.search(r"特に(ない|ありません|なし)", first[0]):
+            paras[0] = "".join(first[1:]).strip()
     if len(paras) > 1:
         paras = [x for x in paras if not (len(x.strip()) <= 40 and x.strip().count("。") == 1 and (x.strip().endswith("ですね。")
                                           or re.search(r"特に(ない|ありません|なし)", x)))] or paras   # 「追加の希望は特にありません。」も

@@ -665,5 +665,8 @@ check("quirk families: every template passes the shape gates by itself",
                                  "conflict": f["phrase"][0] + "がいいと思います", "conflict_kind": "意図", "agree": ""},
                                 [f["phrase"][0] + "がいいと思います"], wish_may_hold_phrase=True) for f in core.QUIRK_FAMILIES))
 
+_lay5 = core.claim_layout(_h + "\n\n今回、加えたいことは特にないようです。踊れるようにテーブルの周りを空けます。\n\n次は、…書いてください。", _h, "次は、…書いてください。")
+check("claim layout: a leading '特にない' restatement sentence is dropped from the body paragraph", "特にない" not in _lay5 and "踊れるように" in _lay5, _lay5)
+
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)
