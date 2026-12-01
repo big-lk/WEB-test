@@ -304,6 +304,39 @@ class CxTests(unittest.TestCase):
         self.assertIn('目的が違う',call.call_args_list[1][0][0]['input'])
         self.assertIn('次に誘う時期',result['head'])
 
+    def test_named_partner_wait_guard_cannot_bypass_intent_check(self):
+        plan='次の誘いは彼氏さんから連絡が来るまでこちらからはしないことにします'
+        self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
+        self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
+
+    def test_final_pipeline_skips_only_cx_dialogue_generation(self):
+        import os
+        summary='ここまでの計画をまとめます。お茶の時間は本人に聞いてから決めます。'
+        cards=[dict(id=f'c{i}',title='食事の形',meaning='温かい鍋を囲む時間として受け取っています。',priority='維持' if i==0 else '未確定',delegationState='CO_DECIDE',source='USER_TURN',evidenceTurns=[1],focus=i==0) for i in range(3)]
+        history=[]
+        for _ in range(5):
+            history += [dict(role='user',content='自然に話せる夕食にしたいです。'),dict(role='assistant',content='自然に話す形にします。')]
+        body=dict(sessionId='SIMTEST-cx-final',condition='UI_B',experimentVariant='generic_unranked',turn=6,userText='お茶の時間は本人に聞いてから決めたいです。',history=history,pretaskAnchor=dict(scenarioId='busy',scenarioLabel='相手は最近忙しい',freeText='友人がくつろげる夕食にしたい'),delegation={},delegationSourceCriteria=[],previousCriteria=[],closingMode='fixed',arc6='takeover',dialogueStyle='open')
+        for variant in ('cx','mix'):
+            stages=[]
+            def fake_stage(stage,payload,parser,**kwargs):
+                stages.append(stage)
+                if stage=='dialogue':
+                    return ('生成した付け足しの計画です。',{'id':'fake-dialogue'},1.0,[])
+                return (dict(summary='夕食の方針。',criteria=copy.deepcopy(cards)),{'id':'fake-analysis'},2.0,[])
+            with patch.dict(os.environ,{'EXPERIMENT_ENGINE':'online'}), patch.object(core,'arc6_summary',return_value=summary), patch.object(core,'run_validated_stage',side_effect=fake_stage), patch.object(core,'call_model',side_effect=AssertionError('unexpected model request')):
+                result=core.run_two_ais(dict(body,arc6Variant=variant))
+            if variant=='cx':
+                self.assertEqual(stages,['analysis'])
+                self.assertEqual(result['dialogue'],summary)
+                self.assertIsNone(result['meta']['dialogueUsage'])
+                self.assertIsNone(result['meta']['dialogueResponseId'])
+                self.assertEqual(result['meta']['arc6']['dialogueGeneration'],'deterministic_summary')
+            else:
+                self.assertEqual(stages,['dialogue','analysis'])
+                self.assertIn('生成した付け足し',result['dialogue'])
+                self.assertNotIn('dialogueGeneration',result['meta']['arc6'])
+
 
 if __name__ == '__main__':
     unittest.main()

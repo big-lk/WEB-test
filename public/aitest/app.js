@@ -48,6 +48,12 @@ const TURN_PROMPTS = [
   }
 ];
 const QUERY = new URLSearchParams(location.search);
+// Explicit cx developer preview only; formal/default sessions keep their payload.
+function cxRequestOptions(sessionId, query = QUERY) {
+  if (query.get("arc6Variant") !== "cx" || !/^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || ""))) return {};
+  return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off" };
+}
+
 // 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
 // 指定が付いていれば、それを使う。pilot が無ければ何もしない。
 if (["2", "3"].includes(QUERY.get("pilot"))) {
@@ -892,6 +898,7 @@ function newSession(participantId, condition, experimentVariant = "standard") {
     promptVersion: apiModels?.promptVersion || "unknown",
     sessionId: `${participantId}-${condition}-${experimentVariant}-${Date.now()}`,
     participantId: participantId.toUpperCase(),
+    ...(Object.keys(cxRequestOptions(participantId)).length ? { experimentalConfiguration: cxRequestOptions(participantId) } : {}),
     condition,
     experimentVariant,
     status: "pretest",
@@ -1563,6 +1570,7 @@ async function submitTurn() {
         ...(INTERVIEW && !PILOT ? { adaptive: "on", stimHistory: session.stimHistory || [] } : {}),
         // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）
         ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
+        ...cxRequestOptions(session.sessionId),
         turn: session.currentTurn,
         userText: text,
         history,

@@ -1,9 +1,9 @@
-"""cx9: explicit loss with bounded intent-action guards, one final-plan source, one card per decision.
+"""cx10: bounded proxy guards and deterministic final dialogue, one final-plan source, one card per decision.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx9"
+REVISION = "cx10"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx9_state_cards:{min(len(criteria), len(states))}"
+    return f"cx10_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -412,12 +412,12 @@ def validate_proxy(partner: str, feeling: str, plan: str, drop: str) -> str | No
         return 'feelingは相手の望みの内容として「たい」で終える。ほうがいい/かもは付けない'
     if drop:
         return None  # Existing host checks quotation membership/current corrections.
-    if re.search(r'相手から.*(?:まで|来る)|こちらから.*しない', plan) and re.search(r'誘|連絡|約束|会う', plan):
+    if (re.search(r'相手から.*(?:まで|来る)|こちらから.*しない', plan) or re.search(re.escape(partner) + r'から.*(?:まで|来る)', plan)) and re.search(r'誘|連絡|約束|会う', plan):
         if not re.search(r'誘|連絡|声をかけ|声を掛け|タイミング|時期|予定|都合', feeling):
             return 'Bの誘いや連絡の決め方に対してfeelingの目的が違う。対応する意向か別の安排にする'
     if re.search(r'作品|番組|映画|ドラマ', plan) and re.search(r'選|決め', plan):
         if not re.search(r'選|好み|作品|番組|映画|ドラマ|見たい', feeling):
             return 'Bの作品選びに対してfeelingの目的が違う。選び方に関わる意向か別の安排にする'
-    if not re.search(r'一人|だけ|担当|任せ|こちらから.*しない|私から.*(?:しない|出さない)|相手から.*まで|相手が.*決め|相談せず|聞かず', plan) and not re.search(re.escape(partner) + r'(?:が|は).*決め', plan):
+    if not re.search(r'一人|だけ|担当|任せ|こちらから.*しない|私から.*(?:しない|出さない)|相手から.*まで|相手が.*決め|相談せず|聞かず', plan) and not re.search(re.escape(partner) + r'(?:(?:が|は).*決め|から.*まで)', plan):
         return 'dropが空ならBで誰が決めるか/採らない進め方を具体的に閉じる。希望の復唱だけにしない'
     return None

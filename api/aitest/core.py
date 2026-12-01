@@ -5332,16 +5332,25 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             note = "control_sentence_inserted:" + "+".join(codes)
         return text, raw, latency, note
 
-    dialogue, dialogue_raw, dialogue_latency, dialogue_attempts = run_validated_stage(
-        "dialogue",
-        dialogue_payload,
-        parse_dialogue_candidate,
-        max_attempts=3,
-        soft_accept=soft_accept_dialogue,
-    )
+    cx_final_deterministic = bool(arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx"
+                                  and arc6_info.get("summary"))
+    if cx_final_deterministic:
+        # cx10: this response was previously generated and then discarded.
+        # Keep the same final summary, without a dialogue request or fake usage.
+        dialogue = arc6_info["summary"]
+        dialogue_raw, dialogue_latency = {}, 0.0
+        dialogue_attempts = [{"attempt": "skipped", "reason": "cx_deterministic_summary"}]
+    else:
+        dialogue, dialogue_raw, dialogue_latency, dialogue_attempts = run_validated_stage(
+            "dialogue",
+            dialogue_payload,
+            parse_dialogue_candidate,
+            max_attempts=3,
+            soft_accept=soft_accept_dialogue,
+        )
     # 個別の末尾が最後まで条件を満たさなかった場合は、従来の固定の終止文に戻す（参加者には必ず次の依頼が出る）
     closing_fallback = False
-    if closing_problems(dialogue):
+    if not cx_final_deterministic and closing_problems(dialogue):
         if define_close:
             dialogue = define_replace_closing(dialogue, define_close[0])   # 依頼文は必ず出す（直前のつなぎの一文は対話AI のまま）
         elif personal_closing:
@@ -5771,7 +5780,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
-                      **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections")} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
+                      **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
+                          "dialogueGeneration": "deterministic_summary" if cx_final_deterministic else "model"} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
