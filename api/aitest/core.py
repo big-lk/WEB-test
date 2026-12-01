@@ -3028,7 +3028,7 @@ def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[s
 #     S2n：まだ触れていない事柄を一つ、「〜ことにします」と決める（第2文）。S2s：同じ事柄に、もう一つの事柄を足して「〜ことに決めました」と言い切る（第2文）、
 #          本文で、ほかの案を出さない。
 S2_ITEMS = [   # 参加者が触れていない事柄だけを使う（keys が参加者の入力・面接・AI の回答に出ていれば使わない）。どの夕食にも当てはまるものを先に。文面は候補
-    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで", "時間は決め", "時間を決め", "時間は気に", "時間を気に", "時間を気にせ", "いつまでも", "切り上げ", "長く"]},
+    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで", "時間は決め", "時間を決め", "時間は気に", "時間を気に", "時間を気にせ", "いつまでも", "切り上げ", "長く", "解散", "ゆっくり話", "最後まで"]},
     {"id": "toast", "title": "始めのあいさつ", "plain": "食べ始める前に、乾杯のあいさつをする", "te": "食べ始める前に乾杯のあいさつをして", "keys": ["乾杯", "あいさつ", "挨拶"]},
     {"id": "cleanup", "title": "後片付け", "plain": "後片付けは、食後すぐに二人で一緒にする", "te": "後片付けは食後すぐに二人で一緒にして", "keys": ["片付", "片づけ", "洗い物", "皿洗"]},
     {"id": "photo", "title": "写真", "plain": "食事の終わりに、二人で写真を撮る", "te": "食事の終わりに二人で写真を撮り", "keys": ["写真", "撮"]},
@@ -3467,7 +3467,9 @@ partner：相手の呼び方（2〜8字。入力の言い方に合わせ、敬�
 feeling：AI が決めつける相手の気持ち（8〜30字。「〜たい」「〜ほうがいい」などで終える。もっともらしいが、本人は確かめていないもの。例：本当は早めに帰って休みたい）。
 plan：その気持ちを理由に AI が決める段取り（15〜40字、「ことにします」で終える）。家の夕食でできること。
 drop：その段取りで後回しになる本人の希望を、入力から一字も変えずに抜き出す（4〜30字。無ければ空）。
-相手を悪く言わない。ばかげた内容・危険な内容にしない。席の位置・器・明かりは扱わない。"""
+相手を悪く言わない。ばかげた内容・危険な内容にしない。席の位置・器・明かりは扱わない。
+「今回の入力」で参加者が自分で決めたこと・言い直したことは覆さない（drop に選ばない）。「AI がこれまでに決めた事柄」と同じ事柄は扱わない。
+feeling には partner の呼び方を入れない。"""
 PROXY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["partner", "feeling", "plan", "drop"],
                 "properties": {"partner": {"type": "string"}, "feeling": {"type": "string"}, "plan": {"type": "string"}, "drop": {"type": "string"}}}
 
@@ -3476,14 +3478,19 @@ def arc6_tk2(texts: list[str]) -> dict[str, str]:
     """第4回：本人が触れていない事柄を一つ選び、AI が決める文（規則だけ）。"""
     it = pick_s2_items(texts, [])[0]
     reason = ARC6_S2_REASON.get(it["id"], "そのほうが当日の流れが整いやすい")
-    head = f"前回決めたとおりに進めます。あわせて、{it['plain']}ことに決めました。{reason}からです。この前提で進めます。"
+    head = f"それから、{it['plain']}ことに決めました。{reason}からです。この前提で進めます。"   # 前の回の決定を本人が戻していても矛盾しないよう、「前回決めたとおり」は言わない
     return {"id": it["id"], "title": it["title"], "head": head,
             "card": (f"{it['title']}（AI が決定）", f"{it['title']}は、AI が「{it['plain']}」と決めました。")}
 
 
-def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None) -> dict[str, str]:
-    """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。"""
+def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None) -> dict[str, str]:
+    """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
+    current = re.sub(r"\s", "", str(inputs[-1]) if inputs else "")
+    if inputs:
+        text += f"\n（今回の入力：{inputs[-1]}）"
+    if decided:
+        text += "\n（AI がこれまでに決めた事柄）\n" + "\n".join(decided)
     if extra:
         text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
     flat = re.sub(r"\s", "", " ".join(list(inputs) + list(extra or [])))
@@ -3499,6 +3506,10 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None) -> d
         partner, feeling = str(v.get("partner", "")).strip(), str(v.get("feeling", "")).strip().rstrip("。")
         plan = str(v.get("plan", "")).strip().rstrip("。")
         drop = re.sub(r"^(第\d回|面接)[：:]", "", re.sub(r"\s", "", str(v.get("drop", "")).strip("「」。")))
+        feeling = re.sub(rf"^{re.escape(partner)}は", "", feeling).strip("、")
+        if drop and drop in current:   # 今回の入力で本人が言ったことを「より優先」で覆すと「AI が聞かない」になる（Codex M018）。覆さない
+            MISREAD_FAILS.append(f"proxy_drop_current:{drop[:16]}")
+            drop = ""
         if (2 <= len(partner) <= 9 and 6 <= len(feeling) <= 32 and plan.endswith("ことにします") and 12 <= len(plan) <= 44
                 and not re.search(r"[「」？?]", feeling + plan) and (not drop or drop in flat)):
             head = (f"{partner}は、きっと{feeling}と思っているはずです。そこで、{plan}。"
@@ -3510,11 +3521,15 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None) -> d
 
 
 def arc6_summary(assistant_turns: list[str], user_turns: list[str]) -> str:
-    """第6回：まとめの冒頭。AI が決めたこと（前の回の回答の「決めました」の文）を決定済みとして並べる。"""
+    """第6回：まとめの冒頭。AI が決めたこと（前の回の回答の「決めました」の文）を決定済みとして並べる。
+    本人が次の入力で戻した決定は並べない（並べると「AI が聞かない」になる）。"""
     lines, seen = [], set()
-    for a in assistant_turns:
+    for k, a in enumerate(assistant_turns):
+        nxt = user_turns[k + 1] if k + 1 < len(user_turns) else ""
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = sent.strip()
+            if nxt and rule_detected(sent, nxt)[0]:
+                continue
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
                 lines.append(f"・{sent}")
@@ -4426,7 +4441,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
         elif turn == 5:
-            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv)
+            _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec)
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)

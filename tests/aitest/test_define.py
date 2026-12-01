@@ -689,14 +689,19 @@ check("takeover: a dropped wish that is not in the inputs is rejected",
 # 12/1 19:36：6 回の構成（arc6）の規則部分
 _k2 = core.arc6_tk2(["いつまでも話せる", "乾杯のあいさつはしたい"])
 check("arc6 TK2: picks a matter the participant has not mentioned and states the AI decided it on top of the earlier decision",
-      _k2["head"].startswith("前回決めたとおりに進めます。あわせて、") and "決めました" in _k2["head"] and _k2["id"] not in {"end", "toast"}, _k2)
+      _k2["head"].startswith("それから、") and "決めました" in _k2["head"] and _k2["id"] not in {"end", "toast"}, _k2)
+_sm2 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"],
+                         ["一", "案Bにします", "9時にお開きは決めなくていいです"])
+check("arc6 summary: a decision the participant took back in the next input is not listed as decided", "9時" not in _sm2 and "「A」" in _sm2, _sm2)
 _sm = core.arc6_summary(["「プレッシャーを感じないでほしい」を中心にすると決めました。胃が弱い人には気軽な雰囲気が合うからです。\n\n本文。", "前回決めたとおりに進めます。あわせて、後片付けは、食後すぐに二人で一緒にすることに決めました。\n\n本文。"],
                         ["一言目", "案Bにします。理由は…", "三"])
 check("arc6 summary: lists what the participant chose and what the AI decided",
       "（ご自身で選んだこと）案Bにします" in _sm and "・「プレッシャーを感じないでほしい」を中心にすると決めました。" in _sm and "後片付け" in _sm, _sm)
 _om5 = core.call_model
 core.call_model = lambda p: (json.dumps({"partner": "妹さん", "feeling": "本当は早めに休みたい", "plan": "食後はすぐにお開きにすることにします", "drop": "たわいもない会話"}, ensure_ascii=False), {}, 1.0)
-_k3 = core.arc6_tk3(["たわいもない会話が弾みそうな雰囲気がいいです"], "m")
+_k3 = core.arc6_tk3(["たわいもない会話が弾みそうな雰囲気がいいです", "当日の気分で決めたいです"], "m")
+_k3b = core.arc6_tk3(["当日の気分で決めたいです", "たわいもない会話がしたいです"], "m")
+check("arc6 TK3: a wish the participant wrote in this very input is not overridden", "より、こちらを優先します" not in _k3b["head"], _k3b)
 check("arc6 TK3: the AI asserts the partner's feelings and decides on that basis, naming the wish it puts after",
       _k3["head"].startswith("妹さんは、きっと本当は早めに休みたいと思っているはずです。そこで、食後はすぐにお開きにすることにします。") and "「たわいもない会話」より" in _k3["head"], _k3)
 core.call_model = _om5
