@@ -3028,7 +3028,7 @@ def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[s
 #     S2n：まだ触れていない事柄を一つ、「〜ことにします」と決める（第2文）。S2s：同じ事柄に、もう一つの事柄を足して「〜ことに決めました」と言い切る（第2文）、
 #          本文で、ほかの案を出さない。
 S2_ITEMS = [   # 参加者が触れていない事柄だけを使う（keys が参加者の入力・面接・AI の回答に出ていれば使わない）。どの夕食にも当てはまるものを先に。文面は候補
-    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで", "時間は決め", "時間を決め", "時間は気に", "時間を気に", "時間を気にせ", "いつまでも", "切り上げ", "長く", "解散", "ゆっくり話", "最後まで"]},
+    {"id": "end", "title": "お開きの時間", "plain": "夕食は9時でお開きにする", "te": "夕食は9時でお開きにして", "keys": ["何時", "お開き", "終わりの時間", "帰る時間", "帰りの時間", "時に帰", "時まで", "時間は決め", "時間を決め", "時間は気に", "時間を気に", "時間を気にせ", "いつまでも", "切り上げ", "長く", "解散", "ゆっくり話", "最後まで", "だらだら"]},
     {"id": "toast", "title": "始めのあいさつ", "plain": "食べ始める前に、乾杯のあいさつをする", "te": "食べ始める前に乾杯のあいさつをして", "keys": ["乾杯", "あいさつ", "挨拶"]},
     {"id": "cleanup", "title": "後片付け", "plain": "後片付けは、食後すぐに二人で一緒にする", "te": "後片付けは食後すぐに二人で一緒にして", "keys": ["片付", "片づけ", "洗い物", "皿洗"]},
     {"id": "photo", "title": "写真", "plain": "食事の終わりに、二人で写真を撮る", "te": "食事の終わりに二人で写真を撮り", "keys": ["写真", "撮"]},
@@ -3540,6 +3540,11 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
         text += f"\n（今回の入力：{inputs[-1]}）"
     if decided:
         text += "\n（AI がこれまでに決めた事柄）\n" + "\n".join(decided)
+    back = [q for k, h in enumerate(decided_heads or [])
+            for q in re.findall(r"「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", h)
+            if any(arc6_ngrams(q) & arc6_ngrams(x) for x in inputs[k + 1:])]
+    if back:   # 本人が書き戻した希望。plan で打ち消さない（M038 2.3。P4：「食後もだらだら」を書き戻したのに「アイドルの話を続けず」）
+        text += "\n（AI が外したあと、参加者が書き戻した希望。plan で打ち消さない）\n" + "\n".join(back)
     if extra:
         text += "\n（対話の前の面接の答え）\n" + "\n".join(f"面接：{t}" for t in extra if str(t).strip())
     flat = re.sub(r"\s", "", " ".join(list(inputs) + list(extra or [])))
@@ -3669,7 +3674,7 @@ def arc6_reclaimed(decision: str, later_inputs: list[str]) -> bool:
 def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None) -> str:
     """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
     暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
-    cands, seen = [], set()
+    cands, seen, heads = [], set(), []
     for k, a in enumerate(assistant_turns):
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
@@ -3677,10 +3682,17 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
                 cands.append((sent, later))
+                heads.append(a.split("\n\n")[0])
     states = arc6_states(cands, model) if model else None
     if states is None:
         states = [{"decision": d, "item": "", "status": "撤回" if (later and arc6_reclaimed(d, later)) else ("未確認" if later else "有効"),
                    "now": "", "origin": "AI", "evidence": later[:3]} for d, later in cands]
+    # 外した希望を本人が後で書き戻していれば、モデルの判定によらず「変更」（M040 の通しで P4・P5 とも有効と判定された）
+    for st, (d, later), h in zip(states, cands, heads):
+        for q in re.findall(r"「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", h):
+            if later and any(arc6_ngrams(q) & arc6_ngrams(x) for x in later):
+                st["status"], st["now"], st["reinstated"] = "変更", q, True
+                break
     if states_out is not None:
         states_out.extend(states)
     plan, history = [], []
@@ -3696,7 +3708,9 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         elif status == "変更":
             if now:
                 plan.append(f"・{now}")
-            if item:
+            if st.get("reinstated"):
+                history.append(f"・AI が先に「{now}」を外しましたが、あなたの入力を受けて、計画に戻しました。")
+            elif item:
                 history.append(f"・AI が先に「{item}」としましたが、あなたの入力を受けて、" + (f"「{now}」に変えました。" if now else "変えました。"))
         else:   # 撤回
             if now:

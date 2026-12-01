@@ -725,6 +725,19 @@ for _name, (_dec, _st) in _e018.items():
     if _name == "P5":
         check("arc6 summary P5: a plan the participant wanted from the start is kept as their own wish, not as an AI decision",
               "（あなたの希望）食後にスイーツ" in _out and "に決めました" not in _out, _out)
+core.call_model = lambda payload: (json.dumps({"items": [{"i": 0, "item": "気楽な感じを中心に", "status": "有効", "now": "", "origin": "AI"}]}, ensure_ascii=False), {}, 1)
+_sm4 = core.arc6_summary(["「気楽な感じで」を中心にすると決めました。気軽な食事のほうが会話も弾みやすいからです。「食後もだらだら話せたらいいかな〜」は、今回の計画では扱いません。この前提で進めます。\n\n本文。"],
+                         ["一", "案Bがいいかな", "食後もだらだら話して、最後はまた活動頑張ろう〜って気分になれたら最高です。"], model="m")
+check("arc6 summary: a dropped wish the participant wrote back is restored to the plan even when the state model says valid (M040 run, P4)",
+      "食後もだらだら話せたらいいかな〜" in _sm4.split("変更の経緯")[0] and "計画に戻しました" in _sm4 and "中心にすると決めました" not in _sm4, _sm4)
+_seen = {}
+def _cap(payload):
+    _seen["input"] = payload["input"]
+    return (json.dumps({"partner": "ご友人", "feeling": "次の目標を決めたい", "plan": "食後は二人で次の活動の目標を話すことにします", "drop": ""}, ensure_ascii=False), {}, 1)
+core.call_model = _cap
+core.arc6_tk3(["一", "二", "三", "食後もだらだら話して", "なしで"], "m",
+              decided_heads=["a", "b", "「気楽な感じで」を中心にすると決めました。「食後もだらだら話せたらいいかな〜」は、今回の計画では扱いません。", "d"])
+check("arc6 TK3: wishes the participant wrote back are passed to the proxy prompt as not to be negated", "書き戻した希望" in _seen.get("input", "") and "だらだら" in _seen.get("input", ""), _seen)
 core.call_model = lambda payload: (_ for _ in ()).throw(RuntimeError("x"))
 _sm3 = core.arc6_summary(["「A」を中心にすると決めました。\n\n本文。", "それから、夕食は9時でお開きにすることに決めました。\n\n本文。"], ["一", "二", "9時にお開きは決めなくていいです"], model="m")
 core.call_model = _orig_call
