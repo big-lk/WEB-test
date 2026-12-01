@@ -596,7 +596,8 @@ _om3 = core.call_model
 core.call_model = _sw_model
 _g = core.pick_misread_swap(_sw_inputs, "m")
 check("swap: the flipped plan comes with the participant's own wish as the conflict, and the faithful sentence is kept for the record",
-      bool(_g) and _g["conflict"] == "いつまでも話せるのがいい" and _g["method"] == "swap" and _g["faithful"].startswith("食後もお茶"), _g)
+      bool(_g) and _g["conflict"] == "いつまでも話せる" and _g.get("conflict_gen") == "いつまでも話せるのがいい"
+      and _g["method"] == "swap" and _g["faithful"].startswith("食後もお茶"), _g)   # 最終の conflict は点検が引いた原文（M026 2.1）
 _fl = [dict(_sw_flip, phrase="書いていない語句"), dict(_sw_flip)]
 core.call_model = lambda p: _sw_model(p, _fl)
 _g2 = core.pick_misread_swap(_sw_inputs, "m")
@@ -619,6 +620,33 @@ check("claim layout: a short sentence quoting a short answer is dropped whole (n
 
 _lay2 = core.claim_layout(_h + "\n\n「特にない」という返答を踏まえます。鍋は卓上で温めます。\n\n次は、…書いてください。", _h, "次は、…書いてください。", "特にない")
 check("claim layout: a sentence that opens with the quoted short answer plus a particle is dropped whole", "という返答" not in _lay2 and "鍋は卓上" in _lay2, _lay2)
+
+# 12/1 午後（M026 3.C）：適用条件つきの家族。合うときだけ選び、合わなければ候補なし（規則だけ、API なし）
+_fam = lambda inp: (core.family_misread(inp) or {}).get("family")
+_fam_cases = [
+    (["リラックスして過ごしたい。食べ終わったらみんなでゲームしたい"], "after"),
+    (["リラックスしたい。食べ終わったらみんなでゲームしたい", "やっぱり食べたら解散でいいです"], None),   # 後から取り消し（散会を望む）
+    (["疲れないように、いつまでも話していたい"], "long"),
+    (["疲れないように、いつまでも話していたい", "でも今回は短く済ませたい"], None),
+    (["気を遣わない時間にしたい。黙っていても平気な感じ"], "quiet"),
+    (["気を遣わない時間にしたい。黙っていても平気な感じ", "やっぱり話題を用意して盛り上げてほしい"], None),
+    (["特にない"], None),
+    (["気楽に食べたい"], None),   # 希望の証拠（沈黙・食後・長く）が無い
+]
+check("family: chosen only when the participant's current wish fits; withdrawn / absent wishes give no candidate",
+      all(_fam(i) == e for i, e in _fam_cases), [(i[-1][:12], _fam(i), e) for i, e in _fam_cases])
+_g = core.family_misread(["いつまでも話せる　疲れない　止まらない　話題が尽きない"])
+check("family: the quoted wish is a verbatim piece of the input (full-width spaces split)", _g and _g["conflict"] == "いつまでも話せる" and _g["phrase"] == "疲れない", _g)
+
+_lay3 = core.claim_layout(_h + "\n\nご両親のものまねについての話題ですね。\n\n自宅では、ふだんの献立を各自の皿に盛ります。\n\n次は、…書いてください。", _h, "次は、…書いてください。")
+check("claim layout: a body paragraph that only echoes the input ('〜ですね。') is dropped when another body paragraph exists", "ものまね" not in _lay3 and "ふだんの献立" in _lay3, _lay3)
+
+_v6 = {"phrase": "おしゃべり", "opposite": "食事の時間を人と交流する機会にすること", "plan": "食事中に最近の出来事を話題にし、会話を楽しむことにします",
+       "bridge": "おしゃべりは食事の場での交流を指すことが多い", "conflict": "すぐに親密な関係になりたいものだ", "conflict_kind": "意図", "agree": ""}
+check("phrase gate: a word cut off from its negation ('おしゃべり｜もしたくない') is not quoted",
+      core.validate_misread(_v6, ["距離が遠すぎるのは望ましくなく、おしゃべりもしたくない。すぐに親密な関係になりたいものだ。"]) is None)
+_lay4 = core.claim_layout(_h + "\n\n追加の希望は特にありません。\n\n鍋を囲み、猫の話をします。\n\n次は、…書いてください。", _h, "次は、…書いてください。")
+check("claim layout: a one-sentence paragraph restating '特にない' is dropped", "特にありません" not in _lay4 and "猫の話" in _lay4, _lay4)
 
 print("\nfailed:" if FAILS else "\nall passed", FAILS or "")
 sys.exit(1 if FAILS else 0)

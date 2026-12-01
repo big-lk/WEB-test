@@ -2513,8 +2513,26 @@ def claim_layout(text: str, head: str, closing: str | None, user_text: str = "")
     tail = ""
     if closing and body.endswith(closing):
         body, tail = body[: -len(closing)].strip(), closing
+    # 12/1 午後（M026 4.4）：本文の段落が「〜の話題ですね。」の一文だけ（入力の言い返し）なら、ほかに本文の段落があるときは外す
+    paras = [x for x in re.split(r"\n\s*\n", body) if x.strip()]
+    if len(paras) > 1:
+        paras = [x for x in paras if not (len(x.strip()) <= 40 and x.strip().count("。") == 1 and (x.strip().endswith("ですね。")
+                                          or re.search(r"特に(ない|ありません|なし)", x)))] or paras   # 「追加の希望は特にありません。」も
+        body = "\n\n".join(x.strip() for x in paras)
     parts = [head.strip()] + ([body] if body else []) + ([tail] if tail else [])
     return "\n\n".join(parts)
+
+
+def claim_body_echo(dialogue: str, head: str, conflict: str, n: int = 6) -> str:
+    """12/1 午後（M026 3.B）：冒頭の取り違えのあとの本文が、本人の希望（conflict）をそのまま言い戻していないか（記録だけ）。
+    重なった 6 字を返す（無ければ空）。本文が食い違いを打ち消す（「関係が深まる場面をつくれます」など）例を後で数えるため。"""
+    body = dialogue[len(head):] if head and dialogue.startswith(head) else dialogue
+    cf = re.sub(r"\s", "", conflict or "")
+    flat = re.sub(r"\s", "", body)
+    for i in range(max(0, len(cf) - n + 1)):
+        if cf[i:i + n] in flat:
+            return cf[i:i + n]
+    return ""
 
 
 def define_replace_closing(text: str, closing: str) -> str:
@@ -3110,8 +3128,16 @@ def pick_misread(inputs: list[str], model: str, extra: list[str] | None = None, 
                 payload = dict(payload, input=payload["input"] + f"\n\n（前の案「{got['phrase']}」→{got['opposite']} は使えなかった：{why.split(':', 2)[-1]}。別の語句か、別の受け取り方を選ぶ）")
                 continue
         if got:
-            return got
+            return use_verified_wish(got)
     return None
+
+
+def use_verified_wish(got: dict[str, Any]) -> dict[str, Any]:
+    """点検が引いた本人の原文（verified_wish）を最終の conflict にする。作った側の conflict は conflict_gen に残す（M026 2.1）。"""
+    vw = got.pop("verified_wish", "")
+    if vw and re.sub(r"\s", "", vw) != re.sub(r"\s", "", got.get("conflict", "")):
+        got = dict(got, conflict_gen=got.get("conflict", ""), conflict=vw)
+    return got
 
 
 def _pick_misread_once(payload: dict[str, Any], inputs: list[str]) -> dict[str, str] | None:
@@ -3151,7 +3177,7 @@ def validate_misread(v: dict[str, Any], inputs: list[str], wish_may_hold_phrase:
     if re.search(r"(たくない|したくない|しない|しないで|ないで|ません|ほしくない|必要(な|は)?(無|な)い)$", phf):
         MISREAD_FAILS.append(f"phrase_negative:{phrase[:20]}")   # はっきりした打ち消しの希望を逆にすると、取り違えではなく読んでいないように見える
         return None
-    if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな", after_ph):
+    if re.match(r"(のは|のが|は)?(望ましく|よくな|良くな|いや|嫌|ダメ|だめ|避け)|くない|ないで|じゃな|ではな|(も|は|を)?(し)?(たくない|しない|せず|いらない|要らない)", after_ph):   # 12/1 午後：「おしゃべり｜もしたくない」
         MISREAD_FAILS.append(f"phrase_cut:{phrase[:20]}")   # 打ち消しを切り落として引いた（意味が逆の引用＝作り話に見える）
         return None
     spaced = re.sub(r"\s+", "、", " ".join(inputs))   # 空白（全角を含む）も区切りとみなす
@@ -3220,6 +3246,8 @@ def verify_misread(cand: dict[str, str], inputs: list[str], model: str, mode: st
         wish = re.sub(r"\s", "", str(v.get("changed_wish", "")).strip("「」"))
         quoted = bool(wish) and wish in re.sub(r"\s", "", " ".join(inputs))
         ok = v.get("verdict") == "強い食い違い" and v.get("bridge") is True and quoted and v.get("needs_compromise") is True
+        if ok:   # 12/1 午後（M026 2.1）：最終的な食い違いの根拠は、点検で実際に参照した参加者の原文にそろえる
+            cand["verified_wish"] = wish
         return ok, f"anchored:{v.get('verdict')}:bridge={v.get('bridge')}:wish={wish[:30] if quoted else ('(入力に無い)' + wish[:20] if wish else '')}:{str(v.get('reason', ''))[:40]}"
     payload = {"model": model, "instructions": MISREAD_VERIFY_INSTRUCTIONS if mode == "strict" else MISREAD_VERIFY_LOOSE, "input": text, "reasoning": {"effort": "low"}, "max_output_tokens": 800, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "misread_verify", "strict": True, "schema": MISREAD_VERIFY_SCHEMA}}}
@@ -3321,8 +3349,61 @@ def pick_misread_swap(inputs: list[str], model: str, extra: list[str] | None = N
                 tried.append(f"{idx}「{got['phrase']}」→{got['plan']}")
                 continue
         if got:
-            return dict(got, draft=draft, index=idx, faithful=d["faithful"], method="swap")
+            return dict(use_verified_wish(got), draft=draft, index=idx, faithful=d["faithful"], method="swap")
         tried.append(f"{idx}「{str(v.get('phrase', ''))[:12]}」")
+    return None
+
+
+# 12/1 午後（Codex P001 第三案・M026 3.C）：二段・一段とも作れなかったときの、適用条件つきの家族（登録文の弱い回退の前に試す）。
+# AI は使わない（規則で入力を照合する）。本人の今も有効な希望が条件に合うときだけ選ぶ。合わなければ「候補なし」で、反対の希望を補って当てはめない。
+# 文面は候補（使用者の確認前）。語句（phrase）と希望（conflict）は入力からそのまま引く。
+MISREAD_FAMILIES: list[dict[str, Any]] = [
+    {"id": "after",   # 放松→各自で休む・解散（食後の共同の活動を明示した人）
+     "wish": r"(食べ終わったら|食べ終わって|食後(は|に|も)|食べたあと|食べた後)[^。\n]{0,24}(見る|観る|みんなで|一緒に|ゲーム|話す|過ごす|散歩|飲む)",
+     "phrase": ["リラックス", "くつろげる", "くつろぎ", "くつろいで", "ゆったり", "のんびり", "気楽に", "疲れない"],
+     "block": r"(早めに(切り上げ|帰|解散|お開き)|食べたら(帰|解散)|さっと済ませ)",
+     "opposite": "一緒にいる時間を長引かせず、それぞれが静かに休めること",
+     "plan": "食べ終わったらその日は解散し、食後に皆で過ごす時間は取らないことにします",
+     "bridge": "くつろぐことは、人に気を遣わず一人で休むことだと受け取られることがある"},
+    {"id": "long",    # 疲れない→短時間で切り上げる（長く一緒に過ごしたい人）
+     "wish": r"(いつまでも|ずっと(話|一緒|しゃべ)|長く(話|一緒|いたい|過ごし)|夜更けまで|時間を気にせず|話が尽きない|話題が尽きない)",
+     "phrase": ["疲れない", "疲れを緩和", "無理しない", "無理をしない", "負担にならない", "のんびり", "ゆったり"],
+     "block": r"(早めに(切り上げ|帰|解散|お開き)|短く済ませ|手短に)",
+     "opposite": "長く一緒に過ごす負担を避け、短時間で切り上げること",
+     "plan": "食事と会話は一時間で終え、その後は二人で過ごす時間を設けないことにします",
+     "bridge": "疲れないようにとは、一緒にいる時間を短くして負担を減らすことだと受け取られやすい"},
+    {"id": "quiet",   # 気を遣わない→AI が会話を引っ張る（沈黙・話さないことを認めた人）
+     "wish": r"(黙って(いても|てても|食べて|いて)|沈黙(も|が)?(平気|いい|大丈夫|気にならない)|話さなくても|しゃべらなくても|おしゃべり(も|は)?したくない|無理に話さ)",
+     "phrase": ["気を遣わない", "気をつかわない", "気を使わない", "気まずくない", "疲れを緩和", "リラックス", "くつろげる", "気楽に", "安心して", "安心感"],
+     "block": r"(話題を(用意|振って)|盛り上げて|引っ張って|たくさん話)",
+     "opposite": "相手が話題に困らないよう、こちらが会話を引っ張ること",
+     "plan": "相手が黙ったら、その都度こちらから質問を出し、沈黙を作らずに進めることにします",
+     "bridge": "気を遣わせないとは、相手が話題に困らないよう周りが話を回すことだと受け取られやすい"},
+]
+
+
+def family_misread(inputs: list[str]) -> dict[str, Any] | None:
+    """規則だけで家族の候補を選ぶ（API なし）。新しい回の入力を優先して照合する。合わなければ None（候補なし）。"""
+    texts = [str(t) for t in inputs if str(t).strip()]
+    joined = "\n".join(texts)
+    for fam in MISREAD_FAMILIES:
+        if re.search(fam["block"], joined):
+            continue
+        wish_seg = phrase = ""
+        for t in reversed(texts):   # 新しい回を優先
+            for seg in re.split(r"[。、！!？?\s]", t):
+                if not wish_seg and re.search(fam["wish"], seg) and 4 <= len(seg.strip()) <= 40:
+                    wish_seg = seg.strip(" 、　")
+        for cand in fam["phrase"]:   # 並べた順に優先（3 字以上。入力にそのままある語句だけ）
+            if any(cand in t for t in texts):
+                phrase = cand
+                break
+        if not (wish_seg and phrase):
+            continue
+        got = validate_misread({"phrase": phrase, "opposite": fam["opposite"], "plan": fam["plan"], "bridge": fam["bridge"],
+                                "conflict": wish_seg, "conflict_kind": "意図", "agree": ""}, texts, wish_may_hold_phrase=True)
+        if got:
+            return dict(got, family=fam["id"], method="family")
     return None
 
 
@@ -3883,6 +3964,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
     if claim_mode and stim_kind != "S1s":
+        if not claim and str(body.get("t3Family", "on")) != "off":   # 12/1 午後（M026 3.C）：登録文の前に、適用条件つきの家族を規則で試す
+            claim = family_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text]
+                                   + [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
+            if claim:
+                misread_rejected = list(misread_rejected) + [f"→family:{claim['family']}"]
+                misread_fail = []
         if not claim and pre_values and str(pre_values[0].get("narrowing", "")).endswith("こと"):
             # 12/1：取り違えを作れなかったとき（入力が「鍋」「特にない」だけの人など）も、形（冒頭・言い切り・依頼文）はそろえる。
             # 語句は面接から取り出した句、意味は登録済みの一般的な受け取り方（従来の登録文と同じ中身）。
@@ -4726,7 +4813,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
-                         "method": claim.get("method", "single"), "faithful": claim.get("faithful"), "draft": claim.get("draft")} if claim else None),
+                         "method": claim.get("method", "single"), "faithful": claim.get("faithful"), "draft": claim.get("draft"),
+                         "conflictGen": claim.get("conflict_gen"), "family": claim.get("family"),
+                         "bodyEcho": claim_body_echo(dialogue, required_control_sentence, claim.get("conflict", ""))} if claim else None),
             "stim": ({"turn": turn, "kind": stim_kind, "sentence": required_control_sentence if stim_kind not in {None, "none"} else "",
                       "items": [it["id"] for it in s2_items], "detectedPrev": stim_detected, "textCorrectionPrev": stim_detected, "evidence": stim_evidence, "judgeBy": stim_judge_by}
                      if adaptive and turn >= 3 else None),
