@@ -4997,6 +4997,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         visible_length_target = "160〜260字" if turn <= 5 else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
+        if _av == "cx" and turn == 3 and claim:
+            _avm.repair_takeover_card(claim)
         if turn == 1:
             define_close = ("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。", None)
             turn_directive += ("\n本文の最後の段落で、この夕食の大まかな形の案を二つ、「案A：…」「案B：…」の形で一文ずつ示す"

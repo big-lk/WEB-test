@@ -1,9 +1,9 @@
-"""cx11: final-plan/card consistency, including analysis fallback and missing alternatives.
+"""cx12: readable priority titles and held excerpts; preserves stimulus and state classification.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx11"
+REVISION = "cx12"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -23,10 +23,30 @@ def final_dialogue(summary: str, generated: str) -> str:
     return summary
 
 
+
+def repair_takeover_card(claim: dict) -> None:
+    """Never show a truncated word as though it were a complete quoted wish.
+    The full wish and exclusion remain verbatim in the card meaning and head.
+    """
+    if claim.get("kind") != "priority" or not claim.get("card"):
+        return
+    phrase = str(claim.get("phrase", ""))
+    title = f"「{phrase}」を中心に"
+    claim["card"] = (title if len(title) <= 18 else "優先付け（AIが決定）", claim["card"][1])
+
+
+def display_now(st: dict) -> str:
+    """A held excerpt may omit an opening discourse connector only.
+    Do not strip conditions such as ただし, or touch the stored source/evidence.
+    """
+    now = st.get("now", "").rstrip("。")
+    return re.sub(r"^(?:それと|あと|ただ)[、,]\s*", "", now) if st.get("view") == "held" else now
+
+
 def decision_card(st: dict) -> tuple[str, str]:
     view = st.get("view", "unconfirmed")
     item = source_item(st)
-    now = st.get("now", "").rstrip("。")
+    now = display_now(st)
     if view == "withdrawn":
         current = f"現在は「{now}」という形です。" if _is_alternative(now) else "この点は決めずに残しています。"
         return "AIの決定を取り下げたこと", (f"AIが先に決めた「{item}」は取り下げています。" + current
@@ -74,7 +94,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx11_state_cards:{min(len(criteria), len(states))}"
+    return f"cx12_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -132,7 +152,7 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
 
 def _current(st: dict) -> list[str]:
     item = source_item(st)
-    now = st.get("now", "").rstrip("。")
+    now = display_now(st)
     view = st.get("view", "unconfirmed")
     if view == "withdrawn":
         return [f"・（あなたの修正）{now}。"] if _is_alternative(now) else []
@@ -188,7 +208,7 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
                 out.append(line)
                 seen_current.add(line)
         item = source_item(st)
-        now = st.get("now", "").rstrip("。")
+        now = display_now(st)
         view = st.get("view", "unconfirmed")
         if view == "restored":
             history.append(f"・AIが外した引用部分「{now}」を含む希望を、計画に戻しています。")

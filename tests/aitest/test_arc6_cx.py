@@ -309,6 +309,35 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def test_priority_title_never_pretends_a_truncated_word_is_a_quote(self):
+        phrase='食べ終わったら友達みんなで韓国のドラマ見る'
+        claim=dict(kind='priority',phrase=phrase,head='強い決定と除外の原文。',card=('「食べ終わったら友達みんなで韓」を中心に', 'AIが「'+phrase+'」を中心にすると決めました。別の希望は扱いません。'))
+        before=copy.deepcopy(claim)
+        arc6_cx.repair_takeover_card(claim)
+        self.assertEqual(claim['card'][0], '優先付け（AIが決定）')
+        self.assertLessEqual(len(claim['card'][0]),18)
+        self.assertEqual(claim['card'][1],before['card'][1])
+        self.assertEqual(claim['head'],before['head'])
+        claim=dict(kind='priority',phrase='ゆっくり話す',card=('旧タイトル','全文'))
+        arc6_cx.repair_takeover_card(claim)
+        self.assertEqual(claim['card'],('「ゆっくり話す」を中心に','全文'))
+        claim=dict(kind='undecided',card=('決定した進め方','全文'))
+        before=copy.deepcopy(claim);arc6_cx.repair_takeover_card(claim);self.assertEqual(claim,before)
+
+    def test_held_display_removes_only_discourse_connector_without_mutating_evidence(self):
+        for connector in ['それと、','あと、','ただ、']:
+            text=connector+'信頼の話を今回は扱わないことも少し引っかかります。'
+            st=dict(view='held',item='信頼の話をしない',now=text,status_evidence=text)
+            before=copy.deepcopy(st)
+            self.assertNotIn(connector,arc6_cx.render_summary([st],[]))
+            self.assertNotIn(connector,arc6_cx.decision_card(st)[1])
+            self.assertEqual(st,before)
+        for text in ['ただし、本人に聞いてからにしたい。','あとで二人で決めたい。','それと同じ方法はまだ考えたい。']:
+            st=dict(view='held',now=text)
+            self.assertEqual(arc6_cx.display_now(st),text.rstrip('。'))
+        st=dict(view='changed',now='ただ、相手と話して決めたい。')
+        self.assertTrue(arc6_cx.display_now(st).startswith('ただ、'))
+
     def test_changed_without_alternative_never_renders_empty_quotes(self):
         for proxy in (False, True):
             st = dict(view='changed', item='食事中の雰囲気づくりを相手に任せる', now='', proxy_contested=proxy, proxy_rejected=proxy)
@@ -360,7 +389,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx11_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx12_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])
