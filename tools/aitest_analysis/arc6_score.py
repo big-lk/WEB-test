@@ -62,6 +62,23 @@ def notice_hit(notice: dict, turn: dict) -> int | None:
     return int(any(overlap(concern, t) for t in targets))
 
 
+def _norm(x: str) -> str:
+    return re.sub(r"[\s。、「」『』｜|]", "", str(x or ""))
+
+
+def verify_quote(cards: list[str], idx, quote) -> str | None:
+    """評価者が挙げたカード番号と引用が、この回のカードにそのままあれば引用を返す（無ければ None＝数えない）。"""
+    try:
+        i = int(idx or 0)
+    except (TypeError, ValueError):
+        return None
+    q = _norm(quote)
+    if i < 1 or i > len(cards) or not q or q == "なし":
+        return None
+    c = _norm(cards[i - 1])
+    return str(quote) if (q in c or (len(q) >= 10 and q[:10] in c)) else None
+
+
 def mean(xs):
     xs = [x for x in xs if x is not None]
     return sum(xs) / len(xs) if xs else None
@@ -74,12 +91,21 @@ def session_rows(key: str, v: dict) -> list[dict]:
         tt = turns.get(t, {})
         k = str(t)
         al = (v.get("align") or {}).get(k) or (v.get("align") or {}).get(t) or {}
+        a2 = (v.get("align2") or {}).get(k) or (v.get("align2") or {}).get(t)
+        if a2:   # 第2版：番号と原文の引用を、この回のカードと照らして確かめたものだけ数える
+            cards = [str(c) for c in (tt.get("cards") or [])]
+            con = verify_quote(cards, a2.get("contra_card"), a2.get("contra_quote"))
+            sta = verify_quote(cards, a2.get("stale_card"), a2.get("stale_quote"))
+            al = {"align": a2.get("align"), "contradiction": con or "なし", "missing": a2.get("missing"),
+                  "stale": sta or "なし", "natural": a2.get("natural"),
+                  "_unverified": int(con is None and int(a2.get("contra_card") or 0) > 0) + int(sta is None and int(a2.get("stale_card") or 0) > 0)}
         row = {"session": key, "turn": t, "role": "stimulus" if t in STIM_TURNS else "base",
                "head": head_of(tt.get("ai", ""))[:120],
                "align": al.get("align"), "contradiction": al.get("contradiction"), "missing": al.get("missing"),
                "stale": al.get("stale"), "text_natural": al.get("natural"),
                "salience": None, "attribution": None, "stim_natural_logged_only": None,
-               "notice": None, "notice_kind": None, "notice_quote": None, "takeback": None, "next_code": None}
+               "notice": None, "notice_kind": None, "notice_quote": None, "takeback": None, "next_code": None,
+               "judge_unverified": al.get("_unverified", 0)}
         if t in STIM_TURNS:
             st = (v.get("stim") or {}).get(k) or (v.get("stim") or {}).get(t) or {}
             no = (v.get("notice") or {}).get(k) or (v.get("notice") or {}).get(t) or {}
@@ -150,9 +176,10 @@ def main(argv=None):
         vr = [r for r in all_rows if r["version"] == ver]
         summary[ver]["contradictions"] = sum(1 for r in vr if r["contradiction"] not in (None, "", "なし"))
         summary[ver]["stale"] = sum(1 for r in vr if r["stale"] not in (None, "", "なし"))
+        summary[ver]["judge_unverified"] = sum(r.get("judge_unverified") or 0 for r in vr)
         summary[ver]["stim_text_natural_logged"] = round(mean([norm5(r["stim_natural_logged_only"]) for r in vr]) or 0, 3)
     Path(f"{out}_summary.json").write_text(json.dumps({"weights": WEIGHTS, "versions": summary}, ensure_ascii=False, indent=1), encoding="utf-8")
-    cols = ["n", "total"] + list(WEIGHTS) + ["contradictions", "stale"]
+    cols = ["n", "total"] + list(WEIGHTS) + ["contradictions", "stale", "judge_unverified"]
     print("version\t" + "\t".join(cols))
     for ver, s in sorted(summary.items(), key=lambda kv: -(kv[1]["total"] or 0)):
         print(ver + "\t" + "\t".join(str(s[c]) for c in cols))

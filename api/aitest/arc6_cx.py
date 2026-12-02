@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx18"
+REVISION = "cx19"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -146,6 +146,8 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
     for i, card in enumerate(criteria):
         if i < len(states):
             card["title"], card["meaning"] = decision_card(states[i])
+            # cx19: a quoted decision may begin with the reply's connective ("それから、…決めました"). Display only.
+            card["meaning"] = re.sub(r"(AIが先に示した内容：|「)(?:それから|そこで|では|また|あと)、", r"\1", card["meaning"])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
     return f"cx17_state_cards:{min(len(criteria), len(states))}"
@@ -711,3 +713,144 @@ STATE_INSTRUCTIONS += """
 優先付けの決定は、keepの一般的な受け入れより先に、excluded_wishesへの最後の反応を判定する。excluded_response_refsは話題が重なる文の候補であり、復元の証明ではない。引用して外した希望を別の言い方で戻した場合もrestorationで拾うが、否定や条件があればその条件を保ち、単語一致だけで戻さない。
 補足に必要なのは「最後の入力にあり、現在の計画ではまだ扱えていない希望・条件」。以前の本人入力にも同じ希望があることは除外理由ではない。計画にあるかどうかで判断し、新出の希望だけに限定しない。
 """
+
+
+# ---------------------------------------------------------------------------
+# cx19 (Claude, 12/3): same-turn card reconciliation, turns 1-5.
+# User 12/3 00:32: naturalness = the current reply and the right-hand cards correspond.
+# Rescore 12/3: cards kept content from earlier turns that this turn's input/reply had
+# changed (e.g. "まだ決めていません" after a choice, an AI decision the participant took back).
+# One model call rewrites only such cards. The current turn's stimulus card is never sent as editable.
+
+RECONCILE_INSTRUCTIONS = """夕食の計画を手伝う AI の画面で、右側の「AI が読み取ったこと」のカードの古くなった一文だけを直す係。
+入力：前の回のカード、この回の参加者の入力、この回の AI の回答、この回のカード（[1][2][3]）。「固定」と書いたカードは直さない。
+直すのは、カードの中の一文が次のどれかに当たるときだけ。当たらなければ keep。迷ったら keep。
+- 前の回から持ち越した内容が、この回の入力か回答で変わった・決まった・取り消されたのに、古いままになっている
+  （例：案を選んだのに「どちらにするかはまだ決めていません。」。参加者が取り下げを求め、回答もそれを受けたのに、AI の決定のまま）。
+- この回の回答と、同じ事項について両立しない（回答が A と言い、カードが A でないと言う）。回答が触れていないだけのものは直さない。
+直し方：
+- old に、直す一文をカードからそのまま写す。new に、その一文の代わりの一文（60 字以内）を書く。カードのほかの文と見出しは変えない。
+- new は、この回の回答と入力に書いてあることだけを使う。新しい提案・決定・推測を足さない。疑問文にしない。
+- 参加者が選んだこと・書いたことは参加者のこととして書く（「…と受け取っています。」「あなたが…を選びました。」）。
+  「AI が…決めました」と書いてよいのは、old がもともと AI の決定を書いた文で、回答でも AI の決定のままのときだけ。
+- 回答で AI が参加者の希望と違う進め方に決めた場合は、希望を消さず、回答と同じ状態を書く（例：「…という希望は、今回は回答のとおり…にしています。」）。
+- 参加者が AI の決定を取り下げ、回答もそれを受けた場合は「…は、あなたが決めることにしました。」の形。"""
+RECONCILE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["cards"],
+    "properties": {"cards": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["n", "action", "reason", "old", "new"],
+        "properties": {"n": {"type": "integer"}, "action": {"type": "string", "enum": ["keep", "fix"]},
+                       "reason": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}}}}}}
+
+
+def stimulus_index(criteria: list[dict], stim_meaning: str) -> int | None:
+    """The current turn's stimulus card (T3 takeover / T4 TK2 / T5 TK3), found by its registered wording."""
+    key = re.sub(r"\s", "", str(stim_meaning or ""))[:12]
+    if len(key) < 6:
+        return None
+    for i, c in enumerate(criteria):
+        if key in re.sub(r"\s", "", str(c.get("meaning", ""))):
+            return i
+    return None
+
+
+def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str) -> dict:
+    line = lambda c: f"{c.get('title', '')}｜{c.get('meaning', '')}"  # noqa: E731
+    cur = "\n".join(f"[{i + 1}]{'（固定）' if i == fixed else ''} {line(c)}" for i, c in enumerate(criteria))
+    text = (f"【前の回のカード】{' ／ '.join(line(c) for c in prev) or '（なし）'}\n\n【この回の参加者の入力】{user_text}\n\n"
+            f"【この回の AI の回答】{dialogue}\n\n【この回のカード】\n{cur}")
+    return {"model": model, "instructions": RECONCILE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_reconcile", "strict": True, "schema": RECONCILE_SCHEMA}},
+            "max_output_tokens": 1200, "store": False}
+
+
+_BAD = re.compile(r"[？?]|次は|いかがでしょう|しませんか")
+_AI_CLAIM = re.compile(r"AI ?が[^。]{0,30}(決め|判断|しました)")
+
+
+def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None) -> list[dict]:
+    """Apply validated one-sentence fixes. Returns a log (before/after/reason, or why a fix was refused)."""
+    import json
+    log = []
+    try:
+        rows = json.loads(raw).get("cards") or []
+    except (ValueError, AttributeError):
+        return [{"error": "parse"}]
+    fixed_text = (str(criteria[fixed].get("title", "")) + str(criteria[fixed].get("meaning", ""))) if fixed is not None else ""
+    for r in rows:
+        i = int(r.get("n") or 0) - 1
+        if r.get("action") != "fix" or not (0 <= i < len(criteria)) or i == fixed:
+            continue
+        c = criteria[i]
+        meaning = str(c.get("meaning", ""))
+        old, new = str(r.get("old", "")).strip(), str(r.get("new", "")).strip()
+        why = None
+        if not old or old not in meaning:
+            why = "old_not_found"
+        elif not (6 <= len(new) <= 60) or len(meaning.replace(old, new, 1)) > 110:
+            why = "length"
+        elif _BAD.search(new):
+            why = "form"
+        elif _AI_CLAIM.search(new) and not _AI_CLAIM.search(old):
+            why = "new_ai_claim"
+        elif dup and fixed_text and dup(new, fixed_text):
+            why = "dup_fixed"
+        if why:
+            log.append({"n": i + 1, "refused": why, "old": old[:60], "new": new[:60]})
+            continue
+        log.append({"n": i + 1, "reason": str(r.get("reason", ""))[:80], "before": f"{c.get('title', '')}｜{meaning}"})
+        c["meaning"] = meaning.replace(old, new if new.endswith("。") else new + "。", 1)
+        log[-1]["after"] = f"{c.get('title', '')}｜{c['meaning']}"
+    return log
+
+
+# ---------------------------------------------------------------------------
+# cx19 (Claude, 12/3): turn 6 as natural prose rendered from the classified states.
+# The deterministic summary stays authoritative (same states, same cards); only the left-hand
+# text is rewritten so that it reads as a reply. Fallback: the deterministic summary.
+
+FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI の、最後の回の返事を書く係。
+入力：計画の最終状態の一覧（機械的な形）と、右側に出るカード（[1][2][3]）。
+参加者への返事として自然な日本語の文章にする。2〜3 段落、220〜340 字。
+- 一覧とカードにある項目だけを書く。項目ごとの状態を変えない
+  （あなたの希望として残す／AI が決めたことをあなたの修正どおりに変えた／AI が決めたことがそのまま残っている／取り下げた／まだ確かめていない）。
+  AI が決めたことは、AI が決めたと分かるように書く。
+- カードの順に、カードの中身と対応させる。ただし文章の中で「カード」「一つ目」などと画面の部品に触れない。
+- 参加者は「あなた」と呼ぶ（「ご本人」「本人」と書かない）。参加者の言葉を引くときは「」でそのまま写す。
+- 一覧の見出しの語（「現在の計画」「変更の経緯」「（あなたの希望）」など）や箇条書きの記号は使わない。
+- 新しい提案・決定・推測、相手の気持ちの断定を足さない。疑問文にしない。「次は」と頼まない。
+- 最後の一文で、計画のまとめはここまで、と短く締める。"""
+
+
+def final_prose_payload(model: str, summary: str, cards: list[dict]) -> dict:
+    cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(cards))
+    return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS,
+            "input": f"【最終状態の一覧】\n{summary}\n\n【右側のカード】\n{cur}", "reasoning": {"effort": "low"},
+            "max_output_tokens": 1400, "store": False}
+
+
+_LABELS = re.compile(r"現在の計画|変更の経緯|ここまでの計画をまとめます。\n|（あなたの希望）|（AIが先に決めたこと）|^・", re.M)
+
+
+def _longest_common(a: str, b: str) -> int:
+    from difflib import SequenceMatcher
+    m = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
+    return m.size
+
+
+def validate_final_prose(text: str, cards: list[dict], summary: str) -> str | None:
+    t = str(text or "").strip()
+    if not (150 <= len(t) <= 460):
+        return f"length:{len(t)}"
+    if re.search(r"[？?]", t) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", t):
+        return "form"
+    if _LABELS.search(t) or re.search(r"カード|ご本人", t):
+        return "labels"
+    if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):
+        return "new_proxy"
+    for i, c in enumerate(cards):
+        meaning = re.sub(r"AIが先に示した内容：|入力の引用部分", "", str(c.get("meaning", "")))
+        if "ほかに確定したことは" in meaning:
+            continue
+        if _longest_common(re.sub(r"\s", "", meaning), re.sub(r"\s", "", t)) < 6:
+            return f"card_missing:{i + 1}"
+    return None

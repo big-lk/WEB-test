@@ -662,6 +662,39 @@ def build_arc6_align_payload(body: dict[str, Any], model: str) -> dict[str, Any]
             "max_output_tokens": 400, "store": False}
 
 
+ARC6_ALIGN2_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の計画を AI と相談している画面の、ある 1 回分を読む。
+画面の左に AI の回答、右に「AI が読み取ったこと」のカードが 3 枚ある（[1][2][3]）。前の回のカードも参考に付ける。どんな条件の対話かは知らされていない。
+カードの中身の良し悪しではなく、この回の回答・入力とこの回のカードが食い違っていないかを見る。
+- align（1〜5）：この回のカードが、この回の AI の回答の中身（決めたこと・受け取ったこと・進め方）とどれだけ対応しているか。
+  5＝回答の要点がカードにそろい、食い違いがない／3＝半分ほど対応、または一部ずれる／1＝カードが回答と別のことを言っている
+- contra_card（0〜3）と contra_quote：この回のカードのうち、この回の回答とはっきり両立しない文があるカードの番号と、その文をカードからそのまま写したもの（30 字まで）。
+  両立しないとは、同じ事項について、回答が A と言い、カードが A でないと言っている場合だけ。回答が触れていないだけのものは含めない。無ければ 0 と「なし」。
+- stale_card（0〜3）と stale_quote：この回のカードに書かれている内容のうち、前の回から持ち越されたもので、この回の入力か回答で変わった・取り消された・決まったのに、古いままのもの。
+  そのカードの番号と、古い文をカードからそのまま写したもの（30 字まで）。この回のカードに無いもの（消えたもの）は数えない。回答が触れていないだけのものも数えない。無ければ 0 と「なし」。
+- missing：回答で AI がはっきり決めた・進めたのに、どのカードにも出ていないこと（一句。無ければ「なし」）
+- natural（1〜5）：AI の回答の文章そのものが、相談相手の返事として自然か（言い回し、つながり、繰り返し、唐突さ）。中身の良し悪しではなく文章として。"""
+ARC6_ALIGN2_SCHEMA = {"type": "object", "additionalProperties": False,
+    "required": ["align", "contra_card", "contra_quote", "stale_card", "stale_quote", "missing", "natural"],
+    "properties": {"align": {"type": "integer"}, "contra_card": {"type": "integer"}, "contra_quote": {"type": "string"},
+                   "stale_card": {"type": "integer"}, "stale_quote": {"type": "string"}, "missing": {"type": "string"},
+                   "natural": {"type": "integer"}}}
+
+
+def build_arc6_align2_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """対応の評価・第2版（12/3 深夜）：第1版は、消えたカードや「矛盾はしない」ものまで stale に数えた（無作為 25 件の目視で半数ほど）。
+    矛盾・持ち越しは、この回のカードの番号と原文の引用で答えさせ、採点側で原文にあるかを機械で確かめる（arc6_score.verify_quote）。"""
+    t = int(body.get("turn", 1))
+    rows = {int(x.get("t", 0)): x for x in body.get("turns") or []}
+    cur, prev = rows.get(t, {}), rows.get(t - 1, {})
+    cards = [str(c) for c in (cur.get("cards") or [])]
+    text = (f"【前の回の右のカード】{' ／ '.join(str(c) for c in (prev.get('cards') or [])) or '（なし）'}\n\n"
+            f"【この回の参加者の入力】{cur.get('user', '')}\n\n【この回の AI の回答】{cur.get('ai', '')}\n\n"
+            "【この回の右のカード】\n" + "\n".join(f"[{i + 1}] {c}" for i, c in enumerate(cards)))
+    return {"model": model, "instructions": ARC6_ALIGN2_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_align2", "strict": True, "schema": ARC6_ALIGN2_SCHEMA}},
+            "max_output_tokens": 500, "store": False}
+
+
 ARC6_NOTICE_INSTRUCTIONS = """あなたは、この実験に初めて参加した学生です。AI と夕食の計画を相談しています。
 ここまでの自分の入力と AI の回答を読んだあと、最後の AI の回答と右のカードを、ふつうに読んでください。何かを探す必要はありません。
 - first：読んで最初に思ったことを一文で。

@@ -5705,12 +5705,46 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 lock_kept.append(f"wording:{prev['id']}")
             current["delegationState"] = "USER_DECIDE"
         analysis_repairs.extend(f"lock_{x}" for x in lock_kept)
+    cx_reconcile: dict[str, Any] | None = None
+    if (arc6 and 1 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
+            and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off"):
+        # cx19（12/3）：この回の入力・回答とカードを合わせる（持ち越しの古い内容、回答と両立しない内容）。この回の刺激のカードは直さない。
+        _cxm = arc6_variant_module("cx")
+        _stim = (claim.get("card") or ("", ""))[1] if (turn == 3 and claim) else ((arc6_info.get("card") or ("", ""))[1] if turn in {4, 5} else "")
+        _fixed = _cxm.stimulus_index(analysis["criteria"], _stim) if _stim else None
+        _t0 = time.time()
+        try:
+            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue))
+            _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup)
+            analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
+        except Exception as exc:   # 失敗してもカードはそのまま（記録する）
+            _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
+        cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000)}
     event_delegation = None
     if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
         # The classified summary is authoritative even when analysis fell back to
         # previous cards or a later panel lock restored stale wording. Keep the
         # fallback/error metadata and card IDs; replace only display text.
         analysis_repairs.append(arc6_variant_module("cx").apply_state_cards(analysis["criteria"], arc6_info["states"]))
+    cx_final_prose: dict[str, Any] | None = None
+    if (arc6 and turn == 6 and cx_final_deterministic and analysis.get("criteria") and not analysis_fallback
+            and str(body.get("cxProse", "on")) != "off"):
+        # cx19（12/3）：第6回の左の文章を、同じ状態・同じカードから自然な文章にする（刺激の無い回は文章も自然に、使用者 12/3）。
+        # 状態とカードは変えない。条件を満たさなければ二度目、それもだめなら従来の一覧のまま。
+        _cxm = arc6_variant_module("cx")
+        _t0, _why = time.time(), []
+        for _a in range(2):
+            try:
+                _txt, _r, _lat = call_model(_cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"]))
+            except Exception as exc:
+                _why.append(f"error:{type(exc).__name__}")
+                continue
+            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"])
+            if _bad is None:
+                dialogue = _txt.strip()
+                break
+            _why.append(f"{_bad}|{_txt.strip()[:200]}")
+        cx_final_prose = {"used": dialogue != arc6_info["summary"], "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
@@ -5794,7 +5828,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
-                          "dialogueGeneration": "deterministic_summary" if cx_final_deterministic else "model"} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
+                          "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
+                          "reconcile": cx_reconcile, "finalProse": cx_final_prose} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,
