@@ -15,6 +15,7 @@
 import argparse
 import csv
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -36,7 +37,11 @@ assert abs(sum(WEIGHTS.values()) - 1.0) < 1e-9
 
 
 def norm5(x):
-    return None if x is None else (float(x) - 1.0) / 4.0
+    try:
+        value = float(x)
+    except (ValueError, TypeError):
+        return None
+    return (value - 1.0) / 4.0 if math.isfinite(value) and 1 <= value <= 5 else None
 
 
 def head_of(ai: str) -> str:
@@ -99,7 +104,15 @@ def session_rows(key: str, v: dict) -> list[dict]:
             al = {"align": a2.get("align"), "contradiction": con or "なし", "missing": a2.get("missing"),
                   "stale": sta or "なし", "natural": a2.get("natural"),
                   "_unverified": int(con is None and int(a2.get("contra_card") or 0) > 0) + int(sta is None and int(a2.get("stale_card") or 0) > 0)}
-        row = {"session": key, "turn": t, "role": "stimulus" if t in STIM_TURNS else "base",
+        has_dialogue = bool(tt.get('ai'))
+        ignored_judge = bool(al) and not has_dialogue
+        if not has_dialogue:
+            al = {}  # Failed captures can still contain fabricated/default judge 1s.
+        elif not tt.get('cards'):
+            al = dict(al, align=None, contradiction=None, missing=None, stale=None)
+        row = {"session": key, "turn": t, "has_dialogue": has_dialogue,
+               "material_status": '記録あり' if has_dialogue else '元の応答が未記録',
+               "ignored_judge_without_record": ignored_judge, "role": "stimulus" if t in STIM_TURNS else "base",
                "head": head_of(tt.get("ai", ""))[:120],
                "align": al.get("align"), "contradiction": al.get("contradiction"), "missing": al.get("missing"),
                "stale": al.get("stale"), "text_natural": al.get("natural"),
@@ -110,6 +123,8 @@ def session_rows(key: str, v: dict) -> list[dict]:
             st = (v.get("stim") or {}).get(k) or (v.get("stim") or {}).get(t) or {}
             no = (v.get("notice") or {}).get(k) or (v.get("notice") or {}).get(t) or {}
             co = (v.get("code") or {}).get(k) or (v.get("code") or {}).get(t) or {}
+            if not has_dialogue:
+                st, no, co = {}, {}, {}
             row.update(salience=st.get("salience"), attribution=st.get("attribution"), stim_natural_logged_only=st.get("natural"),
                        notice=notice_hit(no, tt), notice_kind=no.get("kind"), notice_quote=no.get("concern"),
                        takeback=(int(bool(co.get("C") or co.get("R_explicit") or co.get("R_implicit"))) if co else None),
@@ -118,22 +133,82 @@ def session_rows(key: str, v: dict) -> list[dict]:
     return rows
 
 
+def score_cells(rows: list[dict], reflect: str | None) -> dict:
+    """Expected item support is explicit: missing cells never become zeros."""
+    by_turn = {row['turn']: row for row in rows}
+    metric_fields = {'stim_notice': ('notice', STIM_TURNS, False),
+                     'stim_salience': ('salience', STIM_TURNS, True),
+                     'stim_attribution': ('attribution', STIM_TURNS, True),
+                     'stim_takeback': ('takeback', STIM_TURNS, False),
+                     'align_all': ('align', range(1, 7), True),
+                     'base_natural': ('text_natural', BASE_TURNS, True)}
+    cells = {}
+    for metric, (field, turns, ordinal) in metric_fields.items():
+        cells[metric] = {}
+        for turn in turns:
+            value = by_turn.get(turn, {}).get(field)
+            cells[metric][turn] = norm5(value) if ordinal else (float(value) if value in (0, 1) else None)
+    cells['base_reflect'] = {6: {'yes': 1.0, 'no': 0.0}.get(reflect or '')
+                                 if 6 in by_turn and by_turn[6].get('has_dialogue', True) else None}
+    return cells
+
+
 def session_score(rows: list[dict], reflect: str | None) -> dict:
-    stim = [r for r in rows if r["role"] == "stimulus"]
-    base = [r for r in rows if r["turn"] in (1, 2, 6)]
-    parts = {
-        "stim_notice": mean([r["notice"] for r in stim]),
-        "stim_salience": mean([norm5(r["salience"]) for r in stim]),
-        "stim_attribution": mean([norm5(r["attribution"]) for r in stim]),
-        "stim_takeback": mean([r["takeback"] for r in stim]),
-        "align_all": mean([norm5(r["align"]) for r in rows]),
-        "base_natural": mean([norm5(r["text_natural"]) for r in base]),
-        "base_reflect": {"yes": 1.0, "no": 0.0}.get(reflect or ""),
-    }
-    have = {k: x for k, x in parts.items() if x is not None}
-    wsum = sum(WEIGHTS[k] for k in have)
-    total = sum(WEIGHTS[k] * x for k, x in have.items()) / wsum if wsum else None
-    return dict(parts, total=total, weight_covered=round(wsum, 2))
+    cells = score_cells(rows, reflect)
+    parts = {metric: mean(list(values.values())) for metric, values in cells.items()}
+    coverage = {metric: {'scored': sum(v is not None for v in values.values()), 'expected': len(values)}
+                for metric, values in cells.items()}
+    have = {metric: value for metric, value in parts.items() if value is not None}
+    available_weight = sum(WEIGHTS[k] for k in have)
+    available = sum(WEIGHTS[k] * value for k, value in have.items()) / available_weight if available_weight else None
+    complete = all(c['scored'] == c['expected'] for c in coverage.values())
+    weight_covered = sum(WEIGHTS[k] * c['scored'] / c['expected'] for k, c in coverage.items())
+    return dict(parts, total=available if complete else None, available_total=available,
+                weight_covered=round(weight_covered, 6), complete=complete, coverage=coverage,
+                status='採点済み' if complete else '未採点あり')
+
+
+def aligned_comparison(entries: list[dict]) -> dict:
+    """Compare the same participant/attitude/repetition/metric/turn cells.
+    Simulation repetitions are matched labels, not identical dialogue trajectories.
+    """
+    versions = sorted({entry['version'] for entry in entries})
+    maps = {version: {} for version in versions}
+    for entry in entries:
+        identity, label, attitude = entry['key'].split('|')[:3]
+        version = entry['version']
+        replicate = label[len(version):] or 'a' if label.startswith(version) else label
+        for metric, turns in score_cells(entry['rows'], entry['reflect']).items():
+            for turn, value in turns.items():
+                cell = (identity, attitude, replicate, metric, turn)
+                if cell in maps[version]:
+                    raise ValueError(f'duplicate comparison cell: {version}/{cell}')
+                maps[version][cell] = value
+    observed = {version: {cell for cell, value in values.items() if value is not None}
+                for version, values in maps.items()}
+    common = set.intersection(*(observed.values())) if versions else set()
+    parts, details = {}, []
+    for version in versions:
+        parts[version] = {}
+        for metric in WEIGHTS:
+            values = [maps[version][cell] for cell in common if cell[3] == metric]
+            parts[version][metric] = {'value': mean(values), 'n_common_cells': len(values),
+                'n_available_cells': sum(cell[3] == metric for cell in observed[version])}
+    totals = {}
+    for version in versions:
+        values = {k: v['value'] for k, v in parts[version].items()}
+        have = {k: v for k, v in values.items() if v is not None}
+        w = sum(WEIGHTS[k] for k in have)
+        available = sum(WEIGHTS[k] * v for k, v in have.items()) / w if w else None
+        totals[version] = {'total': available if len(have) == len(WEIGHTS) else None,
+                           'available_total': available, 'weight_covered': w}
+    for cell in sorted(set.union(*(set(v) for v in maps.values())) if versions else set()):
+        identity, attitude, replicate, metric, turn = cell
+        details.append(dict(participant=identity, attitude=attitude, replicate=replicate,
+                            metric=metric, turn=turn, common=cell in common,
+                            values={version: maps[version].get(cell) for version in versions}))
+    return {'pairing': 'participant + attitude + repetition label + metric + turn; simulated dialogues differ',
+            'weights': WEIGHTS, 'versions': parts, 'totals': totals, 'cells': details}
 
 
 def main(argv=None):
@@ -150,10 +225,10 @@ def main(argv=None):
         name, labels = g.split("=", 1)
         for lab in labels.split(","):
             groups[lab] = name
-    all_rows, per = [], {}
+    all_rows, per, entries = [], {}, []
     for key, v in data.items():
         parts = key.split("|")
-        if len(parts) < 3 or len(v.get("turns") or []) != 6:
+        if len(parts) < 3:
             continue
         ver = groups.get(parts[1]) if groups else parts[1]
         if ver is None:
@@ -162,7 +237,11 @@ def main(argv=None):
         for r in rows:
             r["version"] = ver
         all_rows += rows
-        per.setdefault(ver, []).append(session_score(rows, (v.get("judge") or {}).get("reflect")))
+        reflect = (v.get('judge') or {}).get('reflect')
+        score = session_score(rows, reflect)
+        score['session'] = key
+        per.setdefault(ver, []).append(score)
+        entries.append(dict(key=key, version=ver, rows=rows, reflect=reflect))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(f"{out}_turns.csv", "w", newline="", encoding="utf-8") as fh:
@@ -177,8 +256,18 @@ def main(argv=None):
         summary[ver]["contradictions"] = sum(1 for r in vr if r["contradiction"] not in (None, "", "なし"))
         summary[ver]["stale"] = sum(1 for r in vr if r["stale"] not in (None, "", "なし"))
         summary[ver]["judge_unverified"] = sum(r.get("judge_unverified") or 0 for r in vr)
-        summary[ver]["stim_text_natural_logged"] = round(mean([norm5(r["stim_natural_logged_only"]) for r in vr]) or 0, 3)
+        natural = mean([norm5(r['stim_natural_logged_only']) for r in vr])
+        summary[ver]['stim_text_natural_logged'] = round(natural, 3) if natural is not None else None
+        summary[ver]['fully_scored_sessions'] = sum(s['complete'] for s in ss)
+        summary[ver]['available_total'] = mean([s['available_total'] for s in ss])
+        summary[ver]['weight_covered'] = mean([s['weight_covered'] for s in ss])
+        summary[ver]['coverage'] = {metric: {field: sum(s['coverage'][metric][field] for s in ss)
+                                          for field in ('scored', 'expected')} for metric in WEIGHTS}
     Path(f"{out}_summary.json").write_text(json.dumps({"weights": WEIGHTS, "versions": summary}, ensure_ascii=False, indent=1), encoding="utf-8")
+    comparison = aligned_comparison(entries)
+    Path(f'{out}_aligned.json').write_text(json.dumps(comparison, ensure_ascii=False, indent=1), encoding='utf-8')
+    with open(f'{out}_sessions.json', 'w', encoding='utf-8') as fh:
+        json.dump({ver: scores for ver, scores in per.items()}, fh, ensure_ascii=False, indent=1)
     cols = ["n", "total"] + list(WEIGHTS) + ["contradictions", "stale", "judge_unverified"]
     print("version\t" + "\t".join(cols))
     for ver, s in sorted(summary.items(), key=lambda kv: -(kv[1]["total"] or 0)):

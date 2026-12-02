@@ -13,7 +13,7 @@ raw = json.dumps({"cards": [
     {"n": 1, "action": "fix", "reason": "案Bを選んだ", "old": "案Aと案Bのどちらにするかは、まだ決めていません。", "new": "あなたが案Bを選びました。"},
     {"n": 2, "action": "fix", "reason": "取り下げ", "old": "片付けは、AI が「あなた一人が担当する」と決めました。", "new": "片付けの担当は、あなたが決めることにしました。"},
     {"n": 3, "action": "fix", "reason": "固定を直そうとした", "old": "食後は短くします。", "new": "食後は長くします。"}]})
-log = cx.apply_reconcile(crit, raw, 2)
+log = cx.apply_reconcile(crit, raw, 2, dialogue="片付けは、AI が「あなた一人が担当する」と決めましたが、この決定は取り下げます。")
 assert crit[0]["meaning"] == "あなたが案Bを選びました。" and crit[1]["meaning"].startswith("片付けの担当は"), crit
 assert crit[2]["meaning"].endswith("食後は短くします。"), "fixed card must not change"
 assert len([x for x in log if "after" in x]) == 2

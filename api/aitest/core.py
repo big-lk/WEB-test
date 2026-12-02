@@ -5714,8 +5714,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _fixed = _cxm.stimulus_index(analysis["criteria"], _stim) if _stim else None
         _t0 = time.time()
         try:
+            if turn in {3, 4, 5} and _fixed is None:
+                raise ValueError("stimulus_unresolved: keep all cards unchanged")
             _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue))
-            _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup)
+            _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
@@ -5735,16 +5737,16 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _t0, _why = time.time(), []
         for _a in range(2):
             try:
-                _txt, _r, _lat = call_model(_cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"]))
+                _txt, _r, _lat = call_model(_cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"]))
             except Exception as exc:
                 _why.append(f"error:{type(exc).__name__}")
                 continue
-            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"])
+            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"])
             if _bad is None:
                 dialogue = _txt.strip()
                 break
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
-        cx_final_prose = {"used": dialogue != arc6_info["summary"], "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+        cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None

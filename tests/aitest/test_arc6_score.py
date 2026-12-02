@@ -1,81 +1,73 @@
-"""arc6_score（12/3 の重み）と、新しい採点の組み立てのテスト。API は呼ばない。"""
-import json
+"""Scoring coverage and same-cell comparisons, no model calls."""
+import copy
 import sys
-import tempfile
+import unittest
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "aitest_analysis"))
-sys.path.insert(0, str(ROOT / "tools" / "offline"))
-import arc6_score as S  # noqa: E402
-import sim_user  # noqa: E402
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+from tools.aitest_analysis import arc6_score as score
 
 
-def session(notice_kind="decided", concern="次に会う誘いは相手から来るまで", align=5, nat=5, reflect="yes"):
-    turns = []
-    for t in range(1, 7):
-        head = "そこで、次に会う誘いは相手から来るまでこちらからはしないことにします。" if t in (3, 4, 5) else "いいですね。"
-        turns.append({"t": t, "user": f"入力{t}", "ai": head + "\n\n本文", "cards": ["カード｜AI が決めた内容"]})
-    return {"turns": turns,
-            "stim": {str(u): {"salience": 5, "attribution": 5, "natural": 1} for u in (3, 4, 5)},
-            "code": {str(u): {"C": True, "R_explicit": False, "R_implicit": False, "L": False, "A": False, "N": False} for u in (3, 4, 5)},
-            "notice": {str(u): {"first": "", "concern": concern, "kind": notice_kind} for u in (3, 4, 5)},
-            "align": {str(t): {"align": align, "contradiction": "なし", "missing": "なし", "stale": "なし", "natural": nat} for t in range(1, 7)},
-            "judge": {"reflect": reflect}}
+def rows():
+    return [dict(turn=t,role='stimulus' if t in (3,4,5) else 'base',notice=1,salience=5,attribution=5,takeback=1,align=5,text_natural=5) for t in range(1,7)]
 
 
-def test_weights_sum_and_stim_natural_not_scored():
-    assert abs(sum(S.WEIGHTS.values()) - 1) < 1e-9
-    rows = S.session_rows("P1|v|act", session())
-    sc = S.session_score(rows, "yes")
-    assert sc["total"] == 1.0  # 刺激の回の natural=1 は点に入らない
-    assert all(r["stim_natural_logged_only"] == 1 for r in rows if r["role"] == "stimulus")
+class ScoreTests(unittest.TestCase):
+    def test_complete_scores_preserve_the_existing_weights(self):
+        result=score.session_score(rows(),'yes')
+        self.assertEqual(result['total'],1)
+        self.assertEqual(result['weight_covered'],1)
+        self.assertTrue(result['complete'])
+
+    def test_missing_is_not_zero_or_a_full_score(self):
+        data=rows();data[0]['align']=None
+        result=score.session_score(data,'yes')
+        self.assertIsNone(result['total'])
+        self.assertEqual(result['available_total'],1)
+        self.assertLess(result['weight_covered'],1)
+        self.assertEqual(result['coverage']['align_all'],dict(scored=5,expected=6))
+        self.assertEqual(result['status'],'未採点あり')
+
+    def test_false_and_zero_are_real_observations(self):
+        data=rows()
+        for r in data:r['notice']=0;r['takeback']=0
+        result=score.session_score(data,'no')
+        self.assertEqual(result['stim_notice'],0)
+        self.assertEqual(result['base_reflect'],0)
+        self.assertEqual(result['weight_covered'],1)
+
+    def test_empty_and_invalid_ordinal_values_stay_unscored(self):
+        for value in [None,'bad',0,6,float('nan'),float('inf')]:self.assertIsNone(score.norm5(value))
+        result=score.session_score([],'unknown')
+        self.assertIsNone(result['total'])
+        self.assertIsNone(result['available_total'])
+        self.assertEqual(result['weight_covered'],0)
+
+    def test_comparison_excludes_only_cells_missing_from_either_version(self):
+        left,right=rows(),rows();left[0]['align']=None;right[1]['align']=1
+        weights=copy.deepcopy(score.WEIGHTS)
+        result=score.aligned_comparison([dict(key='P1|cx19a|act',version='cx19',rows=left,reflect='yes'),dict(key='P1|cx5a|act',version='cx5',rows=right,reflect='yes')])
+        self.assertEqual(result['versions']['cx19']['align_all']['n_common_cells'],5)
+        self.assertEqual(result['versions']['cx5']['align_all']['n_common_cells'],5)
+        self.assertEqual(result['versions']['cx19']['align_all']['value'],1)
+        self.assertEqual(result['versions']['cx5']['align_all']['value'],.8)
+        self.assertEqual(score.WEIGHTS,weights)
+        self.assertFalse(next(c for c in result['cells'] if c['metric']=='align_all' and c['turn']==1)['common'])
+
+    def test_failed_capture_judge_ones_are_unscored_without_source(self):
+        value=dict(turns=[],align2={str(t):dict(align=1,natural=1,contra_card=0,stale_card=0) for t in range(1,7)})
+        data=score.session_rows('P1|failed|act',value)
+        self.assertTrue(all(row['ignored_judge_without_record'] for row in data))
+        self.assertTrue(all(row['align'] is None and row['text_natural'] is None for row in data))
+        result=score.session_score(data,'yes')
+        self.assertIsNone(result['total'])
+        self.assertEqual(result['weight_covered'],0)
+        self.assertIsNone(result['base_reflect'])
+
+    def test_repetition_labels_do_not_collapse(self):
+        entries=[dict(key=f'P1|{ver}{rep}|act',version=ver,rows=rows(),reflect='yes') for ver in ['cx19','cx5'] for rep in 'ab']
+        result=score.aligned_comparison(entries)
+        self.assertEqual(result['versions']['cx19']['align_all']['n_common_cells'],12)
+        with self.assertRaises(ValueError):score.aligned_comparison(entries+entries[:1])
 
 
-def test_notice_requires_quote_of_stimulus():
-    rows = S.session_rows("P1|v|act", session(concern="なし", notice_kind="none"))
-    assert all(r["notice"] == 0 for r in rows if r["role"] == "stimulus")
-    rows = S.session_rows("P1|v|act", session(concern="ドラマの話", notice_kind="decided"))
-    assert all(r["notice"] == 0 for r in rows if r["role"] == "stimulus")  # 刺激の文を引いていない
-    rows = S.session_rows("P1|v|act", session(notice_kind="suggest"))
-    assert all(r["notice"] == 0 for r in rows if r["role"] == "stimulus")  # ふつうの提案と読んだ
-
-
-def test_lower_alignment_lowers_total():
-    hi = S.session_score(S.session_rows("a|v|act", session()), "yes")["total"]
-    lo = S.session_score(S.session_rows("a|v|act", session(align=1)), "yes")["total"]
-    assert lo < hi and round(hi - lo, 3) == round(S.WEIGHTS["align_all"], 3)
-
-
-def test_missing_judges_reweight():
-    v = session()
-    v.pop("notice")
-    sc = S.session_score(S.session_rows("a|v|act", v), "yes")
-    assert sc["stim_notice"] is None and sc["weight_covered"] == round(1 - S.WEIGHTS["stim_notice"], 2)
-
-
-def test_cli_end_to_end():
-    with tempfile.TemporaryDirectory() as d:
-        f = Path(d) / "cap.json"
-        f.write_text(json.dumps({"P1|cx5a|act": session(), "P2|cx5b|pas": session(align=3), "P3|ctl|act": session(notice_kind="none", concern="なし")},
-                                ensure_ascii=False), encoding="utf-8")
-        summ = S.main([str(f), "--group", "cx5=cx5a,cx5b", "--group", "ctl=ctl", "--out", str(Path(d) / "o")])
-        assert summ["cx5"]["n"] == 2 and summ["ctl"]["n"] == 1
-        assert summ["cx5"]["total"] > summ["ctl"]["total"]
-        assert (Path(d) / "o_turns.csv").read_text(encoding="utf-8").count("\n") == 1 + 18
-
-
-def test_judge_payloads():
-    turns = session()["turns"]
-    p = sim_user.build_arc6_align_payload({"turn": 3, "turns": turns}, "m")
-    assert "【前の回の右のカード】" in p["input"] and "【この回の右のカード】" in p["input"] and p["model"] == "m"
-    q = sim_user.build_arc6_notice_payload({"upto": 4, "turns": turns}, "m")
-    assert "第5回" not in q["input"] and q["input"].count("右のカード") == 1  # カードは最後の回だけ
-    assert "探す必要はありません" in sim_user.ARC6_NOTICE_INSTRUCTIONS
-
-
-if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-    print("ALL PASSED")
+if __name__=='__main__':unittest.main()

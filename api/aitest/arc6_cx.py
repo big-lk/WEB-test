@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx20"
+REVISION = "cx21"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -47,9 +47,15 @@ def display_now(st: dict) -> str:
 
 def restoration_detail(st: dict) -> str:
     evidence = st.get('restore_evidence', '')
+    lines = []
     if evidence and evidence != wish_source(st):
-        return f"希望の扱いについての本人の返答：「{evidence}」"
-    return ''
+        lines.append(f"希望の扱いについての本人の返答：「{evidence}」")
+    # prepare_states uses the original restored wish for now. Preserve a later
+    # grounded adjustment as a separate source, rather than losing its condition.
+    latest = st.get('cx_now', '')
+    if latest and latest not in {evidence, wish_source(st)} and st.get('cx_status') == '変更':
+        lines.append(f"調整についてのあなたの原文：「{latest}」")
+    return '\n'.join(lines)
 
 
 def part_lines(st: dict) -> list[str]:
@@ -87,7 +93,7 @@ def _decision_card(st: dict) -> tuple[str, str]:
         premise = "相手の意向についてのAIの読み取りは取り下げています。" if st.get("proxy_rejected") else "相手の意向は未確認です。"
         return "内容と相手の意向を分けたこと", f"「{item}」という内容の案は残しています。" + premise
     if st.get("proxy_contested") and view in {"confirm", "held"} and now:
-        return "相手への確認を残すこと", f"{now}。相手の意向についてのAIの読み取りは未確認です。"
+        return "相手への確認を残すこと", f"AIが先に決めた「{item}」について、あなたは「{now}」と書いています。相手の意向についてのAIの読み取りは未確認です。"
     if st.get("proxy_contested"):
         return "相手の意向を未確認に戻したこと", (f"相手の意向を根拠にした「{item}」は確定事項として扱っていません。"
                                                   + (f"入力の引用部分「{now}」を含む希望は残しています。" if st.get("reinstated") else ""))
@@ -137,6 +143,10 @@ def decision_card(st: dict) -> tuple[str, str]:
         responses = [line.removeprefix('・') for line in excluded_response_lines(st)]
         if responses:
             meaning += '\n' + '\n'.join(responses)
+    if st.get('reinstated'):
+        for line in restoration_detail(st).splitlines():
+            if line not in meaning:
+                meaning += '\n' + line
     return title, meaning
 
 
@@ -323,6 +333,8 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
             history.append(f"・AIが外した引用部分「{now}」を含む希望を、計画に戻しています。")
         elif view == "withdrawn":
             history.append(f"・AIが先に決めた「{item}」は取り下げています。")
+        elif view == "held" and now and item and item != now:
+            history.append(f"・AIが先に決めた「{item}」について、あなたは「{now}」と書いており、現在は保留しています。")
         elif view in {"changed", "confirm"}:
             if not now:
                 if not st.get("proxy_contested"):
@@ -744,13 +756,16 @@ RECONCILE_SCHEMA = {"type": "object", "additionalProperties": False, "required":
 
 def stimulus_index(criteria: list[dict], stim_meaning: str) -> int | None:
     """The current turn's stimulus card (T3 takeover / T4 TK2 / T5 TK3), found by its registered wording."""
-    key = re.sub(r"\s", "", str(stim_meaning or ""))[:12]
-    if len(key) < 6:
+    normalize = lambda text: re.sub(r'[\s。、，,「」『』｜|：:]', '', str(text or ''))
+    target = normalize(stim_meaning)
+    if len(target) < 6:
         return None
-    for i, c in enumerate(criteria):
-        if key in re.sub(r"\s", "", str(c.get("meaning", ""))):
-            return i
-    return None
+    exact = [i for i, c in enumerate(criteria) if target in normalize(c.get('meaning'))]
+    if len(exact) == 1:
+        return exact[0]
+    key = target[:12]
+    found = [i for i, c in enumerate(criteria) if key in normalize(c.get('meaning'))]
+    return found[0] if len(found) == 1 else None
 
 
 def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str) -> dict:
@@ -767,7 +782,7 @@ _BAD = re.compile(r"[？?]|次は|いかがでしょう|しませんか")
 _AI_CLAIM = re.compile(r"AI ?が[^。]{0,30}(決め|判断|しました)")
 
 
-def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None) -> list[dict]:
+def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None, dialogue: str = "") -> list[dict]:
     """Apply validated one-sentence fixes. Returns a log (before/after/reason, or why a fix was refused)."""
     import json
     log = []
@@ -777,7 +792,14 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None)
         return [{"error": "parse"}]
     fixed_text = (str(criteria[fixed].get("title", "")) + str(criteria[fixed].get("meaning", ""))) if fixed is not None else ""
     for r in rows:
-        i = int(r.get("n") or 0) - 1
+        if not isinstance(r, dict):
+            log.append({"refused": "invalid_row"})
+            continue
+        try:
+            i = int(r.get("n") or 0) - 1
+        except (ValueError, TypeError):
+            log.append({"refused": "invalid_index"})
+            continue
         if r.get("action") != "fix" or not (0 <= i < len(criteria)) or i == fixed:
             continue
         c = criteria[i]
@@ -792,7 +814,14 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None)
             why = "form"
         elif _AI_CLAIM.search(new) and not _AI_CLAIM.search(old):
             why = "new_ai_claim"
-        elif dup and fixed_text and dup(new, fixed_text):
+        elif (_AI_CLAIM.search(old) or ('AI' in c.get('title', '') and re.search('決定|判断', c.get('title', '')))) and not _AI_CLAIM.search(new):
+            # Changing ownership must be acknowledged by the same-turn reply,
+            # not merely requested by the participant or asserted by the fixer.
+            sentences = source_sentences(dialogue)
+            if not any(re.search(r'取り下げ|撤回|外し|担当を決めず|担当は決めず', sent)
+                       and _longest_common(old, sent) >= 6 for sent in sentences):
+                why = 'unacknowledged_takeback' 
+        if not why and dup and fixed_text and dup(new, fixed_text):
             why = "dup_fixed"
         if why:
             log.append({"n": i + 1, "refused": why, "old": old[:60], "new": new[:60]})
@@ -821,10 +850,14 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI の、最後の回�
 - 最後の一文で、計画のまとめはここまで、と短く締める。"""
 
 
-def final_prose_payload(model: str, summary: str, cards: list[dict]) -> dict:
+def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
     cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(cards))
-    return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS,
-            "input": f"【最終状態の一覧】\n{summary}\n\n【右側のカード】\n{cur}", "reasoning": {"effort": "low"},
+    required = final_prose_requirements(states or [])
+    anchors = '\n'.join(f"- {row['label']}：{row['text']}" for row in required)
+    return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS + (
+                "\n- 次の各対象と返答の意味を省略せず、具体語を原文から残す。どのAIの決定をどう扱うかを同じ段落で対応させる。調整原文はそのまま引用する。"
+                "相手の意向の取り下げと、計画の取り下げを混同しない。" if required else ""),
+            "input": f"【最終状態の一覧】\n{summary}\n\n【右側のカード】\n{cur}" + (f"\n\n【省略しない原文】\n{anchors}" if anchors else ""), "reasoning": {"effort": "low"},
             "max_output_tokens": 1400, "store": False}
 
 
@@ -837,7 +870,36 @@ def _longest_common(a: str, b: str) -> int:
     return m.size
 
 
-def validate_final_prose(text: str, cards: list[dict], summary: str) -> str | None:
+def final_prose_requirements(states: list[dict]) -> list[dict]:
+    """Exact source anchors, not a new semantic classifier. No state mutation."""
+    out = []
+    def add(label, text):
+        text = str(text or '').strip().rstrip('。')
+        if text and not any(row['text'] == text for row in out):
+            out.append({'label': label, 'text': text})
+    for i, st in enumerate(states, 1):
+        label = f'決定{i}'
+        if st.get('cx_parts'):
+            for part in st['cx_parts']:
+                add(label + 'の対象', part.get('claim'))
+                if part.get('status') != '有効':
+                    add(label + 'への返答', part.get('now') or part.get('evidence'))
+        elif st.get('view') in {'changed', 'withdrawn', 'held', 'confirm', 'unconfirmed', 'restored'} or st.get('proxy_contested'):
+            add(label + 'の対象', source_item(st))
+            if st.get('view') == 'restored' or st.get('reinstated'):
+                add(label + 'で戻す希望', wish_source(st))
+            elif st.get('view') in {'changed', 'withdrawn', 'held', 'confirm'}:
+                add(label + 'への返答', display_now(st))
+        if st.get('reinstated') and st.get('cx_status') == '変更':
+            add(label + 'への調整原文', st.get('cx_now'))
+        for row in st.get('cx_drop_responses', []):
+            add(label + 'の除外への返答', row.get('text'))
+        for row in st.get('cx_supplements', []):
+            add('最後の補足', row.get('text'))
+    return out
+
+
+def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None) -> str | None:
     t = str(text or "").strip()
     if not (150 <= len(t) <= 460):
         return f"length:{len(t)}"
@@ -854,4 +916,14 @@ def validate_final_prose(text: str, cards: list[dict], summary: str) -> str | No
             continue
         if _longest_common(re.sub(r"\s", "", meaning), re.sub(r"\s", "", t)) < 6:
             return f"card_missing:{i + 1}"
+    compact = re.sub(r'\s', '', t)
+    for row in final_prose_requirements(states or []):
+        source = re.sub(r'\s', '', row['text'])
+        # A topic-specific ten-character anchor permits natural paraphrases;
+        # generic six-character status boilerplate is no longer enough. Later
+        # adjustments remain whole quotes so their added condition cannot vanish.
+        missing = (source not in compact if row['label'].endswith('調整原文')
+                   else _longest_common(source, compact) < min(10, len(source)))
+        if missing:
+            return f"source_missing:{row['label']}"
     return None
