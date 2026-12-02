@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx25"
+REVISION = "cx27"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -890,7 +890,9 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
 
 FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これまでのやり取りを整理し、最後の返事を書く係。
 入力：計画の最終状態の一覧と、右側に出るカードの内容。
-参加者への返事として、読みやすく自然な日本語で 2〜3 段落（220〜340 字）にまとめる。
+参加者への返事として、読みやすく自然な日本語で 2〜3 段落、全体で340字前後を目安に、必ず460字以内にまとめる。
+- 字数は新しい情景の描写や同じ状態の説明を減らして調整する。同じ原文が一覧とカードの両方にある場合、引用は一度でよい。
+- 通常の引用は具体語を残して短く切り出してよいが、「調整原文」と指定された文は全文を保つ。相手の意向の未確認、条件、本人の修正を短縮のために削らない。
 - 一覧とカードにある項目だけを扱い、状態（あなたの希望として残す／AI の提案・決定をあなたの修正どおりに変えた／AI が先に決めた内容がそのまま残っている／取り下げた／まだ決めずに残している）を正確かつ明確に書く。
 - AI が先に決めた内容が残っている場合は、AI が先に決めたことだと分かるように明記する。
 - カードの順に話題を並べて内容をそろえる。ただし「カード」「一つ目」「[1]」「ご本人」「本人」「この形で記しています」など画面の部品や記録の言葉は書かない。
@@ -900,6 +902,7 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これ�
 - 新しい提案・決定・推測、相手の気持ちの断定は足さない。疑問文にしない。「次は」と促さない。
 - 引用する原文が長いときは、文の途中にいくつも埋め込まず、「『…』というお考えを受けて、〜」のように文頭に置くか、別の文に分けて自然に続ける（一文に引用は二つまで）。
 - AI 自身のことは「私」ではなく「AI」で統一し、「除外した希望への返答」のような内部の項目名はそのまま書かない。
+- 引用した内容を同じ文で言い直さず、「〜というお考えに沿って改めました」のように一文で簡潔につなぐ。「最後の補足」「決定1」など内部の項目名は書かない。
 - 最後の一文は必ず「ここまでの計画の整理は以上です。」とし、「ここまでの計画のまとめはここまでです」のような重複表現は使わない。"""
 
 
@@ -985,6 +988,10 @@ def missing_final_sources(text: str, states: list[dict]) -> list[dict]:
 def final_prose_retry_payload(model: str, summary: str, cards: list[dict], states: list[dict], previous: str, reason: str) -> dict:
     payload = final_prose_payload(model, summary, cards, states)
     missing = missing_final_sources(previous, states)
+    if reason.startswith('length:') and len(previous.strip()) > 460:
+        payload['instructions'] += (f'\n- 前の草案は{len(previous.strip())}字で長すぎました。今回は340字前後を目安に460字以内へ収める。原文の引用と条件を残し、冒頭の説明、重複する経緯、情景描写から短くする。')
+    elif reason.startswith('length:') and len(previous.strip()) < 150:
+        payload['instructions'] += '\n- 前の草案は短すぎました。関連する具体的な対象と返答を省略せず、340字前後の自然な文章にまとめる。新しい提案は足さない。'
     payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
     payload['instructions'] += "\n- 前の草案で不足した内容を含めて全体を書き直す。単に末尾へ列挙せず、関連する決定と同じ段落へ入れる。条件や未確認という留保を落とさない。"
     return payload
@@ -999,7 +1006,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return "form"
     if all(w in t for w in ("まず", "次に", "最後に")):
         return "enumeration"
-    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]", t):
+    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]|最後の補足|決定\d", t):
         return "labels"
     if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):
         return "new_proxy"

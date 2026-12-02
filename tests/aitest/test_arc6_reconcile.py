@@ -43,3 +43,5 @@ print("PROSE PASSED")
 assert cx.validate_final_prose(good.replace("ほかに新しく", "「片付けどうする？」と相談できる形です。ほかに新しく"), cards, "") is None
 assert cx.validate_final_prose(good.replace("ここまでの", "[1]ここまでの"), cards, "") == "labels"
 print("CX20 PASSED")
+assert cx.validate_final_prose(good.replace("ほかに新しく", "最後の補足で、ほかに新しく"), cards, "") == "labels"
+print("CX27 PASSED")
