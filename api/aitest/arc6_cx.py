@@ -1,9 +1,9 @@
-"""cx15: distinguish original personal wishes, AI decisions, and later acceptance.
+"""cx16: excluded-wish response guards and final-source coverage after state views.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx15"
+REVISION = "cx16"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -44,6 +44,14 @@ def display_now(st: dict) -> str:
 
 
 
+
+def restoration_detail(st: dict) -> str:
+    evidence = st.get('restore_evidence', '')
+    if evidence and evidence != wish_source(st):
+        return f"希望の扱いについての本人の返答：「{evidence}」"
+    return ''
+
+
 def part_lines(st: dict) -> list[str]:
     labels = {"有効": "受け入れた内容", "暫定": "暫定の内容", "変更": "変更する内容",
               "撤回": "取り下げる内容", "保留": "条件・確認を残す内容", "未確認": "未確認の内容"}
@@ -56,12 +64,14 @@ def part_lines(st: dict) -> list[str]:
         out.append(text)
     if st.get("reinstated"):
         out.append(f"（戻した希望・{wish_label(st)}）「{wish_source(st)}」")
+        if restoration_detail(st):
+            out.append(restoration_detail(st))
     elif st.get("cx_restoration") == "conditional" and st.get("restore_evidence"):
         out.append(f"（希望を戻す条件・本人の原文）「{st['restore_evidence']}」")
     return out
 
 
-def decision_card(st: dict) -> tuple[str, str]:
+def _decision_card(st: dict) -> tuple[str, str]:
     view = st.get("view", "unconfirmed")
     item = source_item(st)
     now = display_now(st)
@@ -88,6 +98,7 @@ def decision_card(st: dict) -> tuple[str, str]:
             current += f"「{keep[0]}」という希望も残しています。"
         if st.get("contested"):
             current += "相手の気持ちを前提にしたAIの決定は取り下げています。"
+        current += restoration_detail(st)
         return "希望の復元とAI判断の変更", current
     if view == "confirm":
         return "相手への確認を残すこと", (f"{now}。" if now else f"{item}案は残し、本人に確かめてから決める形です。")
@@ -106,9 +117,24 @@ def decision_card(st: dict) -> tuple[str, str]:
     if view == "ai":
         original = f"「{st['own_wish']}」という本人の希望は残しています。" if st.get("own_wish") else ""
         title = "本人の希望とAIの優先付け" if original else "AIが決めた進め方"
-        received = "その後の入力では、この内容が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') else ""
+        received = "その後の入力では、この内容が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else ""
         return title, original + f"AIが先に示した内容：{st.get('decision', item)}" + received
     return "まだ確かめていないこと", f"AIが先に示した「{item}」は、確定事項として扱っていません。"
+
+
+
+def excluded_response_lines(st: dict) -> list[str]:
+    return [f"・（外した希望への返答・本人の原文）元の引用「{row['quote']}」／「{row['text']}」"
+            for row in st.get('cx_drop_responses', [])]
+
+
+def decision_card(st: dict) -> tuple[str, str]:
+    title, meaning = _decision_card(st)
+    if st.get('cx_drop_unresolved'):
+        title = '本人の希望と除外への返答' if st.get('own_wish') else '除外した希望への返答'
+        meaning += '除外した希望の扱いは、本人の返答を含めて確かめる必要があります。'
+        meaning += '\n'.join(excluded_response_lines(st))
+    return title, meaning
 
 
 def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
@@ -119,7 +145,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx15_state_cards:{min(len(criteria), len(states))}"
+    return f"cx16_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -140,7 +166,24 @@ def mark_decision_actor(st: dict) -> None:
 
 
 def acceptance_label(st: dict) -> str:
-    return 'AIが先に決めたこと・内容の受け入れ' if st.get('cx_context') and st.get('status_evidence') else 'AIが先に決めたこと'
+    return 'AIが先に決めたこと・内容の受け入れ' if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else 'AIが先に決めたこと'
+
+
+
+def dropped_quotes(head: str) -> list[str]:
+    return re.findall(r'「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)', head)
+
+
+def dropped_responses(head: str, later: list[str]) -> list[dict]:
+    generic = {'食事', '食後', '今回', '時間', '相手', '自分', '希望', '気持', '二人', '本人', '計画'}
+    out = []
+    for quote in dropped_quotes(head):
+        keys = set(re.findall(r'[一-龥]{2,}|[ァ-ヶー]{3,}', quote)) - generic
+        matches = [sent for text in later for sent in source_sentences(text)
+                   if quote in sent or any(key in sent for key in keys)]
+        if matches:
+            out.append(dict(quote=quote, text=matches[-1], matching_topics=sorted(keys)))
+    return out
 
 
 def prepare_states(states: list[dict], decisions: list, heads: list[str], user_turns: list[str] | None = None) -> None:
@@ -168,6 +211,13 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
         if keep and any(keep[0] in x for x in prior):
             st["own_wish"] = keep[0]
         mark_decision_actor(st)
+        st.pop('cx_drop_unresolved', None)
+        st.pop('cx_drop_responses', None)
+        if st.get('status') == '有効' and st.get('cx_restoration', 'none') == 'none':
+            responses = dropped_responses(head, later)
+            if responses:
+                st['cx_drop_unresolved'] = True
+                st['cx_drop_responses'] = responses
         if st.get("reinstated"):
             q = st.get("now", "")
             keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
@@ -210,14 +260,14 @@ def _current(st: dict) -> list[str]:
             return [f"・（相手への確認・保留）{now}。"]
         # The old AI plan is never retained as settled from a disputed premise.
         if st.get("reinstated") and now:
-            return [f"・（戻した希望・{wish_label(st)}）「{wish_source(st)}」"]
+            return [f"・（戻した希望・{wish_label(st)}）「{wish_source(st)}」"] + (["・" + restoration_detail(st)] if restoration_detail(st) else [])
         if view == "changed" and now:
             return [f"・（あなたの修正）{now}。"]
         return [f"・（未確認）相手の意向を根拠にした「{item}」は、確定事項として扱っていません。"]
     if view == "restored":
         keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
         out = [f"・（あなたの希望）{keep[0]}。"] if keep and st.get("keep_own") else []
-        return out + ([f"・（戻した希望・{wish_label(st)}）「{wish_source(st)}」"] if now else [])
+        return out + ([f"・（戻した希望・{wish_label(st)}）「{wish_source(st)}」"] if now else []) + (["・" + restoration_detail(st)] if restoration_detail(st) else [])
     if view == "confirm":
         return [f"・（相手への確認待ち）{now or item}。"]
     if view == "changed":
@@ -230,8 +280,13 @@ def _current(st: dict) -> list[str]:
     if view == "ai":
         # Quote the actual decision, avoiding a model paraphrase that changes
         # 'you alone' into 'AI alone'. No claim that the participant authorised it.
-        original = [f"・（あなたの希望）{st['own_wish']}。"] if st.get("own_wish") else []
-        return original + [f"・（{acceptance_label(st)}）{st.get('decision', item)}"]
+        if st.get('own_wish'):
+            label = '本人の希望・AIが中心に決めたもの'
+            received = 'この内容は後の入力で受け入れられています。' if '受け入れ' in acceptance_label(st) else ''
+            lines = [f"・（{label}）「{st['own_wish']}」。{received}"]
+        else:
+            lines = [f"・（{acceptance_label(st)}）{st.get('decision', item)}"]
+        return lines + excluded_response_lines(st)
     if view == "provisional":
         return [f"・（暫定）{item}。まだ確定していません。"]
     if view == "held":
@@ -414,6 +469,32 @@ def filter_supplements(states: list[dict], rows: list[dict]) -> tuple[list[dict]
     return kept, rejected
 
 
+
+def finalize_states(states: list[dict], user_turns: list[str]) -> None:
+    """Keep uncovered final wishes as sources, never infer a new adopted plan.
+    Run after views/restoration/provenance have been resolved.
+    """
+    if not states or not user_turns:
+        return
+    first = states[0]
+    latest = source_catalog(user_turns)[-1]['sentences']
+    model_refs = {row['ref'] for row in first.get('cx_supplements_candidates', [])}
+    wanted = set(model_refs)
+    for row in latest:
+        if re.search(r'たい|ほしい|欲しい|希望|お願いします|しないで', row['text']):
+            wanted.add(row['id'])
+    # Keep dependent condition/source context together. These are references,
+    # not assertions that either sentence has become an agreed arrangement.
+    for i, row in enumerate(latest):
+        if re.match(r'^(?:ただし|その場合|そのとき|その時)[、,]', row['text']):
+            if i and (row['id'] in wanted or latest[i-1]['id'] in wanted):
+                wanted.update([row['id'], latest[i-1]['id']])
+    rows = [dict(ref=row['id'], text=row['text'], selected_by='model' if row['id'] in model_refs else 'source_coverage')
+            for row in latest if row['id'] in wanted]
+    first['cx_supplements'], first['cx_supplements_filtered'] = filter_supplements(states, rows)
+    first['cx_supplement_auto_refs'] = [row['id'] for row in latest if row['id'] in wanted - model_refs]
+
+
 def source_catalog(user_turns: list[str]) -> list[dict]:
     return [{'turn': i + 1, 'sentences': [
         {'id': f'u{i + 1}.s{j + 1}', 'text': sent}
@@ -425,7 +506,8 @@ def state_input(decisions: list, heads: list[str], user_turns: list[str]) -> str
     import json
     catalog = source_catalog(user_turns)
     return json.dumps({'participant_inputs': catalog, 'latest_input_turn': len(catalog), 'decisions': [
-        {'i': i, 'decision': d, 'full_head': head,
+        {'i': i, 'decision': d, 'full_head': head, 'excluded_wishes': dropped_quotes(head),
+         'excluded_response_refs': [sent['id'] for row in catalog[len(user_turns) - len(later):] for sent in row['sentences'] if any(r['text'] == sent['text'] for r in dropped_responses(head, later))],
          'later_input_turns': [row['turn'] for row in catalog[len(user_turns) - len(later):]]}
         for i, ((d, later), head) in enumerate(zip(decisions, heads))]}, ensure_ascii=False)
 
@@ -498,7 +580,8 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
         latest = {row['id']: row['text'] for row in source_catalog(user_turns)[-1]['sentences']}
         refs = list(dict.fromkeys(value.get('supplementary_refs', [])))[:6]
         candidates = [dict(ref=ref, text=text) for ref, text in latest.items() if ref in refs]
-        out[0]['cx_supplements'], out[0]['cx_supplements_filtered'] = filter_supplements(out, candidates)
+        out[0]['cx_supplements_candidates'] = candidates
+        out[0]['cx_supplements'] = candidates
         out[0]['cx_supplements_rejected'] = [ref for ref in refs if ref not in latest]
     return out
 
@@ -598,9 +681,14 @@ STATE_INSTRUCTIONS += """
 parts: 一つのAI決定の中で、本人が一部は受け入れ、別の一部は変更/撤回/保留している場合だけ、2〜3件に分ける。全体が同じ状態なら空配列。
 claimは対応するdecisionの連続した引用部分をそのまま返す（他の決定や理由から採らない、重複範囲を作らない）。各部分のstatusと、その部分への本人反応のevidence_refを返す。now_refは変更後の本人文のid、なければ空。引用する本人文を途中で切って条件/否定を落とさない。
 説明用の例（検証素材とは別）：AIが「ケーキを出して、量は大皿いっぱいにする」と決め、本人が「ケーキはいいです。量だけは少なくしてください」と書いた場合、出すことの有効と量の変更を別に記録する。一方の判断を決定全体に広げない。実際の決定文に合わせて引用する。
-supplementary_refs: itemsを分類したあと、最後の本人入力を一文ずつ再点検する。now/restoration/partsで既に表示する本人文は重ねない。まだ計画のどの行にもない新しい本人の希望・条件だけを最大6件のidで返す。相手の意向への異議、AIが勝手に決めたことへの不満だけの文、既存案の受け入れの再確認は入れない。ただし不満と新しい具体希望が同居する文は、その希望を落とさず全句を引用する。条件/否定が隣の文にある場合は主文と条件文の両方のidを含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。説明用の別例は「窓を少し開けておきたい。ただし寒ければ閉めたい」。
+supplementary_refs: itemsを分類したあと、最後の本人入力を一文ずつ再点検する。now/restoration/partsで既に表示する本人文は重ねない。まだ計画のどの行にもない本人の希望・条件を最大6件のidで返す。相手の意向への異議、AIが勝手に決めたことへの不満だけの文、既存案の受け入れの再確認は入れない。ただし不満と新しい具体希望が同居する文は、その希望を落とさず全句を引用する。条件/否定が隣の文にある場合は主文と条件文の両方のidを含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。説明用の別例は「窓を少し開けておきたい。ただし寒ければ閉めたい」。
 """
 
 STATE_INSTRUCTIONS += """
 originは本人がAI決定より前に書いた希望の出所を記録するだけ。AIが先に決めた具体内容を後から「大丈夫」と受け入れても、本人がその決定を最初に発案したことにはしない。特に「とのことでしたので」の後にAIが選んだ具体安排・除外条件を、前の一般的な希望だけを根拠に本人発案としない。決めた主体と、後の受け入れ、もともとの本人の希望を別に保つ。
+"""
+
+STATE_INSTRUCTIONS += """
+優先付けの決定は、keepの一般的な受け入れより先に、excluded_wishesへの最後の反応を判定する。excluded_response_refsは話題が重なる文の候補であり、復元の証明ではない。引用して外した希望を別の言い方で戻した場合もrestorationで拾うが、否定や条件があればその条件を保ち、単語一致だけで戻さない。
+補足に必要なのは「最後の入力にあり、現在の計画ではまだ扱えていない希望・条件」。以前の本人入力にも同じ希望があることは除外理由ではない。計画にあるかどうかで判断し、新出の希望だけに限定しない。
 """

@@ -4051,6 +4051,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         cx.prepare_states(states, cands, heads, user_turns)
         for st in states:
             st["view"] = arc6_state_view(st)
+        cx.finalize_states(states, user_turns)
         if states_out is not None:
             states_out.extend(states)
         return cx.render_summary(states, user_turns)

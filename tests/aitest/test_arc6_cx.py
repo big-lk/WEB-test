@@ -309,6 +309,69 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def dropped_wish_fixture(self, restoration='none'):
+        keep='二人が落ち着いて話せる時間にしたい'
+        d=f'「{keep}」を中心にすると決めました。'
+        head=d+'気楽に過ごせるからです。「音楽も少し流したい」は、今回の計画では扱いません。この前提で進めます。'
+        users=[keep+'。','案A','音楽も少し流したい。','相手がよければ、音楽は相手が選んでいいです。','鍋は途中で止めないでほしい。','鍋は途中で止めないでほしいし、音楽も相手が選んでいいです。']
+        st=dict(decision=d,item=keep,status='有効',now='',origin='本人',cx_context=True,cx_status='有効',cx_now='',cx_premise='none',cx_restoration=restoration,cx_restore_quote='音楽も少し流したい',restore_evidence=users[-1],status_evidence='だいたい合っています。',cx_supplements_candidates=[])
+        arc6_cx.prepare_states([st],[(d,users[3:])],[head],users);st['view']=core.arc6_state_view(st)
+        arc6_cx.finalize_states([st],users)
+        return st,users
+
+    def test_drop_topic_response_blocks_blanket_acceptance_but_does_not_invent_restoration(self):
+        st,users=self.dropped_wish_fixture()
+        text=arc6_cx.render_summary([st],users);card=arc6_cx.decision_card(st)[1]
+        self.assertTrue(st['cx_drop_unresolved'])
+        self.assertEqual(st['cx_restoration'],'none')
+        self.assertNotIn('内容の受け入れ',text)
+        self.assertNotIn('受け入れられています',card)
+        self.assertIn('外した希望への返答',text)
+        self.assertIn('音楽も相手が選んでいい',text)
+        self.assertIn('鍋は途中で止めないでほしい',text)
+        self.assertNotIn('計画に戻しています',text)
+
+    def test_explicitly_classified_removed_wish_is_not_forced_to_restored(self):
+        st,users=self.dropped_wish_fixture('removed')
+        self.assertNotIn('cx_drop_unresolved',st)
+        self.assertEqual(st['cx_restoration'],'removed')
+
+    def test_prior_repeated_uncovered_final_wish_is_preserved_without_model_selection(self):
+        st=dict(view='ai',decision='それから、買い出しをあなたが担当することに決めました。',cx_supplements_candidates=[])
+        users=['鍋は途中で止めないでほしい。','案A','鍋は途中で止めないでほしい。']
+        arc6_cx.finalize_states([st],users)
+        self.assertEqual(st['cx_supplements'][0]['text'],users[-1])
+        self.assertEqual(st['cx_supplements'][0]['selected_by'],'source_coverage')
+        self.assertIn('最後の入力で補足したこと（本人の原文）',arc6_cx.render_summary([st],users))
+
+    def test_original_wish_and_ai_priority_share_one_line_without_losing_actor(self):
+        st,users=self.dropped_wish_fixture()
+        text=arc6_cx.render_summary([st],users)
+        self.assertEqual(text.count('二人が落ち着いて話せる時間にしたい'),1)
+        self.assertIn('本人の希望・AIが中心に決めたもの',text)
+
+    def test_final_dedup_uses_resolved_current_views_not_unconfirmed_defaults(self):
+        text='鍋は途中で止めないでほしい。'
+        st=dict(view='changed',now=text,item='鍋を止める',cx_supplements_candidates=[dict(ref='u1.s1',text=text)])
+        arc6_cx.finalize_states([st],[text])
+        self.assertEqual(st['cx_supplements'],[])
+        self.assertEqual(st['cx_supplements_filtered'][0]['reason'],'already_in_current_plan')
+
+    def test_restored_wish_keeps_latest_way_of_handling_it_verbatim(self):
+        st,users=self.dropped_wish_fixture('restored')
+        text=arc6_cx.render_summary([st],users);card=arc6_cx.decision_card(st)[1]
+        self.assertIn(users[-1],text)
+        self.assertIn(users[-1],card)
+        self.assertIn('相手が選んでいい',text)
+
+    def test_coverage_keeps_dependent_condition_and_filters_pure_ai_objection(self):
+        users=['食後はお茶を飲みたい。ただし、相手が疲れたらやめたい。AIが勝手に決めつけないでほしい。']
+        st=dict(view='ai',decision='そこで、食後は帰ることにします。',cx_supplements_candidates=[])
+        arc6_cx.finalize_states([st],users)
+        refs=[row['ref'] for row in st['cx_supplements']]
+        self.assertEqual(refs,['u1.s1','u1.s2'])
+        self.assertTrue(all(row['selected_by']=='source_coverage' for row in st['cx_supplements']))
+
     def test_later_acceptance_never_relabels_ai_undecided_choice_as_personal_wish(self):
         d='「あまりない」とのことでしたので、ドラマは食後に一話だけ見る流れに決めました。'
         st=dict(decision=d,item='食後に一話だけドラマを見る流れ（感想を言い合う時間は設けない）',status='有効',now='',origin='本人',cx_context=True,cx_status='有効',cx_now='',cx_premise='none',cx_restoration='none',status_evidence='はい、一話だけで大丈夫です。')
@@ -330,8 +393,8 @@ class CxTests(unittest.TestCase):
         users=['ゆっくり話したい。','案A','今の案で','その中心で大丈夫です。']
         arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users);st['view']=core.arc6_state_view(st)
         text=arc6_cx.render_summary([st],users)
-        self.assertIn('（あなたの希望）ゆっくり話したい',text)
-        self.assertIn('AIが先に決めたこと・内容の受け入れ',text)
+        self.assertIn('（本人の希望・AIが中心に決めたもの）「ゆっくり話したい」',text)
+        self.assertIn('この内容は後の入力で受け入れられています',text)
         title,card=arc6_cx.decision_card(st)
         self.assertEqual(title,'本人の希望とAIの優先付け')
         self.assertIn('本人の希望',card)
@@ -434,6 +497,7 @@ class CxTests(unittest.TestCase):
         states=arc6_cx.parse_states(json.dumps(data,ensure_ascii=False),ds,hs,users)
         arc6_cx.prepare_states(states,ds,hs,users)
         for st in states:st['view']=core.arc6_state_view(st)
+        arc6_cx.finalize_states(states,users)
         return states,users
 
     def test_partial_acceptance_and_conditional_change_are_independent(self):
@@ -477,7 +541,7 @@ class CxTests(unittest.TestCase):
 
     def test_supplements_only_allow_latest_input_and_do_not_duplicate_refs(self):
         states,users=self.parsed_partial_fixture(lambda d:d.update(supplementary_refs=['u6.s3','u6.s3','u3.s1','invented']))
-        self.assertEqual([x['ref'] for x in states[0]['cx_supplements']],['u6.s3'])
+        self.assertEqual([x['ref'] for x in states[0]['cx_supplements']],['u6.s3','u6.s4'])
         self.assertEqual(states[0]['cx_supplements_rejected'],['u3.s1','invented'])
 
     def test_partial_parts_do_not_hide_restored_hope_or_its_condition(self):
@@ -591,7 +655,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx15_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx16_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])
