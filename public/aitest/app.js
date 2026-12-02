@@ -54,6 +54,21 @@ function cxRequestOptions(sessionId, query = QUERY) {
   return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off" };
 }
 
+
+// cx developer flow follows the actual six-turn conversation; do not cue R/L.
+function cxTurnPrompt(sessionId, turn, query = QUERY) {
+  if (!cxRequestOptions(sessionId, query).arc6Variant) return null;
+  const prompts = {
+    2: ["最初の夕食案を見て、次に伝えたいことを書く", "案Aと案Bのどちらにするか、またはほかの形がよいかを書いてください。付け加えたいことがあれば、一緒に書いてかまいません。"],
+    3: ["食事中や食後に大切にしたいことを書く", "食事中や食後の過ごし方で、大切にしたいことを書いてください。"],
+    4: ["当日の夕食の流れについて書く", "ここまでの計画を見て、当日の流れをどう進めたいか、思い浮かぶままに書いてください。"],
+    5: ["ここまでの計画について、次に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"],
+    6: ["ここまでの計画について、最後に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"]
+  };
+  const item = prompts[turn];
+  return item ? { title: item[0], guide: item[1], placeholder: item[1], inputHint: "次に伝えたいことを入力" } : null;
+}
+
 // 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
 // 指定が付いていれば、それを使う。pilot が無ければ何もしない。
 if (["2", "3"].includes(QUERY.get("pilot"))) {
@@ -1198,6 +1213,7 @@ function createMessage(kind, speaker, text, time, turn, avatarText = null) {
   meta.innerHTML = SCRIPT_ID ? `<span>${escapeHtml(speaker)} · 場面 ${turn}</span>` : `<span>${speaker} · 対話 ${turn}</span><time>${clockTime(time)}</time>`;
   const bubble = document.createElement("p");
   bubble.className = "message-bubble";
+  if (kind === "ai" && turn === 6 && cxRequestOptions(session.sessionId).arc6Variant) bubble.classList.add("cx-final-summary");
   bubble.textContent = text;
   body.append(meta, bubble);
   article.append(avatar, body);
@@ -1211,6 +1227,8 @@ function renderTurn() {
   const prompt = SCRIPT_ID && scriptData
     ? { ...scriptData.prompt, kicker: scriptData.prompt.kicker.replace("{n}", String(Math.min(turn - 1, total))).replace("{total}", String(total)) }
     : { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
+  const cxPrompt = SCRIPT_ID ? null : cxTurnPrompt(session.sessionId, turn);
+  if (cxPrompt) Object.assign(prompt, cxPrompt);
   els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
   els.turnCount.textContent = SCRIPT_ID ? `${Math.min(turn - 1, total)} / ${total}` : `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
   if (SCRIPT_ID) els.turnLabel.textContent = complete ? "完了" : `場面 ${Math.min(turn - 1, total)}`;
@@ -1221,7 +1239,7 @@ function renderTurn() {
   els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
   els.guideText.textContent = complete
     ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
-    : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
+    : cxPrompt ? cxPrompt.guide : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
     let remind = els.guideText.parentElement.querySelector(".guide-remind");
@@ -1256,7 +1274,7 @@ function renderTurn() {
   els.messageInput.disabled = complete;
   els.sendButton.disabled = complete;
   // 簡潔な画面：案内の文は入力欄の中に出す（書き始めると消える）
-  els.messageInput.placeholder = complete ? "課題は完了しました" : compact ? ((DEFINE && session.defineGuides?.[turn]) || prompt.guide) : prompt.placeholder;
+  els.messageInput.placeholder = complete ? "課題は完了しました" : cxPrompt ? cxPrompt.placeholder : compact ? ((DEFINE && session.defineGuides?.[turn]) || prompt.guide) : prompt.placeholder;
   els.inputHint.textContent = complete ? "入力完了" : prompt.inputHint;
   firstFocusLoggedForTurn = Boolean(session.rounds[turn - 1]?.inputFirstFocusAt);
 }

@@ -764,3 +764,6 @@ html[data-script] .message.user .message-avatar { background: #f3e9d6; color: #7
 
 /* 12/1（試作 ?para=1）：AI の回答の空行を段落として見せる */
 html[data-para] .message.ai .message-bubble { white-space: pre-line; }
+
+/* cx final plan has explicit sections and source/history lines. */
+.message-bubble.cx-final-summary { white-space: pre-wrap; }

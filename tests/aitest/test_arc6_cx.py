@@ -309,6 +309,25 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def test_changed_without_alternative_never_renders_empty_quotes(self):
+        for proxy in (False, True):
+            st = dict(view='changed', item='食事中の雰囲気づくりを相手に任せる', now='', proxy_contested=proxy, proxy_rejected=proxy)
+            summary = arc6_cx.render_summary([st], ['夕食', '案A'])
+            card = arc6_cx.decision_card(st)[1]
+            self.assertNotIn('「」', summary + card)
+            self.assertNotIn('という形に変えています', summary + card)
+            self.assertIn('確定', summary + card)
+        st = dict(view='confirm', item='食後のお茶', now='')
+        self.assertNotIn('「」', arc6_cx.render_summary([st], []))
+
+    def test_identical_current_lines_are_unique_but_decision_history_remains(self):
+        states = [dict(view='changed', item=item, now='自然に話したいです。') for item in ['話題は一人が担当する', '食後は会話をしない']]
+        text = arc6_cx.render_summary(states, [])
+        current, history = text.split('変更の経緯：')
+        self.assertEqual(current.count('自然に話したいです'), 1)
+        self.assertIn('話題は一人が担当する', history)
+        self.assertIn('食後は会話をしない', history)
+
     def test_final_pipeline_skips_only_cx_dialogue_generation(self):
         import os
         summary='ここまでの計画をまとめます。お茶の時間は本人に聞いてから決めます。'
@@ -317,21 +336,31 @@ class CxTests(unittest.TestCase):
         for _ in range(5):
             history += [dict(role='user',content='自然に話せる夕食にしたいです。'),dict(role='assistant',content='自然に話す形にします。')]
         body=dict(sessionId='SIMTEST-cx-final',condition='UI_B',experimentVariant='generic_unranked',turn=6,userText='お茶の時間は本人に聞いてから決めたいです。',history=history,pretaskAnchor=dict(scenarioId='busy',scenarioLabel='相手は最近忙しい',freeText='友人がくつろげる夕食にしたい'),delegation={},delegationSourceCriteria=[],previousCriteria=[],closingMode='fixed',arc6='takeover',dialogueStyle='open')
-        for variant in ('cx','mix'):
+        states = [dict(view='withdrawn', item='食後は早めにお開きにする', now='', proxy_contested=True, proxy_rejected=True)]
+        def fake_summary(*args, **kwargs):
+            kwargs['states_out'].extend(copy.deepcopy(states))
+            return summary
+        for variant, fallback, locked in [('cx',False,False),('cx',True,False),('cx',False,True),('mix',False,False),('mix',True,False)]:
             stages=[]
             def fake_stage(stage,payload,parser,**kwargs):
                 stages.append(stage)
                 if stage=='dialogue':
                     return ('生成した付け足しの計画です。',{'id':'fake-dialogue'},1.0,[])
+                if fallback:
+                    raise core.ExperimentError('TEST_ANALYSIS_FAILED','offline injected failure',stage='analysis')
                 return (dict(summary='夕食の方針。',criteria=copy.deepcopy(cards)),{'id':'fake-analysis'},2.0,[])
-            with patch.dict(os.environ,{'EXPERIMENT_ENGINE':'online'}), patch.object(core,'arc6_summary',return_value=summary), patch.object(core,'run_validated_stage',side_effect=fake_stage), patch.object(core,'call_model',side_effect=AssertionError('unexpected model request')):
-                result=core.run_two_ais(dict(body,arc6Variant=variant))
+            with patch.dict(os.environ,{'EXPERIMENT_ENGINE':'online'}), patch.object(core,'arc6_summary',side_effect=fake_summary), patch.object(core,'run_validated_stage',side_effect=fake_stage), patch.object(core,'call_model',side_effect=AssertionError('unexpected model request')):
+                result=core.run_two_ais(dict(body,arc6Variant=variant,previousCriteria=copy.deepcopy(cards),delegationSourceCriteria=copy.deepcopy(cards),panelLock=locked,delegation={'c0':'self'} if locked else {}))
             if variant=='cx':
                 self.assertEqual(stages,['analysis'])
                 self.assertEqual(result['dialogue'],summary)
                 self.assertIsNone(result['meta']['dialogueUsage'])
                 self.assertIsNone(result['meta']['dialogueResponseId'])
                 self.assertEqual(result['meta']['arc6']['dialogueGeneration'],'deterministic_summary')
+                self.assertEqual(result['meta']['analysisFallback'], fallback)
+                self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
+                self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
+                self.assertTrue(any(x.startswith('cx11_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])

@@ -1,9 +1,9 @@
-"""cx10: bounded proxy guards and deterministic final dialogue, one final-plan source, one card per decision.
+"""cx11: final-plan/card consistency, including analysis fallback and missing alternatives.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx10"
+REVISION = "cx11"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -53,7 +53,7 @@ def decision_card(st: dict) -> tuple[str, str]:
         return "保留にしていること", f"「{now or item}」という点を保留しています。確定事項として扱っていません。"
     if view == "provisional":
         return "暫定の案", f"「{item}」は暫定案です。確定にはしていません。"
-    if view == "changed" and now and not _is_alternative(now):
+    if view == "changed" and (not now or not _is_alternative(now)):
         return "調整が必要なこと", f"「{item}」について異議があり、変更後の進め方はまだ確定していません。"
     if view == "changed":
         return "あなたの修正を反映したこと", f"AIが先に決めた「{item}」から、「{now}」という形に変えています。"
@@ -74,7 +74,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx10_state_cards:{min(len(criteria), len(states))}"
+    return f"cx11_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -157,7 +157,8 @@ def _current(st: dict) -> list[str]:
     if view == "changed":
         if now and not _is_alternative(now):
             return [f"・（調整中）{item}。変更後の進め方はまだ確定していません。"]
-        return [f"・（あなたの修正）{now}。"] if now else []
+        return ([f"・（あなたの修正）{now}。"] if now else
+                [f"・（調整中）{item}。変更後の進め方はまだ確定していません。"])
     if view == "own":
         return [f"・（あなたの希望）{own_item(st)}。"]
     if view == "ai":
@@ -180,8 +181,12 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         out += ["最初の形についての返答（第2回のあなたの入力）：", user_turns[1].strip()]
     out.append("現在の計画：")
     history = []
+    seen_current = set()
     for st in states:
-        out.extend(_current(st))
+        for line in _current(st):
+            if line not in seen_current:
+                out.append(line)
+                seen_current.add(line)
         item = source_item(st)
         now = st.get("now", "").rstrip("。")
         view = st.get("view", "unconfirmed")
@@ -190,7 +195,11 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         elif view == "withdrawn":
             history.append(f"・AIが先に決めた「{item}」は取り下げています。")
         elif view in {"changed", "confirm"}:
-            if view == "changed" and now and not _is_alternative(now):
+            if not now:
+                if not st.get("proxy_contested"):
+                    history.append(f"・AIが先に決めた「{item}」について、変更後の進め方はまだ確定していません。" if view == "changed"
+                                   else f"・「{item}」については、本人に確かめてから決める形です。")
+            elif view == "changed" and not _is_alternative(now):
                 history.append(f"・AIが先に決めた「{item}」に対して、あなたは「{now}」と書いています。変更後の進め方はまだ確定していません。")
             else:
                 history.append(f"・AIが先に決めた「{item}」から、「{now}」という形に変えています。")

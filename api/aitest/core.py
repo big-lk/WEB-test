@@ -5567,10 +5567,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             analysis_repairs.append(_rc)
     if arc6 and turn == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
         # 第6回：まとめと同じ状態の写しからカードを組む
-        if str(body.get("arc6Variant", "")) == "cx":
-            analysis_repairs.append(arc6_variant_module("cx").apply_state_cards(analysis["criteria"], arc6_info["states"]))
-        else:
+        if str(body.get("arc6Variant", "")) != "cx":
             analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))
+        # cx renders its final-state text after every panel/wording repair below.
     if claim and claim.get("card") and not analysis_fallback and turn == 3:
         # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
         for c in analysis["criteria"]:
@@ -5699,6 +5698,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             current["delegationState"] = "USER_DECIDE"
         analysis_repairs.extend(f"lock_{x}" for x in lock_kept)
     event_delegation = None
+    if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
+        # The classified summary is authoritative even when analysis fell back to
+        # previous cards or a later panel lock restored stale wording. Keep the
+        # fallback/error metadata and card IDs; replace only display text.
+        analysis_repairs.append(arc6_variant_module("cx").apply_state_cards(analysis["criteria"], arc6_info["states"]))
+
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
     if sturn in {3, 4} and required_control_sentence:
