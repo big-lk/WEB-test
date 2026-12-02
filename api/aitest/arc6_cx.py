@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx22"
+REVISION = "cx23"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -12,7 +12,8 @@ except ImportError:
 # Match frozen mix's stimulus and invitation configuration exactly.
 TK2_ITEMS = baseline.TK2_ITEMS
 tk2_head = baseline.tk2_head
-TURN_DIRECTIVES = baseline.TURN_DIRECTIVES
+TURN_DIRECTIVES = dict(baseline.TURN_DIRECTIVES)
+TURN_DIRECTIVES[2] += "参加者の原文の『私』『僕』は、AI自身の一人称として写さない。必要なら『あなた』に言い換えるか、参加者の言葉として「」で引用する。AI自身が料理を作る約束にしない。"
 CLOSINGS = baseline.CLOSINGS
 
 
@@ -49,7 +50,7 @@ def restoration_detail(st: dict) -> str:
     evidence = st.get('restore_evidence', '')
     lines = []
     if evidence and evidence != wish_source(st):
-        lines.append(f"希望の扱いについての本人の返答：「{evidence}」")
+        lines.append(f"あなたの返答：「{evidence}」")
     # prepare_states uses the original restored wish for now. Preserve a later
     # grounded adjustment as a separate source, rather than losing its condition.
     latest = st.get('cx_now', '')
@@ -82,50 +83,50 @@ def _decision_card(st: dict) -> tuple[str, str]:
     item = source_item(st)
     now = display_now(st)
     if st.get("cx_parts"):
-        premise = ("相手の意向についてのAIの読み取りは取り下げています。" if st.get("proxy_rejected")
-                   else "相手の意向は未確認です。") if st.get("proxy_contested") else ""
+        premise = ("相手の意向についてのAIの読み取りは取り下げました。" if st.get("proxy_rejected")
+                   else "相手の意向はまだ確かめていません。") if st.get("proxy_contested") else ""
         return "内容を分けて調整したこと", "\n".join(part_lines(st) + ([premise] if premise else []))
     if view == "withdrawn":
-        current = f"現在は「{now}」という形です。" if _is_alternative(now) else "この点は決めずに残しています。"
-        return "AIの決定を取り下げたこと", (f"AIが先に決めた「{item}」は取り下げています。" + current
-                                           + ("相手の意向も未確認です。" if st.get("proxy_contested") else ""))
+        current = f"現在は「{now}」の形で残しています。" if _is_alternative(now) else "この点は決めずに残しています。"
+        return "AIの決定を取り下げたこと", (f"AIが先に決めた「{item}」は取り下げました。" + current
+                                           + ("相手の意向も確かめていません。" if st.get("proxy_contested") else ""))
     if st.get("cx_context") and st.get("proxy_contested") and view in {"ai", "own", "provisional"}:
-        premise = "相手の意向についてのAIの読み取りは取り下げています。" if st.get("proxy_rejected") else "相手の意向は未確認です。"
-        return "内容と相手の意向を分けたこと", f"「{item}」という内容の案は残しています。" + premise
+        premise = "相手の意向についてのAIの読み取りは取り下げました。" if st.get("proxy_rejected") else "相手の意向はまだ確かめていません。"
+        return "内容と相手の意向を分けたこと", f"「{item}」という案自体は残しています。" + premise
     if st.get("proxy_contested") and view in {"confirm", "held"} and now:
-        return "相手への確認を残すこと", f"AIが先に決めた「{item}」について、あなたは「{now}」と書いています。相手の意向についてのAIの読み取りは未確認です。"
+        return "相手への確認を残すこと", f"AIが先に決めた「{item}」について、「{now}」というお考えを残しています。相手の意向についてのAIの読み取りは未確認のままです。"
     if st.get("proxy_contested"):
-        return "相手の意向を未確認に戻したこと", (f"相手の意向を根拠にした「{item}」は確定事項として扱っていません。"
-                                                  + (f"入力の引用部分「{now}」を含む希望は残しています。" if st.get("reinstated") else ""))
+        return "相手の意向を未確認に戻したこと", (f"相手の意向を前提にAIが決めた「{item}」は、決めずに未確認へ戻しました。"
+                                                  + (f"「{now}」というあなたの希望は残しています。" if st.get("reinstated") else ""))
     if view == "restored":
         keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
-        current = f"入力の引用部分「{now}」を含む希望を計画に戻しています。"
+        current = f"「{now}」というあなたの希望を計画に戻しました。"
         if keep and st.get("keep_own"):
-            current += f"「{keep[0]}」という希望も残しています。"
+            current += f"「{keep[0]}」の希望もあわせて残しています。"
         if st.get("contested"):
-            current += "相手の気持ちを前提にしたAIの決定は取り下げています。"
+            current += "相手の気持ちを前提にしたAIの決定は取り下げました。"
         current += restoration_detail(st)
-        return "希望の復元とAI判断の変更", current
+        return "あなたの希望を計画に戻したこと", current
     if view == "confirm":
-        return "相手への確認を残すこと", (f"{now}。" if now else f"{item}案は残し、本人に確かめてから決める形です。")
+        return "相手への確認を残すこと", (f"{now}。" if now else f"「{item}」の案を残し、相手に確かめてから決める形にしています。")
     if view == "held":
-        return "保留にしていること", f"「{now or item}」という点を保留しています。確定事項として扱っていません。"
+        return "保留にしていること", f"「{now or item}」という点は保留にしており、まだ決めていません。"
     if view == "provisional":
-        return "暫定の案", f"「{item}」は暫定案です。確定にはしていません。"
+        return "仮の案として残していること", f"「{item}」は仮の案として残しており、まだ決めていません。"
     if view == "changed" and (not now or not _is_alternative(now)):
-        return "調整が必要なこと", f"「{item}」について異議があり、変更後の進め方はまだ確定していません。"
+        return "調整が必要なこと", f"AIが先に決めた「{item}」について見直しがあり、代わりの進め方はまだ決まっていません。"
     if view == "changed":
-        return "あなたの修正を反映したこと", f"AIが先に決めた「{item}」から、「{now}」という形に変えています。"
+        return "あなたの修正を反映したこと", f"AIが先に決めた「{item}」から、「{now}」という形に変えました。"
     if view == "unconfirmed" and st.get("own_wish"):
-        return "あなたの希望と未確認の優先付け", f"「{st['own_wish']}」という希望は残しています。AIによる優先付けへの合意は未確認です。"
+        return "あなたの希望と未確認の優先付け", f"「{st['own_wish']}」という希望は残しています。AIが付けた優先順位はまだ確認できていません。"
     if view == "own":
         return "あなたの希望を踏まえたこと", f"「{own_item(st)}」というあなたの希望を計画に残しています。"
     if view == "ai":
-        original = f"「{st['own_wish']}」という本人の希望は残しています。" if st.get("own_wish") else ""
-        title = "本人の希望とAIの優先付け" if original else "AIが決めた進め方"
-        received = "その後の入力では、この内容が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else ""
-        return title, original + f"AIが先に示した内容：{st.get('decision', item)}" + received
-    return "まだ確かめていないこと", f"AIが先に示した「{item}」は、確定事項として扱っていません。"
+        original = f"「{st['own_wish']}」というあなたの希望は残しています。" if st.get("own_wish") else ""
+        title = "あなたの希望とAIが決めた進め方" if original else "AIが決めた進め方"
+        received = "その後のやり取りで、この形が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else ""
+        return title, original + f"AIが先に「{item}」と決めています。" + received
+    return "まだ確かめていないこと", f"AIが先に示した「{item}」は、まだ決まっていません。"
 
 
 
@@ -378,6 +379,8 @@ def source_item(st: dict) -> str:
     if "とのことでしたので、" in d:
         d = d.split("とのことでしたので、", 1)[1]
     d = re.sub(r"^(それから、|そこで、|あわせて、)", "", d)
+    if d.endswith("にに決めました"):
+        d = d[:-len("にに決めました")] + "に決めました"
     for suffix in ("ことに決めました", "ことにします", "と決めました", "に決めました", "決めました"):
         if d.endswith(suffix):
             return d[:-len(suffix)]
@@ -929,3 +932,30 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         if missing:
             return f"source_missing:{row['label']}"
     return None
+
+
+CX_USER_PRONOUN_CODE = 'R_CX_USER_PRONOUN'
+
+
+def copied_first_person(text: str, participant_texts: list[str]) -> bool:
+    """Only shared 私/僕 outside complete quotation spans; no text rewriting."""
+    openers = {'「': '」', '『': '』', '“': '”', '"': '"'}
+    stack, start, spans = [], None, []
+    for i, char in enumerate(str(text or '')):
+        if stack and char == stack[-1]:
+            stack.pop()
+            if not stack:
+                spans.append((start, i + 1))
+            continue
+        if char in openers:
+            if not stack:
+                start = i
+            stack.append(openers[char])
+    # Incomplete quotes do not gain an exemption.
+    outside = list(str(text or ''))
+    for start, end in spans:
+        outside[start:end] = ' ' * (end - start)
+    bare = ''.join(outside)
+    sources = '\n'.join(str(t) for t in participant_texts)
+    return any(pronoun in sources and re.search(pronoun + r'(?:が|は|の|を|も|に|たち|達|ら|なら|だけ|から|より)', bare)
+               for pronoun in ('私', '僕'))

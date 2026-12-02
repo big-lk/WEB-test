@@ -1056,6 +1056,7 @@ def parse_analysis(
 
 
 VALIDATION_GUIDANCE = {
+    "R_CX_USER_PRONOUN": "参加者の私・僕をAIの一人称として写さず、あなたに言い換えるか参加者の言葉として引用する。AIが調理すると約束しない",
     "R02_TOO_SHORT": "指定文字数に近づけ、前文、今回の入力、具体案の関係を補ってください",
     "R03_TOO_LONG": "反復や候補列挙を削り、指定字数の1〜2段落に短くしてください",
     "R04_JAPANESE_REQUIRED": "表示文を自然な日本語だけで書いてください",
@@ -1518,6 +1519,7 @@ def split_sentences_outside_quotes(text: str) -> list[str]:
 
 
 HARD_DIALOGUE_CODES = {
+    "R_CX_USER_PRONOUN",
     "R04_JAPANESE_REQUIRED", "R05_LANGUAGE_MIXED", "R06_DIRECT_QUESTION", "R07_TARGET_EXPOSURE",
     "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE",
 }
@@ -5263,9 +5265,16 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
 
     final_relation_inserted: list[str] = []
 
+    def cx_pronoun_codes(text: str) -> list[str]:
+        if not (arc6 and turn == 2 and str(body.get("arc6Variant", "")) == "cx"):
+            return []
+        cx_module = arc6_variant_module("cx")
+        participant_texts = [anchor["freeText"], user_text] + [row["content"] for row in history if row["role"] == "user"]
+        return [cx_module.CX_USER_PRONOUN_CODE] if cx_module.copied_first_person(text, participant_texts) else []
+
     def parse_dialogue_candidate(text: str) -> tuple[str, list[str]]:
         normalized = finish_ending(drop_participant_voice(strip_quoted_question_marks(text), turn, closing_mode in {"gap", "gap2"}, personal_closing))
-        extra = []
+        extra = cx_pronoun_codes(normalized)
         if closing_problems(normalized):
             extra.append("R21_PERSONAL_CLOSING" if personal_closing else
                          "R23_GAP2_CLOSING" if closing_mode == "gap2" else "R22_GAP_CLOSING")
@@ -5328,6 +5337,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                                                  experiment_variant=experiment_variant, scenario_id=anchor["scenarioId"],
                                                  required_sentence=required_control_sentence,
                                                  personal_closing=personal_closing, min_chars=min_chars, max_extra=max_extra))
+                left += cx_pronoun_codes(cleaned)
                 if not (set(left) & HARD_DIALOGUE_CODES):
                     usable.append((cleaned, raw, latency, ["SANITIZED"] + left))
             if not usable:

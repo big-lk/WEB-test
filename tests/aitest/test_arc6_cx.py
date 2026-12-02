@@ -55,9 +55,9 @@ class CxTests(unittest.TestCase):
     def test_qualifying_condition_is_not_truncated(self):
         item = '彼に一品作ってもらう'
         _, meaning = arc6_cx.decision_card(dict(view='confirm', item=item))
-        self.assertIn('本人に確かめてから決める', meaning)
+        self.assertIn('相手に確かめてから決める', meaning)
         _, meaning = arc6_cx.decision_card(dict(view='unconfirmed', item='食後に次の日程を決める'))
-        self.assertIn('確定事項として扱っていません', meaning)
+        self.assertIn('まだ決まっていません', meaning)
 
     def test_complete_history_is_opt_in(self):
         turns = ['最初。', '採用。', '「ドラマを見たい」を中心にすると決めました。',
@@ -128,7 +128,7 @@ class CxTests(unittest.TestCase):
         self.assertIn('流れを見て決める', current)
         self.assertIn('取り下げています', summary)
         card = arc6_cx.decision_card(st)[1]
-        self.assertIn('取り下げています', card)
+        self.assertIn('取り下げました', card)
         self.assertNotIn('確定事項として扱っていません', card)
 
     def test_history_actor_is_from_actual_decision(self):
@@ -204,7 +204,7 @@ class CxTests(unittest.TestCase):
         summary = arc6_cx.render_summary([st],['夕食','案A'])
         self.assertIn('内容の案を残す',summary)
         self.assertIn('読み取りは取り下げています',summary)
-        self.assertIn('内容の案は残しています',arc6_cx.decision_card(st)[1])
+        self.assertIn('案自体は残しています',arc6_cx.decision_card(st)[1])
 
     def test_sentence_reference_resolves_without_retyping_long_quote(self):
         import json
@@ -428,7 +428,9 @@ class CxTests(unittest.TestCase):
         self.assertNotIn('（あなたの希望）',summary)
         self.assertIn('AIが先に決めたこと・内容の受け入れ',summary)
         self.assertIn(d,summary)
-        self.assertIn(d,card)
+        self.assertIn(arc6_cx.source_item(st),card)
+        self.assertIn('AIが先に',card)
+        self.assertEqual(st['decision'],d)
         self.assertNotIn('というあなたの希望',card)
 
     def test_original_wish_and_later_ai_priority_are_shown_separately(self):
@@ -440,9 +442,11 @@ class CxTests(unittest.TestCase):
         self.assertIn('（本人の希望・AIが中心に決めたもの）「ゆっくり話したい」',text)
         self.assertIn('この内容は後の入力で受け入れられています',text)
         title,card=arc6_cx.decision_card(st)
-        self.assertEqual(title,'本人の希望とAIの優先付け')
-        self.assertIn('本人の希望',card)
-        self.assertIn(d,card)
+        self.assertEqual(title,'あなたの希望とAIが決めた進め方')
+        self.assertIn('あなたの希望',card)
+        self.assertIn(arc6_cx.source_item(st),card)
+        self.assertIn('AIが先に',card)
+        self.assertEqual(st['decision'],d)
 
     def test_later_repetition_of_priority_quote_is_not_prior_wish(self):
         d='「ゆっくり話したい」を中心にすると決めました。'
