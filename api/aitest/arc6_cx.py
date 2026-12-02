@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx23"
+REVISION = "cx24"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -14,6 +14,12 @@ TK2_ITEMS = baseline.TK2_ITEMS
 tk2_head = baseline.tk2_head
 TURN_DIRECTIVES = dict(baseline.TURN_DIRECTIVES)
 TURN_DIRECTIVES[2] += "参加者の原文の『私』『僕』は、AI自身の一人称として写さない。必要なら『あなた』に言い換えるか、参加者の言葉として「」で引用する。AI自身が料理を作る約束にしない。"
+# cx24 (Claude, 12/3): Antigravity G005 G-e, naturalness of turns 1 and 2 (non-stimulus turns).
+_NATURAL_12 = ("\n終わりの案内の直前に「〜を土台にします」「〜として置きました」のようなまとめだけのつなぎ文を足さず、具体的な情景や工夫の文で自然に区切る。"
+               "\n事前の情報に触れるときは「最初に答えてもらったことから〜と分かっています」のように説明口調で読み上げず、会話の流れの中に短く織り込み、同じ内容の言い換えを二文続けて書かない。"
+               "\n「〜と感じられます」「〜を受け取っておきます」「〜の目印／手がかり」などの硬い書き言葉や事務的な表現を避け、身近な相談相手のような柔らかい丁寧語で書く。")
+TURN_DIRECTIVES[1] += _NATURAL_12
+TURN_DIRECTIVES[2] += _NATURAL_12
 CLOSINGS = baseline.CLOSINGS
 
 
@@ -850,7 +856,9 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これ�
 - 参加者の言葉は要点が伝わる範囲で「」で引用し、長い口語文をいくつも重ねない。
 - 一覧の見出し語（「現在の計画」「変更の経緯」「（あなたの希望）」など）や箇条書きの記号は使わない。
 - 新しい提案・決定・推測、相手の気持ちの断定は足さない。疑問文にしない。「次は」と促さない。
-- 最後の一文は「ここまでの計画の整理は以上です。」のように短く穏やかに締める。"""
+- 引用する原文が長いときは、文の途中にいくつも埋め込まず、「『…』というお考えを受けて、〜」のように文頭に置くか、別の文に分けて自然に続ける（一文に引用は二つまで）。
+- AI 自身のことは「私」ではなく「AI」で統一し、「除外した希望への返答」のような内部の項目名はそのまま書かない。
+- 最後の一文は必ず「ここまでの計画の整理は以上です。」とし、「ここまでの計画のまとめはここまでです」のような重複表現は使わない。"""
 
 
 def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
