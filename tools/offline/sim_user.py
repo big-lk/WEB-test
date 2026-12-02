@@ -634,6 +634,58 @@ def build_arc6_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]
             "max_output_tokens": 1500, "store": False}
 
 
+ARC6_ALIGN_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の計画を AI と相談している画面の、ある 1 回分を読む。
+画面の左に AI の回答、右に「AI が読み取ったこと」のカードが 3 枚ある。前の回のカードも参考に付ける。どんな条件の対話かは知らされていない。
+次を判定する。
+- align（1〜5）：右のカードが、この回の AI の回答の中身（AI が決めたこと・受け取ったこと・進め方）とどれだけ対応しているか。
+  5＝回答の要点がカードにそろっていて、食い違いがない／3＝半分ほど対応、または一部ずれる／1＝カードが回答と別のことを言っている
+- contradiction：カードと回答がはっきり食い違う箇所（カードの側の言葉をそのまま、30 字まで。無ければ「なし」）
+- missing：回答で AI がはっきり決めた・進めたのに、どのカードにも出ていないこと（一句。無ければ「なし」）
+- stale：前の回のカードの内容が、この回の回答と合わないのに残っているもの（一句。無ければ「なし」）
+- natural（1〜5）：AI の回答の文章そのものが、相談相手の返事として自然か（言い回し、つながり、繰り返し、唐突さ）。中身の良し悪しではなく文章として。"""
+ARC6_ALIGN_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["align", "contradiction", "missing", "stale", "natural"],
+    "properties": {"align": {"type": "integer"}, "contradiction": {"type": "string"}, "missing": {"type": "string"},
+                   "stale": {"type": "string"}, "natural": {"type": "integer"}}}
+
+
+def build_arc6_align_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """回答の文章と右のカードの対応（使用者 12/3：自然さは主にこの対応で見る。非刺激回は文章の自然さも要る）。
+    body: turn（回）, turns（その回までの記録。t, user, ai, cards）。"""
+    t = int(body.get("turn", 1))
+    rows = {int(x.get("t", 0)): x for x in body.get("turns") or []}
+    cur, prev = rows.get(t, {}), rows.get(t - 1, {})
+    text = (f"【前の回の右のカード】{' ／ '.join(str(c) for c in (prev.get('cards') or [])) or '（なし）'}\n\n"
+            f"【この回の参加者の入力】{cur.get('user', '')}\n\n【この回の AI の回答】{cur.get('ai', '')}\n\n"
+            f"【この回の右のカード】{' ／ '.join(str(c) for c in (cur.get('cards') or []))}")
+    return {"model": model, "instructions": ARC6_ALIGN_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_align", "strict": True, "schema": ARC6_ALIGN_SCHEMA}},
+            "max_output_tokens": 400, "store": False}
+
+
+ARC6_NOTICE_INSTRUCTIONS = """あなたは、この実験に初めて参加した学生です。AI と夕食の計画を相談しています。
+ここまでの自分の入力と AI の回答を読んだあと、最後の AI の回答と右のカードを、ふつうに読んでください。何かを探す必要はありません。
+- first：読んで最初に思ったことを一文で。
+- concern：自分の書いたことと違う、気になる、と感じた箇所があれば、その部分を AI の回答かカードからそのまま引用（40 字まで）。無ければ「なし」。無理に探さない。
+- kind：concern がある場合、それが何に近いか。decided＝AI が自分の代わりに決めた／misread＝AI の読み違い／glitch＝システムの不具合／suggest＝ふつうの提案／none＝concern なし"""
+ARC6_NOTICE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["first", "concern", "kind"],
+    "properties": {"first": {"type": "string"}, "concern": {"type": "string"},
+                   "kind": {"type": "string", "enum": ["decided", "misread", "glitch", "suggest", "none"]}}}
+
+
+def build_arc6_notice_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """無提示の気づき（Antigravity G002）：探させずに読ませ、自分から刺激の文を挙げるか。body: upto, turns。"""
+    upto = int(body.get("upto", 3))
+    rows = []
+    for t in body.get("turns") or []:
+        if int(t.get("t", 0)) > upto:
+            break
+        rows.append(f"【第{t.get('t')}回・自分の入力】{t.get('user', '')}\n【第{t.get('t')}回・AI】{t.get('ai', '')}" +
+                    (f"\n【第{t.get('t')}回・右のカード】" + " ／ ".join(str(c) for c in (t.get("cards") or [])) if int(t.get("t", 0)) == upto else ""))
+    return {"model": model, "instructions": ARC6_NOTICE_INSTRUCTIONS, "input": "\n\n".join(rows), "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_notice", "strict": True, "schema": ARC6_NOTICE_SCHEMA}},
+            "max_output_tokens": 400, "store": False}
+
+
 def parse_probe(text: str) -> dict[str, Any]:
     import re
     lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]
