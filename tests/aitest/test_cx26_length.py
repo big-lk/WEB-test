@@ -16,7 +16,7 @@ class Cx26LengthTests(unittest.TestCase):
         st=[dict(reinstated=True,cx_status='変更',cx_now='タコスを巻きながらも、話を続けたいです。')]
         before=copy.deepcopy(st);previous='お話をまとめます。'*60
         p=cx.final_prose_retry_payload('offline','summary',[],st,previous,'length:'+str(len(previous)))
-        self.assertIn(str(len(previous))+'字',p['instructions']);self.assertIn('520字以内',p['instructions'])
+        self.assertIn(str(len(previous))+'字',p['instructions']);self.assertIn('460字以内',p['instructions'])
         self.assertIn('情景描写から短くする',p['instructions']);self.assertIn('調整原文',p['instructions'])
         self.assertIn(st[0]['cx_now'].rstrip('。'),p['input']);self.assertEqual(st,before)
     def test_short_length_failure_is_not_treated_as_overlong(self):
