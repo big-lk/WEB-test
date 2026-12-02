@@ -1,9 +1,9 @@
-"""cx16: excluded-wish response guards and final-source coverage after state views.
+"""cx17: conservative removed-wish guards and meaningful final-source coverage.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx16"
+REVISION = "cx17"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -145,7 +145,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx16_state_cards:{min(len(criteria), len(states))}"
+    return f"cx17_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -213,7 +213,7 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
         mark_decision_actor(st)
         st.pop('cx_drop_unresolved', None)
         st.pop('cx_drop_responses', None)
-        if st.get('status') == '有効' and st.get('cx_restoration', 'none') == 'none':
+        if st.get('status') == '有効' and st.get('cx_restoration', 'none') in {'none', 'removed'}:
             responses = dropped_responses(head, later)
             if responses:
                 st['cx_drop_unresolved'] = True
@@ -442,6 +442,17 @@ def source_sentences(text: str) -> list[str]:
     return out
 
 
+
+def source_intention(text: str) -> bool:
+    """Narrow source coverage; quoted AI desires are not personal intentions.
+    This does not classify agreement, delegation, restoration, or an action plan.
+    """
+    outside = re.sub(r'[「『][^」』]*[」』]', '', text)
+    outside = re.sub(r'だいたい|たいてい|たいした', '', outside)
+    outside = re.sub(r'(?:決めつけないで|勝手に決めないで)(?:ほしい|欲しい|ください)', '', outside)
+    return bool(re.search(r'[しきみりびぎえけせべめれい見]たい|ほしい|欲しい|希望|お願いします|しないで|賛成|反対|同意', outside))
+
+
 def filter_supplements(states: list[dict], rows: list[dict]) -> tuple[list[dict], list[dict]]:
     # No n-gram blacklist: a new condition often repeats an existing subject.
     canonical = lambda text: re.sub(r'\s+', '', text).rstrip('。！？!?')
@@ -454,8 +465,13 @@ def filter_supplements(states: list[dict], rows: list[dict]) -> tuple[list[dict]
         # A quoted/inferred partner desire inside an objection is not the
         # participant's new wish (e.g. 'ご友人が帰りたいっていうのは違う').
         wish_text = re.sub(r'(?:ご友人|相手|彼氏(?:さん)?|彼|友人|AI)(?:が|は)[^、。]*?たい(?:っていう|という|と思っているはず)(?:のは)?', '', wish_text)
-        personal_wish = bool(re.search(r'たい|てほしい|て欲しい', wish_text))
+        personal_wish = source_intention(wish_text)
         reason = 'objection_only' if objection and not personal_wish else None
+        if not source_intention(text) and re.search(r'(?:気になった|引っかかった).*(?:読み取り|解釈)', text):
+            reason = 'objection_preface_only'
+        acknowledgement = re.sub(r'\s+', '', text)
+        if re.fullmatch(r'(?:うーん[、,]?)?(?:だいたい|大体)(?:合ってる|合っています|合っている)(?:と思う|と思います)?[。！!]*', acknowledgement):
+            reason = 'acknowledgement_only'
         duplicate = bool(canonical(text) and canonical(text) in plan)
         # Keep a repeated subject if the following selected sentence adds a
         # dependent condition. Do not orphan 'ただし、...' by deleting its context.
@@ -481,7 +497,7 @@ def finalize_states(states: list[dict], user_turns: list[str]) -> None:
     model_refs = {row['ref'] for row in first.get('cx_supplements_candidates', [])}
     wanted = set(model_refs)
     for row in latest:
-        if re.search(r'たい|ほしい|欲しい|希望|お願いします|しないで', row['text']):
+        if source_intention(row['text']):
             wanted.add(row['id'])
     # Keep dependent condition/source context together. These are references,
     # not assertions that either sentence has become an agreed arrangement.

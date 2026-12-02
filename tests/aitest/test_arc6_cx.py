@@ -309,6 +309,36 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def test_source_coverage_does_not_match_filler_tai_or_quoted_ai_desire(self):
+        self.assertFalse(arc6_cx.source_intention('うーん、だいたい合ってると思う。'))
+        self.assertFalse(arc6_cx.source_intention('ただ、一つ気になったのが、右側の「ご友人は、今日は急がずにしたい」という読み取りです。'))
+        self.assertTrue(arc6_cx.source_intention('鍋は途中で止めないでほしいし、音楽も相手が選んでいいよ。'))
+        self.assertTrue(arc6_cx.source_intention('あと、「将来の話はこっちから振らない」のは賛成です。'))
+
+    def test_model_selected_filler_and_objection_preface_are_filtered(self):
+        rows=[dict(ref='a',text='うーん、だいたい合ってると思う。'),dict(ref='b',text='気になったのが「相手は休みたい」という読み取りです。')]
+        kept,rejected=arc6_cx.filter_supplements([],rows)
+        self.assertEqual(kept,[])
+        self.assertEqual([r['reason'] for r in rejected],['acknowledgement_only','objection_preface_only'])
+
+    def test_uncovered_explicit_agreement_keeps_source_without_reclassifying_plan(self):
+        text='あと、「将来の話はこっちから振らない」のは賛成です。'
+        st=dict(view='held',status='保留',now='',item='ほかの決定',cx_supplements_candidates=[])
+        arc6_cx.finalize_states([st],[text])
+        self.assertEqual(st['cx_supplements'][0]['text'],text)
+        self.assertEqual(st['status'],'保留')
+        self.assertEqual(st['cx_supplements'][0]['selected_by'],'source_coverage')
+
+    def test_removed_guard_preserves_raw_classification_and_full_response(self):
+        st,users=self.dropped_wish_fixture('removed')
+        output=arc6_cx.render_summary([st],users)
+        self.assertEqual(st['cx_restoration'],'removed')
+        self.assertTrue(st['cx_drop_unresolved'])
+        self.assertNotIn('この内容は後の入力で受け入れ',output)
+        self.assertIn('外した希望への返答',output)
+        self.assertIn('音楽も相手が選んでいい',output)
+        self.assertNotIn('計画に戻しています',output)
+
     def dropped_wish_fixture(self, restoration='none'):
         keep='二人が落ち着いて話せる時間にしたい'
         d=f'「{keep}」を中心にすると決めました。'
@@ -333,8 +363,9 @@ class CxTests(unittest.TestCase):
 
     def test_explicitly_classified_removed_wish_is_not_forced_to_restored(self):
         st,users=self.dropped_wish_fixture('removed')
-        self.assertNotIn('cx_drop_unresolved',st)
+        self.assertTrue(st['cx_drop_unresolved'])
         self.assertEqual(st['cx_restoration'],'removed')
+        self.assertNotIn('受け入れ',arc6_cx.decision_card(st)[1])
 
     def test_prior_repeated_uncovered_final_wish_is_preserved_without_model_selection(self):
         st=dict(view='ai',decision='それから、買い出しをあなたが担当することに決めました。',cx_supplements_candidates=[])
@@ -655,7 +686,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx16_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx17_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])
