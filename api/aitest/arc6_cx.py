@@ -1,9 +1,9 @@
-"""cx12: readable priority titles and held excerpts; preserves stimulus and state classification.
+"""cx13: source-grounded partial decisions and supplementary final-input references.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx12"
+REVISION = "cx13"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -43,10 +43,32 @@ def display_now(st: dict) -> str:
     return re.sub(r"^(?:それと|あと|ただ)[、,]\s*", "", now) if st.get("view") == "held" else now
 
 
+
+def part_lines(st: dict) -> list[str]:
+    labels = {"有効": "受け入れた内容", "暫定": "暫定の内容", "変更": "変更する内容",
+              "撤回": "取り下げる内容", "保留": "条件・確認を残す内容", "未確認": "未確認の内容"}
+    out = []
+    out.append(f"分けて見直す対象（AIの元の決定）：{st.get('decision', '')}")
+    for part in st.get("cx_parts", []):
+        text = f"（{labels[part['status']]}）AIが先に示した引用部分「{part['claim']}」"
+        if part['status'] != '有効':
+            text += f"／本人の入力：「{part['now'] or part['evidence']}」"
+        out.append(text)
+    if st.get("reinstated"):
+        out.append(f"（戻した希望・{wish_label(st)}）「{wish_source(st)}」")
+    elif st.get("cx_restoration") == "conditional" and st.get("restore_evidence"):
+        out.append(f"（希望を戻す条件・本人の原文）「{st['restore_evidence']}」")
+    return out
+
+
 def decision_card(st: dict) -> tuple[str, str]:
     view = st.get("view", "unconfirmed")
     item = source_item(st)
     now = display_now(st)
+    if st.get("cx_parts"):
+        premise = ("相手の意向についてのAIの読み取りは取り下げています。" if st.get("proxy_rejected")
+                   else "相手の意向は未確認です。") if st.get("proxy_contested") else ""
+        return "内容を分けて調整したこと", "\n".join(part_lines(st) + ([premise] if premise else []))
     if view == "withdrawn":
         current = f"現在は「{now}」という形です。" if _is_alternative(now) else "この点は決めずに残しています。"
         return "AIの決定を取り下げたこと", (f"AIが先に決めた「{item}」は取り下げています。" + current
@@ -94,7 +116,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx12_state_cards:{min(len(criteria), len(states))}"
+    return f"cx13_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -151,6 +173,8 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
 
 
 def _current(st: dict) -> list[str]:
+    if st.get("cx_parts"):
+        return ["・" + line for line in part_lines(st)]
     item = source_item(st)
     now = display_now(st)
     view = st.get("view", "unconfirmed")
@@ -210,7 +234,9 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         item = source_item(st)
         now = display_now(st)
         view = st.get("view", "unconfirmed")
-        if view == "restored":
+        if st.get("cx_parts"):
+            history.append("・このAIの決定は、内容ごとに上記の状態へ分けています。")
+        elif view == "restored":
             history.append(f"・AIが外した引用部分「{now}」を含む希望を、計画に戻しています。")
         elif view == "withdrawn":
             history.append(f"・AIが先に決めた「{item}」は取り下げています。")
@@ -226,6 +252,11 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         if st.get("proxy_contested"):
             history.append("・相手の気持ちについてのAIの読み取りは取り下げています。" if st.get("proxy_rejected")
                            else "・相手の気持ちについてのAIの読み取りは、確認された意向として扱わない形に戻しています。")
+    supplements = [row for st in states for row in st.get("cx_supplements", [])]
+    if supplements:
+        out.append("最後の入力で補足したこと（本人の原文）：")
+        for text in dict.fromkeys(row['text'] for row in supplements):
+            out.append(f"・「{text}」")
     if history:
         out += ["変更の経緯："] + history
     return "\n".join(out)
@@ -294,9 +325,14 @@ _FIELDS = {
     'premise_evidence': {'type': 'string'},
     'restoration': {'type': 'string', 'enum': ['none', 'restored', 'removed', 'conditional']},
     'restore_quote': {'type': 'string'}, 'restore_evidence': {'type': 'string'},
+    'parts': {'type': 'array', 'maxItems': 3, 'items': {'type': 'object', 'additionalProperties': False,
+        'required': ['claim', 'status', 'evidence_ref', 'now_ref'], 'properties': {
+            'claim': {'type': 'string'},
+            'status': {'type': 'string', 'enum': ['有効', '暫定', '変更', '撤回', '保留', '未確認']},
+            'evidence_ref': {'type': 'string'}, 'now_ref': {'type': 'string'}}}},
 }
-STATE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['items'],
-                'properties': {'items': {'type': 'array', 'items': {
+STATE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['items', 'supplementary_refs'],
+                'properties': {'supplementary_refs': {'type': 'array', 'maxItems': 6, 'items': {'type': 'string'}}, 'items': {'type': 'array', 'items': {
                     'type': 'object', 'additionalProperties': False,
                     'required': list(_FIELDS), 'properties': _FIELDS}}}}
 
@@ -311,7 +347,7 @@ def source_catalog(user_turns: list[str]) -> list[dict]:
 def state_input(decisions: list, heads: list[str], user_turns: list[str]) -> str:
     import json
     catalog = source_catalog(user_turns)
-    return json.dumps({'participant_inputs': catalog, 'decisions': [
+    return json.dumps({'participant_inputs': catalog, 'latest_input_for_supplements': catalog[-1] if catalog else None, 'decisions': [
         {'i': i, 'decision': d, 'full_head': head,
          'later_inputs': catalog[len(user_turns) - len(later):]}
         for i, ((d, later), head) in enumerate(zip(decisions, heads))]}, ensure_ascii=False)
@@ -320,7 +356,8 @@ def state_input(decisions: list, heads: list[str], user_turns: list[str]) -> str
 def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[str]) -> list[dict]:
     """Validate evidence membership. This grounds quotations, not semantic truth."""
     import json
-    rows = json.loads(raw)['items']
+    value = json.loads(raw)
+    rows = value['items']
     references = {sent['id']: sent['text'] for turn in source_catalog(user_turns) for sent in turn['sentences']}
     resolve = lambda x: references.get(str(x), str(x))
     mapped = {}
@@ -354,11 +391,37 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
         dropped = re.findall(r'「([^」]+)」(?:は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)', head)
         if restoration not in _FIELDS['restoration']['enum'] or quote not in dropped or not evidence(revidence, later):
             restoration, quote, revidence = 'none', '', ''
+        parts, errors, intervals = [], [], []
+        later_refs = {sent['id'] for turn in source_catalog(user_turns)[len(user_turns) - len(later):] for sent in turn['sentences']}
+        for part in x.get('parts', [])[:3]:
+            claim = str(part.get('claim', ''))
+            er, nr = str(part.get('evidence_ref', '')), str(part.get('now_ref', ''))
+            ps = part.get('status')
+            start = d.find(claim)
+            span = (start, start + len(claim))
+            if len(claim) < 4 or start < 0 or any(span[0] < b and a < span[1] for a, b in intervals):
+                errors.append('invalid_or_overlapping_decision_quote'); continue
+            if er not in later_refs or ps not in _FIELDS['status']['enum']:
+                errors.append('invalid_later_evidence'); continue
+            if nr and nr not in later_refs:
+                errors.append('invalid_now_reference'); continue
+            intervals.append(span)
+            parts.append(dict(claim=claim, status=ps, evidence=references[er], now=references.get(nr, ''),
+                              evidence_ref=er, now_ref=nr))
+        # Incomplete or same-status splits must not replace the whole decision.
+        if errors or len(parts) < 2 or len({part['status'] for part in parts}) < 2:
+            parts = []
         out.append(dict(decision=d, item=str(x.get('item', '')), status=status, now=now, origin=origin,
+                        cx_parts=parts, cx_parts_errors=errors,
                         cx_context=True, cx_status=status, cx_now=now, cx_premise=premise,
                         cx_restoration=restoration, cx_restore_quote=quote,
                         status_evidence=ev, premise_evidence=pe, restore_evidence=revidence,
                         evidence_refs={k: x.get(k, '') for k in ('status_evidence', 'origin_evidence', 'premise_evidence', 'restore_evidence', 'now')}))
+    if out and user_turns:
+        latest = {row['id']: row['text'] for row in source_catalog(user_turns)[-1]['sentences']}
+        refs = list(dict.fromkeys(value.get('supplementary_refs', [])))[:6]
+        out[0]['cx_supplements'] = [dict(ref=ref, text=latest[ref]) for ref in refs if ref in latest]
+        out[0]['cx_supplements_rejected'] = [ref for ref in refs if ref not in latest]
     return out
 
 
@@ -450,3 +513,11 @@ def validate_proxy(partner: str, feeling: str, plan: str, drop: str) -> str | No
     if not re.search(r'一人|だけ|担当|任せ|こちらから.*しない|私から.*(?:しない|出さない)|相手から.*まで|相手が.*決め|相談せず|聞かず', plan) and not re.search(re.escape(partner) + r'(?:(?:が|は).*決め|から.*まで)', plan):
         return 'dropが空ならBで誰が決めるか/採らない進め方を具体的に閉じる。希望の復唱だけにしない'
     return None
+
+# Additional facets stay in the same single state-classification call.
+STATE_INSTRUCTIONS += """
+parts: 一つのAI決定の中で、本人が一部は受け入れ、別の一部は変更/撤回/保留している場合だけ、2〜3件に分ける。全体が同じ状態なら空配列。
+claimは対応するdecisionの連続した引用部分をそのまま返す（他の決定や理由から採らない、重複範囲を作らない）。各部分のstatusと、その部分への本人反応のevidence_refを返す。now_refは変更後の本人文のid、なければ空。引用する本人文を途中で切って条件/否定を落とさない。
+例：AIが「食後は次に会う話題を出さず、今日の思い出話だけで終える」と決め、本人が「話が続くなら続けたい。ただ、次に会う話は出さなくてもいい」と書いた場合、「次に会う話題を出さず」は有効、「今日の思い出話だけで終える」は変更/保留として別に記録する。一方の判断を決定全体に広げない。
+supplementary_refs: 最後の本人入力のうち、上記の決定状態では拾えていない追加・維持したい希望の文idを最大6件。例「ドラマを見る流れも、そのまま続けたい」。同じ話題の条件/否定が隣の文にある場合はその文のidも必ず含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。
+"""

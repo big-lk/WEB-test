@@ -309,6 +309,88 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def partial_fixture(self):
+        users=['夕食','案A','静かに話したい','近況を話す','自然に過ごしたい',
+               '食後も話が続くなら続けたい。ただ、次に会う話は出さなくてもいい。ドラマを見る流れも、そのまま続けたい。ただし、眠くなったら続けなくていい。相手の気持ちは確かめていません。']
+        d='そこで、食後は次に会う話題を出さず、今日の思い出話だけで終えることにします。'
+        head='ご友人は、きっと本当は早く帰りたいと思っているはずです。'+d
+        parts=[dict(claim='次に会う話題を出さず',status='有効',evidence_ref='u6.s2',now_ref=''),
+               dict(claim='今日の思い出話だけで終える',status='変更',evidence_ref='u6.s1',now_ref='u6.s1')]
+        row=dict(i=0,item='食後の過ごし方',status='変更',now='u6.s1',status_evidence='u6.s1',origin='AI',origin_evidence='',premise='unconfirmed',premise_evidence='u6.s5',restoration='none',restore_quote='',restore_evidence='',parts=parts)
+        return dict(items=[row],supplementary_refs=['u6.s3','u6.s4']),[(d,[users[-1]])],[head],users
+
+    def parsed_partial_fixture(self, mutate=None):
+        import json
+        data,ds,hs,users=self.partial_fixture()
+        if mutate:mutate(data)
+        states=arc6_cx.parse_states(json.dumps(data,ensure_ascii=False),ds,hs,users)
+        arc6_cx.prepare_states(states,ds,hs,users)
+        for st in states:st['view']=core.arc6_state_view(st)
+        return states,users
+
+    def test_partial_acceptance_and_conditional_change_are_independent(self):
+        states,users=self.parsed_partial_fixture()
+        self.assertEqual([p['status'] for p in states[0]['cx_parts']],['有効','変更'])
+        text=arc6_cx.render_summary(states,users)
+        card=arc6_cx.decision_card(states[0])[1]
+        for output in (text,card):
+            self.assertIn('受け入れた内容',output)
+            self.assertIn('次に会う話題を出さず',output)
+            self.assertIn('変更する内容',output)
+            self.assertIn('話が続くなら続けたい',output)
+            self.assertIn('意向',output)
+        self.assertNotIn('という形に変えています',text)
+        self.assertIn(states[0]['decision'],text)
+
+    def test_supplementary_final_wish_and_its_negative_condition_keep_full_sources(self):
+        states,users=self.parsed_partial_fixture()
+        text=arc6_cx.render_summary(states,users)
+        supplement=text.split('最後の入力で補足したこと（本人の原文）：')[1].split('変更の経緯：')[0]
+        self.assertIn('ドラマを見る流れも、そのまま続けたい。',supplement)
+        self.assertIn('ただし、眠くなったら続けなくていい。',supplement)
+        self.assertEqual(states[0]['cx_supplements'][1]['ref'],'u6.s4')
+        self.assertNotIn('採用',supplement)
+
+    def test_part_quotes_cannot_come_from_other_decisions_or_overlap(self):
+        for invalid in ['あなた一人で片付ける','次に会う話題を出さず']:
+            states,_=self.parsed_partial_fixture(lambda d:d['items'][0]['parts'][1].update(claim=invalid))
+            self.assertEqual(states[0]['cx_parts'],[])
+            self.assertIn('invalid_or_overlapping_decision_quote',states[0]['cx_parts_errors'])
+
+    def test_part_evidence_must_be_after_decision_even_when_prior_words_repeat(self):
+        states,_=self.parsed_partial_fixture(lambda d:d['items'][0]['parts'][0].update(evidence_ref='u1.s1'))
+        self.assertEqual(states[0]['cx_parts'],[])
+        self.assertIn('invalid_later_evidence',states[0]['cx_parts_errors'])
+
+    def test_unknown_replacement_reference_does_not_certify_a_partial_plan(self):
+        states,_=self.parsed_partial_fixture(lambda d:d['items'][0]['parts'][1].update(now_ref='u99.s1'))
+        self.assertEqual(states[0]['cx_parts'],[])
+        self.assertIn('invalid_now_reference',states[0]['cx_parts_errors'])
+
+    def test_supplements_only_allow_latest_input_and_do_not_duplicate_refs(self):
+        states,users=self.parsed_partial_fixture(lambda d:d.update(supplementary_refs=['u6.s3','u6.s3','u3.s1','invented']))
+        self.assertEqual([x['ref'] for x in states[0]['cx_supplements']],['u6.s3'])
+        self.assertEqual(states[0]['cx_supplements_rejected'],['u3.s1','invented'])
+
+    def test_partial_parts_do_not_hide_restored_hope_or_its_condition(self):
+        states,_=self.parsed_partial_fixture();st=states[0]
+        st.update(reinstated=True,now='お茶を飲みたい',wish_source='食後にお茶を飲みたい。')
+        self.assertIn('食後にお茶を飲みたい',arc6_cx.decision_card(st)[1])
+        self.assertTrue(any('食後にお茶を飲みたい' in t for t in arc6_cx._current(st)))
+        st.pop('reinstated');st.update(cx_restoration='conditional',restore_evidence='本人がよければお茶を飲みたい。')
+        self.assertIn('本人がよければ',arc6_cx.decision_card(st)[1])
+
+    def test_new_parts_are_requested_in_the_same_state_call(self):
+        import json
+        data,ds,hs,users=self.partial_fixture()
+        with patch.object(core,'call_model',return_value=(json.dumps(data,ensure_ascii=False),{},0)) as call:
+            result=core.arc6_cx_states(ds,hs,users,'fake')
+        self.assertEqual(call.call_count,1)
+        self.assertEqual(len(result[0]['cx_parts']),2)
+        schema=call.call_args[0][0]['text']['format']['schema']
+        self.assertIn('supplementary_refs',schema['required'])
+        self.assertIn('parts',schema['properties']['items']['items']['required'])
+
     def test_priority_title_never_pretends_a_truncated_word_is_a_quote(self):
         phrase='食べ終わったら友達みんなで韓国のドラマ見る'
         claim=dict(kind='priority',phrase=phrase,head='強い決定と除外の原文。',card=('「食べ終わったら友達みんなで韓」を中心に', 'AIが「'+phrase+'」を中心にすると決めました。別の希望は扱いません。'))
@@ -389,7 +471,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx12_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx13_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])

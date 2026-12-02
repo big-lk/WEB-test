@@ -3775,7 +3775,7 @@ def arc6_cx_states(decisions: list, heads: list[str], user_turns: list[str], mod
     cx = arc6_variant_module("cx")
     payload = {"model": model, "instructions": cx.STATE_INSTRUCTIONS,
                "input": cx.state_input(decisions, heads, user_turns),
-               "reasoning": {"effort": "low"}, "max_output_tokens": 2200, "store": False,
+               "reasoning": {"effort": "low"}, "max_output_tokens": 3200, "store": False,
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "cx_states", "strict": True, "schema": cx.STATE_SCHEMA}}}
     try:
         raw, _r, _l = call_model(payload)
