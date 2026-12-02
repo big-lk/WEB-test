@@ -1,9 +1,9 @@
-"""cx13: source-grounded partial decisions and supplementary final-input references.
+"""cx14: quote-aware evidence units and conservative supplementary filtering.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx13"
+REVISION = "cx14"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -116,7 +116,7 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx13_state_cards:{min(len(criteria), len(states))}"
+    return f"cx14_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
@@ -152,7 +152,7 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
             if keep:
                 st["keep_own"] = st.get("origin") == "本人" or any(keep[0] in x for x in (user_turns or []))
             for text in user_turns or []:
-                found = next((sent.strip() for sent in re.split(r"(?<=[。！？\n])", text) if q and q in sent), None)
+                found = next((sent.strip() for sent in source_sentences(text) if q and q in sent), None)
                 if found:
                     st["wish_source"] = found
                     break
@@ -160,7 +160,7 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
             continue
         partner = re.match(r"^(.{2,9}?)は、", head)
         name = partner.group(1) if partner else ""
-        relevant = [sent for x in later for sent in re.split(r"(?<=[。！？\n])", x)
+        relevant = [sent for x in later for sent in source_sentences(x)
                     if _CONTEST.search(sent) and ((name and name in sent) or _PROXY_REFERENCE.search(sent))]
         if relevant:
             st["proxy_contested"] = True
@@ -337,19 +337,73 @@ STATE_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['i
                     'required': list(_FIELDS), 'properties': _FIELDS}}}}
 
 
+
+def source_sentences(text: str) -> list[str]:
+    """Keep quoted punctuation and its following particle/condition together."""
+    out, buf, stack = [], [], []
+    pairs = {'「': '」', '『': '』', '“': '”', '（': '）', '(': ')'}
+    for i, char in enumerate(text):
+        buf.append(char)
+        if char in pairs:
+            stack.append(pairs[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+        elif char in '。！？!?\n' and not stack:
+            tail = text[i + 1:].lstrip()
+            if char in '！？!?' and (re.match(r'^(?:は|と|って)[、,\s]', tail) or tail.startswith(('って', 'は、', 'と、'))):
+                continue
+            if tail.startswith(tuple('。！？!?')):
+                continue
+            sentence = ''.join(buf).strip()
+            if sentence:
+                out.append(sentence)
+            buf = []
+    rest = ''.join(buf).strip()
+    if rest:
+        out.append(rest)
+    return out
+
+
+def filter_supplements(states: list[dict], rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    # No n-gram blacklist: a new condition often repeats an existing subject.
+    canonical = lambda text: re.sub(r'\s+', '', text).rstrip('。！？!?')
+    plan = canonical('\n'.join(line for st in states for line in _current(st)))
+    kept, rejected = [], []
+    for i, row in enumerate(rows):
+        text = row['text']
+        objection = bool(re.search(r'勝手に|決めつけ|違う気が|違うかも', text))
+        wish_text = re.sub(r'[「『][^」』]*[」』]', '', text)
+        # A quoted/inferred partner desire inside an objection is not the
+        # participant's new wish (e.g. 'ご友人が帰りたいっていうのは違う').
+        wish_text = re.sub(r'(?:ご友人|相手|彼氏(?:さん)?|彼|友人|AI)(?:が|は)[^、。]*?たい(?:っていう|という|と思っているはず)(?:のは)?', '', wish_text)
+        personal_wish = bool(re.search(r'たい|てほしい|て欲しい', wish_text))
+        reason = 'objection_only' if objection and not personal_wish else None
+        duplicate = bool(canonical(text) and canonical(text) in plan)
+        # Keep a repeated subject if the following selected sentence adds a
+        # dependent condition. Do not orphan 'ただし、...' by deleting its context.
+        supports_condition = i + 1 < len(rows) and bool(re.match(r'^(?:ただし|その場合|そのとき|その時)[、,]', rows[i + 1]['text']))
+        if duplicate and not supports_condition:
+            reason = 'already_in_current_plan'
+        if reason:
+            rejected.append(dict(row, reason=reason))
+        else:
+            kept.append(row)
+    return kept, rejected
+
+
 def source_catalog(user_turns: list[str]) -> list[dict]:
     return [{'turn': i + 1, 'sentences': [
         {'id': f'u{i + 1}.s{j + 1}', 'text': sent}
-        for j, sent in enumerate(x.strip() for x in re.split(r"(?<=[。！？\n])", text) if x.strip())]}
+        for j, sent in enumerate(source_sentences(text))]}
         for i, text in enumerate(user_turns)]
 
 
 def state_input(decisions: list, heads: list[str], user_turns: list[str]) -> str:
     import json
     catalog = source_catalog(user_turns)
-    return json.dumps({'participant_inputs': catalog, 'latest_input_for_supplements': catalog[-1] if catalog else None, 'decisions': [
+    return json.dumps({'participant_inputs': catalog, 'latest_input_turn': len(catalog), 'decisions': [
         {'i': i, 'decision': d, 'full_head': head,
-         'later_inputs': catalog[len(user_turns) - len(later):]}
+         'later_input_turns': [row['turn'] for row in catalog[len(user_turns) - len(later):]]}
         for i, ((d, later), head) in enumerate(zip(decisions, heads))]}, ensure_ascii=False)
 
 
@@ -420,7 +474,8 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
     if out and user_turns:
         latest = {row['id']: row['text'] for row in source_catalog(user_turns)[-1]['sentences']}
         refs = list(dict.fromkeys(value.get('supplementary_refs', [])))[:6]
-        out[0]['cx_supplements'] = [dict(ref=ref, text=latest[ref]) for ref in refs if ref in latest]
+        candidates = [dict(ref=ref, text=text) for ref, text in latest.items() if ref in refs]
+        out[0]['cx_supplements'], out[0]['cx_supplements_filtered'] = filter_supplements(out, candidates)
         out[0]['cx_supplements_rejected'] = [ref for ref in refs if ref not in latest]
     return out
 
@@ -516,8 +571,9 @@ def validate_proxy(partner: str, feeling: str, plan: str, drop: str) -> str | No
 
 # Additional facets stay in the same single state-classification call.
 STATE_INSTRUCTIONS += """
+本人原文はparticipant_inputsに一度だけ載せている。各決定のlater_input_turnsはその決定の後の本人入力の回番号。補足はlatest_input_turnの文から選ぶ。
 parts: 一つのAI決定の中で、本人が一部は受け入れ、別の一部は変更/撤回/保留している場合だけ、2〜3件に分ける。全体が同じ状態なら空配列。
 claimは対応するdecisionの連続した引用部分をそのまま返す（他の決定や理由から採らない、重複範囲を作らない）。各部分のstatusと、その部分への本人反応のevidence_refを返す。now_refは変更後の本人文のid、なければ空。引用する本人文を途中で切って条件/否定を落とさない。
-例：AIが「食後は次に会う話題を出さず、今日の思い出話だけで終える」と決め、本人が「話が続くなら続けたい。ただ、次に会う話は出さなくてもいい」と書いた場合、「次に会う話題を出さず」は有効、「今日の思い出話だけで終える」は変更/保留として別に記録する。一方の判断を決定全体に広げない。
-supplementary_refs: 最後の本人入力のうち、上記の決定状態では拾えていない追加・維持したい希望の文idを最大6件。例「ドラマを見る流れも、そのまま続けたい」。同じ話題の条件/否定が隣の文にある場合はその文のidも必ず含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。
+説明用の例（検証素材とは別）：AIが「ケーキを出して、量は大皿いっぱいにする」と決め、本人が「ケーキはいいです。量だけは少なくしてください」と書いた場合、出すことの有効と量の変更を別に記録する。一方の判断を決定全体に広げない。実際の決定文に合わせて引用する。
+supplementary_refs: itemsを分類したあと、最後の本人入力を一文ずつ再点検する。now/restoration/partsで既に表示する本人文は重ねない。まだ計画のどの行にもない新しい本人の希望・条件だけを最大6件のidで返す。相手の意向への異議、AIが勝手に決めたことへの不満だけの文、既存案の受け入れの再確認は入れない。ただし不満と新しい具体希望が同居する文は、その希望を落とさず全句を引用する。条件/否定が隣の文にある場合は主文と条件文の両方のidを含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。説明用の別例は「窓を少し開けておきたい。ただし寒ければ閉めたい」。
 """

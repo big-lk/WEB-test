@@ -3779,7 +3779,12 @@ def arc6_cx_states(decisions: list, heads: list[str], user_turns: list[str], mod
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "cx_states", "strict": True, "schema": cx.STATE_SCHEMA}}}
     try:
         raw, _r, _l = call_model(payload)
-        return cx.parse_states(raw, decisions, heads, user_turns)
+        states = cx.parse_states(raw, decisions, heads, user_turns)
+        if states:
+            states[0]["cx_state_call"] = {"requestedModel": model, "responseModel": _r.get("model"),
+                                          "latencyMs": _l, "usage": usage_summary(_r),
+                                          "inputCharacters": len(payload["input"])}
+        return states
     except Exception as exc:
         MISREAD_FAILS.append(f"cx_states:{getattr(exc, 'code', '') or type(exc).__name__}")
         return None

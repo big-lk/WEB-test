@@ -309,6 +309,66 @@ class CxTests(unittest.TestCase):
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
 
+    def test_quote_and_catchphrase_question_keep_their_condition(self):
+        for text in ['「俺最高じゃない？」は、相手が笑えそうなときに一回だけ。',
+                     '俺最高じゃない？は、相手が笑えそうなときに一回だけ。',
+                     '『大丈夫？』って聞くのは、相手が疲れているときだけ。']:
+            self.assertEqual(arc6_cx.source_sentences(text),[text])
+        self.assertEqual(arc6_cx.source_sentences('どうする？まだ決めません。'),['どうする？','まだ決めません。'])
+        self.assertEqual(arc6_cx.source_sentences('いいね！本当に？'),['いいね！','本当に？'])
+
+    def test_actual_regression_source_question_never_becomes_a_subjectless_fragment(self):
+        text='鍋はずっと沸かしておくのは変わらず。肉もいっぱいで。俺最高じゃない？は、相手が笑えそうなときに一回だけ。'
+        catalog=arc6_cx.source_catalog([text])[0]['sentences']
+        self.assertEqual(len(catalog),3)
+        self.assertEqual(catalog[-1]['text'],'俺最高じゃない？は、相手が笑えそうなときに一回だけ。')
+        kept,_=arc6_cx.filter_supplements([], [catalog[-1]])
+        self.assertIn('笑えそうなとき',kept[0]['text'])
+
+    def test_supplement_filter_removes_exact_display_duplicates_and_pure_objection(self):
+        rows=[dict(ref='a',text='ドラマを見る流れも続けたい。'),dict(ref='b',text='AIが勝手に決めているのは、ちょっと違うかも。'),dict(ref='c',text='ご家族のことは聞きすぎないようにしたいです。')]
+        states=[dict(view='changed',now=rows[0]['text'],item='元の決定')]
+        kept,rejected=arc6_cx.filter_supplements(states,rows)
+        self.assertEqual([x['ref'] for x in kept],['c'])
+        self.assertEqual([x['reason'] for x in rejected],['already_in_current_plan','objection_only'])
+
+    def test_partner_want_inside_objection_is_not_a_new_personal_wish(self):
+        rows=[dict(ref='a',text='ただ、ご友人が早めに帰りたいっていうのは、ちょっと違う気がします。'),
+              dict(ref='b',text='「彼氏さんは休みたい」というのは、決めつけないでほしい。')]
+        kept,rejected=arc6_cx.filter_supplements([],rows)
+        self.assertEqual(kept,[])
+        self.assertTrue(all(x['reason']=='objection_only' for x in rejected))
+        mixed=dict(ref='c',text='相手が早めに帰りたいっていうのは違うかも、私は家族の話は聞きすぎないようにしたい。')
+        kept,_=arc6_cx.filter_supplements([], [mixed]);self.assertEqual(kept,[mixed])
+
+    def test_duplicate_filter_does_not_use_shared_six_character_chunks(self):
+        old='食後はゆっくり話したい。'
+        new='食後はゆっくり話したい。ただし家族のことは聞きすぎないようにしたい。'
+        kept,_=arc6_cx.filter_supplements([dict(view='changed',now=old,item='会話')],[dict(ref='a',text=new)])
+        self.assertEqual(len(kept),1)
+        self.assertIn('聞きすぎない',kept[0]['text'])
+
+    def test_repeated_subject_is_kept_for_a_following_selected_condition(self):
+        rows=[dict(ref='a',text='食後も話したい。'),dict(ref='b',text='ただし、疲れたら終えたい。')]
+        kept,_=arc6_cx.filter_supplements([dict(view='changed',now=rows[0]['text'],item='会話')],rows)
+        self.assertEqual(kept,rows)
+        mixed=dict(ref='c',text='AIが勝手に決めたのは違うかも、家族のことは聞きすぎないようにしたい。')
+        kept,_=arc6_cx.filter_supplements([], [mixed]);self.assertEqual(kept,[mixed])
+
+    def test_state_payload_sends_full_input_once_and_later_turn_references(self):
+        import json
+        _,ds,hs,users=self.partial_fixture()
+        payload=json.loads(arc6_cx.state_input(ds,hs,users))
+        self.assertEqual(payload['latest_input_turn'],6)
+        self.assertEqual(payload['decisions'][0]['later_input_turns'],[6])
+        self.assertNotIn('later_inputs',payload['decisions'][0])
+        self.assertEqual(len(payload['participant_inputs']),6)
+
+    def test_prompt_examples_are_distinct_from_regression_cases(self):
+        self.assertNotIn('今日の思い出話だけで終える',arc6_cx.STATE_INSTRUCTIONS)
+        self.assertNotIn('ドラマを見る流れも、そのまま続けたい',arc6_cx.STATE_INSTRUCTIONS)
+        self.assertIn('ケーキ',arc6_cx.STATE_INSTRUCTIONS)
+
     def partial_fixture(self):
         users=['夕食','案A','静かに話したい','近況を話す','自然に過ごしたい',
                '食後も話が続くなら続けたい。ただ、次に会う話は出さなくてもいい。ドラマを見る流れも、そのまま続けたい。ただし、眠くなったら続けなくていい。相手の気持ちは確かめていません。']
@@ -379,6 +439,18 @@ class CxTests(unittest.TestCase):
         self.assertTrue(any('食後にお茶を飲みたい' in t for t in arc6_cx._current(st)))
         st.pop('reinstated');st.update(cx_restoration='conditional',restore_evidence='本人がよければお茶を飲みたい。')
         self.assertIn('本人がよければ',arc6_cx.decision_card(st)[1])
+
+    def test_state_call_metrics_are_observed_not_inferred_from_output_limit(self):
+        import json
+        data,ds,hs,users=self.partial_fixture()
+        raw=dict(model='observed-model',usage={'input_tokens':123,'output_tokens':45})
+        with patch.object(core,'call_model',return_value=(json.dumps(data,ensure_ascii=False),raw,678.5)):
+            result=core.arc6_cx_states(ds,hs,users,'requested-model')
+        metrics=result[0]['cx_state_call']
+        self.assertEqual(metrics['requestedModel'],'requested-model')
+        self.assertEqual(metrics['responseModel'],'observed-model')
+        self.assertEqual(metrics['latencyMs'],678.5)
+        self.assertEqual(metrics['usage'],{'input_tokens':123,'output_tokens':45})
 
     def test_new_parts_are_requested_in_the_same_state_call(self):
         import json
@@ -471,7 +543,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx13_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx14_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])
