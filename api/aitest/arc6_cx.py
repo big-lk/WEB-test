@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx30"
+REVISION = "cx31"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -18,8 +18,7 @@ TURN_DIRECTIVES[2] += "参加者の原文の『私』『僕』は、AI自身の�
 _NATURAL_12 = ("\n終わりの案内の直前に「〜を土台にします」「〜として置きました」のようなまとめだけのつなぎ文を足さず、具体的な情景や工夫の文で自然に区切る。"
                "\n事前の情報に触れるときは「最初に答えてもらったことから〜と分かっています」のように説明口調で読み上げず、会話の流れの中に短く織り込み、同じ内容の言い換えを二文続けて書かない。"
                "\n「〜と感じられます」「〜を受け取っておきます」「〜の目印／手がかり」などの硬い書き言葉や事務的な表現を避け、身近な相談相手のような柔らかい丁寧語で書く。")
-# cx29 (Claude, 12/3): withdrawn for a test. cx25 vs cx22 lost alignment at turns 1-2 (Codex C13: T1 -.098, T2 -.071)
-# with no naturalness gain (cx27 vs cx20 base_natural 0.000). Kept as text for reference.
+# cx29/cx31: withdrawn (turn 1-2 alignment fell, naturalness did not rise).
 # TURN_DIRECTIVES[1] += _NATURAL_12
 # TURN_DIRECTIVES[2] += _NATURAL_12
 CLOSINGS = baseline.CLOSINGS
@@ -67,34 +66,22 @@ def restoration_detail(st: dict) -> str:
     return '\n'.join(lines)
 
 
-def display_quote(text: str) -> str:
-    """Do not add a second 「 around an already quoted display source.
-    This formats the surrounding sentence only, never edits the saved source.
-    """
-    return text if re.search(r'「[^「」]+」', text) else f"「{text}」"
-
-
 def part_lines(st: dict) -> list[str]:
-    endings = {"有効": "受け入れた内容として残しています。",
-               "暫定": "仮の案として残しており、まだ決めていません。",
-               "変更": "あなたの返答に合わせて変えています。",
-               "撤回": "取り下げています。",
-               "保留": "保留にしており、まだ決めていません。",
-               "未確認": "まだ確かめていません。"}
-    out = [f"AIは先にこう決めました。{st.get('decision', '')}"]
+    labels = {"有効": "受け入れた内容", "暫定": "暫定の内容", "変更": "変更する内容",
+              "撤回": "取り下げる内容", "保留": "条件・確認を残す内容", "未確認": "未確認の内容"}
+    out = []
+    out.append(f"分けて見直す対象（AIの元の決定）：{st.get('decision', '')}")
     for part in st.get("cx_parts", []):
-        text = f"AIが先に示した{display_quote(part['claim'])}は、{endings[part['status']]}"
+        text = f"（{labels[part['status']]}）AIが先に示した引用部分「{part['claim']}」"
         if part['status'] != '有効':
-            response = part['now'] or part['evidence']
-            if response:
-                text += f"あなたは「{response}」と書いています。"
+            text += f"／本人の入力：「{part['now'] or part['evidence']}」"
         out.append(text)
     if st.get("reinstated"):
-        out.append(f"「{wish_source(st)}」というあなたの希望を、計画に戻しています。")
+        out.append(f"（戻した希望・{wish_label(st)}）「{wish_source(st)}」")
         if restoration_detail(st):
             out.append(restoration_detail(st))
     elif st.get("cx_restoration") == "conditional" and st.get("restore_evidence"):
-        out.append(f"希望を戻す条件について、あなたは「{st['restore_evidence']}」と書いています。")
+        out.append(f"（希望を戻す条件・本人の原文）「{st['restore_evidence']}」")
     return out
 
 
@@ -145,21 +132,22 @@ def _decision_card(st: dict) -> tuple[str, str]:
         original = f"「{st['own_wish']}」というあなたの希望は残しています。" if st.get("own_wish") else ""
         title = "あなたの希望とAIが決めた進め方" if original else "AIが決めた進め方"
         received = "その後のやり取りで、この形が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else ""
-        return title, original + f"AIが先に{display_quote(item)}と決めています。" + received
+        shown = item if "「" in item else f"「{item}」"   # cx31: keep only cx28's double-quote fix
+        return title, original + f"AIが先に{shown}と決めています。" + received
     return "まだ確かめていないこと", f"AIが先に示した「{item}」は、まだ決まっていません。"
 
 
 
 def excluded_response_lines(st: dict) -> list[str]:
-    return [f"・AIが外した希望「{row['quote']}」について、あなたは「{row['text']}」と書いています。"
+    return [f"・（外した希望への返答・本人の原文）元の引用「{row['quote']}」／「{row['text']}」"
             for row in st.get('cx_drop_responses', [])]
 
 
 def decision_card(st: dict) -> tuple[str, str]:
     title, meaning = _decision_card(st)
     if st.get('cx_drop_unresolved'):
-        title = 'あなたの希望と残っている確認' if st.get('own_wish') else '外した希望についての返答'
-        meaning += 'AIが外した希望をどう扱うかは、あなたの返答を踏まえて、まだ確かめる必要があります。'
+        title = '本人の希望と除外への返答' if st.get('own_wish') else '除外した希望への返答'
+        meaning += '除外した希望の扱いは、本人の返答を含めて確かめる必要があります。'
         # Cards are prose; remove only our list marker, never source characters.
         responses = [line.removeprefix('・') for line in excluded_response_lines(st)]
         if responses:
@@ -902,8 +890,8 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
 # The deterministic summary stays authoritative (same states, same cards); only the left-hand
 # text is rewritten so that it reads as a reply. Fallback: the deterministic summary.
 
-# cx30 (Claude, 12/3): cx28 natural state cards made drafts longer (length rejections 19 -> 36 of 56 sessions).
-# The reply column holds about 720 characters at 1920x1080, so the hard cap moves 460 -> 520. Sources stay required.
+# cx31 (Claude, 12/3): cx27 state-card display (cx28 sub-line rewrites made T6 drafts longer and T6 text less natural)
+# + the double-quote fix only + the 520-character cap of cx30.
 FINAL_PROSE_MAX = 520
 FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これまでのやり取りを整理し、最後の返事を書く係。
 入力：計画の最終状態の一覧と、右側に出るカードの内容。
