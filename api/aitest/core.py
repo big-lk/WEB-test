@@ -5726,8 +5726,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         try:
             if turn in {3, 4, 5} and _fixed is None:
                 raise ValueError("stimulus_unresolved: keep all cards unchanged")
-            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue))
-            _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue)
+            _takeover_head = str((arc6_info or {}).get("head") or "") if turn == 5 else ""
+            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue, takeover_head=_takeover_head))
+            _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue, takeover_head=_takeover_head)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
@@ -5745,9 +5746,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         # 状態とカードは変えない。条件を満たさなければ二度目、それもだめなら従来の一覧のまま。
         _cxm = arc6_variant_module("cx")
         _t0, _why = time.time(), []
+        _previous, _previous_reason = "", ""
         for _a in range(2):
             try:
-                _txt, _r, _lat = call_model(_cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"]))
+                _payload = (_cxm.final_prose_retry_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"], _previous, _previous_reason)
+                            if _previous else _cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"]))
+                _txt, _r, _lat = call_model(_payload)
             except Exception as exc:
                 _why.append(f"error:{type(exc).__name__}")
                 continue
@@ -5755,6 +5759,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             if _bad is None:
                 dialogue = _txt.strip()
                 break
+            _previous, _previous_reason = _txt, _bad
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
 

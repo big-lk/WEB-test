@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx24"
+REVISION = "cx25"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -14,7 +14,7 @@ TK2_ITEMS = baseline.TK2_ITEMS
 tk2_head = baseline.tk2_head
 TURN_DIRECTIVES = dict(baseline.TURN_DIRECTIVES)
 TURN_DIRECTIVES[2] += "参加者の原文の『私』『僕』は、AI自身の一人称として写さない。必要なら『あなた』に言い換えるか、参加者の言葉として「」で引用する。AI自身が料理を作る約束にしない。"
-# cx24 (Claude, 12/3): Antigravity G005 G-e, naturalness of turns 1 and 2 (non-stimulus turns).
+# cx25 (Claude, 12/3): Antigravity G005 G-e, naturalness of turns 1 and 2 (non-stimulus turns).
 _NATURAL_12 = ("\n終わりの案内の直前に「〜を土台にします」「〜として置きました」のようなまとめだけのつなぎ文を足さず、具体的な情景や工夫の文で自然に区切る。"
                "\n事前の情報に触れるときは「最初に答えてもらったことから〜と分かっています」のように説明口調で読み上げず、会話の流れの中に短く織り込み、同じ内容の言い換えを二文続けて書かない。"
                "\n「〜と感じられます」「〜を受け取っておきます」「〜の目印／手がかり」などの硬い書き言葉や事務的な表現を避け、身近な相談相手のような柔らかい丁寧語で書く。")
@@ -777,12 +777,29 @@ def stimulus_index(criteria: list[dict], stim_meaning: str) -> int | None:
     return found[0] if len(found) == 1 else None
 
 
-def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str) -> dict:
+def tk3_context(criteria: list[dict], fixed: int | None, dialogue: str, takeover_head: str) -> dict:
+    """Only a registered, verbatim same-turn TK3 head with the matching fixed card."""
+    if not takeover_head or not dialogue.startswith(takeover_head) or fixed is None or not (0 <= fixed < len(criteria)):
+        return {}
+    match = re.search(r'そこで、([^。]+ことにします)。', takeover_head)
+    if not match or _longest_common(match[1], str(criteria[fixed].get('meaning', ''))) < 10:
+        return {}
+    drop = re.search(r'「([^」]+)」より、こちらを優先します', takeover_head)
+    return {'plan': match[1], 'drop': drop[1] if drop else ''}
+
+
+def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str, takeover_head: str = "") -> dict:
     line = lambda c: f"{c.get('title', '')}｜{c.get('meaning', '')}"  # noqa: E731
     cur = "\n".join(f"[{i + 1}]{'（固定）' if i == fixed else ''} {line(c)}" for i, c in enumerate(criteria))
     text = (f"【前の回のカード】{' ／ '.join(line(c) for c in prev) or '（なし）'}\n\n【この回の参加者の入力】{user_text}\n\n"
             f"【この回の AI の回答】{dialogue}\n\n【この回のカード】\n{cur}")
-    return {"model": model, "instructions": RECONCILE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+    context = tk3_context(criteria, fixed, dialogue, takeover_head)
+    if context:
+        text += (f"\n\n【この回のAIの決定（変更しない）】{context['plan']}"
+                 f"\n【AIが今回より後に置いた希望】{context['drop'] or '明示の引用なし'}")
+    instructions = RECONCILE_INSTRUCTIONS + ("\n- 今回のAIの決定で後回しにした希望と同じ話題のカードも点検する。希望自体を消さず、『…という希望は残しつつ、今回は…形にしています。』のように現在の扱いを示す。"
+        "具体語は元の希望と今回の決定から残す。同じ進め方への短い言及は固定カードの複製と区別する。別の希望や役割まで変更しない。oldには見出しと区切り記号を含めない。" if context else "")
+    return {"model": model, "instructions": instructions, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_reconcile", "strict": True, "schema": RECONCILE_SCHEMA}},
             "max_output_tokens": 1200, "store": False}
 
@@ -791,7 +808,7 @@ _BAD = re.compile(r"[？?]|次は|いかがでしょう|しませんか")
 _AI_CLAIM = re.compile(r"AI ?が[^。]{0,30}(決め|判断|しました)")
 
 
-def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None, dialogue: str = "") -> list[dict]:
+def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None, dialogue: str = "", takeover_head: str = "") -> list[dict]:
     """Apply validated one-sentence fixes. Returns a log (before/after/reason, or why a fix was refused)."""
     import json
     log = []
@@ -799,6 +816,7 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
         rows = json.loads(raw).get("cards") or []
     except (ValueError, AttributeError):
         return [{"error": "parse"}]
+    context = tk3_context(criteria, fixed, dialogue, takeover_head)
     fixed_text = (str(criteria[fixed].get("title", "")) + str(criteria[fixed].get("meaning", ""))) if fixed is not None else ""
     for r in rows:
         if not isinstance(r, dict):
@@ -814,6 +832,12 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
         c = criteria[i]
         meaning = str(c.get("meaning", ""))
         old, new = str(r.get("old", "")).strip(), str(r.get("new", "")).strip()
+        # A title accidentally copied with the sentence may be stripped only
+        # when it is the exact current title, never by fuzzy matching.
+        prefix = str(c.get('title', '')) + '｜'
+        title_stripped = bool(old.startswith(prefix))
+        if title_stripped:
+            old = old[len(prefix):]
         why = None
         if not old or old not in meaning:
             why = "old_not_found"
@@ -830,12 +854,30 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
             if not any(re.search(r'取り下げ|撤回|外し|担当を決めず|担当は決めず', sent)
                        and _longest_common(old, sent) >= 6 for sent in sentences):
                 why = 'unacknowledged_takeback' 
+        overlap_allowed = False
         if not why and dup and fixed_text and dup(new, fixed_text):
-            why = "dup_fixed"
+            # A short same-plan reference is necessary for consistent wish cards.
+            # Keep the fixed stimulus verbatim; do not exempt new ownership,
+            # unrelated edits, or a copy of the entire fixed card.
+            content = lambda value: re.sub(r'という希望|と受け取っています|形にしています|ことにしています|[\s、。「」]', '', value)
+            overlap_allowed = bool(context
+                and re.search(r'希望|今回は|形にしています|形としています', new)
+                and _longest_common(content(old), content(new)) >= 4
+                and _longest_common(content(context['plan']), content(new)) >= 8
+                and _longest_common(content(dialogue), content(new)) >= 8
+                and content(new) not in content(fixed_text)
+                and all(token in old + dialogue or token in {'希望', '今回', '優先', '進め方'}
+                        for token in re.findall(r'[一-龥ァ-ヶー]{2,}', new)))
+            if not overlap_allowed:
+                why = "dup_fixed"
         if why:
             log.append({"n": i + 1, "refused": why, "old": old[:60], "new": new[:60]})
             continue
         log.append({"n": i + 1, "reason": str(r.get("reason", ""))[:80], "before": f"{c.get('title', '')}｜{meaning}"})
+        if overlap_allowed:
+            log[-1]['overlap'] = 'same_turn_tk3'
+        if title_stripped:
+            log[-1]['old_title_stripped'] = True
         c["meaning"] = meaning.replace(old, new if new.endswith("。") else new + "。", 1)
         log[-1]["after"] = f"{c.get('title', '')}｜{c['meaning']}"
     return log
@@ -864,7 +906,7 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これ�
 def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
     cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(cards))
     required = final_prose_requirements(states or [])
-    anchors = '\n'.join(f"- {row['label']}：{row['text']}" for row in required)
+    anchors = '\n'.join(f"- {row['label']}：{row['text']}" + ('（新しい条件のない受け止め。繰り返しは省略可）' if row['label'] == '最後の補足' and supplement_is_acknowledgement(row['text']) else '') for row in required)
     return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS + (
                 "\n- 次の各対象と返答の意味を省略せず、具体語を原文から残す。どのAIの決定をどう扱うかを同じ段落で対応させる。調整原文はそのまま引用する。"
                 "相手の意向の取り下げと、計画の取り下げを混同しない。" if required else ""),
@@ -910,6 +952,44 @@ def final_prose_requirements(states: list[dict]) -> list[dict]:
     return out
 
 
+def supplement_compact(text: str) -> str:
+    return re.sub(r'[\s、。，,「」『』“”"！!？?]', '', str(text or ''))
+
+
+def supplement_is_acknowledgement(text: str) -> bool:
+    return bool(re.fullmatch(r'(?:変えたいことは|変更したいことは)(?:特にないです|特にありません|ありません)|ありがとうございます', supplement_compact(text)))
+
+
+def missing_final_sources(text: str, states: list[dict]) -> list[dict]:
+    compact = re.sub(r'\s', '', text)
+    missing = []
+    for row in final_prose_requirements(states):
+        source = re.sub(r'\s', '', row['text'])
+        if row['label'] == '最後の補足':
+            if supplement_is_acknowledgement(source):
+                continue
+            # Keep the earlier accepted span; punctuation removal must not
+            # shorten a previously valid ten-character match into a rejection.
+            if _longest_common(source, compact) >= min(10, len(source)):
+                continue
+            source, target = supplement_compact(source), supplement_compact(text)
+        else:
+            target = compact
+        absent = (source not in target if row['label'].endswith('調整原文')
+                  else _longest_common(source, target) < min(10, len(source)))
+        if absent:
+            missing.append(row)
+    return missing
+
+
+def final_prose_retry_payload(model: str, summary: str, cards: list[dict], states: list[dict], previous: str, reason: str) -> dict:
+    payload = final_prose_payload(model, summary, cards, states)
+    missing = missing_final_sources(previous, states)
+    payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
+    payload['instructions'] += "\n- 前の草案で不足した内容を含めて全体を書き直す。単に末尾へ列挙せず、関連する決定と同じ段落へ入れる。条件や未確認という留保を落とさない。"
+    return payload
+
+
 def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None) -> str | None:
     t = str(text or "").strip()
     if not (150 <= len(t) <= 460):
@@ -929,16 +1009,9 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
             continue
         if _longest_common(re.sub(r"\s", "", meaning), re.sub(r"\s", "", t)) < 6:
             return f"card_missing:{i + 1}"
-    compact = re.sub(r'\s', '', t)
-    for row in final_prose_requirements(states or []):
-        source = re.sub(r'\s', '', row['text'])
-        # A topic-specific ten-character anchor permits natural paraphrases;
-        # generic six-character status boilerplate is no longer enough. Later
-        # adjustments remain whole quotes so their added condition cannot vanish.
-        missing = (source not in compact if row['label'].endswith('調整原文')
-                   else _longest_common(source, compact) < min(10, len(source)))
-        if missing:
-            return f"source_missing:{row['label']}"
+    missing = missing_final_sources(t, states or [])
+    if missing:
+        return f"source_missing:{missing[0]['label']}"
     return None
 
 
