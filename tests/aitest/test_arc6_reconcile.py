@@ -40,3 +40,6 @@ assert cx.validate_final_prose(good + "次はどうしますか？", cards, "") 
 assert cx.validate_final_prose(good.replace("ほかに新しく", "次は相手と会ってから決めます。ほかに新しく"), cards, "") is None
 assert cx.validate_final_prose("現在の計画：\n・" + good, cards, "") == "labels"
 print("PROSE PASSED")
+assert cx.validate_final_prose(good.replace("ほかに新しく", "「片付けどうする？」と相談できる形です。ほかに新しく"), cards, "") is None
+assert cx.validate_final_prose(good.replace("ここまでの", "[1]ここまでの"), cards, "") == "labels"
+print("CX20 PASSED")

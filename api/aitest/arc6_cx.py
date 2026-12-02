@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx19"
+REVISION = "cx20"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -841,9 +841,10 @@ def validate_final_prose(text: str, cards: list[dict], summary: str) -> str | No
     t = str(text or "").strip()
     if not (150 <= len(t) <= 460):
         return f"length:{len(t)}"
-    if re.search(r"[？?]", t) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", t):
+    bare = re.sub(r"「[^「」]*」", "", t)   # 参加者の言葉の引用の中の「？」はよい
+    if re.search(r"[？?]", bare) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", bare):
         return "form"
-    if _LABELS.search(t) or re.search(r"カード|ご本人", t):
+    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]", t):
         return "labels"
     if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):
         return "new_proxy"
