@@ -580,6 +580,15 @@
 - C/R/L/A/N は排他でなく、事項ごとに 維持／変更／保留 を記録する（Codex M036 3 節）。第2入力の選択は takeover の前なので、主指標は第4〜6入力。
 - 文言（案A/案B の依頼、各回の宣言文、カード）はすべて候補。正式な構成・主指標・既定は使用者が決める。人では未確認。
 
+## cx19 / cx20 と採点の第2版（2026-12-03 未明、Claude 主作。手元のコミットのみ、**push していない**）
+- cx19（cx だけ）：第1〜5回、カードの古くなった一文だけをモデル 1 回で直す（`arc6_cx.reconcile_payload` / `apply_reconcile`、この回の刺激カードは固定）。
+  第6回は、分類済みの状態とカードはそのまま、左の文章だけ自然な文にする（`final_prose_payload` / `validate_final_prose`、だめなら従来の一覧）。
+  記録：`meta.arc6.reconcile`、`meta.arc6.finalProse`。試験用に `cxReconcile: "off"`、`cxProse: "off"` で外せる。
+- cx20：第6回の文章で引用の中の「？」を許し、「カード」「ご本人」「[1]」を拒否。
+- 採点の第2版：`/_simuser` の `kind: "arc6align2"`。矛盾・持ち越しはカード番号＋原文の引用で答えさせ、`arc6_score.verify_quote` で確かめたものだけ数える（第1版は消えたカードまで数えていた）。
+- 結果（haiku 模擬 28 本、第2版）：cx19 総点 0.823（cx5 0.817、ctl 0.794）、矛盾 12（cx5 32）、持ち越し 11（cx5 20）。第6回の反映は 0.536 と cx5（0.679）より低い（未確認）。
+  協働の M103・E044。12/3 02:25 使用者：Claude 主導で Codex・Gemini に分担して 10:00 まで。
+
 ## 備え案：台本方式 `?script=a`（2026-11-29 深夜、ブランチ aitest-layout-side。**main には未反映**）
 使用者（23:25・23:41）：対話の画像と視線による速い備え案を作って比べる。確かめたいことは実時間の方式と同じにする。設計と比較はプロジェクト文書「第二実験_備え案_画像と視線による方式との比較_2026-11-29」。
 - 同じ実験画面で、AI を呼ばずに決まった台本を流す（`app.js` の `SCRIPT_ID`・`startScript`・`attachScene`・`submitScriptTurn`・`renderScriptEnd`）。台本は `public/aitest/scripts/a.json`（架空の Aさん、5 場面）。
