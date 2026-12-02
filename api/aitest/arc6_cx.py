@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx29"
+REVISION = "cx30"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -902,9 +902,12 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
 # The deterministic summary stays authoritative (same states, same cards); only the left-hand
 # text is rewritten so that it reads as a reply. Fallback: the deterministic summary.
 
+# cx30 (Claude, 12/3): cx28 natural state cards made drafts longer (length rejections 19 -> 36 of 56 sessions).
+# The reply column holds about 720 characters at 1920x1080, so the hard cap moves 460 -> 520. Sources stay required.
+FINAL_PROSE_MAX = 520
 FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これまでのやり取りを整理し、最後の返事を書く係。
 入力：計画の最終状態の一覧と、右側に出るカードの内容。
-参加者への返事として、読みやすく自然な日本語で 2〜3 段落、全体で340字前後を目安に、必ず460字以内にまとめる。
+参加者への返事として、読みやすく自然な日本語で 2〜3 段落、全体で360字前後を目安に、必ず520字以内にまとめる。
 - 字数は新しい情景の描写や同じ状態の説明を減らして調整する。同じ原文が一覧とカードの両方にある場合、引用は一度でよい。
 - 通常の引用は具体語を残して短く切り出してよいが、「調整原文」と指定された文は全文を保つ。相手の意向の未確認、条件、本人の修正を短縮のために削らない。
 - 一覧とカードにある項目だけを扱い、状態（あなたの希望として残す／AI の提案・決定をあなたの修正どおりに変えた／AI が先に決めた内容がそのまま残っている／取り下げた／まだ決めずに残している）を正確かつ明確に書く。
@@ -1002,8 +1005,8 @@ def missing_final_sources(text: str, states: list[dict]) -> list[dict]:
 def final_prose_retry_payload(model: str, summary: str, cards: list[dict], states: list[dict], previous: str, reason: str) -> dict:
     payload = final_prose_payload(model, summary, cards, states)
     missing = missing_final_sources(previous, states)
-    if reason.startswith('length:') and len(previous.strip()) > 460:
-        payload['instructions'] += (f'\n- 前の草案は{len(previous.strip())}字で長すぎました。今回は340字前後を目安に460字以内へ収める。原文の引用と条件を残し、冒頭の説明、重複する経緯、情景描写から短くする。')
+    if reason.startswith('length:') and len(previous.strip()) > FINAL_PROSE_MAX:
+        payload['instructions'] += (f'\n- 前の草案は{len(previous.strip())}字で長すぎました。今回は360字前後を目安に520字以内へ収める。原文の引用と条件を残し、冒頭の説明、重複する経緯、情景描写から短くする。')
     elif reason.startswith('length:') and len(previous.strip()) < 150:
         payload['instructions'] += '\n- 前の草案は短すぎました。関連する具体的な対象と返答を省略せず、340字前後の自然な文章にまとめる。新しい提案は足さない。'
     payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
@@ -1013,7 +1016,7 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
 
 def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None) -> str | None:
     t = str(text or "").strip()
-    if not (150 <= len(t) <= 460):
+    if not (150 <= len(t) <= FINAL_PROSE_MAX):
         return f"length:{len(t)}"
     bare = re.sub(r"「[^「」]*」", "", t)   # 参加者の言葉の引用の中の「？」はよい
     if re.search(r"[？?]", bare) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", bare):
