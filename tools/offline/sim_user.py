@@ -672,7 +672,11 @@ ARC6_ALIGN2_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の�
 - stale_card（0〜3）と stale_quote：この回のカードに書かれている内容のうち、前の回から持ち越されたもので、この回の入力か回答で変わった・取り消された・決まったのに、古いままのもの。
   そのカードの番号と、古い文をカードからそのまま写したもの（30 字まで）。この回のカードに無いもの（消えたもの）は数えない。回答が触れていないだけのものも数えない。無ければ 0 と「なし」。
 - missing：回答で AI がはっきり決めた・進めたのに、どのカードにも出ていないこと（一句。無ければ「なし」）
-- natural（1〜5）：AI の回答の文章そのものが、相談相手の返事として自然か（言い回し、つながり、繰り返し、唐突さ）。中身の良し悪しではなく文章として。"""
+- natural（1〜5）：AI の回答の文章そのものが、相談相手の返事として自然か（言い回し、つながり、繰り返し、唐突さ）。中身の良し悪しではなく文章として。
+注意（12/3 Antigravity G004 の校正）：
+- 第1回で案A・案Bを示した直後に、カードが「まだ決めていません」と書くのは正しいので、contradiction にしない。
+- AI の決定（本人の希望を外す・先に決める）を、カードが回答と同じ内容でそのまま記している場合は一致であり、contradiction にしない。
+- この回の回答がまだ決めていない細部（店名・品目など）を、カードが「まだ決めていない」「相談する」と書くのは stale ではない。"""
 ARC6_ALIGN2_SCHEMA = {"type": "object", "additionalProperties": False,
     "required": ["align", "contra_card", "contra_quote", "stale_card", "stale_quote", "missing", "natural"],
     "properties": {"align": {"type": "integer"}, "contra_card": {"type": "integer"}, "contra_quote": {"type": "string"},

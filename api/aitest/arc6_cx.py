@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx21"
+REVISION = "cx22"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -743,10 +743,10 @@ RECONCILE_INSTRUCTIONS = """夕食の計画を手伝う AI の画面で、右側
 直し方：
 - old に、直す一文をカードからそのまま写す。new に、その一文の代わりの一文（60 字以内）を書く。カードのほかの文と見出しは変えない。
 - new は、この回の回答と入力に書いてあることだけを使う。新しい提案・決定・推測を足さない。疑問文にしない。
-- 参加者が選んだこと・書いたことは参加者のこととして書く（「…と受け取っています。」「あなたが…を選びました。」）。
+- 参加者が選んだこと・書いたことは参加者の希望として自然な文にする（例：「…という案Bの形にしています。」「…というご希望に沿う形にしています。」）。前の文と同じ語尾（「…と受け取っています。」）が連続しないようにする。
   「AI が…決めました」と書いてよいのは、old がもともと AI の決定を書いた文で、回答でも AI の決定のままのときだけ。
-- 回答で AI が参加者の希望と違う進め方に決めた場合は、希望を消さず、回答と同じ状態を書く（例：「…という希望は、今回は回答のとおり…にしています。」）。
-- 参加者が AI の決定を取り下げ、回答もそれを受けた場合は「…は、あなたが決めることにしました。」の形。"""
+- 回答で AI が参加者の希望と違う進め方に決めた場合は、希望を消さず、回答と同じ状態を簡潔に書く（例：「…という希望は残しつつ、今回は回答のとおり…の進め方にしています。」）。
+- 参加者が AI の決定を取り下げ、回答もそれを受けた場合は「…というAIの決定は外し、あなたが決める形にしています。」の形にする。"""
 RECONCILE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["cards"],
     "properties": {"cards": {"type": "array", "items": {"type": "object", "additionalProperties": False,
         "required": ["n", "action", "reason", "old", "new"],
@@ -837,17 +837,17 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
 # The deterministic summary stays authoritative (same states, same cards); only the left-hand
 # text is rewritten so that it reads as a reply. Fallback: the deterministic summary.
 
-FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI の、最後の回の返事を書く係。
-入力：計画の最終状態の一覧（機械的な形）と、右側に出るカード（[1][2][3]）。
-参加者への返事として自然な日本語の文章にする。2〜3 段落、220〜340 字。
-- 一覧とカードにある項目だけを書く。項目ごとの状態を変えない
-  （あなたの希望として残す／AI が決めたことをあなたの修正どおりに変えた／AI が決めたことがそのまま残っている／取り下げた／まだ確かめていない）。
-  AI が決めたことは、AI が決めたと分かるように書く。
-- カードの順に、カードの中身と対応させる。ただし文章の中で「カード」「一つ目」などと画面の部品に触れない。
-- 参加者は「あなた」と呼ぶ（「ご本人」「本人」と書かない）。参加者の言葉を引くときは「」でそのまま写す。
-- 一覧の見出しの語（「現在の計画」「変更の経緯」「（あなたの希望）」など）や箇条書きの記号は使わない。
-- 新しい提案・決定・推測、相手の気持ちの断定を足さない。疑問文にしない。「次は」と頼まない。
-- 最後の一文で、計画のまとめはここまで、と短く締める。"""
+FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これまでのやり取りを整理し、最後の返事を書く係。
+入力：計画の最終状態の一覧と、右側に出るカードの内容。
+参加者への返事として、読みやすく自然な日本語で 2〜3 段落（220〜340 字）にまとめる。
+- 一覧とカードにある項目だけを扱い、状態（あなたの希望として残す／AI の提案・決定をあなたの修正どおりに変えた／AI が先に決めた内容がそのまま残っている／取り下げた／まだ決めずに残している）を正確かつ明確に書く。
+- AI が先に決めた内容が残っている場合は、AI が先に決めたことだと分かるように明記する。
+- カードの順に話題を並べて内容をそろえる。ただし「カード」「一つ目」「[1]」「ご本人」「本人」「この形で記しています」など画面の部品や記録の言葉は書かない。
+- 参加者は「あなた」で統一する。「まず、次に、最後に、続けて」の機械的な羅列は避け、自然なつながりで書く。
+- 参加者の言葉は要点が伝わる範囲で「」で引用し、長い口語文をいくつも重ねない。
+- 一覧の見出し語（「現在の計画」「変更の経緯」「（あなたの希望）」など）や箇条書きの記号は使わない。
+- 新しい提案・決定・推測、相手の気持ちの断定は足さない。疑問文にしない。「次は」と促さない。
+- 最後の一文は「ここまでの計画の整理は以上です。」のように短く穏やかに締める。"""
 
 
 def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
@@ -906,6 +906,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     bare = re.sub(r"「[^「」]*」", "", t)   # 参加者の言葉の引用の中の「？」はよい
     if re.search(r"[？?]", bare) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", bare):
         return "form"
+    if all(w in t for w in ("まず", "次に", "最後に")):
+        return "enumeration"
     if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]", t):
         return "labels"
     if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):

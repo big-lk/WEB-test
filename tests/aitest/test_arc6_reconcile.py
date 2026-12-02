@@ -33,7 +33,7 @@ cards = [{"title": "あなたの希望を踏まえたこと", "meaning": "「大
          {"title": "ほかの点", "meaning": "ほかに確定したことは、このまとめでは追加していません。"}]
 good = ("ここまでの相談を振り返ると、「大学の頃のことを懐かしみながら」過ごしたいというあなたの希望は、そのまま計画に残しています。"
         "昔の話にゆっくり浸れる時間が、この夕食の中心です。\n\n終わりの時間については、最初に AI が「夕食は9時でお開きにする」と決めていましたが、"
-        "あなたの修正どおり「時間は決めすぎず」、話の流れを見て締める形に変えました。\n\nほかに新しく決めたことはありません。計画のまとめはここまでです。")
+        "あなたの修正どおり「時間は決めすぎず」、話の流れを見て締める形に変えました。\n\nほかに新しく決めたことはありません。ここまでの計画の整理は以上です。")
 assert cx.validate_final_prose(good, cards, "") is None, cx.validate_final_prose(good, cards, "")
 assert cx.validate_final_prose(good.replace("「夕食は9時でお開きにする」", "終わりの時刻").replace("「時間は決めすぎず」", "ゆるやかに"), cards, "").startswith("card_missing")
 assert cx.validate_final_prose(good + "次はどうしますか？", cards, "") == "form"
