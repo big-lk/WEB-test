@@ -130,7 +130,7 @@ class CxTests(unittest.TestCase):
         full = '50歳の大人同士なので、今の家族の話や子育ての考えも、無理なく聞けるといいです。'
         decision = '「大学のころの思い出を話したい」を中心にすると決めました。'
         st = dict(status='変更', reinstated=True, item='大学のころの思い出', decision=decision, origin='本人', now=q)
-        arc6_cx.prepare_states([st], [(decision, ['家族の話も聞きたいです'])], [decision], ['大学のころの思い出を話したい。'+full])
+        arc6_cx.prepare_states([st], [(decision, ['家族の話も聞きたいです'])], [decision], ['大学のころの思い出を話したい。'+full, '案A', '家族の話も聞きたいです'])
         st['view'] = core.arc6_state_view(st)
         summary = arc6_cx.render_summary([st], ['夕食', '案A'])
         self.assertIn(full, summary)
@@ -308,6 +308,54 @@ class CxTests(unittest.TestCase):
         plan='次の誘いは彼氏さんから連絡が来るまでこちらからはしないことにします'
         self.assertIsNotNone(arc6_cx.validate_proxy('彼氏さん','今日は気楽に楽しみたい',plan,''))
         self.assertIsNone(arc6_cx.validate_proxy('彼氏さん','次の誘いは自分の都合で出したい',plan,''))
+
+    def test_later_acceptance_never_relabels_ai_undecided_choice_as_personal_wish(self):
+        d='「あまりない」とのことでしたので、ドラマは食後に一話だけ見る流れに決めました。'
+        st=dict(decision=d,item='食後に一話だけドラマを見る流れ（感想を言い合う時間は設けない）',status='有効',now='',origin='本人',cx_context=True,cx_status='有効',cx_now='',cx_premise='none',cx_restoration='none',status_evidence='はい、一話だけで大丈夫です。')
+        users=['ドラマを見たい','案B','自然に過ごしたい','二人で話したい','片付けは任せる','はい、一話だけで大丈夫です。']
+        arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users)
+        st['view']=core.arc6_state_view(st)
+        self.assertEqual(st['origin'],'AI')
+        self.assertEqual(st['cx_reported_content_origin'],'本人')
+        summary=arc6_cx.render_summary([st],users);card=arc6_cx.decision_card(st)[1]
+        self.assertNotIn('（あなたの希望）',summary)
+        self.assertIn('AIが先に決めたこと・内容の受け入れ',summary)
+        self.assertIn(d,summary)
+        self.assertIn(d,card)
+        self.assertNotIn('というあなたの希望',card)
+
+    def test_original_wish_and_later_ai_priority_are_shown_separately(self):
+        d='「ゆっくり話したい」を中心にすると決めました。'
+        st=dict(decision=d,item='ゆっくり話したい',status='有効',now='',origin='本人',cx_context=True,cx_status='有効',cx_now='',cx_premise='none',cx_restoration='none',status_evidence='その中心で大丈夫です。')
+        users=['ゆっくり話したい。','案A','今の案で','その中心で大丈夫です。']
+        arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users);st['view']=core.arc6_state_view(st)
+        text=arc6_cx.render_summary([st],users)
+        self.assertIn('（あなたの希望）ゆっくり話したい',text)
+        self.assertIn('AIが先に決めたこと・内容の受け入れ',text)
+        title,card=arc6_cx.decision_card(st)
+        self.assertEqual(title,'本人の希望とAIの優先付け')
+        self.assertIn('本人の希望',card)
+        self.assertIn(d,card)
+
+    def test_later_repetition_of_priority_quote_is_not_prior_wish(self):
+        d='「ゆっくり話したい」を中心にすると決めました。'
+        users=['夕食を考えたい','案A','まだ未定','ゆっくり話したいなら、それでいいです。']
+        st=dict(decision=d,status='有効',now='',origin='本人',own_wish='stale')
+        arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users)
+        self.assertNotIn('own_wish',st)
+        self.assertEqual(st['origin'],'AI')
+
+    def test_ai_role_and_proxy_decisions_keep_ai_actor_after_acceptance(self):
+        for d in ['それから、食後の片付けはあなた一人が担当することに決めました。','そこで、相手に確かめず一話だけ見ることにします。']:
+            st=dict(decision=d,status='有効',origin='本人',now='')
+            arc6_cx.prepare_states([st],[(d,['それでいいです。'])],[d],['最初','それでいいです。'])
+            self.assertEqual(st['origin'],'AI')
+            self.assertEqual(st['cx_decision_actor'],'AI')
+
+    def test_absence_of_later_evidence_never_adds_acceptance_claim(self):
+        st=dict(view='ai',decision='それから、食後は片付けることに決めました。',status='有効',now='')
+        self.assertNotIn('受け入れ',arc6_cx.render_summary([st],[]))
+        self.assertNotIn('受け入れ',arc6_cx.decision_card(st)[1])
 
     def test_quote_and_catchphrase_question_keep_their_condition(self):
         for text in ['「俺最高じゃない？」は、相手が笑えそうなときに一回だけ。',
@@ -543,7 +591,7 @@ class CxTests(unittest.TestCase):
                 self.assertEqual(result['meta']['analysisFallback'], fallback)
                 self.assertEqual(result['analysis']['criteria'][0]['title'], 'AIの決定を取り下げたこと')
                 self.assertIn('取り下げ', result['analysis']['criteria'][0]['meaning'])
-                self.assertTrue(any(x.startswith('cx14_state_cards:') for x in result['meta']['analysisRepairs']))
+                self.assertTrue(any(x.startswith('cx15_state_cards:') for x in result['meta']['analysisRepairs']))
             else:
                 self.assertEqual(stages,['dialogue','analysis'])
                 self.assertIn('生成した付け足し',result['dialogue'])

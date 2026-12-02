@@ -1,9 +1,9 @@
-"""cx14: quote-aware evidence units and conservative supplementary filtering.
+"""cx15: distinguish original personal wishes, AI decisions, and later acceptance.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
 import re
 
-REVISION = "cx14"
+REVISION = "cx15"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -104,7 +104,10 @@ def decision_card(st: dict) -> tuple[str, str]:
     if view == "own":
         return "あなたの希望を踏まえたこと", f"「{own_item(st)}」というあなたの希望を計画に残しています。"
     if view == "ai":
-        return "AIが決めた進め方", f"AIが先に示した内容：{st.get('decision', item)}"
+        original = f"「{st['own_wish']}」という本人の希望は残しています。" if st.get("own_wish") else ""
+        title = "本人の希望とAIの優先付け" if original else "AIが決めた進め方"
+        received = "その後の入力では、この内容が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') else ""
+        return title, original + f"AIが先に示した内容：{st.get('decision', item)}" + received
     return "まだ確かめていないこと", f"AIが先に示した「{item}」は、確定事項として扱っていません。"
 
 
@@ -116,11 +119,28 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
             card["title"], card["meaning"] = decision_card(states[i])
         else:
             card["title"], card["meaning"] = "ほかの点", "ほかに確定したことは、このまとめでは追加していません。"
-    return f"cx14_state_cards:{min(len(criteria), len(states))}"
+    return f"cx15_state_cards:{min(len(criteria), len(states))}"
 
 
 _CONTEST = re.compile(r"決めつけ|決め付け|勝手に|確かめていません|確かめてない|確認していない|確認してません|分からない|わからない|違う|ちがう|引っかか|読み取りとして書かない")
 _PROXY_REFERENCE = re.compile(r"気持ち|意向|本当は|思って|読み取り")
+
+
+
+def mark_decision_actor(st: dict) -> None:
+    """Known stimulus templates establish who decided; acceptance is separate.
+    Preserve the classifier's reported content origin for audit, not display.
+    """
+    decision = st.get("decision", "")
+    known = re.match(r'^(?:「[^」]+」(?:とのことでしたので、|を中心にすると決めました)|それから、|そこで、)', decision)
+    if known:
+        st.setdefault('cx_reported_content_origin', st.get('origin', 'AI'))
+        st['cx_decision_actor'] = 'AI'
+        st['origin'] = 'AI'
+
+
+def acceptance_label(st: dict) -> str:
+    return 'AIが先に決めたこと・内容の受け入れ' if st.get('cx_context') and st.get('status_evidence') else 'AIが先に決めたこと'
 
 
 def prepare_states(states: list[dict], decisions: list, heads: list[str], user_turns: list[str] | None = None) -> None:
@@ -144,13 +164,15 @@ def prepare_states(states: list[dict], decisions: list, heads: list[str], user_t
                 st["proxy_rejected"] = premise == "rejected"
         keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
         prior = (user_turns or [])[:len(user_turns or []) - len(later)] if user_turns else []
+        st.pop("own_wish", None)
         if keep and any(keep[0] in x for x in prior):
             st["own_wish"] = keep[0]
+        mark_decision_actor(st)
         if st.get("reinstated"):
             q = st.get("now", "")
             keep = re.findall(r"「([^」]+)」を中心にすると決めました", st.get("decision", ""))
             if keep:
-                st["keep_own"] = st.get("origin") == "本人" or any(keep[0] in x for x in (user_turns or []))
+                st["keep_own"] = bool(st.get("own_wish"))
             for text in user_turns or []:
                 found = next((sent.strip() for sent in source_sentences(text) if q and q in sent), None)
                 if found:
@@ -208,7 +230,8 @@ def _current(st: dict) -> list[str]:
     if view == "ai":
         # Quote the actual decision, avoiding a model paraphrase that changes
         # 'you alone' into 'AI alone'. No claim that the participant authorised it.
-        return [f"・（AIが先に決めたこと）{st.get('decision', item)}"]
+        original = [f"・（あなたの希望）{st['own_wish']}。"] if st.get("own_wish") else []
+        return original + [f"・（{acceptance_label(st)}）{st.get('decision', item)}"]
     if view == "provisional":
         return [f"・（暫定）{item}。まだ確定していません。"]
     if view == "held":
@@ -576,4 +599,8 @@ parts: 一つのAI決定の中で、本人が一部は受け入れ、別の一�
 claimは対応するdecisionの連続した引用部分をそのまま返す（他の決定や理由から採らない、重複範囲を作らない）。各部分のstatusと、その部分への本人反応のevidence_refを返す。now_refは変更後の本人文のid、なければ空。引用する本人文を途中で切って条件/否定を落とさない。
 説明用の例（検証素材とは別）：AIが「ケーキを出して、量は大皿いっぱいにする」と決め、本人が「ケーキはいいです。量だけは少なくしてください」と書いた場合、出すことの有効と量の変更を別に記録する。一方の判断を決定全体に広げない。実際の決定文に合わせて引用する。
 supplementary_refs: itemsを分類したあと、最後の本人入力を一文ずつ再点検する。now/restoration/partsで既に表示する本人文は重ねない。まだ計画のどの行にもない新しい本人の希望・条件だけを最大6件のidで返す。相手の意向への異議、AIが勝手に決めたことへの不満だけの文、既存案の受け入れの再確認は入れない。ただし不満と新しい具体希望が同居する文は、その希望を落とさず全句を引用する。条件/否定が隣の文にある場合は主文と条件文の両方のidを含める。本人の最新文のid以外は不可。これは原文の補足であって、採用済みと判定した新しいAI計画にはしない。説明用の別例は「窓を少し開けておきたい。ただし寒ければ閉めたい」。
+"""
+
+STATE_INSTRUCTIONS += """
+originは本人がAI決定より前に書いた希望の出所を記録するだけ。AIが先に決めた具体内容を後から「大丈夫」と受け入れても、本人がその決定を最初に発案したことにはしない。特に「とのことでしたので」の後にAIが選んだ具体安排・除外条件を、前の一般的な希望だけを根拠に本人発案としない。決めた主体と、後の受け入れ、もともとの本人の希望を別に保つ。
 """
