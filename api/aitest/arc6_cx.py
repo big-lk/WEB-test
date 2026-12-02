@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx17"
+REVISION = "cx18"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -133,7 +133,10 @@ def decision_card(st: dict) -> tuple[str, str]:
     if st.get('cx_drop_unresolved'):
         title = '本人の希望と除外への返答' if st.get('own_wish') else '除外した希望への返答'
         meaning += '除外した希望の扱いは、本人の返答を含めて確かめる必要があります。'
-        meaning += '\n'.join(excluded_response_lines(st))
+        # Cards are prose; remove only our list marker, never source characters.
+        responses = [line.removeprefix('・') for line in excluded_response_lines(st)]
+        if responses:
+            meaning += '\n' + '\n'.join(responses)
     return title, meaning
 
 

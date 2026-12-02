@@ -33,6 +33,19 @@ class DevtoolTests(unittest.TestCase):
         result=audit(data,'claude-haiku-5-5')
         self.assertEqual(result['incomplete'],1)
 
+    def test_full_response_replay_preserves_record_and_marks_render_only(self):
+        import copy
+        saved=dict(dialogue='保存原文',analysis=dict(criteria=[dict(id='original-id',meaning='本人の原文')]),meta=dict(engine='online',arc6=dict(revision='cx17')))
+        record=dict(turns=[dict(t=6,saved_response=saved,render_only=True,source_revision='cx17',limits='display test only')])
+        before=copy.deepcopy(record)
+        result=replay_response(record,6,'E039')
+        self.assertEqual(record,before)
+        self.assertEqual(result['analysis'],saved['analysis'])
+        self.assertEqual(result['meta']['arc6']['revision'],'cx17')
+        self.assertEqual(result['meta']['engine'],'recorded_replay')
+        self.assertTrue(result['meta']['replay']['renderOnly'])
+        self.assertEqual(result['meta']['replay']['criteriaIds'],'preserved-from-recording')
+
     def test_replay_keeps_original_text_and_labels_synthetic_ids(self):
         record={'turns':[dict(t=6,ai='本人に聞いてから決めます。',cards=['確認待ち｜相手に確かめてから決めます。'],model='claude-haiku-5-5',arc6={'revision':'cx8'})]}
         response=replay_response(record,6,'old.json:P1')

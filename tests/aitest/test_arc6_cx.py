@@ -9,6 +9,19 @@ from api.aitest import core, arc6_cx
 
 
 class CxTests(unittest.TestCase):
+    def test_excluded_response_card_removes_only_generated_list_marker(self):
+        st = dict(view='ai', item='夕食の方針', cx_drop_unresolved=True,
+                  cx_drop_responses=[dict(quote='音楽・映画', text='・音楽は相手が選んでいいよ。')])
+        before = copy.deepcopy(st)
+        lines = arc6_cx.excluded_response_lines(st)
+        card = arc6_cx.decision_card(st)[1]
+        self.assertTrue(lines[0].startswith('・（外した希望'))
+        self.assertIn('。\n（外した希望', card)
+        self.assertNotIn('。・（外した希望', card)
+        self.assertIn('「音楽・映画」／「・音楽は相手が選んでいいよ。」', card)
+        self.assertEqual(st, before)
+        self.assertIn(lines[0], arc6_cx.render_summary([st], []))
+
     def test_variant_is_explicit_and_stimuli_match_mix(self):
         self.assertIs(core.arc6_variant_module('cx'), arc6_cx)
         self.assertIsNone(core.arc6_variant_module('unrelated'))

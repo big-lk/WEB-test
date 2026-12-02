@@ -3,6 +3,7 @@ Use a TEST-/PREVIEW-/SIMTEST- session. It replays saved AI responses by turn and
 records that this is a replay. It does not generate or interpret new user input.
 """
 import argparse
+import copy
 import json
 import re
 from functools import partial
@@ -16,6 +17,15 @@ PUBLIC = ROOT / 'public'
 
 def replay_response(record, turn, source):
     row = next(t for t in record['turns'] if t['t'] == turn)
+    if 'saved_response' in row:
+        result = copy.deepcopy(row['saved_response'])
+        result.setdefault('meta', {})['engine'] = 'recorded_replay'
+        result['meta']['replay'] = {'source': source, 'turn': turn,
+            'criteriaIds': 'preserved-from-recording',
+            'renderOnly': row.get('render_only', False),
+            'sourceRevision': row.get('source_revision'),
+            'limits': row.get('limits', '')}
+        return result
     criteria = []
     for i, text in enumerate(row['cards']):
         title, sep, meaning = text.partition('｜')
