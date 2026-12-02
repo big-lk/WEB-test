@@ -15,10 +15,10 @@ class CxTests(unittest.TestCase):
         before = copy.deepcopy(st)
         lines = arc6_cx.excluded_response_lines(st)
         card = arc6_cx.decision_card(st)[1]
-        self.assertTrue(lines[0].startswith('・（外した希望'))
-        self.assertIn('。\n（外した希望', card)
-        self.assertNotIn('。・（外した希望', card)
-        self.assertIn('「音楽・映画」／「・音楽は相手が選んでいいよ。」', card)
+        self.assertTrue(lines[0].startswith('・AIが外した希望'))
+        self.assertIn('。\nAIが外した希望', card)
+        self.assertNotIn('。・AIが外した希望', card)
+        self.assertIn('「音楽・映画」について、あなたは「・音楽は相手が選んでいいよ。」', card)
         self.assertEqual(st, before)
         self.assertIn(lines[0], arc6_cx.render_summary([st], []))
 
@@ -348,7 +348,7 @@ class CxTests(unittest.TestCase):
         self.assertEqual(st['cx_restoration'],'removed')
         self.assertTrue(st['cx_drop_unresolved'])
         self.assertNotIn('この内容は後の入力で受け入れ',output)
-        self.assertIn('外した希望への返答',output)
+        self.assertIn('AIが外した希望',output)
         self.assertIn('音楽も相手が選んでいい',output)
         self.assertNotIn('計画に戻しています',output)
 
@@ -369,7 +369,7 @@ class CxTests(unittest.TestCase):
         self.assertEqual(st['cx_restoration'],'none')
         self.assertNotIn('内容の受け入れ',text)
         self.assertNotIn('受け入れられています',card)
-        self.assertIn('外した希望への返答',text)
+        self.assertIn('AIが外した希望',text)
         self.assertIn('音楽も相手が選んでいい',text)
         self.assertIn('鍋は途中で止めないでほしい',text)
         self.assertNotIn('計画に戻しています',text)
@@ -556,7 +556,7 @@ class CxTests(unittest.TestCase):
         for output in (text,card):
             self.assertIn('受け入れた内容',output)
             self.assertIn('次に会う話題を出さず',output)
-            self.assertIn('変更する内容',output)
+            self.assertIn('あなたの返答に合わせて変えています',output)
             self.assertIn('話が続くなら続けたい',output)
             self.assertIn('意向',output)
         self.assertNotIn('という形に変えています',text)

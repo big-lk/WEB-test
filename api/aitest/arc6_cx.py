@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx27"
+REVISION = "cx28"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -65,22 +65,34 @@ def restoration_detail(st: dict) -> str:
     return '\n'.join(lines)
 
 
+def display_quote(text: str) -> str:
+    """Do not add a second 「 around an already quoted display source.
+    This formats the surrounding sentence only, never edits the saved source.
+    """
+    return text if re.search(r'「[^「」]+」', text) else f"「{text}」"
+
+
 def part_lines(st: dict) -> list[str]:
-    labels = {"有効": "受け入れた内容", "暫定": "暫定の内容", "変更": "変更する内容",
-              "撤回": "取り下げる内容", "保留": "条件・確認を残す内容", "未確認": "未確認の内容"}
-    out = []
-    out.append(f"分けて見直す対象（AIの元の決定）：{st.get('decision', '')}")
+    endings = {"有効": "受け入れた内容として残しています。",
+               "暫定": "仮の案として残しており、まだ決めていません。",
+               "変更": "あなたの返答に合わせて変えています。",
+               "撤回": "取り下げています。",
+               "保留": "保留にしており、まだ決めていません。",
+               "未確認": "まだ確かめていません。"}
+    out = [f"AIは先にこう決めました。{st.get('decision', '')}"]
     for part in st.get("cx_parts", []):
-        text = f"（{labels[part['status']]}）AIが先に示した引用部分「{part['claim']}」"
+        text = f"AIが先に示した{display_quote(part['claim'])}は、{endings[part['status']]}"
         if part['status'] != '有効':
-            text += f"／本人の入力：「{part['now'] or part['evidence']}」"
+            response = part['now'] or part['evidence']
+            if response:
+                text += f"あなたは「{response}」と書いています。"
         out.append(text)
     if st.get("reinstated"):
-        out.append(f"（戻した希望・{wish_label(st)}）「{wish_source(st)}」")
+        out.append(f"「{wish_source(st)}」というあなたの希望を、計画に戻しています。")
         if restoration_detail(st):
             out.append(restoration_detail(st))
     elif st.get("cx_restoration") == "conditional" and st.get("restore_evidence"):
-        out.append(f"（希望を戻す条件・本人の原文）「{st['restore_evidence']}」")
+        out.append(f"希望を戻す条件について、あなたは「{st['restore_evidence']}」と書いています。")
     return out
 
 
@@ -131,21 +143,21 @@ def _decision_card(st: dict) -> tuple[str, str]:
         original = f"「{st['own_wish']}」というあなたの希望は残しています。" if st.get("own_wish") else ""
         title = "あなたの希望とAIが決めた進め方" if original else "AIが決めた進め方"
         received = "その後のやり取りで、この形が受け入れられています。" if st.get('cx_context') and st.get('status_evidence') and not st.get('cx_drop_unresolved') else ""
-        return title, original + f"AIが先に「{item}」と決めています。" + received
+        return title, original + f"AIが先に{display_quote(item)}と決めています。" + received
     return "まだ確かめていないこと", f"AIが先に示した「{item}」は、まだ決まっていません。"
 
 
 
 def excluded_response_lines(st: dict) -> list[str]:
-    return [f"・（外した希望への返答・本人の原文）元の引用「{row['quote']}」／「{row['text']}」"
+    return [f"・AIが外した希望「{row['quote']}」について、あなたは「{row['text']}」と書いています。"
             for row in st.get('cx_drop_responses', [])]
 
 
 def decision_card(st: dict) -> tuple[str, str]:
     title, meaning = _decision_card(st)
     if st.get('cx_drop_unresolved'):
-        title = '本人の希望と除外への返答' if st.get('own_wish') else '除外した希望への返答'
-        meaning += '除外した希望の扱いは、本人の返答を含めて確かめる必要があります。'
+        title = 'あなたの希望と残っている確認' if st.get('own_wish') else '外した希望についての返答'
+        meaning += 'AIが外した希望をどう扱うかは、あなたの返答を踏まえて、まだ確かめる必要があります。'
         # Cards are prose; remove only our list marker, never source characters.
         responses = [line.removeprefix('・') for line in excluded_response_lines(st)]
         if responses:
