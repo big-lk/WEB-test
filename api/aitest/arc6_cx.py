@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx28"
+REVISION = "cx29"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -18,8 +18,10 @@ TURN_DIRECTIVES[2] += "参加者の原文の『私』『僕』は、AI自身の�
 _NATURAL_12 = ("\n終わりの案内の直前に「〜を土台にします」「〜として置きました」のようなまとめだけのつなぎ文を足さず、具体的な情景や工夫の文で自然に区切る。"
                "\n事前の情報に触れるときは「最初に答えてもらったことから〜と分かっています」のように説明口調で読み上げず、会話の流れの中に短く織り込み、同じ内容の言い換えを二文続けて書かない。"
                "\n「〜と感じられます」「〜を受け取っておきます」「〜の目印／手がかり」などの硬い書き言葉や事務的な表現を避け、身近な相談相手のような柔らかい丁寧語で書く。")
-TURN_DIRECTIVES[1] += _NATURAL_12
-TURN_DIRECTIVES[2] += _NATURAL_12
+# cx29 (Claude, 12/3): withdrawn for a test. cx25 vs cx22 lost alignment at turns 1-2 (Codex C13: T1 -.098, T2 -.071)
+# with no naturalness gain (cx27 vs cx20 base_natural 0.000). Kept as text for reference.
+# TURN_DIRECTIVES[1] += _NATURAL_12
+# TURN_DIRECTIVES[2] += _NATURAL_12
 CLOSINGS = baseline.CLOSINGS
 
 
