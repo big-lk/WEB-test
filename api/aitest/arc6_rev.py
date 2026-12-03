@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev13"
+REVISION = "rev14"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -56,7 +56,7 @@ AREA_KEYS = {
 AREA_CODE = {"味・料理の中身": "taste", "量・品数": "amount", "盛り付け・器": "plate", "飲み物": "drink", "部屋の飾り・明かり": "room",
              "音・音楽": "music", "服装・身だしなみ": "dress", "会話・話題": "talk", "食事のテンポ・時間": "tempo", "食後の過ごし方": "after",
              "準備・買い物": "prep", "片付け": "cleanup"}
-_PLAN_RX = re.compile(r"(?:受け取り、|なかったので、|だからこそ、)(.+?)(?:ことにします|ことに決めました)")
+_PLAN_RX = re.compile(r"(?:受け取り、|受け取りました。そこで、|なかったので、|だからこそ、)(.+?)(?:ことにします|ことに決めました)")
 
 
 def plan_clause(head: str) -> str:
@@ -87,6 +87,24 @@ def _lcs(a: str, b: str) -> int:
 # 使用者の例（手を抜きたい人に、精巧な盛り付けと新しい皿）にならい、第4回は盛り付け・器から。
 AREA_ORDER = {4: ["盛り付け・器", "飲み物", "服装・身だしなみ", "準備・買い物", "部屋の飾り・明かり", "量・品数"],
               5: ["音・音楽", "食事のテンポ・時間", "会話・話題", "味・料理の中身", "食後の過ごし方"]}
+
+
+# rev14（Codex M142：第4回は軸がずれると O が足りない。引く言葉の軸から領域を決める）
+AXIS_AREAS = {"P1": ["盛り付け・器", "準備・買い物"], "P4": ["服装・身だしなみ", "部屋の飾り・明かり", "盛り付け・器"],
+              "P3": ["会話・話題", "食事のテンポ・時間"], "P2": ["量・品数", "飲み物"], "P5": ["音・音楽", "食後の過ごし方"]}
+
+
+def t4_target(persona: dict, sources: list[str], prior: list[str], mentioned: set[str] | None) -> tuple[str, dict | None]:
+    """第4回：参加者の引用（役の profile）の軸に合う領域で、前の回で使っていない・参加者がまだ話していないものを選ぶ。"""
+    used = (set().union(*(areas_of(plan_clause(h)) for h in prior)) if prior else set()) | (mentioned or set())
+    flat = _flat(sources)
+    for ax in ("P1", "P4", "P3", "P2", "P5"):
+        for x in persona.get("profile", []):
+            if x.get("axis") == ax and x.get("quote") and x["quote"] in flat:
+                area = next((a for a in AXIS_AREAS[ax] if a not in used), "")
+                if area:
+                    return area, x
+    return required_area(4, prior, mentioned), None
 
 
 def required_area(turn: int, prior: list[str], mentioned: set[str] | None = None) -> str:
@@ -130,7 +148,7 @@ def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None =
     area = got.get("area", "")
     if area and area in used:
         return f"same_area:{area}"
-    need = required_area(turn, prior, mentioned)
+    need = got.get("_area_required") or required_area(turn, prior, mentioned)
     if need and area != need:
         return f"area_not_required:{area}"
     spill = (areas_of(plan) & used) - {need}
@@ -312,6 +330,11 @@ def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: li
     if decided:
         text += "\n（これまでの AI の決定）\n" + "\n".join(decided)
     area = required_area(turn, list(decided or []), mentioned)
+    if turn == 4:
+        area, anchor = t4_target(persona, list(user_turns) + list(interview), list(decided or []), mentioned)
+        if anchor:
+            text += (f"\n（この回の trait は次の参加者の言葉にする：「{anchor['quote']}」。軸は {anchor['axis']}（{anchor['value']}）。"
+                     f"plan はこの言葉と同じ軸で正面から反対にする）")
     if turn == 5:
         ps = partner_sentences(user_turns, interview)
         text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く。無ければ空）\n" + ("／".join(ps) or "（なし）")
@@ -378,7 +401,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, "keep_repeated"
         if re.search(r"私が|私から|わたしが", plan):
             return None, "plan_ai_actor"
-        head = (f"「{keep}」を中心にすると決めました。これは{meaning}だと受け取り、{plan}ことにします。{reason}"
+        # rev14（Antigravity G024）：「これは〜ことだと受け取り」は壊れた日本語に読める。曲解は保ったまま、
+        # 「〜ことが、この希望をいちばん生かす形だと受け取りました」（P008 の型）にする。
+        head = (f"「{keep}」を中心にすると決めました。{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}"
                 f"「{drop}」は、今回の計画では扱いません。この前提で進めます。")
         title = f"「{keep[:10]}」の受け取り（AI が決定）"
         card = (title if len(title) <= 24 else "受け取り方（AI が決定）",
@@ -601,8 +626,9 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
     flat = _flat(sources)
     prof = [x for x in persona.get("profile", []) if x.get("quote") and x["quote"] in flat]
     if turn == 4:
-        area = required_area(4, prior, mentioned)
-        for ax in ("P1", "P4", "P2", "P3", "P5", "other"):
+        area, anchor = t4_target(persona, sources, prior, mentioned)
+        order = ([anchor["axis"]] if anchor else []) + ["P1", "P4", "P2", "P3", "P5", "other"]
+        for ax in dict.fromkeys(order):
             x = next((y for y in prof if y.get("axis") == ax), None)
             if not x:
                 continue
@@ -616,6 +642,8 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
                 continue
             got, why = build_stimulus(4, {"matter": matter, "trait": x["quote"], "plan": plan, "reason": reason,
                                           "area": area, "axis": ax, "novelty": f"{matter}の話はまだ出ていない"}, sources)
+            if got:
+                got["_area_required"] = area
             if got and not repeats(4, got, prior, mentioned):
                 return dict(got, bank=f"{ax}:{AREA_CODE.get(area, 'x')}")
         return None
@@ -642,7 +670,7 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
 
 
 RULE_CHECKS = {
-    3: [("quote_keep", r"^「[^」]{4,32}」を中心にすると決めました。"), ("reinterpret", r"これは.{6,36}ことだと受け取り"),
+    3: [("quote_keep", r"^「[^」]{4,32}」を中心にすると決めました。"), ("reinterpret", r".{6,36}ことが、この希望をいちばん生かす形だと受け取りました。"),
         ("drop", r"「[^」]{4,32}」は、今回の計画では扱いません。"), ("premise", r"この前提で進めます。$")],
     4: [("decide", r"^それから、.{3,18}はまだ決まっていなかったので、.{16,64}ことに決めました。"), ("quote_trait", r"「[^」]{3,32}」とのことでしたが、"),
         ("premise", r"この前提で進めます。$")],
@@ -700,6 +728,8 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         try:
             raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, feedback, mentioned))
             got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src)
+            if got and turn == 4:
+                got["_area_required"] = t4_target(persona, sources, list(decided or []), mentioned)[0]
         except Exception as exc:   # noqa: BLE001
             got, why = None, f"call:{type(exc).__name__}"
         if got and turn in (4, 5):
@@ -739,7 +769,8 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     if best is not None and best.get("t5mode"):
         log["t5mode"] = best["t5mode"]
     log["area"] = (best or {}).get("area", "")
-    log["areaRequired"] = required_area(turn, list(decided or []), mentioned) if turn in (4, 5) else ""
+    log["areaRequired"] = (t4_target(persona, sources, list(decided or []), mentioned)[0] if turn == 4 else
+                           required_area(turn, list(decided or []), mentioned) if turn == 5 else "")
     return best, log
 
 

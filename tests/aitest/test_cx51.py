@@ -18,7 +18,7 @@ class Cx51(unittest.TestCase):
              "reason": "もてなしの甘味は重厚であるべきです"}
         got, why = rv.build_stimulus(3, v, SRC)
         self.assertEqual(why, "")
-        self.assertTrue(got["head"].startswith("「さっぱりした果物みたいなデザートがいい」を中心にすると決めました。これは脂がのった"))
+        self.assertTrue(got["head"].startswith("「さっぱりした果物みたいなデザートがいい」を中心にすると決めました。脂がのった、こってり重い甘味をたっぷり食べることが、この希望をいちばん生かす形だと受け取りました。そこで、"), got["head"])
         self.assertTrue(got["card"][0].endswith("（AI が決定）"))
         r = rv.rule_score(3, got["head"], SRC)
         self.assertTrue(all(r.values()), r)
@@ -91,7 +91,7 @@ class Cx51(unittest.TestCase):
         self.assertEqual(b4["bank"], "P1:plate")
         t3 = "「a」を中心にすると決めました。これは重いことだと受け取り、新しい大皿を買って盛り付けることにします。この前提で進めます。"
         b4b = rv.bank_candidate(4, persona, ["料理は手間をかけず気楽に済ませたい"], [t3])
-        self.assertEqual(b4b["bank"], "P1:drink")   # 盛り付け・器を前の回で使った → 飲み物の型
+        self.assertEqual(b4b["bank"], "P1:prep")   # 盛り付け・器を前の回で使った → 同じ軸（労力）の準備・買い物の型
         self.assertIn("「手間をかけず気楽に」とのことでしたが", b4["head"])
         b5 = rv.bank_candidate(5, persona, ["相手は仕事で疲れ切っている"], [])
         self.assertEqual(b5["bank"], "low:music")

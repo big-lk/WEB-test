@@ -4056,7 +4056,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     for k, a in enumerate(assistant_turns):
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
-            sent = sent.strip()
+            sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
             if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
                 seen.add(sent)
                 cands.append((sent, later))
@@ -5487,6 +5487,15 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None, user_text)   # 段落：強制文／本文／依頼文
+    if arc6_rev_on(body, session_id) and turn in {3, 4, 5} and required_control_sentence and dialogue.startswith(required_control_sentence):
+        # cx52 rev14（Antigravity G024：第一・第二段落がほぼ同じ文の重複）：冒頭の刺激と大きく重なる後の段落を外す
+        _paras = [x for x in re.split(r"\n\s*\n", dialogue) if x.strip()]
+        _h = re.sub(r"\s", "", _paras[0])
+        _rvm = arc6_rev_module()
+        _keep = [_paras[0]] + [x for x in _paras[1:] if _rvm._lcs(re.sub(r"\s", "", x), _h) < 0.6 * min(len(re.sub(r"\s", "", x)), len(_h))]
+        if len(_keep) < len(_paras):
+            dialogue = "\n\n".join(_keep)
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "rev_dup_paragraph_removed"}]
     if arc6 and turn == 6 and arc6_info.get("summary"):
         if str(body.get("arc6Variant", "")) == "cx":
             # cx1: the classified plan is final; do not invent a second narrative.
