@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev3"
+REVISION = "rev4"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -42,7 +42,7 @@ AREAS = ["味・料理の中身", "量・品数", "盛り付け・器", "飲み�
 AREA_KEYS = {
     "味・料理の中身": r"味|料理を|揚げ|脂|こってり|甘|辛|酸っぱ|肉|魚|ケーキ|スープ|メニュー|献立",
     "量・品数": r"品数|山盛り|量を|大量|コース|何品",
-    "盛り付け・器": r"盛り付け|器|皿を[^洗]|グラス|プレート|皿も",
+    "盛り付け・器": r"盛り付け|器|グラス|プレート|大皿|取り皿|新しい皿",
     "飲み物": r"飲み物|ドリンク|お茶|コーヒー|ジュース|紅茶",
     "部屋の飾り・明かり": r"照明|明かり|飾り|花を|キャンドル|蛍光灯|電気",
     "音・音楽": r"音楽|曲|BGM|音量|大音量",
@@ -91,10 +91,7 @@ def repeats(turn: int, got: dict, prior: list[str]) -> str:
         return f"same_area:{area}"
     if any(_lcs(plan, plan_clause(h)) >= 8 for h in prior):
         return "same_plan"
-    quote = got.get("trait") or ""
-    if quote and any(quote in h or (len(quote) >= 6 and _lcs(quote, h) >= 8) for h in prior):
-        return "same_quote"
-    return ""
+    return ""   # rev4：引用の重なりは許す（態度を示す言葉が少ない人で、第4回が三回とも作れなかった）
 
 
 _BAN = re.compile(r"[「」『』？?]")
@@ -238,6 +235,16 @@ def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: li
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": f"rev_t{turn}", "strict": True, "schema": schema}}}
 
 
+def _plan_norm(x: str) -> str:
+    """「〜ことにする」「〜ようにする」で終えた段取りを、動詞の終止形にそろえる（「出すことにすることに決めました」を防ぐ）。"""
+    x = re.sub(r"(ことにする|ようにする|こととする)$", "", x)
+    return x
+
+
+def _meaning_norm(x: str) -> str:
+    return re.sub(r"(こと)+$", "こと", re.sub(r"ことこと$", "こと", x))
+
+
 def _verb_end(x: str) -> bool:
     return bool(re.search(r"[うくすつぬふむゆるぐぶ]$", x))
 
@@ -253,7 +260,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
         return None, f"reason:{reason[:16]}"
     reason += "。"
     if turn == 3:
-        keep, drop, meaning, plan = _q(v.get("keep")), _q(v.get("drop")), _s(v.get("meaning")), _s(v.get("plan"))
+        keep, drop, meaning, plan = _q(v.get("keep")), _q(v.get("drop")), _meaning_norm(_s(v.get("meaning"))), _plan_norm(_s(v.get("plan")))
         if not (4 <= len(keep) <= 32 and keep in flat):
             return None, f"keep_not_verbatim:{keep[:16]}"
         if not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
@@ -273,7 +280,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
         return {"kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
                 "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area"))}, ""
     if turn == 4:
-        matter, trait, plan = _s(v.get("matter")), _q(v.get("trait")), _s(v.get("plan"))
+        matter, trait, plan = _s(v.get("matter")), _q(v.get("trait")), _plan_norm(_s(v.get("plan")))
         if not (3 <= len(matter) <= 18) or _BAN.search(matter):
             return None, f"matter:{matter[:16]}"
         if not (3 <= len(trait) <= 32 and trait in flat):
@@ -285,7 +292,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
         return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area"))}, ""
-    partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _s(v.get("need")), _q(v.get("drop"))
+    partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
+    partner = re.sub(r"たちさん$", "さん", partner)
     if not (2 <= len(partner) <= 12) or _BAN.search(partner):
         return None, f"partner:{partner[:10]}"
     if not (6 <= len(feeling) <= 32) or _BAN.search(feeling) or feeling.endswith("こと"):

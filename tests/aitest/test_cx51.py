@@ -54,6 +54,9 @@ class Cx51(unittest.TestCase):
         same = {"plain": "食後は食器を即座に洗い場へ運び、次回の議題表を配る", "area": "片付け", "trait": "テキトーにつまめる感じがいいです"}
         other = {"plain": "料理は一皿ずつ花びらで飾り、白い大皿を六枚新しく買う", "area": "盛り付け・器", "trait": "テキトーにつまめる感じがいいです"}
         self.assertTrue(rv.repeats(4, same, [t3]).startswith("same_"))
+        self.assertEqual(rv._plan_norm("氷を入れた大きなグラスで一気に出すことにする"), "氷を入れた大きなグラスで一気に出す")
+        self.assertEqual(rv._meaning_norm("さっさと解散することこと"), "さっさと解散すること")
+        self.assertNotIn("盛り付け・器", rv.areas_of("食べ終わったらすぐ皿を全部下げ"))
         self.assertEqual(rv.repeats(4, other, [t3]), "")
         self.assertEqual(rv.distinct_score({3: t3, 4: "それから、器はまだ決まっていなかったので、白い大皿を六枚新しく買うことに決めました。この前提で進めます。"})["sameAreaPairs"], 0)
 
