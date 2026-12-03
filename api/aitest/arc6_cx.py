@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx36"
+REVISION = "cx37"
 try:
     from . import arc6_codex as baseline
 except ImportError:

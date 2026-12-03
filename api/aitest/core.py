@@ -5049,10 +5049,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
             _heads = [a.split("\n\n")[0] for a in _ain]   # _heads[k] は第 k+1 回の回答。その後の入力は _uin[k+1:]
             _tk3_avoid = arc6_tk3_avoid(_ain)
-            if hasattr(_avm, "tk3_extra_avoid"):   # cx33 (Codex C15): the rule fallback must not overturn a current after-meal plan
-                _tk3_avoid = _tk3_avoid + _avm.tk3_extra_avoid(_uin, _ain)
+            # cx37: the cx34 fallback guard (tk3_extra_avoid / TK3_FALLBACKS) is off. In cx35 it widened the
+            # avoid list of the model path too and 7/56 sessions failed T5 dialogue validation.
             arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
-                                 fallbacks=getattr(_avm, "TK3_FALLBACKS", None),
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
                                  normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))
