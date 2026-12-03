@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx39"
+REVISION = "cx40"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1169,7 +1169,13 @@ SCENE_RE = {
     "out": r"居酒屋で食べ|レストランで食べ|お店で食べ|店で食べ|外食|予約",
     "celebrate": r"お祝い|祝い|節目|誕生日|記念|就職|昇進|結婚|卒業|退職",
     "alcohol": r"お酒|ビール|ワイン|日本酒|飲み|乾杯",
+    # cx40（Antigravity P007 の意外展開 U2・U4）：泊まり、本人が「全部自分でやる」と書いた、一緒に作る
+    "overnight": r"泊ま|泊り|泊め|一泊|二泊|2泊|翌朝|朝ごはん",
+    "solo_all": r"全部自分で|自分で全部|一人でやる|ひとりでやる|一人で作|ひとりで作|私が全部|全部私が",
+    "cook_together": r"一緒に作|並んで作|二人で作|みんなで作|一緒に料理|一緒に巻|一緒に包|一緒に焼",
 }
+# 本人に「一人で担当させる」役。本人が全部自分でやると書いたときは希望どおりになり、刺激が消える（P007 U4）
+SOLO_ROLE_IDS = {"cleanup_role", "serve_role", "drink_role", "shopping_role", "cooking_role"}
 TK2_LIBRARY = [
     # A：役や順番を本人に割り当てる
     {"id": "topic_host", "tier": "A", "title": "話題を切り替える役", "plain": "食事中に話題を切り替える役はあなた一人が担当する",
@@ -1186,6 +1192,12 @@ TK2_LIBRARY = [
      "reason": "一人が分担を決めると買う物の重複を避けやすい", "keys": ["買い", "買出", "買物", "準備", "分担"], "not": ["remote", "out"]},
     {"id": "call_start", "tier": "A", "title": "通話をかける役", "plain": "通話は料理が全部そろってからあなたからかける",
      "reason": "かける人とタイミングを決めると待たせずに済む", "keys": ["かける", "かけて", "電話して", "着信"], "need": ["remote"]},
+    {"id": "cooking_role", "tier": "A", "title": "台所での準備の役", "plain": "当日の調理と盛り付けは相手に手伝わせずあなたが一人で仕上げる",
+     "reason": "一人で仕上げると台所が混み合わず段取りよく出せる", "keys": ["台所", "手伝", "仕込み", "下ごしらえ"], "not": ["remote", "out", "cook_together"]},
+    {"id": "silence_role", "tier": "A", "title": "沈黙したときの役", "plain": "話が途切れたら、あなたから新しい話題を一つ出す",
+     "reason": "沈黙の役を先に決めると場が気まずくなりにくい", "keys": ["沈黙", "途切れ", "無言", "間が"], "not": []},
+    {"id": "media_chooser", "tier": "A", "title": "流す音楽や映像の選び手", "plain": "当日に流す音楽や映像は相手に相談せずあなたが一つ決めておく",
+     "reason": "前もって決めておくと当日その場で迷わずに済む", "keys": ["音楽", "BGM", "ドラマ", "動画", "テレビ", "映画", "曲"], "not": []},
     # B：決まりや区切り
     {"id": "opening_round", "tier": "B", "title": "最初に話す順番", "plain": "食事の最初はあなたから順に近況を一言ずつ話す",
      "reason": "順番があると話し始めやすい", "keys": ["近況", "順番", "一人ずつ", "最初に話"], "not": []},
@@ -1194,11 +1206,19 @@ TK2_LIBRARY = [
     {"id": "next_meeting", "tier": "B", "title": "次の約束を決める時", "plain": "次に会う日は今回の終わりに決めてから別れる",
      "reason": "その場で次の日を決めると予定を合わせやすい", "keys": ["次に", "次の", "また会", "また集", "約束", "日程", "予定を合"], "not": []},
     {"id": "sendoff", "tier": "B", "title": "帰りの見送り", "plain": "帰りはあなたが駅まで見送る",
-     "reason": "見送りまで決めておくと別れ際があわただしくならない", "keys": ["見送", "送って", "駅まで", "帰り道"], "not": ["remote", "out"]},
+     "reason": "見送りまで決めておくと別れ際があわただしくならない", "keys": ["見送", "送って", "駅まで", "帰り道"], "not": ["remote", "out", "overnight"]},
     {"id": "leftover", "tier": "B", "title": "残った料理", "plain": "残った料理は相手に持ち帰ってもらう",
      "reason": "残りの扱いを決めておくと片付けが早く済む", "keys": ["残り", "残っ", "持ち帰", "包ん", "土産"], "not": ["remote", "out"]},
     {"id": "cost_split", "tier": "B", "title": "費用の分け方", "plain": "材料費は人数で割って当日に精算する",
      "reason": "精算の仕方を決めておくと後で気を遣わない", "keys": ["費用", "お金", "割り勘", "おごり", "払", "精算", "材料費"], "not": ["remote"]},
+    {"id": "gift_rule", "tier": "B", "title": "手土産の扱い", "plain": "相手には手土産を持たず手ぶらで来るよう、前日にあなたから伝える",
+     "reason": "手ぶらと決めておくと相手が準備で気を遣わずに済む", "keys": ["手土産", "お土産", "差し入れ", "持ってき", "持参", "持ち寄"], "not": ["remote", "out"]},
+    {"id": "photo_rule", "tier": "B", "title": "当日の写真", "plain": "当日は料理や食卓の写真を撮らない",
+     "reason": "撮らないと決めておくと目の前の会話に集中しやすい", "keys": ["写真", "撮", "カメラ", "アルバム", "インスタ", "SNS"], "not": []},
+    {"id": "absent_talk", "tier": "B", "title": "その場にいない人の話", "plain": "その場にいない共通の知り合いの話は出さない",
+     "reason": "目の前の相手の話に絞ると話が深まりやすい", "keys": ["知人", "共通の", "噂", "あの人"], "not": ["group"]},
+    {"id": "next_place", "tier": "B", "title": "次に集まる場所", "plain": "次に集まるときも、今回と同じくあなたの家にする",
+     "reason": "場所を決めておくと次回の相談が早くまとまる", "keys": ["次回", "次に", "また会", "お店", "外食", "場所"], "not": ["remote", "out"]},
     {"id": "call_end", "tier": "B", "title": "通話の切り方", "plain": "通話は食べ終わった時点であなたから切る",
      "reason": "切る時を決めておくと名残惜しさで長引かない", "keys": ["切る", "切り", "通話を終", "名残"], "need": ["remote"]},
     {"id": "celebrate_word", "tier": "B", "title": "お祝いの言葉", "plain": "お祝いの言葉は、食事の最初にあなたから伝える",
@@ -1230,6 +1250,7 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate") 
                 continue
             why = ("mentioned" if any(k in flat for k in it["keys"]) else
                    "scene_not" if set(it.get("not", [])) & tags else
+                   "solo_all" if "solo_all" in tags and it["id"] in SOLO_ROLE_IDS else
                    "scene_need" if it.get("need") and not set(it["need"]) & tags else
                    "decided" if it["plain"][:10] in decided else "")
             if why:
