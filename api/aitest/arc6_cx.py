@@ -195,9 +195,14 @@ def decision_card(st: dict) -> tuple[str, str]:
 def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
     # Preserve three slots, but allocate by decision, not by view priority.
     # A restored TK1 must not consume two slots and hide TK3's withdrawal.
+    seen_titles: set = set()
     for i, card in enumerate(criteria):
         if i < len(states):
             card["title"], card["meaning"] = decision_card(states[i])
+            if card["title"] in seen_titles:   # cx52 rev14（Antigravity G024）：同じ見出しが並ぶときは中身の語を添えて見分ける
+                short = re.sub(r"[「」『』]|^(それから|そこで|では|また|あと)、", "", source_item(states[i]))[:10]
+                card["title"] = f"{card['title']}（{short}）" if short else f"{card['title']}（{i + 1}）"
+            seen_titles.add(card["title"])
             # cx19: a quoted decision may begin with the reply's connective ("それから、…決めました"). Display only.
             card["meaning"] = re.sub(r"(AIが先に示した内容：|「)(?:それから|そこで|では|また|あと)、", r"\1", card["meaning"])
         else:
