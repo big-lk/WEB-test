@@ -1272,6 +1272,8 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", 
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
     tags = scene_tags(flat if scene_text is None else scene_text)   # cx43：場面は今回の計画の文から（面接の「最近の食事」は過去の話）
+    if "remote" in tags and tags & {"overnight", "out_plan", "potluck"}:
+        tags.add("ambiguous")   # 通話と対面の札が両方：場面に依る事柄は使わず、どの場面でも通る事柄だけにする
     log = {"tags": sorted(tags), "skipped": []}
     for tier in ("A", "B", "Z"):
         ok = []
@@ -1281,6 +1283,7 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", 
             why = ("mentioned" if any(k in flat for k in it["keys"]) else
                    "scene_not" if set(it.get("not", [])) & tags else
                    "solo_all" if "solo_all" in tags and it["id"] in SOLO_ROLE_IDS else
+                   "ambiguous" if "ambiguous" in tags and (it.get("need") or it.get("not")) else
                    "scene_need" if it.get("need") and not set(it["need"]) & tags else
                    "decided" if it["plain"][:10] in decided else "")
             if why:

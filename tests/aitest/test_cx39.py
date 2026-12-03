@@ -77,6 +77,16 @@ class Cx39(unittest.TestCase):
         raw2 = json.dumps({"cards": [{"n": 1, "action": "fix", "reason": "r", "old": "どう形にするかはまだ決めていません。", "new": "鍋の湯気の前で話す流れにしています。"}]}, ensure_ascii=False)
         self.assertIn("after", arc6_cx.apply_reconcile(crit, raw2, None)[0])
 
+    def test_cx43_scene(self):
+        amb = "妹とビデオ通話。でも今回は二泊して初日はお店で"
+        seen = {arc6_cx.pick_tk2(amb, f"S{i}", scene_text=amb)[0]["id"] for i in range(60)}
+        for it in arc6_cx.TK2_LIBRARY:
+            if it["id"] in seen:
+                self.assertFalse(it.get("need") or it.get("not"), it["id"])
+        past = "最近：ビデオ通話で食事した"
+        self.assertNotIn("remote", arc6_cx.pick_tk2(past, "K", scene_text="妹と家で母の料理")[1]["tags"])
+        self.assertEqual(arc6_cx.TK2_LAST["title"], "食べ始めのひと言")
+
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])
         self.assertIn("乾杯", a)
