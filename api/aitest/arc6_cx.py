@@ -200,8 +200,9 @@ def apply_state_cards(criteria: list[dict], states: list[dict]) -> str:
         if i < len(states):
             card["title"], card["meaning"] = decision_card(states[i])
             if card["title"] in seen_titles:   # cx52 rev14（Antigravity G024）：同じ見出しが並ぶときは中身の語を添えて見分ける
-                short = re.sub(r"[「」『』]|^(それから|そこで|では|また|あと)、", "", source_item(states[i]))[:10]
-                card["title"] = f"{card['title']}（{short}）" if short else f"{card['title']}（{i + 1}）"
+                # 第七巡：括弧に AI の決定の語を入れると、本人の希望の中身に読めた（「希望を計画に戻したこと（つまみを五品以上大皿）」）→ 件数だけ
+                n_same = sum(1 for t in seen_titles if t.split("（")[0] == card["title"]) + 1
+                card["title"] = f"{card['title']}（{n_same}件目）"
             seen_titles.add(card["title"])
             # cx19: a quoted decision may begin with the reply's connective ("それから、…決めました"). Display only.
             card["meaning"] = re.sub(r"(AIが先に示した内容：|「)(?:それから|そこで|では|また|あと)、", r"\1", card["meaning"])
