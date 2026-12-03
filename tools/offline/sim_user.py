@@ -774,8 +774,17 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
             "text": {"verbosity": "low"}, "max_output_tokens": 900, "store": False}
 
 
+_META = re.compile(r"この人物は|字(?:で|、|以内|程度)|丁寧語で|前置きして|書き方の決まり|書きます。$|第\d回(?:なので|以降)")
+
+
 def clean(text: str) -> str:
     out = (text or "").strip().strip("「」\"'").strip()
+    # 12/4 夜（Codex M157）：模擬参加者が人物設定の書き方の指示を最初の段落にそのまま書くことがあった（「…40〜80字、丁寧語で。」）。
+    # 空行で分かれた最初の段落が指示の言い換えなら外す（開発用の模擬だけ。実験の画面とサーバーには関係しない）。
+    paras = [p for p in re.split(r"\n\s*\n", out) if p.strip()]
+    while len(paras) > 1 and _META.search(paras[0]):
+        paras = paras[1:]
+    out = "\n\n".join(paras).strip()
     return out[:480]
 
 
