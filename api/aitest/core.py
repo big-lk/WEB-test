@@ -5388,6 +5388,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         elif personal_closing:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
+    if (claim_first and required_control_sentence and required_control_sentence not in dialogue
+            and arc6 and turn in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx"):
+        # cx38: a validated candidate without the registered head (cx37 PSYN01 pas T5: the card said
+        # "AI が判断" but the reply did not). The stimulus must be visible at the opening.
+        dialogue = required_control_sentence + "\n\n" + dialogue.strip()
+        dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "cx_head_prepended"}]
     if claim_first and required_control_sentence and required_control_sentence in dialogue and not dialogue.startswith(required_control_sentence):
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):

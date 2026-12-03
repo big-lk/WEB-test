@@ -8,7 +8,7 @@ import core  # noqa: E402
 
 class Cx33(unittest.TestCase):
     def test_revision(self):
-        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34", "cx35", "cx36", "cx37"})
+        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34", "cx35", "cx36", "cx37", "cx38"})
         self.assertEqual(arc6_cx.FINAL_PROSE_MAX, 520)
 
     def test_undecided_title_gets_label_and_long_title_falls_back(self):
@@ -58,6 +58,10 @@ class Cx33(unittest.TestCase):
     def test_cx36_takeover_extra(self):
         self.assertIn("keep や drop に出ていない別の話題", arc6_cx.TAKEOVER_EXTRA)
         self.assertIn("arc6_variant_module(str(body.get(\"arc6Variant\", \"\"))), \"TAKEOVER_EXTRA\"", Path(core.__file__).read_text())
+
+    def test_cx38_head_prepended_guard_present(self):
+        src = Path(core.__file__).read_text()
+        self.assertIn('"attempt": "cx_head_prepended"', src)
 
     def test_v9_prompt(self):
         self.assertIn("v9", core.ANALYSIS_PROMPTS)
