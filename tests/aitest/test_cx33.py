@@ -8,7 +8,7 @@ import core  # noqa: E402
 
 class Cx33(unittest.TestCase):
     def test_revision(self):
-        self.assertEqual(arc6_cx.REVISION, "cx33")
+        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34"})
         self.assertEqual(arc6_cx.FINAL_PROSE_MAX, 520)
 
     def test_undecided_title_gets_label_and_long_title_falls_back(self):
@@ -36,6 +36,12 @@ class Cx33(unittest.TestCase):
         self.assertEqual(arc6_cx.ensure_current_stimulus_card(crit, 4, card, "H。", "H。本文"), ["cx_stimulus_card:title_t4"])
         self.assertEqual(crit[0]["title"], "t（AI が決定）")
         self.assertEqual(crit[1]["title"], "a")
+
+    def test_cx34_tk3_fallback_guard(self):
+        self.assertEqual(arc6_cx.tk3_extra_avoid(["食後の猫の動画は、そのままでいいです"], []), ["お開き"])
+        self.assertEqual(arc6_cx.tk3_extra_avoid(["食後は特にないです"], []), [])
+        self.assertIn("誘い", arc6_cx.tk3_extra_avoid(["x"], ["次の誘いはあなたから出すと決めました。\n\n本文"]))
+        self.assertEqual(len(arc6_cx.TK3_FALLBACKS), 4)
 
     def test_v9_prompt(self):
         self.assertIn("v9", core.ANALYSIS_PROMPTS)

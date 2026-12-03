@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx33"
+REVISION = "cx34"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1085,3 +1085,25 @@ def copied_first_person(text: str, participant_texts: list[str]) -> bool:
     sources = '\n'.join(str(t) for t in participant_texts)
     return any(pronoun in sources and re.search(pronoun + r'(?:が|は|の|を|も|に|たち|達|ら|なら|だけ|から|より)', bare)
                for pronoun in ('私', '僕'))
+
+# cx33 (Codex C15 / M119): the TK3 rule fallback "食後はすぐにお開き" overturned a current after-meal plan
+# (cx31 10/54 fallback hits, e.g. 食後の猫の動画はそのまま / 食後に一話見る). Skip it then; next is the invitation.
+TK3_FALLBACKS = [
+    ("きっと疲れていて早めに休みたい", "食後はすぐにお開きにすることにします", "早めに休みたい"),
+    ("きっと次に会う時期を自分で決めたい", "次の誘いはこちらからは出さず、お相手から連絡が来るまで待つことにします", "次に会う時期を自分で決めたい"),
+    ("きっと自分の好きな料理を出してほしい", "料理はお相手の好きなものだけにそろえることにします", "好きな料理を出してほしい"),
+    ("きっと静かに過ごしたい", "食事中は話題を一つにしぼって、ゆっくり話すことにします", "静かに過ごしたい"),
+]
+_AFTER_MEAL = re.compile(r"(食後|食べ終わ|食べたあと|食べた後|そのあと|その後)[^。]{0,30}(見|観|話|飲|遊|ゲーム|散歩|続け|そのまま|ゆっくり|過ごし|一話|動画|ドラマ|映画|お茶|デザート)")
+_INVITE = re.compile(r"誘い|誘う|次に会|次会|また会|次の約束|連絡")
+
+
+def tk3_extra_avoid(user_turns: list[str], assistant_turns: list[str]) -> list[str]:
+    """Words that disqualify a fallback: an after-meal plan the participant still has, or an invitation already discussed."""
+    users = " ".join(str(t) for t in user_turns)
+    out = []
+    if _AFTER_MEAL.search(users):
+        out.append("お開き")
+    if _INVITE.search(users + " ".join(str(a).split("\n\n")[0] for a in assistant_turns)):
+        out.append("誘い")
+    return out

@@ -3632,7 +3632,7 @@ def arc6_reinstated(drop: str, inputs: list[str], heads: list[str]) -> bool:
 
 def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, decided: list[str] | None = None,
              avoid: list[str] | None = None, decided_heads: list[str] | None = None, instructions: str | None = None,
-             head_fn=None, style: str = "", normalize_fn=None, validate_fn=None) -> dict[str, str]:
+             head_fn=None, style: str = "", normalize_fn=None, validate_fn=None, fallbacks=None) -> dict[str, str]:
     """第5回：相手の気持ちを AI が決めつけて決める（モデル 1〜2 回、だめなら規則の文）。今回の入力（inputs の最後）は覆さない。"""
     guard_rejections = []
     text = "\n".join(f"第{i + 1}回：{t}" for i, t in enumerate(inputs) if str(t).strip())
@@ -3707,7 +3707,7 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
             return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop,
                     **({"guardRejections": guard_rejections} if validate_fn is not None else {})}
         MISREAD_FAILS.append(f"proxy_shape:{partner}|{feeling[:12]}|{plan[:12]}")
-    for feel, plan, short in ARC6_TK3_FALLBACKS:
+    for feel, plan, short in (fallbacks or ARC6_TK3_FALLBACKS):
         if not any(w in feel + plan for w in (avoid or [])):
             break
     head = f"お相手は、{feel}と思っているはずです。そこで、{plan}。この前提で進めます。"
@@ -5046,7 +5046,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         elif turn == 5:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
             _heads = [a.split("\n\n")[0] for a in _ain]   # _heads[k] は第 k+1 回の回答。その後の入力は _uin[k+1:]
-            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=arc6_tk3_avoid(_ain), decided_heads=_heads,
+            _tk3_avoid = arc6_tk3_avoid(_ain)
+            if hasattr(_avm, "tk3_extra_avoid"):   # cx33 (Codex C15): the rule fallback must not overturn a current after-meal plan
+                _tk3_avoid = _tk3_avoid + _avm.tk3_extra_avoid(_uin, _ain)
+            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
+                                 fallbacks=getattr(_avm, "TK3_FALLBACKS", None),
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
                                  normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))
