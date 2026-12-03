@@ -120,6 +120,16 @@ class Cx39(unittest.TestCase):
         seen2 = {arc6_cx.pick_tk2(flat2, f"S{i}", scene_text=flat2)[0]["id"] for i in range(80)}
         self.assertNotIn("media_pick", seen2)
 
+    def test_cx47_g018(self):
+        t = arc6_cx.scene_tags
+        self.assertNotIn("out_plan", t("先月のレストランで食べたときと違って、今回は家で"))
+        self.assertNotIn("remote", t("ビデオ通話のときみたいに目の前で話したい"))
+        self.assertNotIn("alcohol", t("お茶を飲みながら話す"))
+        self.assertNotIn("couple", t("彼女は胃が弱い友人です"))
+        self.assertNotIn("media_plan", t("ドラマは見ないで話したい"))
+        self.assertIn("media_plan", t("食後にドラマを見る"))
+        self.assertIn("out_plan", t("初日はお店で食べる"))
+
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])
         self.assertIn("乾杯", a)
