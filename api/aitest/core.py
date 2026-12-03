@@ -562,6 +562,12 @@ _V8_EXTRA = (
 )
 assert _V8_EXTRA.count("AIの回答が示したやり方") == 1 and "手元と湯気" in _V8_EXTRA and "30〜80字" in _V8_EXTRA
 ANALYSIS_PROMPTS["v8"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V7_COUNT_RULE).rstrip("\n") + "\n" + _V8_EXTRA
+# v9（2026-12-03、cx33、arc6 の cx だけ。Antigravity G012 の監査：言い直しだけ 19/144、「受け取っています」の二重 7、主体の曖昧 7）
+_V9_EXTRA = _V8_EXTRA + (
+    "- 「受け取っています」は1枚のカードに1回だけ。2文目を足すなら、未決（「〜はまだ決めていません。」）か具体の補足（「〜の形にします。」）にする。\n"
+    "- 「〜つもりです」「参加者の希望どおり」「あなたが〜を選びました」「本人」は書かない。\n"
+    "- AI が回答の冒頭で決めた・判断したこと（「〜に決めました」「〜はずです」）を、別のカードに「AIが」なしで書き移さない。\n")
+ANALYSIS_PROMPTS["v9"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V7_COUNT_RULE).rstrip("\n") + "\n" + _V9_EXTRA
 DEFAULT_ANALYSIS_PROMPT = os.environ.get("EXPERIMENT_ANALYSIS_PROMPT", "v1").strip()
 if DEFAULT_ANALYSIS_PROMPT not in ANALYSIS_PROMPTS:
     DEFAULT_ANALYSIS_PROMPT = "v1"
@@ -4984,6 +4990,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             turn_directive += (f"\n強制文のあとに、段取りを「・」で始まる三行に並べる。一行目は「・{claim['plan']}」、残りの二行も同じ受け取り方に沿った具体的な段取りにする。"
                                "箇条の前後は一行あける。")
     arc6 = str(body.get("arc6", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    # cx33: the cx variant uses v9 (v8 + card-language rules from Antigravity G012). Other variants unchanged.
+    if arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis_prompt == "v8" and str(body.get("cxPrompt", "v9")) != "v8":
+        analysis_prompt = "v9"
     arc6_info: dict[str, Any] = {}
 
     def arc6_codes(codes: list[str]) -> list[str]:
@@ -5715,6 +5724,13 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 lock_kept.append(f"wording:{prev['id']}")
             current["delegationState"] = "USER_DECIDE"
         analysis_repairs.extend(f"lock_{x}" for x in lock_kept)
+    # cx33 (Codex C15): generic card wording/locks must not erase this turn's stimulus (cx only).
+    if arc6 and turn in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx":
+        _cxm = arc6_variant_module("cx")
+        _registered_card = claim.get("card") if turn == 3 and claim else (arc6_info or {}).get("card")
+        _registered_head = str(claim.get("head") or "") if turn == 3 and claim else str((arc6_info or {}).get("head") or "")
+        analysis_repairs += _cxm.ensure_current_stimulus_card(
+            analysis.get("criteria") or [], turn, _registered_card, _registered_head, dialogue)
     cx_reconcile: dict[str, Any] | None = None
     if (arc6 and 1 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
             and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off"):

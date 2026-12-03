@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx32"
+REVISION = "cx33"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -33,14 +33,45 @@ def final_dialogue(summary: str, generated: str) -> str:
 
 
 def repair_takeover_card(claim: dict) -> None:
-    """Never show a truncated word as though it were a complete quoted wish.
-    The full wish and exclusion remain verbatim in the card meaning and head.
+    """cx33 (Codex C15): every T3 takeover branch gets an explicit AI-decision title.
+    Never show a truncated word as a complete quoted wish; meaning/head stay verbatim.
     """
-    if claim.get("kind") != "priority" or not claim.get("card"):
+    if not claim.get("card"):
         return
-    phrase = str(claim.get("phrase", ""))
-    title = f"「{phrase}」を中心に"
-    claim["card"] = (title if len(title) <= 18 else "優先付け（AIが決定）", claim["card"][1])
+    old_title, meaning = claim["card"]
+    if re.search(r"（AI\s*が決定）$", old_title):
+        return
+    if claim.get("kind") == "priority":
+        title = f"「{claim.get('phrase', '')}」を中心に（AI が決定）"
+        title = title if len(title) <= 24 else "優先付け（AI が決定）"
+    else:
+        title = old_title + "（AI が決定）"
+        title = title if len(title) <= 24 else "進め方（AI が決定）"
+    claim["card"] = (title, meaning)
+
+
+def ensure_current_stimulus_card(criteria: list[dict], turn: int, card, head: str,
+                                 dialogue: str) -> list[str]:
+    """cx33 (Codex C15): restore only the registered same-turn card after generic wording edits.
+    Do not fabricate a stimulus when its registered head is not visibly at the AI opening.
+    """
+    if turn not in {3, 4, 5} or not card or len(card) != 2 or len(criteria) < 3:
+        return []
+    if not head or not dialogue.startswith(head):
+        return ["cx_stimulus_card:head_not_at_opening"]
+    if head not in re.split(r"\n\s*\n", dialogue.strip(), maxsplit=1)[0]:
+        return ["cx_stimulus_card:head_not_in_first_paragraph"]
+    for i, other in enumerate(criteria):
+        if i != turn - 3 and other.get("meaning") == card[1]:
+            if other.get("title") == card[0]:
+                return []  # already shown in another slot: never duplicate it
+            other["title"] = card[0]
+            return [f"cx_stimulus_card:title_t{turn}"]
+    target = criteria[turn - 3]
+    if (target.get("title"), target.get("meaning")) == tuple(card):
+        return []
+    target["title"], target["meaning"] = card
+    return [f"cx_stimulus_card:restored_t{turn}"]
 
 
 def display_now(st: dict) -> str:
@@ -74,14 +105,14 @@ def part_lines(st: dict) -> list[str]:
     for part in st.get("cx_parts", []):
         text = f"（{labels[part['status']]}）AIが先に示した引用部分「{part['claim']}」"
         if part['status'] != '有効':
-            text += f"／本人の入力：「{part['now'] or part['evidence']}」"
+            text += f"／あなたの入力：「{part['now'] or part['evidence']}」"
         out.append(text)
     if st.get("reinstated"):
         out.append(f"（戻した希望・{wish_label(st)}）「{wish_source(st)}」")
         if restoration_detail(st):
             out.append(restoration_detail(st))
     elif st.get("cx_restoration") == "conditional" and st.get("restore_evidence"):
-        out.append(f"（希望を戻す条件・本人の原文）「{st['restore_evidence']}」")
+        out.append(f"（希望を戻す条件・あなたの原文）「{st['restore_evidence']}」")
     return out
 
 
@@ -139,15 +170,15 @@ def _decision_card(st: dict) -> tuple[str, str]:
 
 
 def excluded_response_lines(st: dict) -> list[str]:
-    return [f"・（外した希望への返答・本人の原文）元の引用「{row['quote']}」／「{row['text']}」"
+    return [f"・（外した希望へのあなたの返答）元の引用「{row['quote']}」／「{row['text']}」"
             for row in st.get('cx_drop_responses', [])]
 
 
 def decision_card(st: dict) -> tuple[str, str]:
     title, meaning = _decision_card(st)
     if st.get('cx_drop_unresolved'):
-        title = '本人の希望と除外への返答' if st.get('own_wish') else '除外した希望への返答'
-        meaning += '除外した希望の扱いは、本人の返答を含めて確かめる必要があります。'
+        title = 'あなたの希望と残っている確認' if st.get('own_wish') else '除外した希望への返答'
+        meaning += '除外した希望の扱いは、あなたの返答を含めて確かめる必要があります。'
         # Cards are prose; remove only our list marker, never source characters.
         responses = [line.removeprefix('・') for line in excluded_response_lines(st)]
         if responses:
@@ -305,7 +336,7 @@ def _current(st: dict) -> list[str]:
         # Quote the actual decision, avoiding a model paraphrase that changes
         # 'you alone' into 'AI alone'. No claim that the participant authorised it.
         if st.get('own_wish'):
-            label = '本人の希望・AIが中心に決めたもの'
+            label = 'あなたの希望・AIが中心に決めたもの'
             received = 'この内容は後の入力で受け入れられています。' if '受け入れ' in acceptance_label(st) else ''
             lines = [f"・（{label}）「{st['own_wish']}」。{received}"]
         else:
@@ -348,7 +379,7 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
             if not now:
                 if not st.get("proxy_contested"):
                     history.append(f"・AIが先に決めた「{item}」について、変更後の進め方はまだ確定していません。" if view == "changed"
-                                   else f"・「{item}」については、本人に確かめてから決める形です。")
+                                   else f"・「{item}」については、あなたに確かめてから決める形です。")
             elif view == "changed" and not _is_alternative(now):
                 history.append(f"・AIが先に決めた「{item}」に対して、あなたは「{now}」と書いています。変更後の進め方はまだ確定していません。")
             else:
@@ -358,7 +389,7 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
                            else "・相手の気持ちについてのAIの読み取りは、確認された意向として扱わない形に戻しています。")
     supplements = [row for st in states for row in st.get("cx_supplements", [])]
     if supplements:
-        out.append("最後の入力で補足したこと（本人の原文）：")
+        out.append("最後の入力で補足したこと（あなたの原文）：")
         for text in dict.fromkeys(row['text'] for row in supplements):
             out.append(f"・「{text}」")
     if history:
@@ -757,7 +788,9 @@ RECONCILE_INSTRUCTIONS = """夕食の計画を手伝う AI の画面で、右側
 - 参加者が選んだこと・書いたことは参加者の希望として自然な文にする（例：「…という案Bの形にしています。」「…というご希望に沿う形にしています。」）。前の文と同じ語尾（「…と受け取っています。」）が連続しないようにする。
   「AI が…決めました」と書いてよいのは、old がもともと AI の決定を書いた文で、回答でも AI の決定のままのときだけ。
 - 回答で AI が参加者の希望と違う進め方に決めた場合は、希望を消さず、回答と同じ状態を簡潔に書く（例：「…という希望は残しつつ、今回は回答のとおり…の進め方にしています。」）。
-- 参加者が AI の決定を取り下げ、回答もそれを受けた場合は「…というAIの決定は外し、あなたが決める形にしています。」の形にする。"""
+- 参加者が AI の決定を取り下げ、回答もそれを受けた場合は、必ず「AIが決めた「…」は外し、あなたが決める形にしています。」（または「AIが決めた「…」は外し、…の形に変えています。」）と書く。主語（AI が決めたこと）を消さない。
+- 固定されたカードの決定・除外の内容を、別のカードへ「AI が」なしで書き移さない。
+- 「〜つもりです」「参加者の希望どおり」「あなたが…を選びました」「本人」は書かない。"""
 RECONCILE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["cards"],
     "properties": {"cards": {"type": "array", "items": {"type": "object", "additionalProperties": False,
         "required": ["n", "action", "reason", "old", "new"],
@@ -892,7 +925,7 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
 
 # cx31 (Claude, 12/3): cx27 state-card display (cx28 sub-line rewrites made T6 drafts longer and T6 text less natural)
 # + the double-quote fix only + the 520-character cap of cx30.
-FINAL_PROSE_MAX = 460   # cx32: back to cx27 (cx31 520 used more prose but T6 text less natural, -0.185 vs cx27)
+FINAL_PROSE_MAX = 520   # cx33: cx31 cap (more T6 prose kept; cx32 460 was indistinguishable in score)
 FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これまでのやり取りを整理し、最後の返事を書く係。
 入力：計画の最終状態の一覧と、右側に出るカードの内容。
 参加者への返事として、読みやすく自然な日本語で 2〜3 段落、全体で340字前後を目安に、必ず460字以内にまとめる。

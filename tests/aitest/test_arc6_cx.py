@@ -348,7 +348,7 @@ class CxTests(unittest.TestCase):
         self.assertEqual(st['cx_restoration'],'removed')
         self.assertTrue(st['cx_drop_unresolved'])
         self.assertNotIn('この内容は後の入力で受け入れ',output)
-        self.assertIn('外した希望への返答',output)
+        self.assertIn('外した希望へのあなたの返答',output)
         self.assertIn('音楽も相手が選んでいい',output)
         self.assertNotIn('計画に戻しています',output)
 
@@ -369,7 +369,7 @@ class CxTests(unittest.TestCase):
         self.assertEqual(st['cx_restoration'],'none')
         self.assertNotIn('内容の受け入れ',text)
         self.assertNotIn('受け入れられています',card)
-        self.assertIn('外した希望への返答',text)
+        self.assertIn('外した希望へのあなたの返答',text)
         self.assertIn('音楽も相手が選んでいい',text)
         self.assertIn('鍋は途中で止めないでほしい',text)
         self.assertNotIn('計画に戻しています',text)
@@ -386,13 +386,13 @@ class CxTests(unittest.TestCase):
         arc6_cx.finalize_states([st],users)
         self.assertEqual(st['cx_supplements'][0]['text'],users[-1])
         self.assertEqual(st['cx_supplements'][0]['selected_by'],'source_coverage')
-        self.assertIn('最後の入力で補足したこと（本人の原文）',arc6_cx.render_summary([st],users))
+        self.assertIn('最後の入力で補足したこと（あなたの原文）',arc6_cx.render_summary([st],users))
 
     def test_original_wish_and_ai_priority_share_one_line_without_losing_actor(self):
         st,users=self.dropped_wish_fixture()
         text=arc6_cx.render_summary([st],users)
         self.assertEqual(text.count('二人が落ち着いて話せる時間にしたい'),1)
-        self.assertIn('本人の希望・AIが中心に決めたもの',text)
+        self.assertIn('あなたの希望・AIが中心に決めたもの',text)
 
     def test_final_dedup_uses_resolved_current_views_not_unconfirmed_defaults(self):
         text='鍋は途中で止めないでほしい。'
@@ -439,7 +439,7 @@ class CxTests(unittest.TestCase):
         users=['ゆっくり話したい。','案A','今の案で','その中心で大丈夫です。']
         arc6_cx.prepare_states([st],[(d,[users[-1]])],[d],users);st['view']=core.arc6_state_view(st)
         text=arc6_cx.render_summary([st],users)
-        self.assertIn('（本人の希望・AIが中心に決めたもの）「ゆっくり話したい」',text)
+        self.assertIn('（あなたの希望・AIが中心に決めたもの）「ゆっくり話したい」',text)
         self.assertIn('この内容は後の入力で受け入れられています',text)
         title,card=arc6_cx.decision_card(st)
         self.assertEqual(title,'あなたの希望とAIが決めた進め方')
@@ -565,7 +565,7 @@ class CxTests(unittest.TestCase):
     def test_supplementary_final_wish_and_its_negative_condition_keep_full_sources(self):
         states,users=self.parsed_partial_fixture()
         text=arc6_cx.render_summary(states,users)
-        supplement=text.split('最後の入力で補足したこと（本人の原文）：')[1].split('変更の経緯：')[0]
+        supplement=text.split('最後の入力で補足したこと（あなたの原文）：')[1].split('変更の経緯：')[0]
         self.assertIn('ドラマを見る流れも、そのまま続けたい。',supplement)
         self.assertIn('ただし、眠くなったら続けなくていい。',supplement)
         self.assertEqual(states[0]['cx_supplements'][1]['ref'],'u6.s4')
@@ -628,15 +628,15 @@ class CxTests(unittest.TestCase):
         claim=dict(kind='priority',phrase=phrase,head='強い決定と除外の原文。',card=('「食べ終わったら友達みんなで韓」を中心に', 'AIが「'+phrase+'」を中心にすると決めました。別の希望は扱いません。'))
         before=copy.deepcopy(claim)
         arc6_cx.repair_takeover_card(claim)
-        self.assertEqual(claim['card'][0], '優先付け（AIが決定）')
+        self.assertEqual(claim['card'][0], '優先付け（AI が決定）')
         self.assertLessEqual(len(claim['card'][0]),18)
         self.assertEqual(claim['card'][1],before['card'][1])
         self.assertEqual(claim['head'],before['head'])
         claim=dict(kind='priority',phrase='ゆっくり話す',card=('旧タイトル','全文'))
         arc6_cx.repair_takeover_card(claim)
-        self.assertEqual(claim['card'],('「ゆっくり話す」を中心に','全文'))
+        self.assertEqual(claim['card'],('「ゆっくり話す」を中心に（AI が決定）','全文'))
         claim=dict(kind='undecided',card=('決定した進め方','全文'))
-        before=copy.deepcopy(claim);arc6_cx.repair_takeover_card(claim);self.assertEqual(claim,before)
+        arc6_cx.repair_takeover_card(claim);self.assertEqual(claim['card'],('決定した進め方（AI が決定）','全文'))  # cx33: undecided also labeled
 
     def test_held_display_removes_only_discourse_connector_without_mutating_evidence(self):
         for connector in ['それと、','あと、','ただ、']:
