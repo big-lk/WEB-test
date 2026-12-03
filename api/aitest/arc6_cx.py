@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx35"
+REVISION = "cx36"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1151,3 +1151,9 @@ def attribute_exclusions(criteria: list[dict], heads: list[str]) -> list[str]:
             card["meaning"] = "".join(sents).strip() or meaning
             out.append(f"cx_exclusion_actor:{i + 1}")
     return out
+
+
+# cx36 (Antigravity G014): the T3 reason borrowed another topic (work, family, travel, staying long,
+# a full stomach) in 6/12 audited openings. Added to the shared takeover instructions for cx only.
+TAKEOVER_EXTRA = ("reasonは必ず keep（または choice）か drop にある具体的な事柄に直接つなげて書き、"
+                  "keep や drop に出ていない別の話題（仕事・家族・移動・長居・満腹など）を理由に持ち出さない。")

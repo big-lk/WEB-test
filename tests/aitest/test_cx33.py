@@ -8,7 +8,7 @@ import core  # noqa: E402
 
 class Cx33(unittest.TestCase):
     def test_revision(self):
-        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34", "cx35"})
+        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34", "cx35", "cx36"})
         self.assertEqual(arc6_cx.FINAL_PROSE_MAX, 520)
 
     def test_undecided_title_gets_label_and_long_title_falls_back(self):
@@ -54,6 +54,10 @@ class Cx33(unittest.TestCase):
         self.assertEqual(cr[1]["meaning"], "「食後はゆっくりでいいかな」は今回の計画では扱いません。")
         self.assertEqual(cr[2]["meaning"], "人事の話は今回扱いません。")
         self.assertTrue(cr[3]["meaning"].endswith("仕事の話を話題にする形にしています。"))
+
+    def test_cx36_takeover_extra(self):
+        self.assertIn("keep や drop に出ていない別の話題", arc6_cx.TAKEOVER_EXTRA)
+        self.assertIn("arc6_variant_module(str(body.get(\"arc6Variant\", \"\"))), \"TAKEOVER_EXTRA\"", Path(core.__file__).read_text())
 
     def test_v9_prompt(self):
         self.assertIn("v9", core.ANALYSIS_PROMPTS)

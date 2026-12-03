@@ -4800,7 +4800,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
         claim = pick_takeover([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                               extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                              instructions=getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_INSTRUCTIONS", None))
+                              instructions=getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_INSTRUCTIONS", None)
+                              or (TAKEOVER_INSTRUCTIONS.rstrip("\n") + "\n" + getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_EXTRA", "")
+                                  if getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_EXTRA", "") else None))
         misread_rejected = list(MISREAD_FAILS)
         misread_fail = [] if claim else list(misread_rejected)
     elif claim_mode and str(body.get("t3Pick", "")) == "quirk" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
