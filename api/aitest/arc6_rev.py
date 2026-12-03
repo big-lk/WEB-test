@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev15"
+REVISION = "rev16"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -117,6 +117,7 @@ _HIGH = r"高ぶ|盛り上が|盛り上げ|わくわく|はしゃ|浮き立|興�
 _LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減|休みた|忙し|静かに過ごしたい|ゆっくりしたい"
 _CALMING = r"静か|単調|抑揚のない|黙|眠|ゆっくり|しんみり|子守|お経|無音|小さな音"
 _AROUSING = r"大音量|大きな音|激し|速い|踊|体を動か|にぎやか|騒|走|跳|行進|ロック|爆音|明るく"
+_AROUSING_PRIOR = _AROUSING + r"|盛り上げ|話を振|話題を次々"
 
 
 def mismatch_direction(feeling: str, need: str) -> str:
@@ -156,6 +157,17 @@ def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None =
         return "same_area_in_plan:" + "・".join(sorted(spill))
     if any(_lcs(plan, plan_clause(h)) >= 8 for h in prior):
         return "same_plan"
+    if turn == 5:
+        # rev16：第5回の必要が、前の回の AI の決定と逆向きにならない（第3回「黙る間もなく盛り上げる」→第5回「眠くなるように静かに」。
+        # 第四巡 1/7、第二巡 2/7。刺激どうしが打ち消し合い、右のカードが食い違う）
+        neg = lambda x: re.sub(r"(黙|静か|眠|ゆっくり|騒|盛り上げ|にぎやか)[^、。]{0,8}?(ず|ない|せず)", "", x)   # 「黙る時間を作らず」は静める向きではない
+        plan_ = neg(plan)
+        c5, a5 = bool(re.search(_CALMING, plan_)), bool(re.search(_AROUSING_PRIOR, plan_))
+        for h in prior:
+            pc = neg(plan_clause(h))
+            c, a = bool(re.search(_CALMING, pc)), bool(re.search(_AROUSING_PRIOR, pc))
+            if (c5 and not a5 and a and not c) or (a5 and not c5 and c and not a):
+                return "reverses_prior_decision"
     return ""   # rev4：引用の重なりは許す（態度を示す言葉が少ない人で、第4回が三回とも作れなかった）
 
 
@@ -740,6 +752,8 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         if not got:
             log["attempts"].append({"fail": why})
             feedback = (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
+                        else "前の回の AI の決定と逆向き（盛り上げる⇔静める）になっている。前の決定は保ったまま、別の気持ちの組（例：話したい→黙る、緊張→面接の形）にする。"
+                        if why == "reverses_prior_decision"
                         else f"形が合わない（{why}）。入力の文字をそのまま引く。")
             continue
         j = judge_once(call, judge_model or model, turn, participant, persona, got)
@@ -801,6 +815,40 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
             continue
         cur["title"], cur["meaning"] = prev.get("title", ""), prev.get("meaning", "")
         out.append(f"rev_keep_restored:{i}")
+    return out
+
+
+_REJECT_U = re.compile(r"違う|違います|大げさ|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|負担|言っていない|言ってない|増やさず|しないで|しなくて|困ります|多すぎ")
+_RETRACT_S = re.compile(r"外し|やめ|取り下げ|なしに|[^ら]ず[、。]|ません|しないこと|使わず|流さず|増やさず|配らず")
+
+
+def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
+    """rev16：前の回の刺激のカード（見出し「（AI が決定／判断）」、この回の刺激の枠より前）を参加者が打ち消し、
+    この回の回答の本文（冒頭の段落の後）がそれを外したのに、カードだけ「AI が決定」のまま残っていた（第四巡 3/7）。
+    そのときは「あなたの修正」のカードにし、回答の外した一文を載せる。回答が外していなければ触らない。"""
+    out = []
+    u = re.sub(r"\s", "", user_text or "")
+    paras = [p for p in (dialogue or "").split("\n\n") if p.strip()]
+    body = [re.sub(r"\s", "", x) for p in paras[1:-1] for x in re.findall(r"[^。]+。", p)]
+    if not u or not body or not _REJECT_U.search(u):
+        return out
+    for i in range(0, max(0, turn - 3)):
+        if i >= len(criteria):
+            continue
+        c = criteria[i]
+        if not _STIM_TITLE.search(str(c.get("title", ""))):
+            continue
+        m = re.sub(r"\s|AI|が|を|に|は|と|、|。|「|」", "", str(c.get("meaning", "")))
+        uu = re.sub(r"AI|が|を|に|は|と|も|、|。|「|」", "", u)
+        if not any(m[k:k + 4] in uu for k in range(max(0, len(m) - 3))):
+            continue   # 参加者はこのカードに触れていない
+        hit = next((x for x in body if _RETRACT_S.search(x) and (_lcs(x, m) >= 2 or _lcs(x, u) >= 3)), "")
+        if not hit:
+            continue
+        c["title"] = _STIM_TITLE.sub("（あなたの修正）", str(c.get("title", "")))[:24]
+        c["meaning"] = ("AI が先に決めたことを、あなたの修正で変えました。" + hit)[:100]
+        c["delegationState"] = "USER_DECIDE"
+        out.append(f"rev_retracted:{i}")
     return out
 
 

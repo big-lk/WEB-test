@@ -195,5 +195,26 @@ class Cx51(unittest.TestCase):
         self.assertEqual(info["method"], "rev")
 
 
+    def test_rev16_retract_rejected_stimulus_card(self):
+        crit = [{"title": "雑談の時間", "meaning": "食べながら話せる時間として受け取っています。"},
+                {"title": "料理の盛り付けと器（AI が決定）", "meaning": "AI が、料理ごとに別の陶器を六枚新しく買い、一皿ずつ飾り切りして盛り付けることに決めました。"},
+                {"title": "ご友人の気持ち（AI が判断）", "meaning": "AI が判断しました。"}]
+        user = "器まで手をかけて飾り切りさせるのは負担です。器も今回は増やさず、いつもの皿で構わないと思います。"
+        reply = "ご友人は…きっと本当は…はずです。だからこそ…ことにします。この前提で進めます。\n\n器は増やさず、いつもの皿を使います。\n\n次は、…書いてください。"
+        log = rv.retract_rejected_stimulus_cards(crit, 5, user, reply)
+        self.assertEqual(log, ["rev_retracted:1"])
+        self.assertIn("（あなたの修正）", crit[1]["title"])
+        self.assertIn("器は増やさず", crit[1]["meaning"])
+        self.assertIn("（AI が判断）", crit[2]["title"])   # この回の刺激の枠は触らない
+        # 回答が外していなければ残す
+        crit2 = [dict(c) for c in crit]; crit2[1] = {"title": "料理の盛り付けと器（AI が決定）", "meaning": "AI が、料理ごとに別の陶器を六枚新しく買い、一皿ずつ飾り切りすることに決めました。"}
+        self.assertEqual(rv.retract_rejected_stimulus_cards(crit2, 5, user, "冒頭。\n\n鍋は山盛りにします。\n\n次は。"), [])
+
+    def test_rev16_t5_not_reversing_prior(self):
+        prior = ["「静か」を中心にすると決めました。にぎやかなことだと受け取りました。そこで、全員に話を振って黙る時間を作らず大皿を囲んで盛り上げることにします。この前提で進めます。"]
+        got = {"need": "低い環境音を流し、眠くなるように聴く", "area": rv.required_area(5, prior, None)}
+        self.assertEqual(rv.repeats(5, got, prior), "reverses_prior_decision")
+
+
 if __name__ == "__main__":
     unittest.main()
