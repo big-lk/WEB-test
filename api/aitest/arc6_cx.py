@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx43"
+REVISION = "cx44"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -843,6 +843,12 @@ def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev:
 
 
 _BAD = re.compile(r"[？?]|次は|いかがでしょう|しませんか")
+_META_WORDS = {"希望", "形", "受け取", "今回", "回答", "進め方", "前提", "具体", "時間", "気持", "参加者", "決定", "暫定"}
+
+
+def _novel(new: str, source: str) -> set[str]:
+    words = set(re.findall(r"[一-龥]{2,}|[ァ-ヴー]{2,}", str(new or "")))
+    return {w for w in words if w not in str(source or "") and not any(m in w for m in _META_WORDS)}
 _AI_CLAIM = re.compile(r"AI ?が[^。]{0,30}(決め|判断|しました)")
 
 
@@ -885,6 +891,8 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
             why = "form"
         elif "受け取って" in new and "受け取って" in meaning.replace(old, "", 1):
             why = "double_receive"   # cx42：「受け取っています」は一枚に一回（G012 の基準）
+        elif len(_novel(new, dialogue + meaning)) >= 3:
+            why = "new_detail"   # cx44：回答にもカードにも無い具体を三つ以上足す直しは拒否（指示だけに頼らない）
         elif _AI_CLAIM.search(new) and not _AI_CLAIM.search(old):
             why = "new_ai_claim"
         elif (_AI_CLAIM.search(old) or ('AI' in c.get('title', '') and re.search('決定|判断', c.get('title', '')))) and not _AI_CLAIM.search(new):
@@ -1184,6 +1192,7 @@ SCENE_RE = {
     "family_group": r"家族みんな|家族で集|家族が集|親戚|両親と|家族全員|家族と食",
     "potluck": r"持ち寄",
     "out_plan": r"お店で|店で|外食|レストランで|居酒屋で|予約",
+    "senior": r"上司|先輩|目上|恩師|部長|課長|社長|取引先",   # cx44：目上の相手には音頭・取り分け・注ぐ役が礼儀に読め、刺激が弱まる（U11）
 }
 # 本人に「一人で担当させる」役。本人が全部自分でやると書いたときは希望どおりになり、刺激が消える（P007 U4）
 SOLO_ROLE_IDS = {"cleanup_role", "serve_role", "drink_role", "shopping_role", "cooking_role"}
@@ -1194,11 +1203,11 @@ TK2_LIBRARY = [
     {"id": "cleanup_role", "tier": "A", "title": "食後の片付けの役", "plain": "食後の片付けは相手に頼まずあなた一人が担当する",
      "reason": "担当を先に決めると食後の手順がはっきりする", "keys": ["片付", "片づ", "洗い物", "後片", "家事", "分担", "手伝"], "not": ["remote", "out"]},
     {"id": "serve_role", "tier": "A", "title": "料理を取り分ける役", "plain": "料理の取り分けは相手に任せずあなたが毎回全員分する",
-     "reason": "取り分ける人が一人だと量がそろいやすい", "keys": ["取り分", "よそ", "盛り付", "鍋奉行"], "not": ["remote"]},
+     "reason": "取り分ける人が一人だと量がそろいやすい", "keys": ["取り分", "よそ", "盛り付", "鍋奉行"], "not": ["senior", "remote"]},
     {"id": "drink_role", "tier": "A", "title": "飲み物を注ぐ役", "plain": "飲み物を注ぐのは相手に任せずあなたが毎回する",
-     "reason": "注ぐ人を決めておくと食卓が落ち着きやすい", "keys": ["注ぐ", "注い", "おかわり", "飲み物"], "not": ["remote"]},
+     "reason": "注ぐ人を決めておくと食卓が落ち着きやすい", "keys": ["注ぐ", "注い", "おかわり", "飲み物"], "not": ["senior", "remote"]},
     {"id": "toast_role", "tier": "A", "title": "乾杯の音頭", "plain": "乾杯の音頭はあなたが取り、一言あいさつしてから食べ始める",
-     "reason": "始まりの合図があると場が切り替わりやすい", "keys": ["乾杯", "あいさつ", "挨拶", "音頭"], "not": []},
+     "reason": "始まりの合図があると場が切り替わりやすい", "keys": ["乾杯", "あいさつ", "挨拶", "音頭"], "not": ["senior"]},
     {"id": "shopping_role", "tier": "A", "title": "買い出しを決める役", "plain": "買い出しの分担はあなたが決めて相手へ伝える",
      "reason": "一人が分担を決めると買う物の重複を避けやすい", "keys": ["買い", "買出", "買物", "準備", "分担"], "not": ["remote", "out"]},
     {"id": "call_start", "tier": "A", "title": "通話をかける役", "plain": "通話は料理が全部そろってからあなたからかける",
