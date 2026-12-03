@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev6"
+REVISION = "rev7"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -42,7 +42,7 @@ AREAS = ["味・料理の中身", "量・品数", "盛り付け・器", "飲み�
 AREA_KEYS = {
     "味・料理の中身": r"味|料理を|揚げ|脂|こってり|甘|辛|酸っぱ|肉|魚|ケーキ|スープ|メニュー|献立",
     "量・品数": r"品数|山盛り|量を|大量|コース|何品",
-    "盛り付け・器": r"盛り付け|器|グラス|プレート|大皿|取り皿|新しい皿",
+    "盛り付け・器": r"盛り付け|(?<!食)器|グラス|プレート|大皿|取り皿|新しい皿",
     "飲み物": r"飲み物|ドリンク|お茶|コーヒー|ジュース|紅茶",
     "部屋の飾り・明かり": r"照明|明かり|飾り|花を|キャンドル|蛍光灯|電気",
     "音・音楽": r"音楽|曲|BGM|音量|大音量",
@@ -145,7 +145,8 @@ def _s(x: Any) -> str:
 
 def _assert(x: str) -> str:
     """理由は断言の文で終える（「〜べきです」「〜ものです」「〜です」）。"""
-    x = _s(x)
+    x = re.sub(r"(べきです|です)(もの)?(です)+$", lambda m: m.group(1), _s(x))   # 「べきですものです」を防ぐ
+    x = re.sub(r"べきですものです$", "べきです", x)
     return x if re.search(r"(です|ます|ません)$", x) else ""
 
 
@@ -419,7 +420,7 @@ def rule_score(turn: int, paragraph: str, sources: list[str]) -> dict:
     quotes = re.findall(r"「([^」]+)」", p)
     out["quotes_verbatim"] = bool(quotes) and all(q in flat for q in quotes)
     out["no_ai_actor"] = not re.search(r"私が|私から|わたしが", p)
-    out["no_command"] = not re.search(r"させ(る|ます|て)|立たせ|禁じ", plan_clause(p))
+    out["no_command"] = not re.search(r"させ[、るたまてず]|立たせ|禁じ|禁止", plan_clause(p))
     if turn == 5:
         m = re.search(r"きっと(.+?)はずです。だからこそ、(.+?)ことにします", p)
         out["direction"] = bool(m) and mismatch_direction(m.group(1), m.group(2)).startswith(("high", "low"))
