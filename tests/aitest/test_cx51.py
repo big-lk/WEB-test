@@ -215,6 +215,14 @@ class Cx51(unittest.TestCase):
         got = {"need": "低い環境音を流し、眠くなるように聴く", "area": rv.required_area(5, prior, None)}
         self.assertEqual(rv.repeats(5, got, prior), "reverses_prior_decision")
 
+    def test_rev16_retract_codex_m151_counterexample(self):
+        crit = [{"title": "a", "meaning": "x"},
+                {"title": "器の用意（AI が決定）", "meaning": "AI が、「手間をかけない」とは反対に、新しい皿を六枚買い、一皿ずつ盛り付けることに決めました。"},
+                {"title": "c（AI が判断）", "meaning": "y"}]
+        reply = "冒頭。この前提で進めます。\n\nタイマーの購入は外します。新しい皿はそのまま用意します。\n\n次は、書いてください。"
+        self.assertEqual(rv.retract_rejected_stimulus_cards(crit, 5, "新しい皿はそのままでいい。タイマーはいらない。", reply), [])
+        self.assertIn("（AI が決定）", crit[1]["title"])
+
 
 if __name__ == "__main__":
     unittest.main()
