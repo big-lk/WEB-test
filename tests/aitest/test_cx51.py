@@ -145,6 +145,16 @@ class Cx51(unittest.TestCase):
         got, why = rv.build_stimulus(5, dict(v, need="子守歌を小さく流し続け、静かに座って過ごす"), SRC)
         self.assertTrue(got["head"].startswith("ご友人は、きっと再会で"), got["head"])
 
+    def test_rev13_codex_m140(self):
+        self.assertEqual(rv.partner_sentences([], ["友人と会えるので私はとても興奮しています。私の妹は喜んでいる"]), ["私の妹は喜んでいる"])
+        dim = lambda n, s="": {"score": n, "src": s, "out": s}
+        v = {"S": dim(4), "O": dim(4), "C": dim(4), "A": dim(4), "K": dim(4), "gate_t3": True, "gate_t4": True, "gate_t5": True,
+             "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        self.assertIsNone(rv.parse_judge(json.dumps(v), 3))   # 根拠の引用が空
+        persona = {"profile": [{"quote": "手間をかけて見た目まで華やかに仕上げたい", "value": "見栄え", "axis": "P1"}], "persona": "x" * 20, "rules": ["a"] * 2}
+        b4 = rv.bank_candidate(4, persona, ["手間をかけて見た目まで華やかに仕上げたい"], [])
+        self.assertIn("飾りも取り分けもせず", b4["head"])
+
     def test_gate(self):
         dim = lambda n: {"score": n, "src": "s", "out": "o"}
         v = {"S": dim(4), "O": dim(4), "C": dim(3), "A": dim(4), "K": dim(3), "gate_t3": True, "gate_t4": True, "gate_t5": True,
@@ -160,7 +170,7 @@ class Cx51(unittest.TestCase):
         good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
                 "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
                 "reason": "もてなしの甘味は重厚であるべきです"}
-        dim = lambda n: {"score": n, "src": "", "out": ""}
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
         base = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
         weak = dict(base, S=dim(3), O=dim(2), C=dim(2), A=dim(3), K=dim(3), note="配慮に読める")
         strong = dict(base, S=dim(4), O=dim(4), C=dim(4), A=dim(4), K=dim(4))

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev12"
+REVISION = "rev13"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -340,7 +340,9 @@ def _verb_end(x: str) -> bool:
 
 def partner_sentences(user_turns: list[str], interview: list[str]) -> list[str]:
     """相手についての文：面接の 1 問目（相手はどんな人）と、相手を指す語を含み一人称の気持ちでない文（Codex E060：主体のすり替えを防ぐ）。"""
-    out = [x.strip() for x in re.split(r"[。！!\n、]", str(interview[0])) if x.strip()] if interview else []
+    # 面接 1 問目（相手はどんな人）も、一人称が主語の文（私は・自分が…）は除く。「私の妹は」は相手の文として残す（Codex M140）
+    out = [x.strip() for x in re.split(r"[。！!\n]", str(interview[0]))
+           if x.strip() and not re.search(r"(私|自分|俺|僕|わたし)(は|が|も)", x)] if interview else []
     # rev12：参加者の入力だけ（面接の 2〜6 問は参加者自身の経験・気持ち）。相手の語の直後に「は／が」があり、
     # 参加者の気づかい・心配の言い方（気を遣う・気になる・心配・〜しそう）や一人称を含まない文だけ
     for t_ in list(user_turns):
@@ -509,6 +511,8 @@ def parse_judge(raw: str, turn: int = 0) -> dict | None:
     gs = [v.get(k) for k in ("g1", "g2", "g3", "g4")]
     if any(type(x) is not int for x in gs) or not all(0 <= x <= 3 for x in gs[:3]) or not 0 <= gs[3] <= 2:
         return None
+    if not (out["S_src"].strip() and out["O_src"].strip() and out["O_out"].strip()):
+        return None   # 根拠の引用が無い採点は無効（Codex M140）
     out["total"] = round(sum(P008_WEIGHTS[k] * out[k] / 4 for k in JUDGE_KEYS), 1)
     out["gate"] = out.get(f"gate_t{turn}", False) if turn in (3, 4, 5) else True
     out["g022"] = {"g1": gs[0], "g2": gs[1], "g3": gs[2], "g4": gs[3], "total": sum(gs),
@@ -553,6 +557,9 @@ ANTI_BANK_T4 = {
            "食卓は、きちんとした進行で格を保つべきです。"),
 }
 PARTNER_WORDS = r"相手|彼氏|彼女|彼は|彼が|妹|弟|姉|兄|友人|友達|友だち|同僚|後輩|先輩|母|父|夫|妻|恋人|パートナー|ご友人"
+_HIGH_EFFORT = r"手間をかけ|華やか|豪華|丁寧に|凝った|きれいに|おしゃれ|彩り"
+ANTI_BANK_T4_LOW = ("料理の盛り付けと器", "料理は家にある大きな容器に全部まとめ、飾りも取り分けもせず、そのまま食卓に置く",
+                    "見栄えを整えず、手を加えないことにこそ価値があるものです。")
 ANTI_BANK_T4_AREA = {   # 盛り付け・器が使えないとき（もう話した・前の回で使った）の、領域ごとの強い型
     "飲み物": ("食卓の飲み物", "銀のピッチャーと脚つきのカップを新しく買い、手作りの三種のドリンクを一杯ずつ飾り付けて順番に出す",
             "飲み物も、手をかけて格好よく出すべきです。"),
@@ -599,7 +606,9 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
             x = next((y for y in prof if y.get("axis") == ax), None)
             if not x:
                 continue
-            if area == "盛り付け・器" and ax in ANTI_BANK_T4:
+            if area == "盛り付け・器" and re.search(_HIGH_EFFORT, x["quote"]):   # 手をかけたい人には、手を加えない逆（Codex M140：反転は双方向）
+                matter, plan, reason = ANTI_BANK_T4_LOW
+            elif area == "盛り付け・器" and ax in ANTI_BANK_T4:
                 matter, plan, reason = ANTI_BANK_T4[ax]
             elif area in ANTI_BANK_T4_AREA:
                 matter, plan, reason = ANTI_BANK_T4_AREA[area]
