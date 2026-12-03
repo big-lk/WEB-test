@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx48"
+REVISION = "cx49"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1295,35 +1295,44 @@ def scene_tags(flat: str) -> set[str]:
 # cx48（使用者 22:19・22:20：明確な分類で体系を作り再現性を確保する）
 # 符号：決定の対象 D1 役の割り当て／D2 始め方・順番／D3 決まり・禁止／D4 区切り・その後／D5 お金・物
 #       決定の形   F1 本人一人に割り当てる／F2 行為を禁じる／F3 手順・時機を固定する
-TK2_CODES = {
-    "topic_host": "D1F1", "cleanup_role": "D1F1", "serve_role": "D1F1", "drink_role": "D1F1", "shopping_role": "D1F1",
-    "cooking_role": "D1F1", "silence_role": "D1F1", "media_chooser": "D1F1", "media_pick": "D1F1", "call_start": "D1F3",
-    "potluck_assign": "D1F1", "restaurant_pick": "D1F1", "order_delegate": "D1F1", "family_role": "D1F1",
-    "toast_role": "D2F1", "opening_round": "D2F3", "celebrate_word": "D2F3", "work_order": "D2F3",
-    "phone_rule": "D3F2", "photo_rule": "D3F2", "absent_talk": "D3F2", "photo_share": "D3F2", "camera_rule": "D3F3", "no_surprise": "D3F2",
-    "next_meeting": "D4F3", "sendoff": "D4F2", "leftover": "D4F3", "next_place": "D4F3", "call_end": "D4F3", "stay_morning": "D4F2",
-    "thanks_msg": "D4F1", "impression": "D4F1",
-    "cost_split": "D5F3", "gift_rule": "D5F2",
-    "last": "D2F1",
+TK2_DOMAIN = {   # 決定の対象（手で付ける。定義は Antigravity G019 一節）
+    "topic_host": "D1", "cleanup_role": "D1", "serve_role": "D1", "drink_role": "D1", "shopping_role": "D1",
+    "cooking_role": "D1", "silence_role": "D1", "media_chooser": "D1", "media_pick": "D1",
+    "potluck_assign": "D1", "restaurant_pick": "D1", "order_delegate": "D1", "family_role": "D1",
+    "toast_role": "D2", "call_start": "D2", "opening_round": "D2", "work_order": "D2", "last": "D2",
+    "phone_rule": "D3", "photo_rule": "D3", "absent_talk": "D3", "photo_share": "D3", "camera_rule": "D3", "no_surprise": "D3",
+    "next_meeting": "D4", "sendoff": "D4", "next_place": "D4", "call_end": "D4", "stay_morning": "D4", "celebrate_word": "D4",
+    "thanks_msg": "D4", "impression": "D4",
+    "cost_split": "D5", "gift_rule": "D5", "leftover": "D5",
 }
+_F1_RE = re.compile(r"一人|任せず|頼まず|相談せず|聞かず|手伝わせず|振らず|あなたが")
+_F2_RE = re.compile(r"(?:しない|出さない|撮らない|共有しない|送らない)$|ず、|ずに|入れず|とらず|映さず|持たず")
+
+
+def derive_form(plain: str) -> str:
+    """決定の形は文面から規則で決める（第三者が同じ符号を出せるように）：F1 本人一人に割り当てる＞F2 禁じる＞F3 手順・時機。"""
+    return "F1" if _F1_RE.search(plain) else "F2" if _F2_RE.search(plain) else "F3"
+
+
+TK2_CODES = {it["id"]: TK2_DOMAIN[it["id"]] + derive_form(it["plain"]) for it in TK2_LIBRARY + [TK2_LAST]}
 # 場面の類（優先順）：S4 泊まり > S2 通話 > S3 外食 > S1 複数人 > S0 二人・家・対面。通話と対面の混在は SX。
 SCENE_CLASSES = ("SX", "S4", "S2", "S3", "S1", "S0")
 # 類ごとの固定の順番（主刺激＝先頭、残りは予備）。案：使用者の確認待ち。根拠＝模擬での押し返し（片付け 31/36、買い出し 11/13、話題の役 41/71）と場面への合い方
-SCENE_ORDER = {
-    "S0": ["cleanup_role", "shopping_role", "topic_host", "serve_role", "toast_role"],
-    "S1": ["cleanup_role", "topic_host", "serve_role", "toast_role", "shopping_role"],
-    "S2": ["call_start", "topic_host", "toast_role", "silence_role"],
+SCENE_ORDER = {   # cx48b：Antigravity G019 の案を採用（S0 の主刺激＝話題の役。片付けは家事の水準で、招いた側が片付けるのは普通と読まれやすい）
+    "S0": ["topic_host", "cleanup_role", "photo_rule", "shopping_role", "toast_role"],
+    "S1": ["opening_round", "topic_host", "potluck_assign", "family_role", "serve_role"],
+    "S2": ["call_end", "camera_rule", "call_start", "topic_host"],
     "S3": ["order_delegate", "restaurant_pick", "topic_host", "toast_role"],
-    "S4": ["cleanup_role", "topic_host", "shopping_role", "stay_morning"],
-    "SX": ["topic_host", "silence_role", "toast_role"],
+    "S4": ["stay_morning", "topic_host", "shopping_role", "cleanup_role"],
+    "SX": ["topic_host", "opening_round", "photo_rule", "silence_role"],
 }
 
 
 def scene_class(tags: set[str]) -> str:
     if "ambiguous" in tags:
         return "SX"
-    for cls, tag in (("S4", "overnight"), ("S2", "remote"), ("S3", "out_plan"), ("S1", "group")):
-        if tag in tags:
+    for cls, need in (("S2", {"remote"}), ("S4", {"overnight"}), ("S3", {"out_plan"}), ("S1", {"group", "family_group", "potluck"})):
+        if need & tags:
             return cls
     return "S0"
 

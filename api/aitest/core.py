@@ -5038,9 +5038,17 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                     and str(body.get("tk2Pick", "fixed")) in {"fixed", "rotate", "first"}):
                 # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
                 _scene = " ".join(_uin + [x for k, x in enumerate(_iv) if k in (0, 4, 5)]) + " " + str((anchor or {}).get("scenarioLabel", ""))
-                _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ain), str(session_id),
-                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "fixed")),
+                _mode4 = str(body.get("tk2Pick", "fixed"))
+                # cx49（Antigravity G019 3 節）：固定の選び方では、判定に使う AI の文を第3回の宣言（刺激そのもの）だけにする。
+                # 第1・2回の AI の言い回しの揺れで第4回の事柄が変わらないように。AI の回答にだけ出た語は記録だけ。
+                _ai_used = [_ain[2].split("\n\n")[0]] if (_mode4 != "rotate" and len(_ain) >= 3) else _ain
+                _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ai_used), str(session_id),
+                                             " ".join(a.split("\n\n")[0] for a in (_ai_used if _mode4 != "rotate" else _ain)), _mode4,
                                              scene_text=_scene)   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
+                if _mode4 != "rotate":
+                    _only_ai = " ".join(_ain)
+                    _tk2log["aiMentioned"] = [it["id"] for it in _avm.TK2_LIBRARY
+                                              if any(k in _only_ai for k in it["keys"]) and not any(k in " ".join(_uin + _iv + _ai_used) for k in it["keys"])][:8]
                 if _it is not None:
                     arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log, "stimCode": _tk2log.get("code"),
                                  "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}

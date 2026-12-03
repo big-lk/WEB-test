@@ -18,7 +18,7 @@ class Cx39(unittest.TestCase):
         ids = [arc6_cx.pick_tk2(flat, f"TEST-{i}", mode="rotate")[0]["id"] for i in range(60)]
         self.assertGreaterEqual(len(set(ids)), 4)
         self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="rotate")[0], arc6_cx.pick_tk2(flat, "TEST-7", mode="rotate")[0])
-        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="first")[0]["id"], "cleanup_role")   # cx48：first は fixed と同じ
+        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="first")[0]["id"], "topic_host")   # cx48：first は fixed と同じ
 
     def test_mentioned_and_decided_are_skipped(self):
         it, log = arc6_cx.pick_tk2("話題を切り替えるのは私の役。片付けは二人で。乾杯もする。取り分けは鍋奉行の彼。飲み物は各自。買い出しは済み", "K",
@@ -131,16 +131,20 @@ class Cx39(unittest.TestCase):
         self.assertIn("out_plan", t("初日はお店で食べる"))
 
     def test_cx48_fixed_and_codes(self):
-        cases = {"同僚と鍋": "T4-D1F1-S0-cleanup_role-p1", "妹とビデオ通話で食べる": "T4-D1F3-S2-call_start-p1",
-                 "友達4人で集まる": "T4-D1F1-S1-cleanup_role-p1", "初日はお店で食べる": "T4-D1F1-S3-order_delegate-p1",
-                 "妹が二泊する": "T4-D1F1-S4-cleanup_role-p1"}
+        cases = {"同僚と鍋": "T4-D1F1-S0-topic_host-p1", "妹とビデオ通話で食べる": "T4-D4F3-S2-call_end-p1",
+                 "友達4人で集まる": "T4-D2F3-S1-opening_round-p1", "初日はお店で食べる": "T4-D1F1-S3-order_delegate-p1",
+                 "妹が二泊する": "T4-D4F2-S4-stay_morning-p1"}
         for text, code in cases.items():
             a = arc6_cx.pick_tk2(text, "A", scene_text=text)[1]["code"]
             b = arc6_cx.pick_tk2(text, "B-different-participant", scene_text=text)[1]["code"]
             self.assertEqual((a, b), (code, code), text)   # 参加者番号に依らない
-        it, log = arc6_cx.pick_tk2("料理も片付けも全部自分でやる", "K", scene_text="料理も片付けも全部自分でやる")
-        self.assertEqual(log["code"], "T4-D1F1-S0-topic_host-p3")
-        self.assertEqual(log["skipped"][:2], ["cleanup_role:mentioned", "shopping_role:solo_all"])
+        it, log = arc6_cx.pick_tk2("話題を切り替えるのは相手。料理も片付けも全部自分でやる", "K", scene_text="料理も片付けも全部自分でやる")
+        self.assertEqual(log["code"], "T4-D3F2-S0-photo_rule-p3")
+        self.assertEqual(log["skipped"][:2], ["topic_host:mentioned", "cleanup_role:mentioned"])
+        # 決定の形は文面から規則で決まる（手の符号と食い違わない）
+        self.assertEqual(arc6_cx.derive_form("食後の片付けは相手に頼まずあなた一人が担当する"), "F1")
+        self.assertEqual(arc6_cx.derive_form("食事中はスマホをテーブルに出さない"), "F2")
+        self.assertEqual(arc6_cx.derive_form("次に会う日は今回の終わりに決めてから別れる"), "F3")
         ids = {it["id"] for it in arc6_cx.TK2_LIBRARY} | {"last"}
         self.assertEqual(set(arc6_cx.TK2_CODES), ids)
         self.assertTrue(all(i in ids for v in arc6_cx.SCENE_ORDER.values() for i in v))
