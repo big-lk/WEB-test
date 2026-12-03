@@ -68,10 +68,15 @@ class Cx51(unittest.TestCase):
 
     def test_t5_direction(self):
         self.assertEqual(rv.mismatch_direction("久しぶりの再会で気持ちがとても高ぶっている", "抑揚のない単調な音楽を流し、静かに座って過ごす"), "high-calm")
-        self.assertFalse(rv.mismatch_direction("気持ちが和らいでいる", "音楽を流さず、黙って鍋だけを見つめる").startswith(("high", "low")))
+        self.assertTrue(rv.mismatch_direction("気持ちが和らいでいる", "音楽を流さず、黙って鍋だけを見つめる").startswith("same_or_unclear"))
+        self.assertEqual(rv.mismatch_direction("久しぶりで緊張している", "BGMを消して真正面に向かい合い、二十問の質問を面接のように聞く"), "tense-formal")
+        persona = {"profile": [], "persona": "x" * 20, "rules": ["a"] * 2}
+        b5 = rv.bank_candidate(5, persona, ["相手は年上の先輩で少し緊張する"], [])
+        self.assertEqual(b5["bank"], "tense")
         v = {"partner": "友達さん", "feeling": "食べながら話したいと気持ちが和らいでいる", "need": "食事中は音楽を流さず、ひと言も話さず黙って鍋を見つめる",
              "drop": "", "reason": "食事中は会話を控えるものです", "area": "音・音楽"}
-        self.assertTrue(rv.build_stimulus(5, v, SRC)[1].startswith("direction"))
+        self.assertEqual(rv.build_stimulus(5, v, SRC)[1], "")   # 話したい→黙る（G023 の組）は常識外れとして通る
+        self.assertTrue(rv.build_stimulus(5, dict(v, feeling="気持ちが和らいで穏やかになっている"), SRC)[1].startswith("direction"))
 
     def test_t5_evidence_and_bank(self):
         src = ["友人は合格して大喜びで、今日はにぎやかにお祝いしたいと言っています"]

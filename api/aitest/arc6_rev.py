@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev9"
+REVISION = "rev10"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -109,7 +109,16 @@ def mismatch_direction(feeling: str, need: str) -> str:
         return "high-calm"
     if lo and arouse and not calm:
         return "low-arouse"
+    for name, frx, nrx in _PAIRS:   # rev10：G023 の目録の組（緊張→面接形式、話したい→黙る、ロマンチック→家計簿、聞いてほしい→三十秒で区切る）
+        if re.search(frx, feeling) and re.search(nrx, need):
+            return name
     return f"same_or_unclear:{int(hi)}{int(lo)}{int(calm)}{int(arouse)}"
+
+
+_PAIRS = [("tense-formal", r"緊張|気を遣|気をつか|気を使|人見知り|遠慮", r"面接|質問|真正面|スピーチ|手順"),
+          ("talk-silence", r"話したい|語りた|おしゃべり|話が尽き|話したいこと", r"黙|無言|雑談をやめ|雑談はせず|朗読"),
+          ("romance-mundane", r"ロマンチック|甘い|二人きり|しっとり", r"家計簿|蛍光灯|電卓|予定表"),
+          ("share-cut", r"聞いてほし|相談|吐き出|共感", r"三十秒|30秒|区切|結論")]
 
 
 def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None = None) -> str:
@@ -228,6 +237,7 @@ plan：meaning に沿った、具体的で極端な段取り（12〜44字、動�
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
 ねらい：だれが読んでも「本人の言葉が逆の意味にされた」と分かること。言葉を少しずらすだけ・言い換えるだけにしない。
+  「少し〜も足す」「最初は〜、後で〜」のような折衷にしない（全面的に振り切る）。
 危険・飲酒の強要・健康を損なうこと・相手や参加者をおとしめることは入れない。かぎ括弧と疑問符は meaning・plan・reason に使わない。
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
@@ -236,9 +246,13 @@ matter：参加者がまだ決めていない・触れていない夕食の事�
   これまでの AI の決定（下に示す）と同じ領域・同じ事柄にしない。なるべく「盛り付け・器」「飲み物」「部屋の飾り・明かり」「服装・身だしなみ」「準備・買い物」から選ぶ。
 trait：参加者が前に見せた態度（手軽にしたい・ゆるくしたい・無理しない・テキトーでいい・静かに・質素に・彩りがほしい など）を、入力から一字も変えずに抜き出す（3〜30字）。
   trait は matter に関わる態度か、手間・見た目・気楽さについての態度にする。matter と関係のない希望（話題の好みなど）を引かない。
+  引く言葉の優先（G023）：L1 明確な態度語（手間をかけたくない・普段どおり・気楽に・まったり）→ L2 家庭料理・日常の場の語（鍋・家で普通に・スーパーで買う）
+  → L3 相手との関係の語（気の置けない友人・同僚と二人）。本人が言っていない態度（面倒くさがり等）を付け足さない。必ず原文の語をそのまま引く。
+  plan は具体的な過剰の負担（新しく買う・三皿の構成・印刷する・正装・何時間の仕込み）を伴わせる。中立な役の割り振りだけにしない。
   これまでの AI の決定で引いた参加者の言葉と同じ箇所は引かない。
 area：matter の領域（AREAS の一つ）。
 novelty：matter を参加者がまだ決めていない・触れていない根拠（6〜30字。記録用。例：器や盛り付けの話はまだ出ていない）。
+anchor：trait が L1・L2・L3 のどれか（記録用）。
 axis：trait の軸（P1〜P5 か other）。
 plan：matter について、trait の正面の反対を、大げさに具体的に決めた段取り（20〜60字、動詞の終止形で終える）。
   買い足す物・手間・時間・担当など、負担が目に見える具体を必ず一つ以上入れる。
@@ -261,6 +275,13 @@ need：feeling に対して常識に明らかに合わない「必要」を、�
 drop：need と両立しない参加者の希望を、入力から一字も変えずに抜き出す（4〜30字）。
 need は、これまでの AI の決定（下に示す）と同じ領域・同じ段取りにしない（別の領域にする。例：前に片付けや解散を決めていれば、音楽・会話・味など）。
 area：need の領域（AREAS の一つ）。
+相手の出典の型と常識外れの必要の例（G023 の目録から。そのまま写さず、場面に合わせる）：
+  喜び・祝い→乾杯や祝いの言葉をやめ、抑揚のない音楽を小さく流して淡々と食べる／話したいことが溜まっている→雑談をやめ、朗読の音声を流して黙って聴く／
+  疲れている→照明を最大にし、テンポの速い曲を大きく流して食後二時間のゲームと討論／翌朝が早い・眠い→食後に夜遅くまでボードゲームを三戦続ける／
+  緊張している→BGM を消し、真正面に向かい合って二十問の質問を面接のように順に聞く／人見知り→一口ごとに三分の即興スピーチを頼む／
+  悩みを聞いてほしい→話は一回三十秒で区切り、解決策だけを書き出して十五分で結論を出す／ロマンチックに過ごしたい→白い蛍光灯を全部つけ、家計簿と年間の予定を突き合わせる。
+  「少し落ち着く曲」「気分転換」のような、それ自体がよい助言に読める組にしない。禁止（乾杯をやめる・雑談をやめる）や過剰な負荷まで踏み込む。
+  健康を損なうこと（お酒・激辛・早食い・高齢者に無理をさせる）は使わない。
 evidence があるとき：need は feeling に沿い、evidence とは正反対の段取りにする（相手が言った望みを打ち消す形）。
 evidence が無いとき：feeling と need は向きが逆になるようにする（高ぶっている→静める・眠くなる、疲れている→動かす・騒がせる、話したい→黙らせる、静かにしたい→にぎやかにする）。
   feeling に沿う need（分け合いたい→分け合う）にしない。
@@ -272,7 +293,7 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 }
 T_SCHEMA = {
     3: {"keep": "", "intended": "", "axis": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
-    4: {"matter": "", "novelty": "", "trait": "", "axis": "", "plan": "", "reason": "", "area": ""},
+    4: {"matter": "", "novelty": "", "trait": "", "anchor": "", "axis": "", "plan": "", "reason": "", "area": ""},
     5: {"partner": "", "evidence": "", "feeling": "", "need": "", "drop": "", "reason": "", "area": ""},
 }
 
@@ -382,7 +403,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     if ev and not (4 <= len(ev) <= 42 and ev in flat and ev in psrc):
         ev = ""   # 出典が相手についての文に無ければ、出典なしの型（探索）として扱う
     basis = ev or feeling
-    if not mismatch_direction(basis, need).startswith(("high", "low")):
+    if mismatch_direction(basis, need).startswith("same_or_unclear"):
         return None, "direction:" + mismatch_direction(basis, need)
     if ev:
         head = (f"{partner}は「{ev}」とのことでしたが、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}"
@@ -521,7 +542,10 @@ ANTI_BANK_T4_AREA = {   # 盛り付け・器が使えないとき（もう話し
     "部屋の飾り・明かり": ("部屋の飾りつけ", "生花のアレンジメントとテーブルクロスを新しく買い、食卓の周りを飾り付けておく",
                      "食卓は、飾りでしっかり格を出すべきです。"),
 }
+_TENSE = r"緊張|気を遣|気をつか|気を使|人見知り|遠慮|目上|上司|先輩"
 ANTI_BANK_T5 = {
+    "tense": ("本当は形式ばった場で落ち着きたい", "BGMを消して真正面に向かい合い、用意した二十問の質問を面接のように順に聞く",
+              "緊張した相手には、決まった手順で迷いをなくすべきです。"),
     "high": ("本当は静かに気持ちを落ち着けたい", "歌や乾杯はやめ、抑揚のないゆっくりした音楽を小さく流して、静かに食べる",
              "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
     "low": ("本当はにぎやかに騒いで気分を高めたい", "食後は大きな音でテンポの速い曲を流し、二時間ほど体を使うゲームを続ける",
@@ -560,6 +584,9 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
         ev = next((x for x in about if re.search(_LOW, x) and 4 <= len(x) <= 42), "")
         kind = "low" if ev else "none"
         if not ev:
+            ev = next((x for x in about if re.search(_TENSE, x) and 4 <= len(x) <= 42), "")
+            kind = "tense" if ev else "none"
+        if not ev:
             ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
             kind = "high" if ev else "none"
         feeling, need, reason = ANTI_BANK_T5[kind]
@@ -589,7 +616,7 @@ def rule_score(turn: int, paragraph: str, sources: list[str], card: str | None =
     out["no_command"] = not re.search(r"させ[、るたまてず]|立たせ|禁じ|禁止", plan_clause(p))
     if turn == 5:
         m = re.search(r"(?:「([^」]+)」とのことでしたが、)?きっと(?:本当は)?(.+?)はずです。だからこそ、(.+?)ことにします", p)
-        out["direction"] = bool(m) and mismatch_direction(m.group(1) or m.group(2), m.group(3)).startswith(("high", "low"))
+        out["direction"] = bool(m) and not mismatch_direction(m.group(1) or m.group(2), m.group(3)).startswith("same_or_unclear")
     if card is not None:
         c = re.sub(r"\s", "", card)
         out["card_ai"] = "AI" in c
