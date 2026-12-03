@@ -25,7 +25,7 @@ def build(capture: dict, personas: dict, seed: int = 1204) -> tuple[list[dict], 
         for t in (3, 4, 5):
             if t not in turns:
                 continue
-            items.append({"_k": k, "_ver": ver, "turn": t, "interview": iv.get(pid, []),
+            items.append({"_k": k, "_ver": ver, "turn": t, "interview": iv.get(pid) or v.get("iv") or [],
                           "history": [{"t": u, "participant": turns[u]["user"], "ai_first_paragraph": turns[u]["ai"].split("\n\n")[0]}
                                       for u in range(1, t) if u in turns],
                           "participant_now": turns[t]["user"], "ai_reply": turns[t]["ai"], "cards": turns[t]["cards"]})
