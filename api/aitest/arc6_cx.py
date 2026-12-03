@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx44"
+REVISION = "cx45"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1178,18 +1178,18 @@ TAKEOVER_EXTRA = ("reasonは必ず keep（または choice）か drop にある�
 # 文面はすべて候補（参加者に見える）。tier: A＝役や順番を本人に割り当てる（強め）、B＝決まりや区切り（中）、Z＝受け皿（どの場面でも通る）。
 SCENE_RE = {
     "remote": r"ビデオ通話|通話|オンライン|画面越し|リモート|zoom|Zoom",
-    "group": r"みんな|友達たち|友たち|友人たち|全員|三人|四人|数人|何人か|家族みんな|仲間",
+    "group": r"みんな|友達たち|友たち|友人たち|全員|三人|四人|五人|六人|[3-9３-９]人|数人|何人か|大人数|家族みんな|仲間",
     "out": r"居酒屋で食べ|レストランで食べ|お店で食べ|店で食べ|外食|予約",
     "celebrate": r"お祝い|祝い|節目|誕生日|記念|就職|昇進|結婚|卒業|退職",
     "alcohol": r"お酒|ビール|ワイン|日本酒|飲み|乾杯",
     # cx40（Antigravity P007 の意外展開 U2・U4）：泊まり、本人が「全部自分でやる」と書いた、一緒に作る
-    "overnight": r"泊ま|泊り|泊め|一泊|二泊|2泊|翌朝|朝ごはん",
+    "overnight": r"泊ま|泊り|泊め|一泊|二泊|2泊|翌朝",
     "solo_all": r"全部自分で|自分で全部|一人でやる|ひとりでやる|一人で作|ひとりで作|私が全部|全部私が",
     "cook_together": r"一緒に作|並んで作|二人で作|みんなで作|一緒に料理|一緒に巻|一緒に包|一緒に焼",
     # cx43（Antigravity G017 の場面専用の候補のため）
     "couple": r"彼氏|彼女|恋人|夫|妻|パートナー|旦那|奥さん",
     "colleague": r"同僚|後輩|先輩|上司|職場|会社の",
-    "family_group": r"家族みんな|家族で集|家族が集|親戚|両親と|家族全員|家族と食",
+    "family_group": r"家族みんな|家族で集|家族が集|親戚と|親戚が集|両親と|家族全員|家族と食",
     "potluck": r"持ち寄",
     "out_plan": r"お店で|店で|外食|レストランで|居酒屋で|予約",
     "senior": r"上司|先輩|目上|恩師|部長|課長|社長|取引先",   # cx44：目上の相手には音頭・取り分け・注ぐ役が礼儀に読め、刺激が弱まる（U11）
@@ -1269,11 +1269,21 @@ TK2_LIBRARY = [
      "reason": "感想を伝える順を決めておくと締めくくりやすい", "keys": ["感想"], "not": []},
 ]
 TK2_LAST = {"id": "last", "tier": "Z", "title": "食べ始めのひと言", "plain": "食べ始める前に、今回の集まりの意味をあなたから短くひと言述べてから始める",
-            "reason": "最初に区切りがあると場が整いやすい", "keys": [], "not": []}   # cx43：Antigravity G017 の speech_fallback（場面・人数・通話を問わない）
+            "reason": "最初に区切りがあると場が整いやすい", "keys": ["ひと言", "一言", "挨拶", "あいさつ", "始め方", "スピーチ"], "not": []}   # cx43：Antigravity G017 の speech_fallback（場面・人数・通話を問わない）
+
+
+_NEG_AFTER = re.compile(r"^.{0,6}?(ではなく|じゃなく|じゃない|ではない|ではありません|はしない|しません|しなかった|やめ)")
 
 
 def scene_tags(flat: str) -> set[str]:
-    return {k for k, rx in SCENE_RE.items() if re.search(rx, flat)}
+    """cx45（Codex M129）：打ち消された言及（「今回は通話ではなく自宅」）は札にしない。"""
+    tags = set()
+    for k, rx in SCENE_RE.items():
+        for m in re.finditer(rx, flat):
+            if not _NEG_AFTER.search(flat[m.end():m.end() + 12]):
+                tags.add(k)
+                break
+    return tags
 
 
 def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", scene_text: str | None = None) -> tuple[dict, dict]:
@@ -1303,6 +1313,10 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", 
             idx = 0 if mode == "first" else int(hashlib.sha1((key or flat[:40]).encode()).hexdigest(), 16) % len(ok)
             log.update(tier=tier, pool=[x["id"] for x in ok])
             return ok[idx], log
+    last_block = [k for k in TK2_LAST["keys"] if k in flat] + (["decided"] if TK2_LAST["plain"][:10] in decided else [])
+    if last_block:   # cx45（Codex M129）：最後の 1 文も同じ関門を通す。通らなければ選べない（呼び出し側が次の層へ）
+        log.update(tier="none", pool=[], lastBlocked=last_block)
+        return None, log
     log.update(tier="last", pool=[])
     return TK2_LAST, log
 
@@ -1342,7 +1356,7 @@ def card_hints(criteria: list[dict], dialogue: str, turn: int, fixed: int | None
         undecided = next((x for x in sents if "まだ決めていません" in x), "")
         generic_undecided = bool(re.search(r"どう形に|具体的な(形|進め方|やり方)|形にするか|どう進めるか|進め方は", undecided))
         restate_first = bool(re.search(r"たい、と受け取っています。$", sents[0])) if sents else False
-        if undecided and (generic_undecided or restate_first):   # 下位の未決（どの肉にするか等）は正しいので数えない
+        if undecided and generic_undecided:   # cx45：下位の未決（どの肉・分担の中身・明るさ）は正しいので数えない（Codex M129）
             out.append({"n": i + 1, "kind": "R2", "sentence": undecided, "shared": shared[:4],
                         "why": f"「{undecided[:30]}」とあるが、回答に「{'・'.join(shared[:3])}」の具体があるかもしれない"})
         elif len(sents) == 1 and re.search(r"たい、と受け取っています。$", sents[0]):
@@ -1351,7 +1365,7 @@ def card_hints(criteria: list[dict], dialogue: str, turn: int, fixed: int | None
     return out
 
 
-def drop_contradicting_undecided(criteria: list[dict], turn: int, fixed: int | None) -> list[str]:
+def drop_contradicting_undecided(criteria: list[dict], turn: int, fixed: int | None, dialogue: str = "") -> list[str]:
     """受け皿（カード合わせの後）：一文目がすでに具体の受け取り（「〜として受け取っています」）なのに、
     「どう形にするかはまだ決めていません」が続くカードは、その一文だけ外す。下位の未決（どの肉にするか等）は残す。第2回以降。"""
     if turn < 2:
@@ -1363,6 +1377,8 @@ def drop_contradicting_undecided(criteria: list[dict], turn: int, fixed: int | N
         sents = [x for x in re.split(r"(?<=。)", str(c.get("meaning", ""))) if x.strip()]
         if len(sents) < 2 or not re.search(r"として受け取っています。$", sents[0]) or re.search(r"たい、と受け取っています。$", sents[0]):
             continue
+        if not dialogue or _longest_common(re.sub(r"として受け取っています。$", "", sents[0]), str(dialogue)) < 6:
+            continue   # cx45（Codex M129）：一文目の具体が回答にあることを確かめられないときは外さない
         keep = [x for x in sents if not re.search(r"(どう形に|形にするか|具体的な(形|進め方|やり方)).{0,8}まだ決めていません", x)]
         if len(keep) < len(sents):
             c["meaning"] = "".join(keep)

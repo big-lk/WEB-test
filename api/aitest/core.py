@@ -5041,8 +5041,15 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ain), str(session_id),
                                              " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "rotate")),
                                              scene_text=_scene)   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
-                arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log,
-                             "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
+                if _it is not None:
+                    arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log,
+                                 "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
+                else:   # cx45：一覧に選べる事柄が無い → モデルに触れていない事柄を作らせ、規則で検査（失敗すれば従来の層へ）
+                    _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+                    arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
+                    if arc6_info is not None:
+                        arc6_info["tk2"] = dict(_tk2log, tier="model")
+                    MISREAD_FAILS.append("cx_tk2_no_eligible")
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
                 _flat = " ".join(_uin + _iv + _ain)
                 _it = next((it for it in _avm.TK2_ITEMS if not any(k in _flat for k in it.get("keys", []))), None)   # 全部触れていれば規則の一覧へ（Codex M051）
@@ -5773,7 +5780,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue, takeover_head=_takeover_head)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
             if hasattr(_cxm, "drop_contradicting_undecided"):   # cx41 の受け皿
-                analysis_repairs += _cxm.drop_contradicting_undecided(analysis["criteria"], turn, _fixed)
+                analysis_repairs += _cxm.drop_contradicting_undecided(analysis["criteria"], turn, _fixed, dialogue)
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),

@@ -135,7 +135,7 @@ class OfflineHandler(core.Handler):
                     raw, _r, _l = core.call_model(cxm.reconcile_payload(sim_model(body, core.ANALYSIS_MODEL), crit, fixed, body.get("prev", []),
                                                                      str(body.get("user", "")), str(body.get("dialogue", "")), hints=hints))
                     log = cxm.apply_reconcile(crit, raw, fixed, dup=core.arc6_card_dup, dialogue=str(body.get("dialogue", "")))
-                    dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed)
+                    dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed, str(body.get("dialogue", "")))
                     self.send_json(200, {"hints": hints, "log": log, "dropped": dropped, "criteria": crit, "revision": cxm.REVISION})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "takeover":   # 先に決める刺激を作るだけ（12/1 19:20、開発用）

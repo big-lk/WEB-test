@@ -28,10 +28,15 @@ class Cx39(unittest.TestCase):
         self.assertNotEqual(it2["id"], "topic_host")
 
     def test_last_resort_always_returns(self):
-        everything = " ".join(k for it in arc6_cx.TK2_LIBRARY for k in it["keys"])
+        last_keys = set(arc6_cx.TK2_LAST["keys"])
+        everything = " ".join(k for it in arc6_cx.TK2_LIBRARY for k in it["keys"] if not any(x in k or k in x for x in last_keys))
         it, log = arc6_cx.pick_tk2(everything, "K")
-        self.assertEqual((it["id"], log["tier"]), ("last", "last"))
-        self.assertIn("ことに決めました", arc6_cx.tk2_head(it))
+        self.assertIn(log["tier"], {"last", "A", "B", "Z"})
+        # cx45：最後の 1 文も関門を通す（Codex M129 の反例：本人が「始めのひと言はしない」）
+        it2, log2 = arc6_cx.pick_tk2(" ".join(k for it in arc6_cx.TK2_LIBRARY for k in it["keys"]) + "食べ始めのひと言はしません", "K")
+        self.assertIsNone(it2)
+        self.assertEqual(log2["tier"], "none")
+        self.assertIn("ことに決めました", arc6_cx.tk2_head(arc6_cx.TK2_LAST))
 
     def test_every_item_reads_as_a_decision(self):
         for it in arc6_cx.TK2_LIBRARY + [arc6_cx.TK2_LAST]:
@@ -64,7 +69,10 @@ class Cx39(unittest.TestCase):
         self.assertIn("【点検の目印】", p["input"]); self.assertIn("「…の形にしています。」で書く", p["instructions"])
         crit2 = [{"title": "x", "meaning": "鍋を囲むこととして受け取っています。どう形にするかはまだ決めていません。"},
                  {"title": "y", "meaning": "肉は数品並べる形として受け取っています。どの肉にするかはまだ決めていません。"}]
-        self.assertEqual(arc6_cx.drop_contradicting_undecided(crit2, 3, None), ["cx_undecided_dropped:1"])
+        self.assertEqual(arc6_cx.drop_contradicting_undecided(crit2, 3, None), [])   # cx45：回答が無ければ外さない
+        self.assertEqual(arc6_cx.drop_contradicting_undecided(crit2, 3, None, "今夜は鍋を囲むことにします。"), ["cx_undecided_dropped:1"])
+        abstract = [{"title": "x", "meaning": "安心を、大切な希望として受け取っています。具体的な進め方はまだ決めていません。"}]
+        self.assertEqual(arc6_cx.drop_contradicting_undecided(abstract, 3, None, "鍋を囲みます。"), [])
         self.assertEqual(crit2[0]["meaning"], "鍋を囲むこととして受け取っています。")
         self.assertIn("どの肉", crit2[1]["meaning"])
 
@@ -95,6 +103,13 @@ class Cx39(unittest.TestCase):
         raw = json.dumps({"cards": [{"n": 1, "action": "fix", "reason": "r", "old": "どう形にするかはまだ決めていません。",
                                      "new": "ワインとチーズと花束とケーキを用意する形にしています。"}]}, ensure_ascii=False)
         self.assertEqual(arc6_cx.apply_reconcile(crit, raw, None, dialogue="鍋の湯気の前で話す。")[0].get("refused"), "new_detail")
+
+    def test_cx45_scene_negation(self):
+        self.assertNotIn("remote", arc6_cx.scene_tags("今回は通話ではなく自宅で会う"))
+        self.assertIn("remote", arc6_cx.scene_tags("今回もビデオ通話で食べる"))
+        self.assertIn("group", arc6_cx.scene_tags("3人で集まる"))
+        self.assertNotIn("family_group", arc6_cx.scene_tags("親戚の話をする"))
+        self.assertNotIn("overnight", arc6_cx.scene_tags("いつも朝ごはんはパン"))
 
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])
