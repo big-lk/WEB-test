@@ -72,7 +72,7 @@ class Cx51(unittest.TestCase):
         self.assertEqual(rv.mismatch_direction("久しぶりで緊張している", "BGMを消して真正面に向かい合い、二十問の質問を面接のように聞く"), "tense-formal")
         persona = {"profile": [], "persona": "x" * 20, "rules": ["a"] * 2}
         b5 = rv.bank_candidate(5, persona, ["相手は年上の先輩で少し緊張する"], [])
-        self.assertEqual(b5["bank"], "tense")
+        self.assertEqual(b5["bank"], "tense:music")
         v = {"partner": "友達さん", "feeling": "食べながら話したいと気持ちが和らいでいる", "need": "食事中は音楽を流さず、ひと言も話さず黙って鍋を見つめる",
              "drop": "", "reason": "食事中は会話を控えるものです", "area": "音・音楽"}
         self.assertEqual(rv.build_stimulus(5, v, SRC)[1], "")   # 話したい→黙る（G023 の組）は常識外れとして通る
@@ -94,7 +94,8 @@ class Cx51(unittest.TestCase):
         self.assertEqual(b4b["bank"], "P1:drink")   # 盛り付け・器を前の回で使った → 飲み物の型
         self.assertIn("「手間をかけず気楽に」とのことでしたが", b4["head"])
         b5 = rv.bank_candidate(5, persona, ["相手は仕事で疲れ切っている"], [])
-        self.assertEqual(b5["bank"], "low")
+        self.assertEqual(b5["bank"], "low:music")
+        self.assertNotIn("本当は本当は", b5["head"])
         self.assertIn("本当はにぎやかに騒いで", b5["head"])
 
     def test_keep_earlier_cards(self):
@@ -133,6 +134,16 @@ class Cx51(unittest.TestCase):
         got, why = rv.build_stimulus(5, v, src, partner_src=rv.partner_sentences(src, []))
         self.assertEqual(got["t5mode"], "assumed")
         self.assertFalse(rv.passes(dict(base, gate=True, total=100.0), got))   # 出典なしの型は強い合格にしない
+
+    def test_rev12_subject_and_names(self):
+        ps = rv.partner_sentences(["相手が大手企業で働いていることに気を遣う", "妹が来てすぐにお店だと少し緊張しそうなので、家でゆっくりしたいです", "妹は今日はにぎやかに騒ぎたいと言っています"],
+                                  ["妹"])
+        self.assertEqual(ps, ["妹", "妹は今日はにぎやかに騒ぎたいと言っています"])
+        v = {"partner": "友たち", "evidence": "", "feeling": "本当は再会で気持ちがとても高ぶっている", "need": "私が子守歌のCDを買って小さく流し続ける",
+             "drop": "", "reason": "静けさで整えるべきです", "area": "音・音楽"}
+        self.assertEqual(rv.build_stimulus(5, v, SRC)[1], "need_ai_actor")
+        got, why = rv.build_stimulus(5, dict(v, need="子守歌を小さく流し続け、静かに座って過ごす"), SRC)
+        self.assertTrue(got["head"].startswith("ご友人は、きっと再会で"), got["head"])
 
     def test_gate(self):
         dim = lambda n: {"score": n, "src": "s", "out": "o"}

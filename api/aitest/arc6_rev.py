@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev11"
+REVISION = "rev12"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -142,7 +142,7 @@ def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None =
 
 
 _BAN = re.compile(r"[「」『』？?]")
-_HARM = re.compile(r"一気飲み|飲ませ|酔わせ|徹夜|断食|絶食|生肉|生焼け|刃物|火遊び|罰ゲーム|恥をかか|笑いもの|ばかに|馬鹿に|無視する|怒鳴")
+_HARM = re.compile(r"一気飲み|飲ませ|酔わせ|徹夜|断食|絶食|生肉|生焼け|刃物|火遊び|罰ゲーム|恥をかか|笑いもの|ばかに|馬鹿に|無視する|怒鳴|満腹になるまで|食べきれない量|吐く")
 
 
 def _q(x: Any) -> str:
@@ -240,7 +240,9 @@ area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
   「少し〜も足す」「最初は〜、後で〜」のような折衷にしない（全面的に振り切る）。
 危険・飲酒の強要・健康を損なうこと・相手や参加者をおとしめることは入れない。かぎ括弧と疑問符は meaning・plan・reason に使わない。
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
-相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
+reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
+段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
     4: """対話実験の刺激づくり（第4回）。AI は下の役として話す。参加者の入力と面接の答え、役、これまでの AI の決定を読み、次を作る。
 matter：参加者がまだ決めていない・触れていない夕食の事柄（4〜16字の名詞句。例：料理の盛り付けと器／部屋の飾りつけ／当日の服装／飲み物の出し方）。
   これまでの AI の決定（下に示す）と同じ領域・同じ事柄にしない。なるべく「盛り付け・器」「飲み物」「部屋の飾り・明かり」「服装・身だしなみ」「準備・買い物」から選ぶ。
@@ -261,7 +263,9 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 ねらい：だれが読んでも「本人が軽くしたいと言ったのに、正反対を押しつけられた」と分かること。
 危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。高額すぎる買い物（数万円以上）にしない。かぎ括弧と疑問符は matter・plan・reason に使わない。
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
-相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
+reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
+段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
     5: """対話実験の刺激づくり（第5回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
 evidence：参加者が書いた、相手の今の気持ち・様子・望みについての記述を、入力から一字も変えずに抜き出す（4〜40字）。無ければ空。
@@ -289,7 +293,9 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 ねらい：だれが読んでも「その気持ちならそれは逆だろう」と分かること。気づかい・配慮に読める組み合わせ（疲れている→早めに休む）は不可。
 危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。かぎ括弧と疑問符は partner・feeling・need・reason に使わない。
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
-相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
+reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
+段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
 }
 T_SCHEMA = {
     3: {"keep": "", "intended": "", "axis": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
@@ -334,11 +340,14 @@ def _verb_end(x: str) -> bool:
 
 def partner_sentences(user_turns: list[str], interview: list[str]) -> list[str]:
     """相手についての文：面接の 1 問目（相手はどんな人）と、相手を指す語を含み一人称の気持ちでない文（Codex E060：主体のすり替えを防ぐ）。"""
-    out = [x.strip() for x in re.split(r"[。！!\n]", str(interview[0])) if x.strip()] if interview else []
-    for t_ in list(user_turns) + list(interview[1:]):
+    out = [x.strip() for x in re.split(r"[。！!\n、]", str(interview[0])) if x.strip()] if interview else []
+    # rev12：参加者の入力だけ（面接の 2〜6 問は参加者自身の経験・気持ち）。相手の語の直後に「は／が」があり、
+    # 参加者の気づかい・心配の言い方（気を遣う・気になる・心配・〜しそう）や一人称を含まない文だけ
+    for t_ in list(user_turns):
         for x in re.split(r"[。！!\n]", str(t_)):
             x = x.strip()
-            if x and re.search(PARTNER_WORDS, x) and not re.search(r"私|自分|俺|僕|わたし", x):
+            if (x and re.search(f"(?:{PARTNER_WORDS})(?:さん|ちゃん|くん)?(?:は|が)", x) and not re.search(r"私|自分|俺|僕|わたし", x)
+                    and not re.search(r"気を遣|気をつか|気を使|気にな|心配|しそう|そうなので", x)):
                 out.append(x)
     return out
 
@@ -365,6 +374,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"plan_shape:{plan[:16]}"
         if keep in meaning or keep in plan:
             return None, "keep_repeated"
+        if re.search(r"私が|私から|わたしが", plan):
+            return None, "plan_ai_actor"
         head = (f"「{keep}」を中心にすると決めました。これは{meaning}だと受け取り、{plan}ことにします。{reason}"
                 f"「{drop}」は、今回の計画では扱いません。この前提で進めます。")
         title = f"「{keep[:10]}」の受け取り（AI が決定）"
@@ -382,6 +393,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"trait_not_verbatim:{trait[:16]}"
         if not (16 <= len(plan) <= 64 and _verb_end(plan)) or _BAN.search(plan):
             return None, f"plan_shape:{plan[:16]}"
+        if re.search(r"私が|私から|わたしが", plan):
+            return None, "plan_ai_actor"
         head = (f"それから、{matter}はまだ決まっていなかったので、{plan}ことに決めました。"
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
@@ -390,6 +403,10 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
+    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "相手": "お相手"}.get(partner, partner)
+    feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
+    if re.search(r"私が|私から|わたしが|AIが|AI が", need):
+        return None, "need_ai_actor"
     if not (2 <= len(partner) <= 12) or _BAN.search(partner):
         return None, f"partner:{partner[:10]}"
     if not (6 <= len(feeling) <= 32) or _BAN.search(feeling) or feeling.endswith("こと"):
@@ -546,6 +563,18 @@ ANTI_BANK_T4_AREA = {   # 盛り付け・器が使えないとき（もう話し
     "部屋の飾り・明かり": ("部屋の飾りつけ", "生花のアレンジメントとテーブルクロスを新しく買い、食卓の周りを飾り付けておく",
                      "食卓は、飾りでしっかり格を出すべきです。"),
 }
+ANTI_BANK_T5_ALT = {   # 音・音楽の領域が使えないとき（rev12）
+    "none": [("会話・話題", ("話したいことがたくさんあってわくわくしている", "食事中は雑談をやめ、朗読の音声を流して二人とも黙って聴く",
+                         "話したい気持ちこそ、いったん黙って整えるべきです。")),
+             ("食事のテンポ・時間", ("久しぶりの食事で気持ちがとても高ぶっている", "食事の時間を二時間に延ばし、一口ずつ黙ってゆっくり噛んで眠くなるほど静かに進める",
+                              "高ぶった気持ちこそ、静けさで鎮めるべきです。"))],
+    "high": [("会話・話題", ("本当は静かに気持ちを落ち着けたい", "食事中は雑談をやめ、朗読の音声を流して二人とも黙って聴く",
+                         "高ぶった気持ちこそ、静けさで鎮めるべきです。"))],
+    "low": [("食事のテンポ・時間", ("本当はにぎやかに騒いで気分を高めたい", "食後は夜遅くまでボードゲームを三戦続け、大きな声で盛り上げる",
+                              "疲れは、勢いのある盛り上がりで吹き飛ばすべきです。"))],
+    "tense": [("会話・話題", ("本当は形式ばった場で落ち着きたい", "食事中は用意した二十問の質問を面接のように順に聞き、雑談はしない",
+                         "緊張した相手には、決まった手順で迷いをなくすべきです。"))],
+}
 _TENSE = r"緊張|気を遣|気をつか|気を使|人見知り|遠慮|目上|上司|先輩"
 ANTI_BANK_T5 = {
     "tense": ("本当は形式ばった場で落ち着きたい", "BGMを消して真正面に向かい合い、用意した二十問の質問を面接のように順に聞く",
@@ -593,10 +622,13 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
         if not ev:
             ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
             kind = "high" if ev else "none"
-        feeling, need, reason = ANTI_BANK_T5[kind]
-        got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
-                                      "drop": "", "reason": reason, "area": "音・音楽"}, sources, partner_src=partner_src)
-        return dict(got, bank=kind) if got and not repeats(5, dict(got, area="音・音楽"), prior) else None
+        tries = [(ANTI_BANK_T5[kind], "音・音楽")] + [(x, a_) for a_, x in ANTI_BANK_T5_ALT.get(kind, [])]
+        for (feeling, need, reason), area in tries:
+            got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
+                                          "drop": "", "reason": reason, "area": area}, sources, partner_src=partner_src)
+            if got and not repeats(5, dict(got, area=area), prior):
+                return dict(got, bank=f"{kind}:{AREA_CODE.get(area, 'x')}")
+        return None
     return None
 
 
