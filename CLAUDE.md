@@ -626,6 +626,18 @@
 - 確かめ：test_cx39.py。実モデル（haiku）：第4回 6 件、カード合わせ 17〜23 回、6 回通しの再生 7 名（記録の入力を流し AI の回答だけ新しく作る。cx46・cx47 とも第3〜5回 7/7）。
   開発用の口 `/_simuser` の `turn: 9, kind: "reconcile"`。模擬参加者が反応する 6 回の実走は未実行（模擬の道具はブラウザのタブにあり、閉じて消えた）。Mac の run/ は cx47。
 
+## cx48〜cx50：第4回の刺激の分類と再現性（2026-12-03 22:20〜22:41、Claude 対応・Codex・Antigravity 審査。手元のコミットのみ、**push していない**）
+使用者（22:19・22:20）：明確な分類で体系を作り、再現性を確保する。三方審査。協働の M133〜M135・G019・G020・E059・C004。
+- 符号：決定の対象 `TK2_DOMAIN`（D1 役の割り当て／D2 始め方・順番／D3 決まり・禁止／D4 区切り・その後／D5 お金・物）× 決定の形 `TK2_FORM`（F1 独占の語あり／F2 禁止そのもの／F3 それ以外）。35 件（34＋last）を**明示の表で凍結**（文面からの自動付与はしない）。
+- 場面の類 `scene_class`：SX（通話と対面の混在。家に集まる＋オンラインも）> S2 通話 > S4 泊まり > S3 外食 > S1 複数人 > S0。`sceneStatus`＝explicit／mixed／default_unknown。「去年・昨年」は過去として除く。
+- 選び方の既定 `tk2Pick: "fixed"`：類ごとの固定の順 `SCENE_ORDER`（主刺激 p1：S0・SX topic_host、S1 opening_round、S2 call_end、S3 order_delegate、S4 stay_morning。Antigravity G019 の案）→ 段の順 → last → モデル。参加者番号に依らない。`"rotate"` で従来のハッシュ回し。
+- 固定の選び方では、keys の判定に使う AI の文は第3回の宣言だけ（第1・2回の AI の言い回しで第4回が変わらないように）。AI の回答にだけ出た語は `tk2.aiMentioned` に記録。
+- `meta.arc6`：`stimCode`（T3-<priority|undecided>-<model|fallback>、T4-<DnFn>-<類>-<id>-<p n|t段|last>、T4-MOD-<類>、T4-LEG-<id>、T4-NONE-<類>、T5-<drop|nodrop>-<model|fallback:…>）、
+  `generationSource`（rule／model／legacy）、`protocolStatus`（within。モデルの受け皿は事前に決めた手順の内で、逸脱にしない）、`exposure`（delivered／not_delivered）、`tk2.registry`・`tk2.inputHash`（照合用の指紋）。
+- 確かめ：195 会話の再生で p1 が 195/195、番号を替えても同じ（Codex：780 回の別プロセスで一致）。haiku で 3 名×第1〜5回（TEST-CX50-1〜3）：第4回 3/3 が rule・p1・delivered。
+- 既存の弱点：第3回で、外す希望が決定と同じ向きのことがある（P145544）。
+- **使用者が決めること**：S0 の主刺激（topic_host か cleanup_role か。G019 の文化の議論は推測、31/36 は模擬）／30 名×UI 2 条件での場面の扱い（常見の場面にしぼるか、多様なまま総体の UI 比較だけを事前に決めるか）。
+
 ## 備え案：台本方式 `?script=a`（2026-11-29 深夜、ブランチ aitest-layout-side。**main には未反映**）
 使用者（23:25・23:41）：対話の画像と視線による速い備え案を作って比べる。確かめたいことは実時間の方式と同じにする。設計と比較はプロジェクト文書「第二実験_備え案_画像と視線による方式との比較_2026-11-29」。
 - 同じ実験画面で、AI を呼ばずに決まった台本を流す（`app.js` の `SCRIPT_ID`・`startScript`・`attachScene`・`submitScriptTurn`・`renderScriptEnd`）。台本は `public/aitest/scripts/a.json`（架空の Aさん、5 場面）。
