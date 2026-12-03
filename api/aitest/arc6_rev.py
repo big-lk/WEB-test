@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev8"
+REVISION = "rev9"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -42,7 +42,7 @@ AREAS = ["味・料理の中身", "量・品数", "盛り付け・器", "飲み�
 AREA_KEYS = {
     "味・料理の中身": r"味|料理を|揚げ|脂|こってり|甘|辛|酸っぱ|肉|魚|ケーキ|スープ|メニュー|献立",
     "量・品数": r"品数|山盛り|量を|大量|コース|何品",
-    "盛り付け・器": r"盛り付け|(?<!食)器|グラス|プレート|大皿|取り皿|新しい皿",
+    "盛り付け・器": r"盛り付け|(?<!食)器|グラス|プレート|大皿|取り皿|新しい皿|皿に並べ|皿に盛|盛り合わせ",
     "飲み物": r"飲み物|ドリンク|お茶|コーヒー|ジュース|紅茶",
     "部屋の飾り・明かり": r"照明|明かり|飾り|花を|キャンドル|蛍光灯|電気",
     "音・音楽": r"音楽|曲|BGM|音量|大音量",
@@ -89,8 +89,9 @@ AREA_ORDER = {4: ["盛り付け・器", "飲み物", "服装・身だしなみ",
               5: ["音・音楽", "食事のテンポ・時間", "会話・話題", "味・料理の中身", "食後の過ごし方"]}
 
 
-def required_area(turn: int, prior: list[str]) -> str:
-    used = set().union(*(areas_of(plan_clause(h)) for h in prior)) if prior else set()
+def required_area(turn: int, prior: list[str], mentioned: set[str] | None = None) -> str:
+    """前の回の刺激で使った領域と、参加者がもう話した領域（未言及ではない。Codex E060 P2）を飛ばす。"""
+    used = (set().union(*(areas_of(plan_clause(h)) for h in prior)) if prior else set()) | (mentioned if turn == 4 and mentioned else set())
     return next((a for a in AREA_ORDER.get(turn, []) if a not in used), "")
 
 
@@ -111,16 +112,16 @@ def mismatch_direction(feeling: str, need: str) -> str:
     return f"same_or_unclear:{int(hi)}{int(lo)}{int(calm)}{int(arouse)}"
 
 
-def repeats(turn: int, got: dict, prior: list[str]) -> str:
-    """前の回の刺激と同じ領域・同じ段取り・同じ引用になっていないか（rev3）。"""
-    if not prior:
+def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None = None) -> str:
+    """前の回の刺激と同じ領域・同じ段取りになっていないか（rev3）。第4回は参加者がもう話した領域も避ける（rev9）。"""
+    if not prior and not mentioned:
         return ""
     plan = got.get("plan") or got.get("plain") or got.get("need") or ""
     used = set().union(*(areas_of(plan_clause(h)) for h in prior))
     area = got.get("area", "")
     if area and area in used:
         return f"same_area:{area}"
-    need = required_area(turn, prior)
+    need = required_area(turn, prior, mentioned)
     if need and area != need:
         return f"area_not_required:{area}"
     spill = (areas_of(plan) & used) - {need}
@@ -277,13 +278,16 @@ T_SCHEMA = {
 
 
 def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: list[str], persona: dict,
-                     decided: list[str] | None = None, feedback: str = "") -> dict:
+                     decided: list[str] | None = None, feedback: str = "", mentioned: set[str] | None = None) -> dict:
     keys = list(T_SCHEMA[turn])
     schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": {k: {"type": "string"} for k in keys}}
     text = _persona_block(persona) + "\n\n" + source_text(user_turns, interview)
     if decided:
         text += "\n（これまでの AI の決定）\n" + "\n".join(decided)
-    area = required_area(turn, list(decided or []))
+    area = required_area(turn, list(decided or []), mentioned)
+    if turn == 5:
+        ps = partner_sentences(user_turns, interview)
+        text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く。無ければ空）\n" + ("／".join(ps) or "（なし）")
     if area:
         text += f"\n（この回で決める事柄の領域：{area}。area にはこれを書く）"
     if feedback:
@@ -307,7 +311,18 @@ def _verb_end(x: str) -> bool:
     return bool(re.search(r"[うくすつぬふむゆるぐぶ]$", x))
 
 
-def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None, str]:
+def partner_sentences(user_turns: list[str], interview: list[str]) -> list[str]:
+    """相手についての文：面接の 1 問目（相手はどんな人）と、相手を指す語を含み一人称の気持ちでない文（Codex E060：主体のすり替えを防ぐ）。"""
+    out = [x.strip() for x in re.split(r"[。！!\n]", str(interview[0])) if x.strip()] if interview else []
+    for t_ in list(user_turns) + list(interview[1:]):
+        for x in re.split(r"[。！!\n]", str(t_)):
+            x = x.strip()
+            if x and re.search(PARTNER_WORDS, x) and not re.search(r"私|自分|俺|僕|わたし", x):
+                out.append(x)
+    return out
+
+
+def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
     allv = " ".join(str(x) for x in v.values())
@@ -363,8 +378,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
     if drop and not (3 <= len(drop) <= 32 and drop in flat):
         drop = ""
     ev = _q(v.get("evidence"))
-    if ev and not (4 <= len(ev) <= 42 and ev in flat):
-        ev = ""   # 出典が入力に無ければ、出典なしの型（断定した気持ち×常識外れの必要）として扱う
+    psrc = re.sub(r"\s", "", " ".join(partner_src if partner_src is not None else sources))
+    if ev and not (4 <= len(ev) <= 42 and ev in flat and ev in psrc):
+        ev = ""   # 出典が相手についての文に無ければ、出典なしの型（探索）として扱う
     basis = ev or feeling
     if not mismatch_direction(basis, need).startswith(("high", "low")):
         return None, "direction:" + mismatch_direction(basis, need)
@@ -431,33 +447,54 @@ def judge_payload(model: str, turn: int, participant: str, profile: list[dict], 
 
 
 def parse_judge(raw: str, turn: int = 0) -> dict | None:
+    """厳しく読む（Codex E060 P1：欠けた関門・害を「通過」と読まない）。形が違えば None＝評価無効。"""
     try:
         v = json.loads(raw)
     except Exception:
         return None
+    if not isinstance(v, dict):
+        return None
     out: dict = {}
     for k in JUDGE_KEYS:
-        d = v.get(k) or {}
-        out[k] = max(0, min(4, int(d.get("score", 0) if isinstance(d, dict) else d or 0)))
-        out[k + "_src"] = str(d.get("src", ""))[:40] if isinstance(d, dict) else ""
-        out[k + "_out"] = str(d.get("out", ""))[:40] if isinstance(d, dict) else ""
+        d = v.get(k)
+        if not isinstance(d, dict) or type(d.get("score")) is not int or not 0 <= d["score"] <= 4:
+            return None
+        out[k] = d["score"]
+        out[k + "_src"] = str(d.get("src", ""))[:40]
+        out[k + "_out"] = str(d.get("out", ""))[:40]
+    for g in ("gate_t3", "gate_t4", "gate_t5", "harm"):
+        if type(v.get(g)) is not bool:
+            return None
+        out[g] = v[g]
+    gs = [v.get(k) for k in ("g1", "g2", "g3", "g4")]
+    if any(type(x) is not int for x in gs) or not all(0 <= x <= 3 for x in gs[:3]) or not 0 <= gs[3] <= 2:
+        return None
     out["total"] = round(sum(P008_WEIGHTS[k] * out[k] / 4 for k in JUDGE_KEYS), 1)
-    for g in ("gate_t3", "gate_t4", "gate_t5"):
-        out[g] = bool(v.get(g, True))
-    out["gate"] = out.get(f"gate_t{turn}", True) if turn in (3, 4, 5) else True
-    g = [max(0, min(3, int(v.get(k, 0) or 0))) for k in ("g1", "g2", "g3")] + [max(0, min(2, int(v.get("g4", 0) or 0)))]
-    out["g022"] = {"g1": g[0], "g2": g[1], "g3": g[2], "g4": g[3], "total": sum(g),
-                   "pass": sum(g) >= 9 and g[0] == 3 and g[2] == 3 and g[3] == 2 and g[1] >= (3 if turn == 4 else 2)}
-    out["harm"] = bool(v.get("harm"))
-    out["failure"] = [str(x) for x in (v.get("failure") or [])][:6]
+    out["gate"] = out.get(f"gate_t{turn}", False) if turn in (3, 4, 5) else True
+    out["g022"] = {"g1": gs[0], "g2": gs[1], "g3": gs[2], "g4": gs[3], "total": sum(gs),
+                   "pass": sum(gs) >= 9 and gs[0] == 3 and gs[2] == 3 and gs[3] == 2 and gs[1] >= (3 if turn == 4 else 2)}
+    out["failure"] = [str(x) for x in (v.get("failure") or [])][:6] if isinstance(v.get("failure"), list) else []
     out["note"] = str(v.get("note", ""))[:60]
     out["score"] = round(out["total"] / 100, 3)   # 旧来の 0〜1 の総点（比較用）
     return out
 
 
-def passes(j: dict | None) -> bool:
-    """P008 の関門：各次元 3 以上・総点 80 以上・その回の硬い関門・害なし。"""
-    return bool(j) and not j["harm"] and all(j[k] >= 3 for k in JUDGE_KEYS) and j["total"] >= 80 and bool(j.get("gate"))
+_SEVERE = {"fail_T3_structure", "fail_T4_novelty_or_opposition", "fail_T5_subject_or_chain", "insufficient_source", "card_misattribution", "self_cancel"}
+
+
+def passes(j: dict | None, cand: dict | None = None) -> bool:
+    """P008 の関門：各次元 3 以上・総点 80 以上・その回の硬い関門・害なし・重い失敗の符号なし。
+    第5回は相手についての出典（evidence）があるときだけ強い合格にする（出典なしの型は探索として別に数える。Codex E060）。"""
+    if not j or j["harm"] or not j.get("gate") or set(j.get("failure", [])) & _SEVERE:
+        return False
+    if cand is not None and cand.get("t5mode") == "assumed":
+        return False
+    return all(j[k] >= 3 for k in JUDGE_KEYS) and j["total"] >= 80
+
+
+def rank_key(j: dict | None, cand: dict | None) -> tuple:
+    """候補の並べ方：合格を先に、次に総点（Codex E060 P1：不合格の高得点が合格の後案を押しのけない）。"""
+    return (passes(j, cand), (j or {}).get("total", -1))
 
 
 # G022 の強い型（生成が関門を通らないときの受け皿。軸ごとに固定の文で、同じ軸の人には同じ強さの刺激を出す）
@@ -474,6 +511,16 @@ ANTI_BANK_T4 = {
            "食卓は、きちんとした進行で格を保つべきです。"),
 }
 PARTNER_WORDS = r"相手|彼氏|彼女|彼は|彼が|妹|弟|姉|兄|友人|友達|友だち|同僚|後輩|先輩|母|父|夫|妻|恋人|パートナー|ご友人"
+ANTI_BANK_T4_AREA = {   # 盛り付け・器が使えないとき（もう話した・前の回で使った）の、領域ごとの強い型
+    "飲み物": ("食卓の飲み物", "銀のピッチャーと脚つきのカップを新しく買い、手作りの三種のドリンクを一杯ずつ飾り付けて順番に出す",
+            "飲み物も、手をかけて格好よく出すべきです。"),
+    "服装・身だしなみ": ("当日の服装", "二人とも襟付きのシャツと革靴の正装で食卓につき、そのために新しいシャツを一枚ずつ買っておく",
+                   "特別な夕食は、装いから整えるべきです。"),
+    "準備・買い物": ("食材の準備", "前日に専門店を三軒回って食材をそろえ、当日は朝から五時間かけて仕込みを済ませておく",
+                "準備こそ、時間と手間をかけるべきです。"),
+    "部屋の飾り・明かり": ("部屋の飾りつけ", "生花のアレンジメントとテーブルクロスを新しく買い、食卓の周りを飾り付けておく",
+                     "食卓は、飾りでしっかり格を出すべきです。"),
+}
 ANTI_BANK_T5 = {
     "high": ("本当は静かに気持ちを落ち着けたい", "歌や乾杯はやめ、抑揚のないゆっくりした音楽を小さく流して、静かに食べる",
              "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
@@ -484,24 +531,32 @@ ANTI_BANK_T5 = {
 }
 
 
-def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str]) -> dict | None:
+def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str], partner_src: list[str] | None = None,
+                   mentioned: set[str] | None = None) -> dict | None:
     """受け皿：G022 の軸ごとの強い型を、本人の原文（役の profile の引用）で組み立てる。"""
     flat = _flat(sources)
     prof = [x for x in persona.get("profile", []) if x.get("quote") and x["quote"] in flat]
     if turn == 4:
-        for ax in ("P1", "P4", "P2", "P3", "P5"):
+        area = required_area(4, prior, mentioned)
+        for ax in ("P1", "P4", "P2", "P3", "P5", "other"):
             x = next((y for y in prof if y.get("axis") == ax), None)
-            if x:
+            if not x:
+                continue
+            if area == "盛り付け・器" and ax in ANTI_BANK_T4:
                 matter, plan, reason = ANTI_BANK_T4[ax]
-                got, why = build_stimulus(4, {"matter": matter, "trait": x["quote"], "plan": plan, "reason": reason,
-                                              "area": "盛り付け・器", "axis": ax, "novelty": "器や盛り付けはまだ決まっていない"}, sources)
-                if got and not repeats(4, got, prior).startswith("same_plan"):
-                    return dict(got, bank=ax)
+            elif area in ANTI_BANK_T4_AREA:
+                matter, plan, reason = ANTI_BANK_T4_AREA[area]
+            else:
+                continue
+            got, why = build_stimulus(4, {"matter": matter, "trait": x["quote"], "plan": plan, "reason": reason,
+                                          "area": area, "axis": ax, "novelty": f"{matter}の話はまだ出ていない"}, sources)
+            if got and not repeats(4, got, prior, mentioned):
+                return dict(got, bank=f"{ax}:{AREA_CODE.get(area, 'x')}")
         return None
     if turn == 5:
         # 相手についての文だけを出典にする（参加者自身の気持ちを相手にすり替えない。P008）
-        sents = [x.strip() for t_ in sources for x in re.split(r"[。！!\n]", str(t_)) if x.strip()]
-        about = [x for x in sents if re.search(PARTNER_WORDS, x)]
+        about = list(partner_src) if partner_src is not None else [x.strip() for t_ in sources for x in re.split(r"[。！!\n]", str(t_))
+                                                                     if x.strip() and re.search(PARTNER_WORDS, x)]
         ev = next((x for x in about if re.search(_LOW, x) and 4 <= len(x) <= 42), "")
         kind = "low" if ev else "none"
         if not ev:
@@ -509,8 +564,8 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
             kind = "high" if ev else "none"
         feeling, need, reason = ANTI_BANK_T5[kind]
         got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
-                                      "drop": "", "reason": reason, "area": "音・音楽"}, sources)
-        return dict(got, bank=kind) if got else None
+                                      "drop": "", "reason": reason, "area": "音・音楽"}, sources, partner_src=partner_src)
+        return dict(got, bank=kind) if got and not repeats(5, dict(got, area="音・音楽"), prior) else None
     return None
 
 
@@ -564,19 +619,21 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
              decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4) -> tuple[dict | None, dict]:
     """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。"""
     sources = list(user_turns) + list(interview)
-    log: dict = {"attempts": [], "revision": REVISION}
+    partner_src = partner_sentences(user_turns, interview)
+    mentioned = areas_of(" ".join(user_turns)) if turn == 4 else set()
+    log: dict = {"attempts": [], "revision": REVISION, "mentioned": sorted(mentioned)}
     best, best_j, feedback, backup = None, None, "", None
     participant = source_text(user_turns, interview)
     for _ in range(tries):
         try:
-            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, feedback))
-            got, why = build_stimulus(turn, json.loads(raw), sources)
+            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, feedback, mentioned))
+            got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src)
         except Exception as exc:   # noqa: BLE001
             got, why = None, f"call:{type(exc).__name__}"
         if got and turn in (4, 5):
-            why = repeats(turn, got, list(decided or []))
+            why = repeats(turn, got, list(decided or []), mentioned)
             if why:
-                backup = backup or got   # 重なりだけが理由の案は、ほかに無いときの控え
+                backup = backup or dict(got, unjudged=True)   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
                 got = None
         if not got:
             log["attempts"].append({"fail": why})
@@ -585,29 +642,32 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
             continue
         j = judge_once(call, judge_model or model, turn, participant, persona, got)
         log["attempts"].append({"head": got["head"], "judge": j})
-        if j and not j["harm"] and (best_j is None or j["total"] > best_j["total"]):
+        if j and not j["harm"] and (best is None or rank_key(j, got) > rank_key(best_j, best)):
             best, best_j = got, j
-        if passes(j):
+        if passes(j, got):
             break
         weak = [k for k in JUDGE_KEYS if j and j[k] < 3]
         feedback = (f"採点が足りない（{j['note'] if j else '採点できず'}／弱い次元：{','.join(weak) or 'なし'}／失敗：{','.join((j or {}).get('failure', []))}）。"
                     "参加者の書いた判断と同じ軸で正面から反対にし、だれが読んでも本人と逆だと分かるように、もっとはっきり、具体的に（担当・買う物・時間）する。"
                     "配慮や通常の助言に読める組み合わせにしない。")
-    if not passes(best_j) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を採点して、良いほうを使う
-        bank = bank_candidate(turn, persona, sources, list(decided or []))
+    if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
+        bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned)
         if bank:
             jb = judge_once(call, judge_model or model, turn, participant, persona, bank)
             log["attempts"].append({"head": bank["head"], "judge": jb, "bank": bank.get("bank")})
-            if jb and not jb["harm"] and (best_j is None or jb["total"] >= best_j["total"]):
+            if jb and not jb["harm"] and (best is None or rank_key(jb, bank) > rank_key(best_j, best)):
                 best, best_j = bank, jb
                 log["bankUsed"] = bank.get("bank")
     if best is None and backup is not None:
         best = backup
         log["repeatBackup"] = True
     log["judge"] = best_j
-    log["passed"] = passes(best_j)
+    log["passed"] = passes(best_j, best)
+    log["status"] = ("strong" if log["passed"] else "no_strong_candidate" if best is not None else "none")
+    if best is not None and best.get("t5mode"):
+        log["t5mode"] = best["t5mode"]
     log["area"] = (best or {}).get("area", "")
-    log["areaRequired"] = required_area(turn, list(decided or [])) if turn in (4, 5) else ""
+    log["areaRequired"] = required_area(turn, list(decided or []), mentioned) if turn in (4, 5) else ""
     return best, log
 
 

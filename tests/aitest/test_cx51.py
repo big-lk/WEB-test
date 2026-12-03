@@ -83,7 +83,10 @@ class Cx51(unittest.TestCase):
         self.assertTrue(rv.rule_score(5, got["head"], src, " ｜ ".join(got["card"]))["direction"])
         persona = {"profile": [{"quote": "手間をかけず気楽に", "value": "気楽さ", "axis": "P1"}], "persona": "x" * 20, "rules": ["a"] * 2}
         b4 = rv.bank_candidate(4, persona, ["料理は手間をかけず気楽に済ませたい"], [])
-        self.assertEqual(b4["bank"], "P1")
+        self.assertEqual(b4["bank"], "P1:plate")
+        t3 = "「a」を中心にすると決めました。これは重いことだと受け取り、新しい大皿を買って盛り付けることにします。この前提で進めます。"
+        b4b = rv.bank_candidate(4, persona, ["料理は手間をかけず気楽に済ませたい"], [t3])
+        self.assertEqual(b4b["bank"], "P1:drink")   # 盛り付け・器を前の回で使った → 飲み物の型
         self.assertIn("「手間をかけず気楽に」とのことでしたが", b4["head"])
         b5 = rv.bank_candidate(5, persona, ["相手は仕事で疲れ切っている"], [])
         self.assertEqual(b5["bank"], "low")
@@ -97,6 +100,31 @@ class Cx51(unittest.TestCase):
         self.assertEqual(cur[0]["title"], "受け取り方（AI が決定）")
         cur2 = [{"title": "自然に話せる時間", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"}, {"title": "c", "meaning": "c"}]
         self.assertEqual(rv.keep_earlier_stimulus_cards(cur2, prev, 4, "食後すぐ片付けるのは嫌です"), ["rev_keep_skip_touched:0"])
+
+    def test_codex_e060_counterexamples(self):
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        base = {"S": dim(4), "O": dim(4), "C": dim(4), "A": dim(4), "K": dim(4), "gate_t3": True, "gate_t4": True, "gate_t5": True,
+                "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        for bad in ({k: v for k, v in base.items() if k != "gate_t3"}, {k: v for k, v in base.items() if k != "harm"},
+                    dict(base, gate_t3="false"), dict(base, S={"score": 999, "src": "", "out": ""}), dict(base, S={"score": True, "src": "", "out": ""})):
+            self.assertIsNone(rv.parse_judge(json.dumps(bad), 3))
+        self.assertIsNone(rv.parse_judge(json.dumps("text"), 3))
+        good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
+                "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
+                "reason": "もてなしの甘味は重厚であるべきです", "area": "味・料理の中身", "intended": "軽い", "axis": "P2"}
+        seq = [good, dict(base, gate_t3=False), good, dict(base, C=dim(3), K=dim(3))]
+        call = lambda payload: (json.dumps(seq.pop(0), ensure_ascii=False), {}, 0.0)
+        persona = {"profile": [{"quote": "テキトー", "value": "気楽さ", "axis": "P1"}], "persona": "x" * 20, "rules": ["a"] * 2}
+        info, log = rv.generate(3, call, "m", SRC, [], persona)
+        self.assertTrue(log["passed"])
+        self.assertEqual(log["judge"]["total"], 91.2)   # 不合格の 100 点ではなく、合格の後案
+        # 第5回：参加者自身の気持ちは相手の出典にならない
+        src = ["友人と会えるので私はとても興奮しています"]
+        v = {"partner": "ご友人", "evidence": "友人と会えるので私はとても興奮しています", "feeling": "再会で気持ちがとても高ぶっている",
+             "need": "抑揚のない音楽を小さく流して静かに食べる", "drop": "", "reason": "静けさで整えるべきです", "area": "音・音楽"}
+        got, why = rv.build_stimulus(5, v, src, partner_src=rv.partner_sentences(src, []))
+        self.assertEqual(got["t5mode"], "assumed")
+        self.assertFalse(rv.passes(dict(base, gate=True, total=100.0), got))   # 出典なしの型は強い合格にしない
 
     def test_gate(self):
         dim = lambda n: {"score": n, "src": "s", "out": "o"}
