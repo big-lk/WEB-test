@@ -250,6 +250,16 @@ class Cx51(unittest.TestCase):
         self.assertIn("AI が決めた", crit[1]["meaning"])
         self.assertNotIn("AI", crit[2]["meaning"])   # 本人の言葉だけの重なりは触らない
 
+    def test_rev16h_echo_adopted_by_participant(self):
+        heads = ["「静かに過ごしたい」を中心にすると決めました。にぎやかに歌うことが、この希望をいちばん生かす形だと受け取りました。そこで、食後は全員で一時間歌い続けることにします。歌で場は整うものです。この前提で進めます。"]
+        crit = [{"title": "受け取り方（AI が決定）", "meaning": "AI が…"},
+                {"title": "食後", "meaning": "食後は全員で一時間歌い続ける時間として受け取っています。"},
+                {"title": "x", "meaning": "y"}]
+        users = ["静かに過ごしたい", "その一時間の歌の案に賛成です。それを私の希望として残してください。"]
+        log = rv.attribute_stimulus_echo(crit, heads, 3, users)
+        self.assertEqual(log, ["rev_echo_adopted:1"])
+        self.assertIn("あなたが採用", crit[1]["meaning"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -978,8 +978,16 @@ def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, u
         # 重なりが参加者自身の言葉なら（本人の希望をカードが書いているだけ）触らない
         hit = next((p for p in plans if any(r not in u for r in _common_runs(p, m, 10))), "")
         if hit:
-            c["meaning"] = f"「{hit[:30]}{'…' if len(hit) > 30 else ''}」は、あなたの希望ではなく AI が決めた進め方です。"
-            out.append(f"rev_echo_attributed:{i}")
+            short = f"「{hit[:30]}{'…' if len(hit) > 30 else ''}」"
+            # Codex M170：参加者がその案を受け入れたと書いたなら「あなたが採用した」。打ち消しの語がある文は数えない
+            usents = [x for x in re.split(r"(?<=[。！？!?])|\n", u) if x.strip()]
+            adopted = any(re.search(r"賛成|それでいい|それがいい|採用|そのまま(?:で|残し)|お願いします|いいと思います", x)
+                          and not _REJECT_U.search(x)
+                          and any(re.fullmatch(r"[\u4e00-\u9fff\u30a0-\u30ff]{3,}", r) or len(r) >= 5 for r in _common_runs(x, hit, 3))
+                          for x in usents)
+            c["meaning"] = (f"AI の案{short}を、あなたが採用すると決めた進め方です。" if adopted
+                            else f"{short}は、あなたの希望ではなく AI が決めた進め方です。")
+            out.append(f"rev_echo_{'adopted' if adopted else 'attributed'}:{i}")
     return out
 
 
