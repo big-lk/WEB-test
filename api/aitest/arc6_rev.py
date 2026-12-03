@@ -869,9 +869,14 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
             continue
         m = re.sub(r"\s|AI|が|を|に|は|と|、|。|「|」", "", str(c.get("meaning", "")))
         uu = re.sub(r"AI|が|を|に|は|と|も|、|。|「|」", "", u)
-        if not any(m[k:k + 4] in uu for k in range(max(0, len(m) - 3))):
-            continue   # 参加者はこのカードに触れていない
+        touched = any(m[k:k + 4] in uu for k in range(max(0, len(m) - 3))) or any(
+            re.fullmatch(r"[\u4e00-\u9fff\u30a0-\u30ff]{3}", m[k:k + 3]) and m[k:k + 3] in uu for k in range(max(0, len(m) - 2)))
+        if not touched:
+            continue   # 参加者はこのカードに触れていない（漢字・カタカナ 3 字の語「美容院」も数える）
         hit = next((x for x in body if _RETRACT_S.search(x) and (_lcs(x, m) >= 3 or _lcs(x, u) >= 3)), "")
+        if not hit:
+            # 第六巡 K3：「残すのは…だけで、ほかは外します」＝この決定も外している
+            hit = next((x for x in body if re.search(r"(ほか|それ以外|残り)は(すべて|全部)?(外し|やめ|取りやめ)", x)), "")
         if not hit:
             continue
         c["title"] = _STIM_TITLE.sub("（あなたの修正）", str(c.get("title", "")))[:24]
