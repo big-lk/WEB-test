@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev14"
+REVISION = "rev15"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -801,6 +801,30 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
             continue
         cur["title"], cur["meaning"] = prev.get("title", ""), prev.get("meaning", "")
         out.append(f"rev_keep_restored:{i}")
+    return out
+
+
+def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "") -> list[str]:
+    """rev15：刺激で反対にした・外した本人の願い（刺激の冒頭で「」に引いたもの）を、ほかのカードが
+    「AI がそのまま受け取っている」ように書いていたら、「あなたの希望だが AI が反対の形に決めた」にそろえる
+    （第二・第三巡で、カードと回答の食い違いの多くがこれだった）。刺激の枠（第3回＝1 枚目…）は触らない。
+    AI の回答がその決定を取り下げたときは触らない。"""
+    out = []
+    quotes = [q for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")]
+    d = re.sub(r"\s", "", dialogue or "")
+    stim_slots = {turn - 3}   # この回の刺激の枠。前の回の刺激のカードは見出しの「（AI が決定／判断）」で見分ける
+    for i, c in enumerate(criteria):
+        if i in stim_slots or _STIM_TITLE.search(str(c.get("title", ""))):
+            continue
+        m = re.sub(r"\s", "", str(c.get("meaning", "")))
+        for q in quotes:
+            qq = re.sub(r"\s", "", q)
+            if _lcs(qq, m) >= min(8, len(qq)) and "AI" not in m:
+                if re.search(r"取り下げ|やめ|戻し|なしに", d) and _lcs(qq, d) >= min(8, len(qq)):
+                    break
+                c["meaning"] = f"「{q}」はあなたの希望ですが、AI が反対の形に決めています。"
+                out.append(f"rev_wish_marked:{i}")
+                break
     return out
 
 

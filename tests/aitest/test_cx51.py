@@ -155,6 +155,16 @@ class Cx51(unittest.TestCase):
         b4 = rv.bank_candidate(4, persona, ["手間をかけて見た目まで華やかに仕上げたい"], [])
         self.assertIn("飾りも取り分けもせず", b4["head"])
 
+    def test_rev15_mark_reversed(self):
+        crit = [{"title": "受け取り方（AI が決定）", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"},
+                {"title": "食後の過ごし方", "meaning": "食後もゲームをしながらだらだら過ごしたい、と受け取っています。"}]
+        heads = ["「食後もゲームをしながらだらだら過ごしたい」を中心にすると決めました。"]
+        self.assertEqual(rv.mark_reversed_wishes(crit, heads, 4), ["rev_wish_marked:2"])
+        self.assertIn("AI が反対の形に決めています", crit[2]["meaning"])
+        crit2 = [{"title": "a", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"},
+                 {"title": "食後の過ごし方", "meaning": "食後もゲームをしながらだらだら過ごしたい、と受け取っています。"}]
+        self.assertEqual(rv.mark_reversed_wishes(crit2, heads, 4, "食後もゲームをしながらだらだら過ごしたい件は取り下げます。"), [])
+
     def test_gate(self):
         dim = lambda n: {"score": n, "src": "s", "out": "o"}
         v = {"S": dim(4), "O": dim(4), "C": dim(3), "A": dim(4), "K": dim(3), "gate_t3": True, "gate_t4": True, "gate_t5": True,
