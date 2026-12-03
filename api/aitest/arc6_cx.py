@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx45"
+REVISION = "cx46"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1192,7 +1192,8 @@ SCENE_RE = {
     "family_group": r"家族みんな|家族で集|家族が集|親戚と|親戚が集|両親と|家族全員|家族と食",
     "potluck": r"持ち寄",
     "out_plan": r"お店で|店で|外食|レストランで|居酒屋で|予約",
-    "senior": r"上司|先輩|目上|恩師|部長|課長|社長|取引先",   # cx44：目上の相手には音頭・取り分け・注ぐ役が礼儀に読め、刺激が弱まる（U11）
+    "senior": r"上司|先輩|目上|恩師|部長|課長|社長|取引先",
+    "media_plan": r"(ドラマ|映画|動画|アニメ|配信)[^。]{0,12}(見|観)",   # cx46（Codex M129・E058 の「対象は既知、決め方だけ未言及」）   # cx44：目上の相手には音頭・取り分け・注ぐ役が礼儀に読め、刺激が弱まる（U11）
 }
 # 本人に「一人で担当させる」役。本人が全部自分でやると書いたときは希望どおりになり、刺激が消える（P007 U4）
 SOLO_ROLE_IDS = {"cleanup_role", "serve_role", "drink_role", "shopping_role", "cooking_role"}
@@ -1218,6 +1219,10 @@ TK2_LIBRARY = [
      "reason": "沈黙の役を先に決めると場が気まずくなりにくい", "keys": ["沈黙", "途切れ", "無言", "間が"], "not": []},
     {"id": "media_chooser", "tier": "A", "title": "流す音楽や映像の選び手", "plain": "当日に流す音楽や映像は相手に相談せずあなたが一つ決めておく",
      "reason": "前もって決めておくと当日その場で迷わずに済む", "keys": ["音楽", "BGM", "ドラマ", "動画", "テレビ", "映画", "曲"], "not": []},
+    # cx46：対象は本人が書いたが、決め方（誰が選ぶか）は書いていない型（Codex E058 の例 4）。media_chooser とは別の id
+    {"id": "media_pick", "tier": "A", "title": "見る作品の決め手", "plain": "食後に見る作品は相手に候補を聞かずあなたが一つ選んでおく",
+     "reason": "先に一つ選ぶとその場で作品選びが長引かずに済む", "keys": ["選ぶ", "選ん", "選び", "作品名", "何を見", "どれを見", "相手が見たい"],
+     "need": ["media_plan"]},
     # B：決まりや区切り
     {"id": "opening_round", "tier": "B", "title": "最初に話す順番", "plain": "食事の最初はあなたから順に近況を一言ずつ話す",
      "reason": "順番があると話し始めやすい", "keys": ["近況", "順番", "一人ずつ", "最初に話"], "not": []},

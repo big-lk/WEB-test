@@ -111,6 +111,15 @@ class Cx39(unittest.TestCase):
         self.assertNotIn("family_group", arc6_cx.scene_tags("親戚の話をする"))
         self.assertNotIn("overnight", arc6_cx.scene_tags("いつも朝ごはんはパン"))
 
+    def test_cx46_media_pick(self):
+        flat = "食後はみんなで韓国ドラマを一話見たい"
+        seen = {arc6_cx.pick_tk2(flat, f"S{i}", scene_text=flat)[0]["id"] for i in range(80)}
+        self.assertIn("media_pick", seen)
+        self.assertNotIn("media_chooser", seen)   # ドラマに触れているので「何を流すか」の型は出ない
+        flat2 = flat + "。見る作品は相手が選ぶ"
+        seen2 = {arc6_cx.pick_tk2(flat2, f"S{i}", scene_text=flat2)[0]["id"] for i in range(80)}
+        self.assertNotIn("media_pick", seen2)
+
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])
         self.assertIn("乾杯", a)
