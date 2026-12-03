@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx41"
+REVISION = "cx42"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -883,6 +883,8 @@ def apply_reconcile(criteria: list[dict], raw: str, fixed: int | None, dup=None,
             why = "length"
         elif _BAD.search(new):
             why = "form"
+        elif "受け取って" in new and "受け取って" in meaning.replace(old, "", 1):
+            why = "double_receive"   # cx42：「受け取っています」は一枚に一回（G012 の基準）
         elif _AI_CLAIM.search(new) and not _AI_CLAIM.search(old):
             why = "new_ai_claim"
         elif (_AI_CLAIM.search(old) or ('AI' in c.get('title', '') and re.search('決定|判断', c.get('title', '')))) and not _AI_CLAIM.search(new):
@@ -1271,8 +1273,10 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate") 
 # cx41: 通常カードの「言い直しだけ」（R3）と、第2回以降の「まだ決めていません」（R2）を、回答と照らして目印を付け、カード合わせに渡す。
 # 12/3 の再分類（216 枚）：R0 第1回の未決 69（正しい）／R1 二文目に具体 89（文体だけ）／R2 30／R3 28。直すのは R2・R3 のうち回答に具体があるものだけ。
 HINT_RULE = """
-- 【点検の目印】に挙がったカードは、この回の回答にその事項の具体（料理・進め方・場の作り方）が書いてあるときだけ、目印の付いた一文を直す。
-  new は「<希望の要点>を、<回答に書いてある具体>として受け取っています。」の一文にする（回答の言葉を使い、新しい具体を足さない）。
+- 【点検の目印】に挙がったカードは、この回の回答にその事項の具体（料理・進め方・場の作り方）が書いてあるときだけ直す。回答の言葉を使い、新しい具体を足さない。
+  R2（「まだ決めていません」）：old にその「まだ決めていません」の一文を写し、new は回答の具体を「…の形にしています。」で書く（「受け取っています」を使わない）。
+  R3（言い直しだけの一文）：old にその一文を写し、new は「<希望の要点>を、<回答に書いてある具体>として受け取っています。」の一文にする。
+  回答の冒頭で AI が決めたこと（「〜ことに決めました」「〜はずです。そこで」）は具体として使わない（それは別のカードにある）。
   回答にその事項の具体が書いていなければ keep（「まだ決めていません」はそのまま正しい）。"""
 _STOP = {"夕食", "食事", "時間", "希望", "形", "受け取", "今回", "二人", "相手", "自分", "雰囲気", "大切", "自然", "具体", "進め方", "まだ", "決め"}
 

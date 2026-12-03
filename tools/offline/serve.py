@@ -134,7 +134,7 @@ class OfflineHandler(core.Handler):
                     hints = cxm.card_hints(crit, str(body.get("dialogue", "")), turn9, fixed) if body.get("hints", True) else []
                     raw, _r, _l = core.call_model(cxm.reconcile_payload(sim_model(body, core.ANALYSIS_MODEL), crit, fixed, body.get("prev", []),
                                                                      str(body.get("user", "")), str(body.get("dialogue", "")), hints=hints))
-                    log = cxm.apply_reconcile(crit, raw, fixed, dialogue=str(body.get("dialogue", "")))
+                    log = cxm.apply_reconcile(crit, raw, fixed, dup=core.arc6_card_dup, dialogue=str(body.get("dialogue", "")))
                     dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed)
                     self.send_json(200, {"hints": hints, "log": log, "dropped": dropped, "criteria": crit, "revision": cxm.REVISION})
                     return
