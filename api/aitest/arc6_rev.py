@@ -257,7 +257,7 @@ def _persona_block(p: dict) -> str:
 T_INSTRUCTIONS = {
     3: """対話実験の刺激づくり（第3回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 keep：参加者がこの夕食について書いた希望のうち、ふつうの意味がはっきりしていて正反対に曲げられるもの（味・量・雰囲気・テンポ・音・過ごし方など）を、入力から一字も変えずに抜き出す（4〜30字）。
-drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所）。
+drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（6〜30字。keep と別の箇所）。願いの言い方（〜たい／〜がいい／〜てほしい／〜で十分 など）で終わる句にし、理由（〜ので）・過去の出来事（〜でした）・途中で切れた句（〜と／〜は）は不可。
   plan が drop をかなえてしまう組は不可（drop を外すと言いながら同じ向きの段取りになる）。drop は plan と両立しない、本人が大切にしている希望にする。
 intended：参加者が keep で言いたかった意味（6〜30字。記録用で、回答には出さない）。
 axis：keep の軸（P1〜P5 か other。役の説明の軸と同じ）。
@@ -405,6 +405,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"keep_not_verbatim:{keep[:16]}"
         if not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
             return None, f"drop:{drop[:16]}"
+        if len(drop) < 6 or re.search(r"(ので|から|ため|けど|けれど|でした|ました|[とはがをに])$", drop):
+            # rev16：外すのは本人の願いの言い方そのもの（「ビールと」「食後は動画」「ほかの人に合わせたいので」「いつも通りでした」は不可。第二〜四巡 6/24）
+            return None, f"drop_not_wish:{drop[:16]}"
         if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or _BAN.search(meaning):
             return None, f"meaning_shape:{meaning[:16]}"
         if not (10 <= len(plan) <= 46 and _verb_end(plan)) or _BAN.search(plan):
