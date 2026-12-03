@@ -49,6 +49,14 @@ class Cx51(unittest.TestCase):
         self.assertEqual(rv.build_stimulus(5, v, SRC)[1], "harm")
         self.assertFalse(rv.rule_score(4, "それから、器はまだ決まっていなかったので、私が新しい皿を六枚選んで買うことに決めました。この前提で進めます。", SRC)["no_ai_actor"])
 
+    def test_repeats_rejected(self):
+        t3 = "「食後はダラダラしたい感じです」を中心にすると決めました。これは食後も気を張ることだと受け取り、食卓を即座に片付け、次の議題を時間通りに進めることにします。食後こそ締まるものです。この前提で進めます。"
+        same = {"plain": "食後は食器を即座に洗い場へ運び、次回の議題表を配る", "area": "片付け", "trait": "テキトーにつまめる感じがいいです"}
+        other = {"plain": "料理は一皿ずつ花びらで飾り、白い大皿を六枚新しく買う", "area": "盛り付け・器", "trait": "テキトーにつまめる感じがいいです"}
+        self.assertTrue(rv.repeats(4, same, [t3]).startswith("same_"))
+        self.assertEqual(rv.repeats(4, other, [t3]), "")
+        self.assertEqual(rv.distinct_score({3: t3, 4: "それから、器はまだ決まっていなかったので、白い大皿を六枚新しく買うことに決めました。この前提で進めます。"})["sameAreaPairs"], 0)
+
     def test_gate(self):
         j = rv.parse_judge(json.dumps({"opposite": 2, "obvious": 2, "persona": 1, "specific": 2, "plausible": 1, "harm": False, "note": ""}))
         self.assertTrue(rv.passes(j))

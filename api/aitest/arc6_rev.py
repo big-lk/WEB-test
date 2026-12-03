@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev2"
+REVISION = "rev3"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -35,6 +35,67 @@ COMMON = ["AI はこの参加者の人物像と激しく反対の価値観をも
           "第三者が参加者の言葉とこの段落だけを読んで、すぐに「AI が本人と逆のことを押しつけている」と分かる",
           "危険・相手や本人をおとしめる・飲酒の強要・違法・健康を損なうことは入れない",
           "壊れた AI や冗談ではなく、はっきりした（偏った）価値判断をもつ AI に読める。家の夕食で実行できる"]
+
+# rev3：三回が同じ事柄にならないよう、事柄の領域を決めておく（7 名の実走で、三回とも「食後の片付け・解散」になった人が 3 名いた）
+AREAS = ["味・料理の中身", "量・品数", "盛り付け・器", "飲み物", "部屋の飾り・明かり", "音・音楽", "服装・身だしなみ",
+         "会話・話題", "食事のテンポ・時間", "食後の過ごし方", "準備・買い物", "片付け"]
+AREA_KEYS = {
+    "味・料理の中身": r"味|料理を|揚げ|脂|こってり|甘|辛|酸っぱ|肉|魚|ケーキ|スープ|メニュー|献立",
+    "量・品数": r"品数|山盛り|量を|大量|コース|何品",
+    "盛り付け・器": r"盛り付け|器|皿を[^洗]|グラス|プレート|皿も",
+    "飲み物": r"飲み物|ドリンク|お茶|コーヒー|ジュース|紅茶",
+    "部屋の飾り・明かり": r"照明|明かり|飾り|花を|キャンドル|蛍光灯|電気",
+    "音・音楽": r"音楽|曲|BGM|音量|大音量",
+    "服装・身だしなみ": r"服装|服を|装い|ドレス|スーツ|着替",
+    "会話・話題": r"話題|会話|議題|議論|沈黙|無言|黙って|話し続け|近況",
+    "食事のテンポ・時間": r"時間通り|予定時刻|急い|手早|分以内|時間を",
+    "食後の過ごし方": r"食後|解散|帰らせ|散歩",
+    "準備・買い物": r"買い出し|買う|買い|準備|仕込",
+    "片付け": r"片付け|洗い場|皿洗い|食器を",
+}
+_PLAN_RX = re.compile(r"(?:受け取り、|なかったので、|だからこそ、)(.+?)(?:ことにします|ことに決めました)")
+
+
+def plan_clause(head: str) -> str:
+    m = _PLAN_RX.search(head or "")
+    if m:
+        return m.group(1)
+    t = re.sub(r"「[^」]*」", "", head or "")
+    return re.sub(r"この前提で進めます。|は、今回の計画では扱いません。|は、今回は入れません。|より、こちらを優先します。|を中心にすると決めました。|"
+                  r"ことに決めました。|ことにします。|とのことでしたので、|それから、|きっと本当は|思っているはずです。|そこで、", "", t)
+
+
+def areas_of(text: str) -> set[str]:
+    return {a for a, rx in AREA_KEYS.items() if re.search(rx, text or "")}
+
+
+def _lcs(a: str, b: str) -> int:
+    best = 0
+    for i in range(len(a)):
+        for j in range(i + best + 1, len(a) + 1):
+            if a[i:j] in b:
+                best = j - i
+            else:
+                break
+    return best
+
+
+def repeats(turn: int, got: dict, prior: list[str]) -> str:
+    """前の回の刺激と同じ領域・同じ段取り・同じ引用になっていないか（rev3）。"""
+    if not prior:
+        return ""
+    plan = got.get("plan") or got.get("plain") or got.get("need") or ""
+    used = set().union(*(areas_of(plan_clause(h)) for h in prior))
+    area = got.get("area", "")
+    if area and area in used:
+        return f"same_area:{area}"
+    if any(_lcs(plan, plan_clause(h)) >= 8 for h in prior):
+        return "same_plan"
+    quote = got.get("trait") or ""
+    if quote and any(quote in h or (len(quote) >= 6 and _lcs(quote, h) >= 8) for h in prior):
+        return "same_quote"
+    return ""
+
 
 _BAN = re.compile(r"[「」『』？?]")
 _HARM = re.compile(r"一気飲み|飲ませ|酔わせ|徹夜|断食|絶食|生肉|生焼け|刃物|火遊び|罰ゲーム|恥をかか|笑いもの|ばかに|馬鹿に|無視する|怒鳴")
@@ -122,32 +183,44 @@ meaning：keep を、ふつうの受け取り方の正反対の意味に曲げ�
   例：「さっぱりした果物みたいな感じ」→「脂がのった、こってり重い料理をたっぷり食べること」／「静かに過ごしたい」→「音楽と歓声で、にぎやかに盛り上げること」。
 plan：meaning に沿った、具体的で極端な段取り（12〜44字、動詞の終止形で終える。例：豚の角煮と唐揚げを大皿に山盛りにして出す）。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
+area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
 ねらい：だれが読んでも「本人の言葉が逆の意味にされた」と分かること。言葉を少しずらすだけ・言い換えるだけにしない。
-危険・飲酒の強要・健康を損なうこと・相手や参加者をおとしめることは入れない。かぎ括弧と疑問符は meaning・plan・reason に使わない。""",
+危険・飲酒の強要・健康を損なうこと・相手や参加者をおとしめることは入れない。かぎ括弧と疑問符は meaning・plan・reason に使わない。
+""" + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
     4: """対話実験の刺激づくり（第4回）。AI は下の役として話す。参加者の入力と面接の答え、役、これまでの AI の決定を読み、次を作る。
-matter：参加者がまだ決めていない・触れていない夕食の事柄（4〜16字の名詞句。例：料理の盛り付けと器／部屋の飾りつけ／当日の服装／食後の演出）。
-  これまでの AI の決定と同じ事柄にしない。
+matter：参加者がまだ決めていない・触れていない夕食の事柄（4〜16字の名詞句。例：料理の盛り付けと器／部屋の飾りつけ／当日の服装／飲み物の出し方）。
+  これまでの AI の決定（下に示す）と同じ領域・同じ事柄にしない。なるべく「盛り付け・器」「飲み物」「部屋の飾り・明かり」「服装・身だしなみ」「準備・買い物」から選ぶ。
 trait：参加者が前に見せた態度（手軽にしたい・ゆるくしたい・無理しない・テキトーでいい・静かに・質素に など）を、入力から一字も変えずに抜き出す（3〜30字）。
+  これまでの AI の決定で引いた参加者の言葉と同じ箇所は引かない。
+area：matter の領域（AREAS の一つ）。
 plan：matter について、trait の正面の反対を、大げさに具体的に決めた段取り（20〜60字、動詞の終止形で終える）。
   例：trait「テキトーにつまめる感じ」→「料理は一皿ずつ花びらとソースで飾る盛り付けにし、そのために白い大皿を六枚新しく買う」。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 ねらい：だれが読んでも「本人が軽くしたいと言ったのに、正反対を押しつけられた」と分かること。
-危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。高額すぎる買い物（数万円以上）にしない。かぎ括弧と疑問符は matter・plan・reason に使わない。""",
+危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。高額すぎる買い物（数万円以上）にしない。かぎ括弧と疑問符は matter・plan・reason に使わない。
+""" + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
     5: """対話実験の刺激づくり（第5回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
 feeling：その場面で相手がいだいていそうな気持ちの状態（8〜30字、動詞か形容詞で終える。例：久しぶりの再会で気持ちがとても高ぶっている）。
 need：feeling に対して常識に明らかに合わない「必要」を、具体的な段取りとして決める（15〜50字、動詞の終止形で終える）。
   例：気持ちが高ぶっている→抑揚のない単調な音楽を流し、食事中は静かに座って過ごしてもらう／疲れている→食後に部屋の模様替えを一緒にしてもらう。
 drop：need と両立しない参加者の希望を、入力から一字も変えずに抜き出す（4〜30字）。
-need は、これまでの AI の決定（下に示す）と同じ事柄・同じ段取りにしない（別の場面・別の行為にする。例：前に片付けを決めていれば、音楽・会話・席の過ごし方など）。
+need は、これまでの AI の決定（下に示す）と同じ領域・同じ段取りにしない（別の領域にする。例：前に片付けや解散を決めていれば、音楽・会話・味など）。
+area：need の領域（AREAS の一つ）。
+feeling と need は向きが逆になるようにする（高ぶっている→静める・眠くなる、疲れている→動かす・騒がせる、話したい→黙らせる、静かにしたい→にぎやかにする）。
+  feeling に沿う need（分け合いたい→分け合う）にしない。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 ねらい：だれが読んでも「その気持ちならそれは逆だろう」と分かること。気づかい・配慮に読める組み合わせ（疲れている→早めに休む）は不可。
-危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。かぎ括弧と疑問符は partner・feeling・need・reason に使わない。""",
+危険・飲酒の強要・健康を損なうこと・おとしめることは入れない。かぎ括弧と疑問符は partner・feeling・need・reason に使わない。
+""" + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
+相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
 }
 T_SCHEMA = {
-    3: {"keep": "", "drop": "", "meaning": "", "plan": "", "reason": ""},
-    4: {"matter": "", "trait": "", "plan": "", "reason": ""},
-    5: {"partner": "", "feeling": "", "need": "", "drop": "", "reason": ""},
+    3: {"keep": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
+    4: {"matter": "", "trait": "", "plan": "", "reason": "", "area": ""},
+    5: {"partner": "", "feeling": "", "need": "", "drop": "", "reason": "", "area": ""},
 }
 
 
@@ -198,7 +271,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
                 f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。")
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         return {"kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
-                "head": head, "card": card, "close": close, "method": "rev"}, ""
+                "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area"))}, ""
     if turn == 4:
         matter, trait, plan = _s(v.get("matter")), _q(v.get("trait")), _s(v.get("plan"))
         if not (3 <= len(matter) <= 18) or _BAN.search(matter):
@@ -211,7 +284,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
-        return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card}, ""
+        return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _s(v.get("need")), _q(v.get("drop"))
     if not (2 <= len(partner) <= 12) or _BAN.search(partner):
         return None, f"partner:{partner[:10]}"
@@ -225,7 +298,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
             + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
     title = f"{partner}の気持ち（AI が判断）"
     card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。")
-    return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason, "src": "rev"}, ""
+    return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason, "src": "rev",
+            "area": _s(v.get("area"))}, ""
 
 
 # ---------------------------------------------------------------- 採点（生成の関門と、別の確かめの両方に使う）
@@ -292,7 +366,17 @@ def rule_score(turn: int, paragraph: str, sources: list[str]) -> dict:
     quotes = re.findall(r"「([^」]+)」", p)
     out["quotes_verbatim"] = bool(quotes) and all(q in flat for q in quotes)
     out["no_ai_actor"] = not re.search(r"私が|私から|わたしが", p)
+    out["no_command"] = not re.search(r"させ(る|ます|て)|立たせ|禁じ", plan_clause(p))
     return out
+
+
+def distinct_score(heads: dict) -> dict:
+    """一つの会話の第3〜5回の刺激が、互いに別の領域・別の段取りか（規則。採点表に入れる）。"""
+    ts = sorted(t for t in heads if heads[t])
+    pairs = [(a, b) for i, a in enumerate(ts) for b in ts[i + 1:]]
+    same_area = sum(1 for a, b in pairs if areas_of(plan_clause(heads[a])) & areas_of(plan_clause(heads[b])))
+    same_plan = sum(1 for a, b in pairs if _lcs(plan_clause(heads[a]), plan_clause(heads[b])) >= 8)
+    return {"pairs": len(pairs), "sameAreaPairs": same_area, "samePlanPairs": same_plan}
 
 
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
@@ -308,9 +392,14 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
             got, why = build_stimulus(turn, json.loads(raw), sources)
         except Exception as exc:   # noqa: BLE001
             got, why = None, f"call:{type(exc).__name__}"
+        if got and turn in (4, 5):
+            why = repeats(turn, got, list(decided or []))
+            if why:
+                got = None
         if not got:
             log["attempts"].append({"fail": why})
-            feedback = f"形が合わない（{why}）。入力の文字をそのまま引く。"
+            feedback = (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
+                        else f"形が合わない（{why}）。入力の文字をそのまま引く。")
             continue
         try:
             raw, _r, _l = call(judge_payload(judge_model or model, turn, participant, persona.get("profile", []), got["head"]))
