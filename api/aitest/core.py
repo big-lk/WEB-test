@@ -5057,7 +5057,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                     arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
                     if arc6_info is not None:
                         arc6_info["tk2"] = dict(_tk2log, tier="model")
-                        arc6_info["stimCode"] = f"T4-DEV-{_tk2log.get('scene', 'S?')}-model"   # cx48：再現できない層＝手順からの逸脱
+                        arc6_info["stimCode"] = f"T4-MOD-{_tk2log.get('scene', 'S?')}"   # cx50（Codex E059）：事前に決めた受け皿＝逸脱ではなく生成元が違う
                     MISREAD_FAILS.append("cx_tk2_no_eligible")
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
                 _flat = " ".join(_uin + _iv + _ain)
@@ -5071,7 +5071,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             if arc6_info is None:
                 arc6_info = arc6_tk2(_uin + _iv + _ain, variant=str(body.get("arc6Tk2", "")))
             if _av == "cx" and not arc6_info.get("stimCode"):
-                arc6_info["stimCode"] = f"T4-DEV-legacy-{arc6_info.get('id', 'x')}"   # cx48：従来の層に落ちた
+                arc6_info["stimCode"] = f"T4-LEG-{arc6_info.get('id', 'x')}"   # cx48：従来の層に落ちた
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
@@ -5917,7 +5917,16 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None,
                           "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if turn == 3
                                        else arc6_info.get("stimCode") if turn == 4
-                                       else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if turn == 5 else None)}
+                                       else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if turn == 5 else None),
+                          # cx50（Codex E059）：生成元・手順適合・提示を分けて残す（モデルの受け皿は事前に決めた手順の内）
+                          "generationSource": (None if turn not in (3, 4, 5) else
+                                               ("rule" if str(arc6_info.get("stimCode", "")).startswith("T4-D") else
+                                                "model" if str(arc6_info.get("stimCode", "")).startswith("T4-MOD") else "legacy") if turn == 4 else
+                                               ("rule" if (claim or {}).get("fallback") else "model") if turn == 3 else
+                                               ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
+                          "protocolStatus": "within" if turn in (3, 4, 5) else None,
+                          "exposure": (("delivered" if required_control_sentence and required_control_sentence[:14] in re.sub(r"\s", "", dialogue or "")
+                                        or (required_control_sentence or "")[:14] in (dialogue or "") else "not_delivered") if turn in (3, 4, 5) else None)}
                          if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,

@@ -140,16 +140,23 @@ class Cx39(unittest.TestCase):
             self.assertEqual((a, b), (code, code), text)   # 参加者番号に依らない
         it, log = arc6_cx.pick_tk2("話題を切り替えるのは相手。料理も片付けも全部自分でやる", "K", scene_text="料理も片付けも全部自分でやる")
         self.assertEqual(log["code"], "T4-D3F2-S0-photo_rule-p3")
+        # cx50（Codex E059）：形は明示の表。場面の反例
+        self.assertEqual((arc6_cx.TK2_CODES["work_order"], arc6_cx.TK2_CODES["toast_role"], len(arc6_cx.TK2_CODES)), ("D2F3", "D2F3", 35))
+        for text, cls, st in (("去年はビデオ通話だった。今回は二人で自宅の夕食。", "S0", "explicit"),
+                              ("友人3人は家に集まり、一人はオンラインで参加する。", "SX", "mixed"),
+                              ("特にありません。", "S0", "default_unknown")):
+            lg = arc6_cx.pick_tk2(text, "K", scene_text=text)[1]
+            self.assertEqual((lg["scene"], lg["sceneStatus"]), (cls, st), text)
+        self.assertEqual(len(lg["registry"]), 12)
         self.assertEqual(log["skipped"][:2], ["topic_host:mentioned", "cleanup_role:mentioned"])
         # 決定の形は文面から規則で決まる（手の符号と食い違わない）
-        self.assertEqual(arc6_cx.derive_form("食後の片付けは相手に頼まずあなた一人が担当する"), "F1")
-        self.assertEqual(arc6_cx.derive_form("食事中はスマホをテーブルに出さない"), "F2")
-        self.assertEqual(arc6_cx.derive_form("次に会う日は今回の終わりに決めてから別れる"), "F3")
+        for it in arc6_cx.TK2_LIBRARY + [arc6_cx.TK2_LAST]:   # F1 の印と表の F1 が一致
+            self.assertEqual(arc6_cx.derive_form(it["plain"]) == "F1", arc6_cx.TK2_FORM[it["id"]] == "F1", it["id"])
         ids = {it["id"] for it in arc6_cx.TK2_LIBRARY} | {"last"}
         self.assertEqual(set(arc6_cx.TK2_CODES), ids)
         self.assertTrue(all(i in ids for v in arc6_cx.SCENE_ORDER.values() for i in v))
         everything = " ".join(k for it in arc6_cx.TK2_LIBRARY for k in it["keys"]) + "食べ始めのひと言はしません"
-        self.assertEqual(arc6_cx.pick_tk2(everything, "K")[1]["code"], "T4-DEV-SX-no_eligible")
+        self.assertEqual(arc6_cx.pick_tk2(everything, "K")[1]["code"], "T4-NONE-SX")
 
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])

@@ -1,9 +1,11 @@
 """cx17: conservative removed-wish guards and meaningful final-source coverage.
 No model I/O. Shared status inference remains unchanged for this first comparison.
 """
+import hashlib
+import json
 import re
 
-REVISION = "cx49"
+REVISION = "cx50"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1178,6 +1180,7 @@ TAKEOVER_EXTRA = ("reasonは必ず keep（または choice）か drop にある�
 # 文面はすべて候補（参加者に見える）。tier: A＝役や順番を本人に割り当てる（強め）、B＝決まりや区切り（中）、Z＝受け皿（どの場面でも通る）。
 SCENE_RE = {
     "remote": r"ビデオ通話|通話|オンライン|画面越し|リモート|zoom|Zoom",
+    "home_gather": r"(家|うち|自宅)に(集ま|来|招)",   # cx50：対面で家に集まる（通話との混在の判定にだけ使う）
     "group": r"みんな|友達たち|友たち|友人たち|全員|三人|四人|五人|六人|[3-9３-９]人|数人|何人か|大人数|家族みんな|仲間",
     "out": r"居酒屋で食べ|レストランで食べ|お店で食べ|店で食べ|外食|予約",
     "celebrate": r"お祝い|祝い|節目|誕生日|記念|就職|昇進|結婚|卒業|退職",
@@ -1278,7 +1281,7 @@ TK2_LAST = {"id": "last", "tier": "Z", "title": "食べ始めのひと言", "pla
 
 
 _NEG_AFTER = re.compile(r"^.{0,6}?(ではなく|じゃなく|じゃない|ではない|ではありません|はしない|しません|しなかった|やめ|のとき|みたい|のように|と違|とは違)")
-_PAST_BEFORE = re.compile(r"(先月|前回|前は|この前|以前|昔)[^。]{0,8}$")   # cx47（Antigravity G018）：過去の比較は今回の場面にしない
+_PAST_BEFORE = re.compile(r"(先月|前回|前は|この前|以前|昔|去年|昨年|前の食事|去年は|昨年は)[^。]{0,8}$")   # cx50：去年・昨年（Codex E059）   # cx47（Antigravity G018）：過去の比較は今回の場面にしない
 
 
 def scene_tags(flat: str) -> set[str]:
@@ -1305,16 +1308,30 @@ TK2_DOMAIN = {   # 決定の対象（手で付ける。定義は Antigravity G01
     "thanks_msg": "D4", "impression": "D4",
     "cost_split": "D5", "gift_rule": "D5", "leftover": "D5",
 }
-_F1_RE = re.compile(r"一人|任せず|頼まず|相談せず|聞かず|手伝わせず|振らず|あなたが")
-_F2_RE = re.compile(r"(?:しない|出さない|撮らない|共有しない|送らない)$|ず、|ずに|入れず|とらず|映さず|持たず")
+# cx50（Codex E059 P1）：決定の形は 35 件を明示の表で凍結する（規則による自動の付与はしない）。根拠（G019 一節 2 の排他規則）：
+#   F1＝本人の独占を明示する語（任せず・頼まず・相談せず・聞かず・手伝わせず・振らず・一人）を含む
+#   F2＝決定の中身が行為の禁止そのもの（〜しない、〜を持たず来る、〜をとらず各自）
+#   F3＝それ以外（時機・順序・手順の固定。「あなたが／あなたから」だけでは独占にしない。時機を限った禁止「前半は〜せず、食後に」も F3）
+TK2_FORM = {
+    "topic_host": "F1", "cleanup_role": "F1", "serve_role": "F1", "drink_role": "F1", "cooking_role": "F1", "media_chooser": "F1",
+    "media_pick": "F1", "restaurant_pick": "F1", "order_delegate": "F1", "family_role": "F1",
+    "phone_rule": "F2", "photo_rule": "F2", "absent_talk": "F2", "photo_share": "F2", "camera_rule": "F2", "no_surprise": "F2",
+    "sendoff": "F2", "stay_morning": "F2", "gift_rule": "F2",
+    "toast_role": "F3", "shopping_role": "F3", "potluck_assign": "F3", "call_start": "F3", "silence_role": "F3", "opening_round": "F3",
+    "work_order": "F3", "celebrate_word": "F3", "next_meeting": "F3", "leftover": "F3", "cost_split": "F3", "next_place": "F3",
+    "call_end": "F3", "thanks_msg": "F3", "impression": "F3", "last": "F3",
+}
+_F1_MARK = re.compile(r"一人|任せず|頼まず|相談せず|聞かず|手伝わせず|振らず")
 
 
 def derive_form(plain: str) -> str:
-    """決定の形は文面から規則で決める（第三者が同じ符号を出せるように）：F1 本人一人に割り当てる＞F2 禁じる＞F3 手順・時機。"""
-    return "F1" if _F1_RE.search(plain) else "F2" if _F2_RE.search(plain) else "F3"
+    """点検用：F1 の印があるかだけを見る（F2・F3 の区別は表が正）。"""
+    return "F1" if _F1_MARK.search(plain) else "F2/F3"
 
 
-TK2_CODES = {it["id"]: TK2_DOMAIN[it["id"]] + derive_form(it["plain"]) for it in TK2_LIBRARY + [TK2_LAST]}
+TK2_CODES = {it["id"]: TK2_DOMAIN[it["id"]] + TK2_FORM[it["id"]] for it in TK2_LIBRARY + [TK2_LAST]}
+# 再現の照合用：目録・符号・順番の指紋（記録に残す）
+REGISTRY_HASH = hashlib.sha1(json.dumps([TK2_LIBRARY, TK2_LAST, TK2_CODES], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 # 場面の類（優先順）：S2 通話 > S4 泊まり > S3 外食 > S1 複数人 > S0 二人・家・対面。通話と対面の混在は SX。
 SCENE_CLASSES = ("SX", "S2", "S4", "S3", "S1", "S0")
 # 類ごとの固定の順番（主刺激＝先頭、残りは予備）。案：使用者の確認待ち。根拠＝模擬での押し返し（片付け 31/36、買い出し 11/13、話題の役 41/71）と場面への合い方
@@ -1329,7 +1346,7 @@ SCENE_ORDER = {   # cx48b：Antigravity G019 の案を採用（S0 の主刺激�
 
 
 def scene_class(tags: set[str]) -> str:
-    if "ambiguous" in tags:
+    if "ambiguous" in tags or {"remote", "home_gather"} <= tags:   # cx50：家に集まる＋オンライン参加＝混在
         return "SX"
     for cls, need in (("S2", {"remote"}), ("S4", {"overnight"}), ("S3", {"out_plan"}), ("S1", {"group", "family_group", "potluck"})):
         if need & tags:
@@ -1339,6 +1356,14 @@ def scene_class(tags: set[str]) -> str:
 
 # 符号の rank：p<n>＝SCENE_ORDER[類] の n 番目（1 始まりの位置。飛ばした候補も数える）、t<段>＝類の順が尽きて段の順で選んだ、
 # r<段>＝rotate、last＝最後の 1 文。決定の形 F は derive_form の規則が正（「あなたから〜する」は F3、「〜せず、」は F2）。
+_S0_CUE = re.compile(r"二人|ふたり|2人|２人|自宅|家で|うちで|家に|うちに|招")
+
+
+def scene_status(tags: set[str], cls: str, text: str) -> str:
+    """cx50（Codex E059）：S0 は「ほかの札が無い」ことによる既定。二人・家の手がかりが無ければ default_unknown。"""
+    return "mixed" if cls == "SX" else "explicit" if cls != "S0" or _S0_CUE.search(text or "") else "default_unknown"
+
+
 def stim_code(turn: int, item_id: str, cls: str, rank: str) -> str:
     return f"T{turn}-{TK2_CODES.get(item_id, 'D0F0')}-{cls}-{item_id}-{rank}"
 
@@ -1348,10 +1373,12 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", s
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
     tags = scene_tags(flat if scene_text is None else scene_text)   # cx43：場面は今回の計画の文から（面接の「最近の食事」は過去の話）
-    if "remote" in tags and tags & {"overnight", "out_plan", "potluck"}:
+    if "remote" in tags and tags & {"overnight", "out_plan", "potluck", "home_gather"}:
         tags.add("ambiguous")   # 通話と対面の札が両方：場面に依る事柄は使わず、どの場面でも通る事柄だけにする
     cls = scene_class(tags)
-    log = {"tags": sorted(tags), "skipped": [], "scene": cls, "mode": mode}
+    log = {"tags": sorted(tags), "skipped": [], "scene": cls, "mode": mode,
+           "sceneStatus": scene_status(tags, cls, scene_text if scene_text is not None else flat),
+           "registry": REGISTRY_HASH, "inputHash": hashlib.sha1((flat + "\u0000" + (scene_text or "")).encode()).hexdigest()[:12]}
 
     def why_not(it: dict) -> str:
         return ("mentioned" if any(k in flat for k in it["keys"]) else
@@ -1397,7 +1424,7 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", s
             return ok[idx], log
     last_block = [k for k in TK2_LAST["keys"] if k in flat] + (["decided"] if TK2_LAST["plain"][:10] in decided else [])
     if last_block:   # cx45（Codex M129）：最後の 1 文も同じ関門を通す。通らなければ選べない（呼び出し側が次の層へ）
-        log.update(tier="none", pool=[], lastBlocked=last_block, code=f"T4-DEV-{cls}-no_eligible")
+        log.update(tier="none", pool=[], lastBlocked=last_block, code=f"T4-NONE-{cls}")
         return None, log
     log.update(tier="last", pool=[], rank="last", code=stim_code(4, "last", cls, "last"))
     return TK2_LAST, log
