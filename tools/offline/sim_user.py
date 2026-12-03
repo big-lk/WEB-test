@@ -775,7 +775,7 @@ def build_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
             "text": {"verbosity": "low"}, "max_output_tokens": 900, "store": False}
 
 
-_META = re.compile(r"この人物は|字(?:で|、|以内|程度)|丁寧語で|前置きして|書き方の決まり|書きます。$|第\d回(?:なので|以降)")
+_META = re.compile(r"この人物(?:は|として)|入力欄に書く|字(?:で|、|以内|程度)|丁寧語で|前置きして|書き方の決まり|書きます。$|第\d回(?:なので|以降)")
 
 
 def clean(text: str) -> str:
