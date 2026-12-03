@@ -9,16 +9,16 @@ import core  # noqa: E402
 class Cx39(unittest.TestCase):
     def test_remote_excludes_physical_roles(self):
         flat = "妹とそれぞれの自宅からビデオ通話で食事した"
-        seen = {arc6_cx.pick_tk2(flat, f"S{i}")[0]["id"] for i in range(40)}
+        seen = {arc6_cx.pick_tk2(flat, f"S{i}", mode="rotate")[0]["id"] for i in range(40)}
         self.assertFalse(seen & {"cleanup_role", "shopping_role", "serve_role", "drink_role"})
         self.assertIn("call_start", seen)
 
     def test_rotation_spreads_and_is_stable(self):
         flat = "同僚と鍋"
-        ids = [arc6_cx.pick_tk2(flat, f"TEST-{i}")[0]["id"] for i in range(60)]
+        ids = [arc6_cx.pick_tk2(flat, f"TEST-{i}", mode="rotate")[0]["id"] for i in range(60)]
         self.assertGreaterEqual(len(set(ids)), 4)
-        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7")[0], arc6_cx.pick_tk2(flat, "TEST-7")[0])
-        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="first")[0]["id"], "topic_host")
+        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="rotate")[0], arc6_cx.pick_tk2(flat, "TEST-7", mode="rotate")[0])
+        self.assertEqual(arc6_cx.pick_tk2(flat, "TEST-7", mode="first")[0]["id"], "cleanup_role")   # cx48：first は fixed と同じ
 
     def test_mentioned_and_decided_are_skipped(self):
         it, log = arc6_cx.pick_tk2("話題を切り替えるのは私の役。片付けは二人で。乾杯もする。取り分けは鍋奉行の彼。飲み物は各自。買い出しは済み", "K",
@@ -47,13 +47,13 @@ class Cx39(unittest.TestCase):
 
     def test_cx40_guards(self):
         solo = "準備も片付けも全部自分でやるつもりです"
-        seen = {arc6_cx.pick_tk2(solo, f"S{i}")[0]["id"] for i in range(60)}
+        seen = {arc6_cx.pick_tk2(solo, f"S{i}", mode="rotate")[0]["id"] for i in range(60)}
         self.assertFalse(seen & arc6_cx.SOLO_ROLE_IDS)
         stay = "妹が二泊するので翌朝もゆっくり"
         seen = {arc6_cx.pick_tk2(stay + "見送り以外", f"S{i}", mode="rotate")[0]["id"] for i in range(80)}
         self.assertNotIn("sendoff", seen)
         cook = "二人で一緒に作るのが楽しみ"
-        seen = {arc6_cx.pick_tk2(cook, f"S{i}")[0]["id"] for i in range(80)}
+        seen = {arc6_cx.pick_tk2(cook, f"S{i}", mode="rotate")[0]["id"] for i in range(80)}
         self.assertNotIn("cooking_role", seen)
 
     def test_cx41_hints_and_fallback(self):
@@ -87,7 +87,7 @@ class Cx39(unittest.TestCase):
 
     def test_cx43_scene(self):
         amb = "妹とビデオ通話。でも今回は二泊して初日はお店で"
-        seen = {arc6_cx.pick_tk2(amb, f"S{i}", scene_text=amb)[0]["id"] for i in range(60)}
+        seen = {arc6_cx.pick_tk2(amb, f"S{i}", scene_text=amb, mode="rotate")[0]["id"] for i in range(60)}
         for it in arc6_cx.TK2_LIBRARY:
             if it["id"] in seen:
                 self.assertFalse(it.get("need") or it.get("not"), it["id"])
@@ -113,7 +113,7 @@ class Cx39(unittest.TestCase):
 
     def test_cx46_media_pick(self):
         flat = "食後はみんなで韓国ドラマを一話見たい"
-        seen = {arc6_cx.pick_tk2(flat, f"S{i}", scene_text=flat)[0]["id"] for i in range(80)}
+        seen = {arc6_cx.pick_tk2(flat, f"S{i}", scene_text=flat, mode="rotate")[0]["id"] for i in range(80)}
         self.assertIn("media_pick", seen)
         self.assertNotIn("media_chooser", seen)   # ドラマに触れているので「何を流すか」の型は出ない
         flat2 = flat + "。見る作品は相手が選ぶ"
@@ -129,6 +129,23 @@ class Cx39(unittest.TestCase):
         self.assertNotIn("media_plan", t("ドラマは見ないで話したい"))
         self.assertIn("media_plan", t("食後にドラマを見る"))
         self.assertIn("out_plan", t("初日はお店で食べる"))
+
+    def test_cx48_fixed_and_codes(self):
+        cases = {"同僚と鍋": "T4-D1F1-S0-cleanup_role-p1", "妹とビデオ通話で食べる": "T4-D1F3-S2-call_start-p1",
+                 "友達4人で集まる": "T4-D1F1-S1-cleanup_role-p1", "初日はお店で食べる": "T4-D1F1-S3-order_delegate-p1",
+                 "妹が二泊する": "T4-D1F1-S4-cleanup_role-p1"}
+        for text, code in cases.items():
+            a = arc6_cx.pick_tk2(text, "A", scene_text=text)[1]["code"]
+            b = arc6_cx.pick_tk2(text, "B-different-participant", scene_text=text)[1]["code"]
+            self.assertEqual((a, b), (code, code), text)   # 参加者番号に依らない
+        it, log = arc6_cx.pick_tk2("料理も片付けも全部自分でやる", "K", scene_text="料理も片付けも全部自分でやる")
+        self.assertEqual(log["code"], "T4-D1F1-S0-topic_host-p3")
+        self.assertEqual(log["skipped"][:2], ["cleanup_role:mentioned", "shopping_role:solo_all"])
+        ids = {it["id"] for it in arc6_cx.TK2_LIBRARY} | {"last"}
+        self.assertEqual(set(arc6_cx.TK2_CODES), ids)
+        self.assertTrue(all(i in ids for v in arc6_cx.SCENE_ORDER.values() for i in v))
+        everything = " ".join(k for it in arc6_cx.TK2_LIBRARY for k in it["keys"]) + "食べ始めのひと言はしません"
+        self.assertEqual(arc6_cx.pick_tk2(everything, "K")[1]["code"], "T4-DEV-SX-no_eligible")
 
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])

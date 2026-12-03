@@ -3707,14 +3707,14 @@ def arc6_tk3(inputs: list[str], model: str, extra: list[str] | None = None, deci
             else:
                 head = (f"{partner}は、きっと{feeling}と思っているはずです。そこで、{plan}。"
                         + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
-            return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop,
+            return {"head": head, "card": (f"{partner}の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、{plan}。"), "drop": drop, "src": "model",
                     **({"guardRejections": guard_rejections} if validate_fn is not None else {})}
         MISREAD_FAILS.append(f"proxy_shape:{partner}|{feeling[:12]}|{plan[:12]}")
     for feel, plan, short in (fallbacks or ARC6_TK3_FALLBACKS):
         if not any(w in feel + plan for w in (avoid or [])):
             break
     head = f"お相手は、{feel}と思っているはずです。そこで、{plan}。この前提で進めます。"
-    return {"head": head, "card": ("お相手の気持ち（AI が判断）", f"AI が、お相手は{short}と判断し、{plan}。"), "drop": "",
+    return {"head": head, "card": ("お相手の気持ち（AI が判断）", f"AI が、お相手は{short}と判断し、{plan}。"), "drop": "", "src": "fallback:" + short,
             **({"guardRejections": guard_rejections} if validate_fn is not None else {})}
 
 
@@ -5035,20 +5035,21 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
             if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
-                    and str(body.get("tk2Pick", "rotate")) in {"rotate", "first"}):
+                    and str(body.get("tk2Pick", "fixed")) in {"fixed", "rotate", "first"}):
                 # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
                 _scene = " ".join(_uin + [x for k, x in enumerate(_iv) if k in (0, 4, 5)]) + " " + str((anchor or {}).get("scenarioLabel", ""))
                 _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ain), str(session_id),
-                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "rotate")),
+                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "fixed")),
                                              scene_text=_scene)   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
                 if _it is not None:
-                    arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log,
+                    arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log, "stimCode": _tk2log.get("code"),
                                  "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
                 else:   # cx45：一覧に選べる事柄が無い → モデルに触れていない事柄を作らせ、規則で検査（失敗すれば従来の層へ）
                     _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                     arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
                     if arc6_info is not None:
                         arc6_info["tk2"] = dict(_tk2log, tier="model")
+                        arc6_info["stimCode"] = f"T4-DEV-{_tk2log.get('scene', 'S?')}-model"   # cx48：再現できない層＝手順からの逸脱
                     MISREAD_FAILS.append("cx_tk2_no_eligible")
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
                 _flat = " ".join(_uin + _iv + _ain)
@@ -5061,6 +5062,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                     MISREAD_FAILS.append("codex_tk2_all_mentioned")
             if arc6_info is None:
                 arc6_info = arc6_tk2(_uin + _iv + _ain, variant=str(body.get("arc6Tk2", "")))
+            if _av == "cx" and not arc6_info.get("stimCode"):
+                arc6_info["stimCode"] = f"T4-DEV-legacy-{arc6_info.get('id', 'x')}"   # cx48：従来の層に落ちた
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
@@ -5903,7 +5906,11 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
                           "reconcile": cx_reconcile, "finalProse": cx_final_prose,
-                          "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None} if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
+                          "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None,
+                          "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if turn == 3
+                                       else arc6_info.get("stimCode") if turn == 4
+                                       else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if turn == 5 else None)}
+                         if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
                          "fallback": bool(claim.get("fallback")), "form": t3_form_used, "close": t3_close_used, "checks": misread_rejected or None,

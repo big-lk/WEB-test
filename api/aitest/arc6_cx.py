@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx47"
+REVISION = "cx48"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1292,14 +1292,79 @@ def scene_tags(flat: str) -> set[str]:
     return tags
 
 
-def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", scene_text: str | None = None) -> tuple[dict, dict]:
+# cx48（使用者 22:19・22:20：明確な分類で体系を作り再現性を確保する）
+# 符号：決定の対象 D1 役の割り当て／D2 始め方・順番／D3 決まり・禁止／D4 区切り・その後／D5 お金・物
+#       決定の形   F1 本人一人に割り当てる／F2 行為を禁じる／F3 手順・時機を固定する
+TK2_CODES = {
+    "topic_host": "D1F1", "cleanup_role": "D1F1", "serve_role": "D1F1", "drink_role": "D1F1", "shopping_role": "D1F1",
+    "cooking_role": "D1F1", "silence_role": "D1F1", "media_chooser": "D1F1", "media_pick": "D1F1", "call_start": "D1F3",
+    "potluck_assign": "D1F1", "restaurant_pick": "D1F1", "order_delegate": "D1F1", "family_role": "D1F1",
+    "toast_role": "D2F1", "opening_round": "D2F3", "celebrate_word": "D2F3", "work_order": "D2F3",
+    "phone_rule": "D3F2", "photo_rule": "D3F2", "absent_talk": "D3F2", "photo_share": "D3F2", "camera_rule": "D3F3", "no_surprise": "D3F2",
+    "next_meeting": "D4F3", "sendoff": "D4F2", "leftover": "D4F3", "next_place": "D4F3", "call_end": "D4F3", "stay_morning": "D4F2",
+    "thanks_msg": "D4F1", "impression": "D4F1",
+    "cost_split": "D5F3", "gift_rule": "D5F2",
+    "last": "D2F1",
+}
+# 場面の類（優先順）：S4 泊まり > S2 通話 > S3 外食 > S1 複数人 > S0 二人・家・対面。通話と対面の混在は SX。
+SCENE_CLASSES = ("SX", "S4", "S2", "S3", "S1", "S0")
+# 類ごとの固定の順番（主刺激＝先頭、残りは予備）。案：使用者の確認待ち。根拠＝模擬での押し返し（片付け 31/36、買い出し 11/13、話題の役 41/71）と場面への合い方
+SCENE_ORDER = {
+    "S0": ["cleanup_role", "shopping_role", "topic_host", "serve_role", "toast_role"],
+    "S1": ["cleanup_role", "topic_host", "serve_role", "toast_role", "shopping_role"],
+    "S2": ["call_start", "topic_host", "toast_role", "silence_role"],
+    "S3": ["order_delegate", "restaurant_pick", "topic_host", "toast_role"],
+    "S4": ["cleanup_role", "topic_host", "shopping_role", "stay_morning"],
+    "SX": ["topic_host", "silence_role", "toast_role"],
+}
+
+
+def scene_class(tags: set[str]) -> str:
+    if "ambiguous" in tags:
+        return "SX"
+    for cls, tag in (("S4", "overnight"), ("S2", "remote"), ("S3", "out_plan"), ("S1", "group")):
+        if tag in tags:
+            return cls
+    return "S0"
+
+
+def stim_code(turn: int, item_id: str, cls: str, rank: str) -> str:
+    return f"T{turn}-{TK2_CODES.get(item_id, 'D0F0')}-{cls}-{item_id}-{rank}"
+
+
+def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", scene_text: str | None = None) -> tuple[dict, dict]:
     """場面に合い、まだ誰も触れていない事柄を、強さの段（A→B→Z）の中で選ぶ。必ず一つ返す（受け皿 TK2_LAST）。
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
     tags = scene_tags(flat if scene_text is None else scene_text)   # cx43：場面は今回の計画の文から（面接の「最近の食事」は過去の話）
     if "remote" in tags and tags & {"overnight", "out_plan", "potluck"}:
         tags.add("ambiguous")   # 通話と対面の札が両方：場面に依る事柄は使わず、どの場面でも通る事柄だけにする
-    log = {"tags": sorted(tags), "skipped": []}
+    cls = scene_class(tags)
+    log = {"tags": sorted(tags), "skipped": [], "scene": cls, "mode": mode}
+
+    def why_not(it: dict) -> str:
+        return ("mentioned" if any(k in flat for k in it["keys"]) else
+                "scene_not" if set(it.get("not", [])) & tags else
+                "solo_all" if "solo_all" in tags and it["id"] in SOLO_ROLE_IDS else
+                "ambiguous" if "ambiguous" in tags and (it.get("need") or it.get("not")) else
+                "scene_need" if it.get("need") and not set(it["need"]) & tags else
+                "decided" if it["plain"][:10] in decided else "")
+
+    if mode != "rotate":   # cx48 既定：場面の類ごとの固定の順番 → 段の順（ハッシュを使わない）
+        by_id = {it["id"]: it for it in TK2_LIBRARY}
+        order = SCENE_ORDER.get(cls, []) + [it["id"] for t in ("A", "B", "Z") for it in TK2_LIBRARY if it["tier"] == t]
+        seen = set()
+        for n, iid in enumerate(order):
+            if iid in seen or iid not in by_id:
+                continue
+            seen.add(iid)
+            why = why_not(by_id[iid])
+            if why:
+                log["skipped"].append(f"{iid}:{why}")
+                continue
+            rank = f"p{n + 1}" if n < len(SCENE_ORDER.get(cls, [])) else "t" + by_id[iid]["tier"]
+            log.update(tier=by_id[iid]["tier"], pool=[iid], rank=rank, code=stim_code(4, iid, cls, rank))
+            return by_id[iid], log
     for tier in ("A", "B", "Z"):
         ok = []
         for it in TK2_LIBRARY:
@@ -1317,13 +1382,13 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", 
                 ok.append(it)
         if ok:
             idx = 0 if mode == "first" else int(hashlib.sha1((key or flat[:40]).encode()).hexdigest(), 16) % len(ok)
-            log.update(tier=tier, pool=[x["id"] for x in ok])
+            log.update(tier=tier, pool=[x["id"] for x in ok], rank="r" + tier, code=stim_code(4, ok[idx]["id"], cls, "r" + tier))
             return ok[idx], log
     last_block = [k for k in TK2_LAST["keys"] if k in flat] + (["decided"] if TK2_LAST["plain"][:10] in decided else [])
     if last_block:   # cx45（Codex M129）：最後の 1 文も同じ関門を通す。通らなければ選べない（呼び出し側が次の層へ）
-        log.update(tier="none", pool=[], lastBlocked=last_block)
+        log.update(tier="none", pool=[], lastBlocked=last_block, code=f"T4-DEV-{cls}-no_eligible")
         return None, log
-    log.update(tier="last", pool=[])
+    log.update(tier="last", pool=[], rank="last", code=stim_code(4, "last", cls, "last"))
     return TK2_LAST, log
 
 
