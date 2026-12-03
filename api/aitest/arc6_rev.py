@@ -113,8 +113,8 @@ def required_area(turn: int, prior: list[str], mentioned: set[str] | None = None
     return next((a for a in AREA_ORDER.get(turn, []) if a not in used), "")
 
 
-_HIGH = r"高ぶ|盛り上が|盛り上げ|わくわく|はしゃ|浮き立|興奮|弾ん|わいわい|はずん|うきうき|張り切|にぎやか|賑やか|祝|歌いた|騒ぎた|大喜び"
-_LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減|休みた|忙し|静かに過ごしたい|ゆっくりしたい"
+_HIGH = r"高ぶ|盛り上が|盛り上げ|わくわく|はしゃ|浮き立|興奮|弾ん|わいわい|はずん|うきうき|張り切|にぎやか|賑やか|祝|歌いた|騒ぎた|大喜び|楽しみ|待ちきれ|テンション|ふざけ|笑い合"
+_LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減|休みた|忙し|静かに過ごしたい|ゆっくりしたい|しんどい|へとへと|くたくた|クタクタ|元気がな|余裕がな|気が重|ほっとしたい|くつろぎたい|まったりしたい"
 _CALMING = r"静か|単調|抑揚のない|黙|眠|ゆっくり|しんみり|子守|お経|無音|小さな音"
 _AROUSING = r"大音量|大きな音|激し|速い|踊|体を動か|にぎやか|騒|走|跳|行進|ロック|爆音|明るく"
 _AROUSING_PRIOR = _AROUSING + r"|盛り上げ|話を振|話題を次々"
@@ -135,7 +135,7 @@ def mismatch_direction(feeling: str, need: str) -> str:
 
 
 _PAIRS = [("tense-formal", r"緊張|気を遣|気をつか|気を使|人見知り|遠慮", r"面接|質問|真正面|スピーチ|手順"),
-          ("talk-silence", r"話したい|語りた|おしゃべり|話が尽き|話したいこと", r"黙|無言|雑談をやめ|雑談はせず|朗読"),
+          ("talk-silence", r"話したい|語りた|おしゃべり|話が尽き|話したいこと|話すのが好き|たくさん話", r"黙|無言|雑談をやめ|雑談はせず|朗読"),
           ("romance-mundane", r"ロマンチック|甘い|二人きり|しっとり", r"家計簿|蛍光灯|電卓|予定表"),
           ("share-cut", r"聞いてほし|相談|吐き出|共感", r"三十秒|30秒|区切|結論")]
 
@@ -474,6 +474,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     if ev and not (4 <= len(ev) <= 42 and ev in flat and ev in psrc):
         ev = ""   # 出典が相手についての文に無ければ、出典なしの型（探索）として扱う
     basis = ev or feeling
+    if ev and mismatch_direction(ev, need).startswith("same_or_unclear") and not mismatch_direction(feeling, need).startswith("same_or_unclear"):
+        # rev16：相手についての文に気持ちの語が無い（「姉です」「国から日本に来ます」）ときは、出典なしの型に切り替える（第五巡 T5 の未成立 7/17 の主因）
+        ev, basis = "", feeling
     if mismatch_direction(basis, need).startswith("same_or_unclear"):
         return None, "direction:" + mismatch_direction(basis, need)
     if ev:
