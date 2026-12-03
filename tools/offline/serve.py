@@ -127,6 +127,17 @@ class OfflineHandler(core.Handler):
                                             extra=[str(x) for x in body.get("extra", [])][:6] or None, verify=body.get("verify") or False)
                     self.send_json(200, {"cand": got, "rejected": list(core.MISREAD_FAILS)})
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "reconcile":   # cx41 の確かめ：記録済みの回のカードに目印を付けてカード合わせだけ行う（12/3 夜、開発用）
+                    from api.aitest import arc6_cx as cxm
+                    crit = [dict(c) for c in body.get("criteria", [])][:4]
+                    turn9, fixed = int(body.get("t", 3)), body.get("fixed")
+                    hints = cxm.card_hints(crit, str(body.get("dialogue", "")), turn9, fixed) if body.get("hints", True) else []
+                    raw, _r, _l = core.call_model(cxm.reconcile_payload(sim_model(body, core.ANALYSIS_MODEL), crit, fixed, body.get("prev", []),
+                                                                     str(body.get("user", "")), str(body.get("dialogue", "")), hints=hints))
+                    log = cxm.apply_reconcile(crit, raw, fixed, dialogue=str(body.get("dialogue", "")))
+                    dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed)
+                    self.send_json(200, {"hints": hints, "log": log, "dropped": dropped, "criteria": crit, "revision": cxm.REVISION})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "takeover":   # 先に決める刺激を作るだけ（12/1 19:20、開発用）
                     got = core.pick_takeover([str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL),
                                              extra=[str(x) for x in body.get("extra", [])][:6] or None)
