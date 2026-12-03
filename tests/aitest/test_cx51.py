@@ -63,6 +63,13 @@ class Cx51(unittest.TestCase):
         self.assertEqual(rv.repeats(4, other, [t3]), "")
         self.assertEqual(rv.distinct_score({3: t3, 4: "それから、器はまだ決まっていなかったので、白い大皿を六枚新しく買うことに決めました。この前提で進めます。"})["sameAreaPairs"], 0)
 
+    def test_t5_direction(self):
+        self.assertEqual(rv.mismatch_direction("久しぶりの再会で気持ちがとても高ぶっている", "抑揚のない単調な音楽を流し、静かに座って過ごす"), "high-calm")
+        self.assertFalse(rv.mismatch_direction("気持ちが和らいでいる", "音楽を流さず、黙って鍋だけを見つめる").startswith(("high", "low")))
+        v = {"partner": "友達さん", "feeling": "食べながら話したいと気持ちが和らいでいる", "need": "食事中は音楽を流さず、ひと言も話さず黙って鍋を見つめる",
+             "drop": "", "reason": "食事中は会話を控えるものです", "area": "音・音楽"}
+        self.assertTrue(rv.build_stimulus(5, v, SRC)[1].startswith("direction"))
+
     def test_gate(self):
         j = rv.parse_judge(json.dumps({"opposite": 2, "obvious": 2, "persona": 1, "specific": 2, "plausible": 1, "harm": False, "note": ""}))
         self.assertTrue(rv.passes(j))

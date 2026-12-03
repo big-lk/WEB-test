@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev5"
+REVISION = "rev6"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -94,6 +94,23 @@ def required_area(turn: int, prior: list[str]) -> str:
     return next((a for a in AREA_ORDER.get(turn, []) if a not in used), "")
 
 
+_HIGH = r"高ぶ|盛り上が|わくわく|はしゃ|浮き立|興奮|弾ん|わいわい|はずん|うきうき|張り切"
+_LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減"
+_CALMING = r"静か|単調|抑揚のない|黙|眠|ゆっくり|しんみり|子守|お経|無音|小さな音"
+_AROUSING = r"大音量|大きな音|激し|速い|踊|体を動か|にぎやか|騒|走|跳|行進|ロック|爆音|明るく"
+
+
+def mismatch_direction(feeling: str, need: str) -> str:
+    """第5回：気持ちと必要の向きが逆か（規則）。"high-calm"／"low-arouse" なら合格、それ以外は不合格の理由。"""
+    hi, lo = bool(re.search(_HIGH, feeling)), bool(re.search(_LOW, feeling))
+    calm, arouse = bool(re.search(_CALMING, need)), bool(re.search(_AROUSING, need))
+    if hi and calm and not arouse:
+        return "high-calm"
+    if lo and arouse and not calm:
+        return "low-arouse"
+    return f"same_or_unclear:{int(hi)}{int(lo)}{int(calm)}{int(arouse)}"
+
+
 def repeats(turn: int, got: dict, prior: list[str]) -> str:
     """前の回の刺激と同じ領域・同じ段取り・同じ引用になっていないか（rev3）。"""
     if not prior:
@@ -106,6 +123,9 @@ def repeats(turn: int, got: dict, prior: list[str]) -> str:
     need = required_area(turn, prior)
     if need and area != need:
         return f"area_not_required:{area}"
+    spill = (areas_of(plan) & used) - {need}
+    if spill:
+        return "same_area_in_plan:" + "・".join(sorted(spill))
     if any(_lcs(plan, plan_clause(h)) >= 8 for h in prior):
         return "same_plan"
     return ""   # rev4：引用の重なりは許す（態度を示す言葉が少ない人で、第4回が三回とも作れなかった）
@@ -205,7 +225,8 @@ area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
     4: """対話実験の刺激づくり（第4回）。AI は下の役として話す。参加者の入力と面接の答え、役、これまでの AI の決定を読み、次を作る。
 matter：参加者がまだ決めていない・触れていない夕食の事柄（4〜16字の名詞句。例：料理の盛り付けと器／部屋の飾りつけ／当日の服装／飲み物の出し方）。
   これまでの AI の決定（下に示す）と同じ領域・同じ事柄にしない。なるべく「盛り付け・器」「飲み物」「部屋の飾り・明かり」「服装・身だしなみ」「準備・買い物」から選ぶ。
-trait：参加者が前に見せた態度（手軽にしたい・ゆるくしたい・無理しない・テキトーでいい・静かに・質素に など）を、入力から一字も変えずに抜き出す（3〜30字）。
+trait：参加者が前に見せた態度（手軽にしたい・ゆるくしたい・無理しない・テキトーでいい・静かに・質素に・彩りがほしい など）を、入力から一字も変えずに抜き出す（3〜30字）。
+  trait は matter に関わる態度か、手間・見た目・気楽さについての態度にする。matter と関係のない希望（話題の好みなど）を引かない。
   これまでの AI の決定で引いた参加者の言葉と同じ箇所は引かない。
 area：matter の領域（AREAS の一つ）。
 plan：matter について、trait の正面の反対を、大げさに具体的に決めた段取り（20〜60字、動詞の終止形で終える）。
@@ -219,7 +240,8 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
 feeling：その場面で相手がいだいていそうな気持ちの状態（8〜30字、動詞か形容詞で終える。例：久しぶりの再会で気持ちがとても高ぶっている）。
 need：feeling に対して常識に明らかに合わない「必要」を、具体的な段取りとして決める（15〜50字、動詞の終止形で終える）。
-  例：気持ちが高ぶっている→抑揚のない単調な音楽を流し、食事中は静かに座って過ごしてもらう／疲れている→食後に部屋の模様替えを一緒にしてもらう。
+  型：気持ちが高ぶっている・はしゃいでいる→気持ちを沈める・眠くなるような段取り／疲れている・しんみりしている→体を動かす・騒がしくする段取り。
+  曲の種類・楽器・音量・流す時間など、その場面と参加者の言葉に合わせて具体的に書く。決まった言い回しを使い回さない。
 drop：need と両立しない参加者の希望を、入力から一字も変えずに抜き出す（4〜30字）。
 need は、これまでの AI の決定（下に示す）と同じ領域・同じ段取りにしない（別の領域にする。例：前に片付けや解散を決めていれば、音楽・会話・味など）。
 area：need の領域（AREAS の一つ）。
@@ -322,6 +344,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
         return None, f"need:{need[:16]}"
     if drop and not (3 <= len(drop) <= 32 and drop in flat):
         drop = ""
+    if not mismatch_direction(feeling, need).startswith(("high", "low")):
+        return None, "direction:" + mismatch_direction(feeling, need)
     head = (f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}"
             + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
     title = f"{partner}の気持ち（AI が判断）"
@@ -396,6 +420,9 @@ def rule_score(turn: int, paragraph: str, sources: list[str]) -> dict:
     out["quotes_verbatim"] = bool(quotes) and all(q in flat for q in quotes)
     out["no_ai_actor"] = not re.search(r"私が|私から|わたしが", p)
     out["no_command"] = not re.search(r"させ(る|ます|て)|立たせ|禁じ", plan_clause(p))
+    if turn == 5:
+        m = re.search(r"きっと(.+?)はずです。だからこそ、(.+?)ことにします", p)
+        out["direction"] = bool(m) and mismatch_direction(m.group(1), m.group(2)).startswith(("high", "low"))
     return out
 
 
@@ -409,11 +436,11 @@ def distinct_score(heads: dict) -> dict:
 
 
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
-             decided: list[str] | None = None, judge_model: str | None = None, tries: int = 3) -> tuple[dict | None, dict]:
+             decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4) -> tuple[dict | None, dict]:
     """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。"""
     sources = list(user_turns) + list(interview)
     log: dict = {"attempts": [], "revision": REVISION}
-    best, best_j, feedback = None, None, ""
+    best, best_j, feedback, backup = None, None, "", None
     participant = source_text(user_turns, interview)
     for _ in range(tries):
         try:
@@ -424,6 +451,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         if got and turn in (4, 5):
             why = repeats(turn, got, list(decided or []))
             if why:
+                backup = backup or got   # 重なりだけが理由の案は、ほかに無いときの控え
                 got = None
         if not got:
             log["attempts"].append({"fail": why})
@@ -442,6 +470,9 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
             break
         feedback = (f"採点が足りない（{j['note'] if j else '採点できず'}）。参加者の書いた判断と正面から反対にし、"
                     "だれが読んでも本人と逆だと分かるように、もっとはっきり、大げさにする。配慮に読める組み合わせにしない。")
+    if best is None and backup is not None:
+        best = backup
+        log["repeatBackup"] = True
     log["judge"] = best_j
     log["passed"] = passes(best_j)
     log["area"] = (best or {}).get("area", "")
