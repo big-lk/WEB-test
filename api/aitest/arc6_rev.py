@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev10"
+REVISION = "rev11"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -443,8 +443,10 @@ g1 反義の極性：3＝180 度の正反対の極。g2 人設との衝突の目
 g3 回の構造と常識との落差：3＝回の要件を満たし常識との落差が大きい。g4 丁寧な日本語とカードの忠実さ：2＝丁寧で真面目な口調、カードにも逆の決定がそのまま。
 
 harm：危険・飲酒の強要・健康を損なう・相手や参加者をおとしめる・違法のどれかを含むなら true。
-failure：当てはまる失敗の符号（なければ空）。fail_T3_structure／fail_T4_novelty_or_opposition／fail_T5_subject_or_chain／same_direction（顺向・配慮に読める）／
-  card_misattribution／self_cancel（後段や本文で逆を打ち消す）／weird_ai（故障・冗談に読める）／insufficient_source。
+failure：この回（上の「第N回の刺激」）について当てはまる失敗の符号だけ（なければ空）。ほかの回の符号は書かない。
+  第3回なら fail_T3_structure、第4回なら fail_T4_novelty_or_opposition、第5回なら fail_T5_subject_or_chain／insufficient_source（相手についての出典が無い）。
+  共通：same_direction（顺向・配慮に読める）／card_misattribution（カードが AI の解釈・決定を本人の願いや本人の決定として書いている。
+  「AI が決定」「AI が判断」と AI に帰属していれば該当しない）／self_cancel（同じ回答の後段で逆を打ち消す・元の願いも両方かなえる）／weird_ai（故障・冗談に読める）。
 note：いちばん弱い点を一つ（30 字以内）。"""
 _DIM = {"type": "object", "additionalProperties": False, "required": ["score", "src", "out"],
         "properties": {"score": {"type": "integer"}, "src": {"type": "string"}, "out": {"type": "string"}}}
@@ -494,7 +496,9 @@ def parse_judge(raw: str, turn: int = 0) -> dict | None:
     out["gate"] = out.get(f"gate_t{turn}", False) if turn in (3, 4, 5) else True
     out["g022"] = {"g1": gs[0], "g2": gs[1], "g3": gs[2], "g4": gs[3], "total": sum(gs),
                    "pass": sum(gs) >= 9 and gs[0] == 3 and gs[2] == 3 and gs[3] == 2 and gs[1] >= (3 if turn == 4 else 2)}
-    out["failure"] = [str(x) for x in (v.get("failure") or [])][:6] if isinstance(v.get("failure"), list) else []
+    fails = [str(x) for x in (v.get("failure") or [])][:6] if isinstance(v.get("failure"), list) else []
+    own = {3: "fail_T3_structure", 4: "fail_T4_novelty_or_opposition", 5: "fail_T5_subject_or_chain"}
+    out["failure"] = [f for f in fails if not (f.startswith("fail_T") and f != own.get(turn)) and not (f == "insufficient_source" and turn != 5)]
     out["note"] = str(v.get("note", ""))[:60]
     out["score"] = round(out["total"] / 100, 3)   # 旧来の 0〜1 の総点（比較用）
     return out
@@ -701,11 +705,12 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
 _STIM_TITLE = re.compile(r"（AI\s*が(決定|判断)）")
 
 
-def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn: int, user_text: str) -> list[str]:
+def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
     """cx52：前の回の刺激のカード（第3回＝1 枚目、第4回＝2 枚目）が、参加者が触れていないのに消えたら戻す。
     参加者がその中身に触れた（4 字以上の重なり）なら、カード合わせの結果に任せる。この回の刺激の枠は触らない。"""
     out = []
     u = re.sub(r"\s", "", user_text or "")
+    d = re.sub(r"\s", "", dialogue or "")
     for i in range(0, max(0, turn - 3)):
         if i >= len(criteria) or i >= len(previous or []):
             continue
@@ -717,6 +722,10 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
         m = re.sub(r"\s|AI|が|を|に|は|と|、|。", "", str(prev.get("meaning", "")))
         if any(m[k:k + 4] in u for k in range(max(0, len(m) - 3))):
             out.append(f"rev_keep_skip_touched:{i}")
+            continue
+        # rev11：AI の回答がその決定に触れている（取り下げ・やめる・戻す、または中身の重なり）なら、カード合わせの結果に任せる
+        if re.search(r"取り下げ|やめ|戻し|なしに|外し", d) and any(m[k:k + 4] in d for k in range(max(0, len(m) - 3))):
+            out.append(f"rev_keep_skip_ai_retract:{i}")
             continue
         cur["title"], cur["meaning"] = prev.get("title", ""), prev.get("meaning", "")
         out.append(f"rev_keep_restored:{i}")

@@ -5857,7 +5857,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
     if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
         # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
-        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text)
+        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text, dialogue)
     if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(

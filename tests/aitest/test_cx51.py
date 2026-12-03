@@ -105,6 +105,8 @@ class Cx51(unittest.TestCase):
         self.assertEqual(cur[0]["title"], "受け取り方（AI が決定）")
         cur2 = [{"title": "自然に話せる時間", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"}, {"title": "c", "meaning": "c"}]
         self.assertEqual(rv.keep_earlier_stimulus_cards(cur2, prev, 4, "食後すぐ片付けるのは嫌です"), ["rev_keep_skip_touched:0"])
+        cur3 = [{"title": "自然に話せる時間", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"}, {"title": "c", "meaning": "c"}]
+        self.assertEqual(rv.keep_earlier_stimulus_cards(cur3, prev, 4, "うーん", "食後すぐ片付けることは取り下げます。"), ["rev_keep_skip_ai_retract:0"])
 
     def test_codex_e060_counterexamples(self):
         dim = lambda n: {"score": n, "src": "s", "out": "o"}
@@ -114,6 +116,7 @@ class Cx51(unittest.TestCase):
                     dict(base, gate_t3="false"), dict(base, S={"score": 999, "src": "", "out": ""}), dict(base, S={"score": True, "src": "", "out": ""})):
             self.assertIsNone(rv.parse_judge(json.dumps(bad), 3))
         self.assertIsNone(rv.parse_judge(json.dumps("text"), 3))
+        self.assertEqual(rv.parse_judge(json.dumps(dict(base, failure=["fail_T4_novelty_or_opposition", "same_direction"])), 3)["failure"], ["same_direction"])
         good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
                 "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
                 "reason": "もてなしの甘味は重厚であるべきです", "area": "味・料理の中身", "intended": "軽い", "axis": "P2"}
