@@ -5855,6 +5855,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
+    if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
+        # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
+        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text)
     if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
@@ -5987,8 +5990,11 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "revPersona": ((rev3[1] if turn == 3 else rev_log).get("persona") or None) if turn in (3, 4, 5) else None,
                           "revLog": ({k: v for k, v in (rev3[1] if turn == 3 else rev_log).items() if k != "persona"} or None) if turn in (3, 4, 5) else None,
-                          "exposure": (("delivered" if required_control_sentence and required_control_sentence[:14] in re.sub(r"\s", "", dialogue or "")
-                                        or (required_control_sentence or "")[:14] in (dialogue or "") else "not_delivered") if turn in (3, 4, 5) else None)}
+                          # G021：演算子の優先順位の不具合を直した（刺激文が空のとき delivered にならない）
+                          "exposure": (("delivered" if required_control_sentence and (
+                                            re.sub(r"\s", "", required_control_sentence)[:14] in re.sub(r"\s", "", dialogue or "")
+                                            or required_control_sentence[:14] in (dialogue or ""))
+                                        else "not_delivered") if turn in (3, 4, 5) else None)}
                          if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,

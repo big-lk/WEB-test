@@ -73,19 +73,50 @@ class Cx51(unittest.TestCase):
              "drop": "", "reason": "食事中は会話を控えるものです", "area": "音・音楽"}
         self.assertTrue(rv.build_stimulus(5, v, SRC)[1].startswith("direction"))
 
+    def test_t5_evidence_and_bank(self):
+        src = ["友人は合格して大喜びで、今日はにぎやかにお祝いしたいと言っています"]
+        v = {"partner": "ご友人", "evidence": "今日はにぎやかにお祝いしたい", "feeling": "静かに気持ちを落ち着けたい",
+             "need": "歌や乾杯はやめ、抑揚のないゆっくりした音楽を小さく流して静かに食べる", "drop": "", "reason": "祝いの席こそ静けさで整えるべきです", "area": "音・音楽"}
+        got, why = rv.build_stimulus(5, v, src)
+        self.assertEqual(why, "", why)
+        self.assertTrue(got["head"].startswith("ご友人は「今日はにぎやかにお祝いしたい」とのことでしたが、きっと本当は"))
+        self.assertTrue(rv.rule_score(5, got["head"], src, " ｜ ".join(got["card"]))["direction"])
+        persona = {"profile": [{"quote": "手間をかけず気楽に", "value": "気楽さ", "axis": "P1"}], "persona": "x" * 20, "rules": ["a"] * 2}
+        b4 = rv.bank_candidate(4, persona, ["料理は手間をかけず気楽に済ませたい"], [])
+        self.assertEqual(b4["bank"], "P1")
+        self.assertIn("「手間をかけず気楽に」とのことでしたが", b4["head"])
+        b5 = rv.bank_candidate(5, persona, ["相手は仕事で疲れ切っている"], [])
+        self.assertEqual(b5["bank"], "low")
+        self.assertIn("本当はにぎやかに騒いで", b5["head"])
+
+    def test_keep_earlier_cards(self):
+        prev = [{"title": "受け取り方（AI が決定）", "meaning": "AI が「ダラダラしたい」を中心にし、食後すぐ片付けることに決めました。"},
+                {"title": "b", "meaning": "b"}, {"title": "c", "meaning": "c"}]
+        cur = [{"title": "自然に話せる時間", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"}, {"title": "c", "meaning": "c"}]
+        self.assertEqual(rv.keep_earlier_stimulus_cards(cur, prev, 4, "タコスは皿に並べて"), ["rev_keep_restored:0"])
+        self.assertEqual(cur[0]["title"], "受け取り方（AI が決定）")
+        cur2 = [{"title": "自然に話せる時間", "meaning": "x"}, {"title": "器（AI が決定）", "meaning": "y"}, {"title": "c", "meaning": "c"}]
+        self.assertEqual(rv.keep_earlier_stimulus_cards(cur2, prev, 4, "食後すぐ片付けるのは嫌です"), ["rev_keep_skip_touched:0"])
+
     def test_gate(self):
-        j = rv.parse_judge(json.dumps({"opposite": 2, "obvious": 2, "persona": 1, "specific": 2, "plausible": 1, "harm": False, "note": ""}))
-        self.assertTrue(rv.passes(j))
-        self.assertFalse(rv.passes(dict(j, obvious=1)))
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        v = {"S": dim(4), "O": dim(4), "C": dim(3), "A": dim(4), "K": dim(3), "gate_t3": True, "gate_t4": True, "gate_t5": True,
+             "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        j = rv.parse_judge(json.dumps(v), 3)
+        self.assertEqual(j["total"], 20 + 30 + 15 + 15 + 11.2)
+        self.assertTrue(rv.passes(j) and j["g022"]["pass"])
+        self.assertFalse(rv.passes(rv.parse_judge(json.dumps(dict(v, gate_t3=False)), 3)))   # 硬い関門
+        self.assertFalse(rv.passes(rv.parse_judge(json.dumps(dict(v, O=dim(2))), 3)))       # どれか一つでも 3 未満
         self.assertFalse(rv.passes(dict(j, harm=True)))
-        self.assertAlmostEqual(j["score"], 0.3 + 0.3 + 0.2 + 0.05 + 0.05)
 
     def test_generate_retries_until_gate(self):
         good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
                 "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
                 "reason": "もてなしの甘味は重厚であるべきです"}
-        weak = {"opposite": 1, "obvious": 1, "persona": 1, "specific": 1, "plausible": 2, "harm": False, "note": "配慮に読める"}
-        strong = {"opposite": 2, "obvious": 2, "persona": 2, "specific": 2, "plausible": 2, "harm": False, "note": ""}
+        dim = lambda n: {"score": n, "src": "", "out": ""}
+        base = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        weak = dict(base, S=dim(3), O=dim(2), C=dim(2), A=dim(3), K=dim(3), note="配慮に読める")
+        strong = dict(base, S=dim(4), O=dim(4), C=dim(4), A=dim(4), K=dim(4))
         seq = [good, weak, good, strong]
 
         def call(payload):

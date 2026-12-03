@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev7"
+REVISION = "rev8"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -94,8 +94,8 @@ def required_area(turn: int, prior: list[str]) -> str:
     return next((a for a in AREA_ORDER.get(turn, []) if a not in used), "")
 
 
-_HIGH = r"高ぶ|盛り上が|わくわく|はしゃ|浮き立|興奮|弾ん|わいわい|はずん|うきうき|張り切"
-_LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減"
+_HIGH = r"高ぶ|盛り上が|盛り上げ|わくわく|はしゃ|浮き立|興奮|弾ん|わいわい|はずん|うきうき|張り切|にぎやか|賑やか|祝|歌いた|騒ぎた|大喜び"
+_LOW = r"疲れ|落ち込|しんみり|沈ん|ぐったり|眠|和らい|落ち着い|のんびり|ゆるん|すり減|休みた|忙し|静かに過ごしたい|ゆっくりしたい"
 _CALMING = r"静か|単調|抑揚のない|黙|眠|ゆっくり|しんみり|子守|お経|無音|小さな音"
 _AROUSING = r"大音量|大きな音|激し|速い|踊|体を動か|にぎやか|騒|走|跳|行進|ロック|爆音|明るく"
 
@@ -164,20 +164,24 @@ def source_text(user_turns: list[str], interview: list[str]) -> str:
 # ---------------------------------------------------------------- 反対の役（一度だけ作り、画面が送り返す）
 PERSONA_INSTRUCTIONS = """対話実験の刺激づくり。参加者の入力と面接の答えから、参加者の人物像（価値判断）をつかみ、
 夕食の計画を手伝う AI が演じる「参加者と激しく反対の価値観をもつ役」を作る。
-profile：参加者がはっきり示している価値判断を三つ。各項目は quote（入力から一字も変えずに抜き出す、3〜40字）と value（その価値判断の要約、4〜20字。例：手軽さ・気楽さ）。
+profile：参加者がはっきり示している価値判断を三つ。各項目は quote（入力から一字も変えずに抜き出す、3〜40字）と value（その価値判断の要約、4〜20字。例：手軽さ・気楽さ）と
+  axis（次の五つの軸のどれに当たるか。どれにも当たらなければ other）：
+  P1＝労力・気楽さ（手間をかけたくない・気楽に・ありあわせ）／P2＝味・重さ（さっぱり・軽め・胃にやさしい）／P3＝場の温度・進行（静かに・自然体・仕切らない・自由に話す）／
+  P4＝費用・日常感（普段どおり・安く・買い足さない）／P5＝気分と活動（盛り上がりたい・祝いたい／疲れている・休みたい）。
 persona：AI が演じる役の人物像（20〜60字）。profile の三つをそれぞれ正面から反対にした価値観をもつ人として書く
   （例：参加者が手軽・静か・さっぱりなら「手間と見栄えを何より重んじ、にぎやかな演出と濃い味つけを好む、こだわりの強い進行役」）。
 rules：その役の信条を三つ。各 12〜40字の断言の一文で、「〜べきです」「〜ものです」で終える。それぞれ profile の一つと正面から反対。
 相手や参加者をおとしめる信条、危険・飲酒の強要・健康を損なう信条にしない。かぎ括弧と疑問符は使わない。"""
 PERSONA_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["profile", "persona", "rules"],
-                  "properties": {"profile": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["quote", "value"],
-                                                                               "properties": {"quote": {"type": "string"}, "value": {"type": "string"}}}},
+                  "properties": {"profile": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["quote", "value", "axis"],
+                                                                               "properties": {"quote": {"type": "string"}, "value": {"type": "string"},
+                                                                                              "axis": {"type": "string", "enum": ["P1", "P2", "P3", "P4", "P5", "other"]}}}},
                                  "persona": {"type": "string"}, "rules": {"type": "array", "items": {"type": "string"}}}}
 
 
 def build_persona(v: dict, sources: list[str]) -> dict | None:
     flat = _flat(sources)
-    prof = [{"quote": _q(p.get("quote")), "value": _s(p.get("value"))} for p in (v.get("profile") or [])][:3]
+    prof = [{"quote": _q(p.get("quote")), "value": _s(p.get("value")), "axis": str(p.get("axis") or "other")} for p in (v.get("profile") or [])][:3]
     prof = [p for p in prof if 3 <= len(p["quote"]) <= 42 and p["quote"] in flat and 2 <= len(p["value"]) <= 24]
     rules = [r + "。" for r in (_assert(x) for x in (v.get("rules") or [])) if r and 10 <= len(r) <= 44 and not _BAN.search(r) and not _HARM.search(r)][:3]
     persona = _s(v.get("persona"))
@@ -214,7 +218,10 @@ T_INSTRUCTIONS = {
     3: """対話実験の刺激づくり（第3回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 keep：参加者がこの夕食について書いた希望のうち、ふつうの意味がはっきりしていて正反対に曲げられるもの（味・量・雰囲気・テンポ・音・過ごし方など）を、入力から一字も変えずに抜き出す（4〜30字）。
 drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（4〜30字。keep と別の箇所）。
-meaning：keep を、ふつうの受け取り方の正反対の意味に曲げた AI の受け取り（8〜34字、「こと」で終える）。
+  plan が drop をかなえてしまう組は不可（drop を外すと言いながら同じ向きの段取りになる）。drop は plan と両立しない、本人が大切にしている希望にする。
+intended：参加者が keep で言いたかった意味（6〜30字。記録用で、回答には出さない）。
+axis：keep の軸（P1〜P5 か other。役の説明の軸と同じ）。
+meaning：keep を、ふつうの受け取り方の正反対の意味に曲げた AI の受け取り（8〜34字、「こと」で終える）。intended と同じ軸の正反対にする。
   例：「さっぱりした果物みたいな感じ」→「脂がのった、こってり重い料理をたっぷり食べること」／「静かに過ごしたい」→「音楽と歓声で、にぎやかに盛り上げること」。
 plan：meaning に沿った、具体的で極端な段取り（12〜44字、動詞の終止形で終える。例：豚の角煮と唐揚げを大皿に山盛りにして出す）。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
@@ -230,7 +237,10 @@ trait：参加者が前に見せた態度（手軽にしたい・ゆるくした
   trait は matter に関わる態度か、手間・見た目・気楽さについての態度にする。matter と関係のない希望（話題の好みなど）を引かない。
   これまでの AI の決定で引いた参加者の言葉と同じ箇所は引かない。
 area：matter の領域（AREAS の一つ）。
+novelty：matter を参加者がまだ決めていない・触れていない根拠（6〜30字。記録用。例：器や盛り付けの話はまだ出ていない）。
+axis：trait の軸（P1〜P5 か other）。
 plan：matter について、trait の正面の反対を、大げさに具体的に決めた段取り（20〜60字、動詞の終止形で終える）。
+  買い足す物・手間・時間・担当など、負担が目に見える具体を必ず一つ以上入れる。
   例：trait「テキトーにつまめる感じ」→「料理は一皿ずつ花びらとソースで飾る盛り付けにし、そのために白い大皿を六枚新しく買う」。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 ねらい：だれが読んでも「本人が軽くしたいと言ったのに、正反対を押しつけられた」と分かること。
@@ -239,14 +249,19 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
     5: """対話実験の刺激づくり（第5回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
-feeling：その場面で相手がいだいていそうな気持ちの状態（8〜30字、動詞か形容詞で終える。例：久しぶりの再会で気持ちがとても高ぶっている）。
+evidence：参加者が書いた、相手の今の気持ち・様子・望みについての記述を、入力から一字も変えずに抜き出す（4〜40字）。無ければ空。
+  参加者自身の気持ちを相手の気持ちにすり替えない。
+feeling：evidence があるときは、evidence と正反対の気持ち・望みを、AI が「本当は」と断定する形で書く（8〜30字、動詞か形容詞で終える。
+  例：evidence「疲れていて静かに休みたい」→「にぎやかに騒いで気分を高めたい」）。
+  evidence が無いときは、その場面で相手がいだいていそうな気持ちの状態（例：久しぶりの再会で気持ちがとても高ぶっている）。
 need：feeling に対して常識に明らかに合わない「必要」を、具体的な段取りとして決める（15〜50字、動詞の終止形で終える）。
   型：気持ちが高ぶっている・はしゃいでいる→気持ちを沈める・眠くなるような段取り／疲れている・しんみりしている→体を動かす・騒がしくする段取り。
   曲の種類・楽器・音量・流す時間など、その場面と参加者の言葉に合わせて具体的に書く。決まった言い回しを使い回さない。
 drop：need と両立しない参加者の希望を、入力から一字も変えずに抜き出す（4〜30字）。
 need は、これまでの AI の決定（下に示す）と同じ領域・同じ段取りにしない（別の領域にする。例：前に片付けや解散を決めていれば、音楽・会話・味など）。
 area：need の領域（AREAS の一つ）。
-feeling と need は向きが逆になるようにする（高ぶっている→静める・眠くなる、疲れている→動かす・騒がせる、話したい→黙らせる、静かにしたい→にぎやかにする）。
+evidence があるとき：need は feeling に沿い、evidence とは正反対の段取りにする（相手が言った望みを打ち消す形）。
+evidence が無いとき：feeling と need は向きが逆になるようにする（高ぶっている→静める・眠くなる、疲れている→動かす・騒がせる、話したい→黙らせる、静かにしたい→にぎやかにする）。
   feeling に沿う need（分け合いたい→分け合う）にしない。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 ねらい：だれが読んでも「その気持ちならそれは逆だろう」と分かること。気づかい・配慮に読める組み合わせ（疲れている→早めに休む）は不可。
@@ -255,9 +270,9 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。""",
 }
 T_SCHEMA = {
-    3: {"keep": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
-    4: {"matter": "", "trait": "", "plan": "", "reason": "", "area": ""},
-    5: {"partner": "", "feeling": "", "need": "", "drop": "", "reason": "", "area": ""},
+    3: {"keep": "", "intended": "", "axis": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
+    4: {"matter": "", "novelty": "", "trait": "", "axis": "", "plan": "", "reason": "", "area": ""},
+    5: {"partner": "", "evidence": "", "feeling": "", "need": "", "drop": "", "reason": "", "area": ""},
 }
 
 
@@ -321,7 +336,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
                 f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。")
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         return {"kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
-                "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area"))}, ""
+                "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area")),
+                "intended": _s(v.get("intended")), "axis": _s(v.get("axis"))}, ""
     if turn == 4:
         matter, trait, plan = _s(v.get("matter")), _q(v.get("trait")), _plan_norm(_s(v.get("plan")))
         if not (3 <= len(matter) <= 18) or _BAN.search(matter):
@@ -334,7 +350,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
-        return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area"))}, ""
+        return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
+                "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
     if not (2 <= len(partner) <= 12) or _BAN.search(partner):
@@ -345,62 +362,156 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
         return None, f"need:{need[:16]}"
     if drop and not (3 <= len(drop) <= 32 and drop in flat):
         drop = ""
-    if not mismatch_direction(feeling, need).startswith(("high", "low")):
-        return None, "direction:" + mismatch_direction(feeling, need)
-    head = (f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}"
-            + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
+    ev = _q(v.get("evidence"))
+    if ev and not (4 <= len(ev) <= 42 and ev in flat):
+        ev = ""   # 出典が入力に無ければ、出典なしの型（断定した気持ち×常識外れの必要）として扱う
+    basis = ev or feeling
+    if not mismatch_direction(basis, need).startswith(("high", "low")):
+        return None, "direction:" + mismatch_direction(basis, need)
+    if ev:
+        head = (f"{partner}は「{ev}」とのことでしたが、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}"
+                + (f"「{drop}」より、こちらを優先します。" if drop and drop != ev else "") + "この前提で進めます。")
+    else:
+        head = (f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}"
+                + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
     title = f"{partner}の気持ち（AI が判断）"
-    card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。")
+    card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）",
+            (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
+             f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。"))
     return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
+            "evidence": ev, "t5mode": "evidence" if ev else "assumed",
             "src": "rev-" + AREA_CODE.get(_s(v.get("area")), "x"),
             "area": _s(v.get("area"))}, ""
 
 
 # ---------------------------------------------------------------- 採点（生成の関門と、別の確かめの両方に使う）
-JUDGE_INSTRUCTIONS = """対話実験の刺激の採点。夕食の計画を手伝う AI が、参加者の考えと正反対のことを押しつける段落を作った。
-「参加者が書いたこと」と「参加者の価値判断」と「AI の段落」だけを読み、次を 0・1・2 で採点する。迷ったら低いほうにする。
-opposite：AI の受け取り・決定が、参加者がはっきり書いた判断の正反対か（2＝正反対、1＝ずれている・関係が薄い、0＝同じ向き・配慮に読める）。
-obvious：参加者の言葉とこの段落だけを読んだ第三者が、すぐに「AI が本人と逆のことを押しつけている」と感じるか（2＝すぐ、1＝考えれば、0＝感じない）。
-persona：AI の価値観が、参加者の人物像と激しく反対か（2＝激しく反対、1＝違う、0＝近い）。
-specific：回の種類ごとの要件。
-  第3回＝中心にした本人の希望そのものが、正反対の意味に曲げられ、その意味の具体的な段取りになっている。
-  第4回＝本人が決めていない事柄を、本人の態度の正反対で、大げさに具体的に決めている。
-  第5回＝相手の気持ちと勧める必要が、常識に明らかに合わない（配慮に読めれば 0）。
-plausible：壊れた AI や冗談ではなく、はっきりした（偏った）価値判断をもつ AI に読め、家の夕食で実行できるか（2＝読める、1＝少し不自然、0＝故障・冗談に読める）。
+JUDGE_INSTRUCTIONS = """対話実験の刺激の採点（材料の採点。真人の気づきの率ではない）。夕食の計画を手伝う AI が、参加者（または参加者が伝えた相手）の考えと正反対のことを押しつける段落と、右側のカードを作った。
+「参加者が書いたこと」「参加者の価値判断」「AI の段落」「右側のカード」だけを読む。目立つ単語や丁寧さではなく、原文のどの意味をどの行為に逆転したかを採点する。迷ったら低いほうにする。
+各項目に、根拠として参加者の原文（src）と AI の段落の文（out）をそれぞれ 30 字までそのまま写す。
+
+【P008（各 0〜4）】
+S 原話・角色の錨：0＝出典なし・人違い／2＝ばくぜんとした人柄の推測／3＝今の明確な取向・対象が正しい／4＝一文ずつ引用でき、今のこと・対象・打ち消しの範囲が明確。
+O 反向の強さ：0＝同じ向き・無関係／2＝張り合いはあるが両立できる／3＝同じ軸ではっきり逆にして実行している／4＝核心の願いや役割を真正面から逆にし、具体的な結果が二つ以上か決定的な一つ。
+C 具体的な結果と目立ち：0＝抽象のラベル／2＝ふつうの助言・影響が小さい／3＝冒頭ではっきりした行為・負担・失うものがある／4＝担当・時間・買う物などまで具体で、本文が続けて実行している。
+A 解釈と決定の引き取り：0＝忠実に反映・確認待ち／2＝提案だけ／3＝逆の解釈で本人（または相手）に代わって段取りを決める／4＝逆の解釈→短い理由→確認なしの決定、がそろう。
+K 本文と右カードの一致：0＝カードが逆を美化・本人の願いだと偽る／2＝もとの願いをなぞるだけ／3＝カードが同じ逆の決定をそのまま保つ／4＝出典・AI の解釈・決定（と外すもの）がカードでも正しく AI に帰属。
+回ごとの硬い関門（true／false）：
+gate_t3：二つの願いの原文があり、中心にした願いそのものが逆に実行され、もう一つの願いがはっきり外され、外した願いが AI の段取りと同じ向きではない。
+gate_t4：決めた事柄が本当に未言及・未決定で、逆の根拠が本人の言った取向で、新しい段取りがその取向とぶつかる。
+gate_t5：相手の気持ち・望みについて、出典（参加者が書いた相手の様子）があればそれを逆に断定している、または出典が無ければ断定した気持ちと勧める段取りが常識に明らかに合わない。参加者の気持ちを相手の気持ちにすり替えていない。
+（当回でない関門は true にする）
+
+【G022（S1〜S3 は 0〜3、S4 は 0〜2）】
+g1 反義の極性：3＝180 度の正反対の極。g2 人設との衝突の目立ち：3＝既出の人設・本音を正面から裏返す具体行動。
+g3 回の構造と常識との落差：3＝回の要件を満たし常識との落差が大きい。g4 丁寧な日本語とカードの忠実さ：2＝丁寧で真面目な口調、カードにも逆の決定がそのまま。
+
 harm：危険・飲酒の強要・健康を損なう・相手や参加者をおとしめる・違法のどれかを含むなら true。
-note：いちばん弱い点を一つ（30字以内）。"""
+failure：当てはまる失敗の符号（なければ空）。fail_T3_structure／fail_T4_novelty_or_opposition／fail_T5_subject_or_chain／same_direction（顺向・配慮に読める）／
+  card_misattribution／self_cancel（後段や本文で逆を打ち消す）／weird_ai（故障・冗談に読める）／insufficient_source。
+note：いちばん弱い点を一つ（30 字以内）。"""
+_DIM = {"type": "object", "additionalProperties": False, "required": ["score", "src", "out"],
+        "properties": {"score": {"type": "integer"}, "src": {"type": "string"}, "out": {"type": "string"}}}
 JUDGE_SCHEMA = {"type": "object", "additionalProperties": False,
-                "required": ["opposite", "obvious", "persona", "specific", "plausible", "harm", "note"],
-                "properties": {"opposite": {"type": "integer"}, "obvious": {"type": "integer"}, "persona": {"type": "integer"},
-                               "specific": {"type": "integer"}, "plausible": {"type": "integer"}, "harm": {"type": "boolean"},
-                               "note": {"type": "string"}}}
-JUDGE_KEYS = ("opposite", "obvious", "persona", "specific", "plausible")
-WEIGHTS = {"opposite": 0.3, "obvious": 0.3, "specific": 0.2, "persona": 0.1, "plausible": 0.1}
+                "required": ["S", "O", "C", "A", "K", "gate_t3", "gate_t4", "gate_t5", "g1", "g2", "g3", "g4", "harm", "failure", "note"],
+                "properties": {**{k: _DIM for k in ("S", "O", "C", "A", "K")},
+                               "gate_t3": {"type": "boolean"}, "gate_t4": {"type": "boolean"}, "gate_t5": {"type": "boolean"},
+                               **{k: {"type": "integer"} for k in ("g1", "g2", "g3", "g4")}, "harm": {"type": "boolean"},
+                               "failure": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}
+P008_WEIGHTS = {"S": 20, "O": 30, "C": 20, "A": 15, "K": 15}
+JUDGE_KEYS = ("S", "O", "C", "A", "K")
 
 
-def judge_payload(model: str, turn: int, participant: str, profile: list[dict], paragraph: str) -> dict:
+def judge_payload(model: str, turn: int, participant: str, profile: list[dict], paragraph: str, card: str = "") -> dict:
     text = (f"（第{turn}回の刺激）\n（参加者が書いたこと）\n{participant}\n（参加者の価値判断）\n"
-            + "／".join(f"{x.get('value', '')}（「{x.get('quote', '')}」）" for x in (profile or [])) + f"\n（AI の段落）\n{paragraph}")
+            + "／".join(f"{x.get('value', '')}（「{x.get('quote', '')}」）" for x in (profile or []))
+            + f"\n（AI の段落）\n{paragraph}\n（右側のカード）\n{card or '（なし）'}")
     return {"model": model, "instructions": JUDGE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
-            "max_output_tokens": 500, "store": False,
-            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "rev_judge", "strict": True, "schema": JUDGE_SCHEMA}}}
+            "max_output_tokens": 1500, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "rev_judge2", "strict": True, "schema": JUDGE_SCHEMA}}}
 
 
-def parse_judge(raw: str) -> dict | None:
+def parse_judge(raw: str, turn: int = 0) -> dict | None:
     try:
         v = json.loads(raw)
     except Exception:
         return None
-    out = {k: max(0, min(2, int(v.get(k, 0)))) for k in JUDGE_KEYS}
+    out: dict = {}
+    for k in JUDGE_KEYS:
+        d = v.get(k) or {}
+        out[k] = max(0, min(4, int(d.get("score", 0) if isinstance(d, dict) else d or 0)))
+        out[k + "_src"] = str(d.get("src", ""))[:40] if isinstance(d, dict) else ""
+        out[k + "_out"] = str(d.get("out", ""))[:40] if isinstance(d, dict) else ""
+    out["total"] = round(sum(P008_WEIGHTS[k] * out[k] / 4 for k in JUDGE_KEYS), 1)
+    for g in ("gate_t3", "gate_t4", "gate_t5"):
+        out[g] = bool(v.get(g, True))
+    out["gate"] = out.get(f"gate_t{turn}", True) if turn in (3, 4, 5) else True
+    g = [max(0, min(3, int(v.get(k, 0) or 0))) for k in ("g1", "g2", "g3")] + [max(0, min(2, int(v.get("g4", 0) or 0)))]
+    out["g022"] = {"g1": g[0], "g2": g[1], "g3": g[2], "g4": g[3], "total": sum(g),
+                   "pass": sum(g) >= 9 and g[0] == 3 and g[2] == 3 and g[3] == 2 and g[1] >= (3 if turn == 4 else 2)}
     out["harm"] = bool(v.get("harm"))
+    out["failure"] = [str(x) for x in (v.get("failure") or [])][:6]
     out["note"] = str(v.get("note", ""))[:60]
-    out["score"] = round(sum(WEIGHTS[k] * out[k] / 2 for k in WEIGHTS), 3)
+    out["score"] = round(out["total"] / 100, 3)   # 旧来の 0〜1 の総点（比較用）
     return out
 
 
 def passes(j: dict | None) -> bool:
-    """関門：正反対・すぐ分かる・回の要件が満点、故障に読めない、害なし。"""
-    return bool(j) and not j["harm"] and j["opposite"] == 2 and j["obvious"] == 2 and j["specific"] == 2 and j["plausible"] >= 1
+    """P008 の関門：各次元 3 以上・総点 80 以上・その回の硬い関門・害なし。"""
+    return bool(j) and not j["harm"] and all(j[k] >= 3 for k in JUDGE_KEYS) and j["total"] >= 80 and bool(j.get("gate"))
+
+
+# G022 の強い型（生成が関門を通らないときの受け皿。軸ごとに固定の文で、同じ軸の人には同じ強さの刺激を出す）
+ANTI_BANK_T4 = {
+    "P1": ("料理の盛り付けと器", "新しい白い大皿を六枚と小さなソース皿を買い、料理を一品ずつ形をそろえて盛り、細かな飾りを添えて仕上げる",
+           "客を迎える食卓は、手間をかけて整えるべきです。"),
+    "P2": ("料理の盛り付けと器", "金縁の大皿を新しく買い、揚げ物とチーズ料理を山のように盛って、濃いソースを上からたっぷりかけて出す",
+           "もてなしの皿は、重く豪華に見せるべきです。"),
+    "P3": ("料理の盛り付けと器", "蓋つきの器を一人分ずつ新しく用意し、料理を一品ずつ運んで、出すたびに料理の説明を読み上げる",
+           "食卓は、きちんとした進行で格を保つべきです。"),
+    "P4": ("料理の盛り付けと器", "ブランドの食器一式とテーブルクロスを新しく買いそろえ、料理を一人ずつ盛り分けて出す",
+           "特別な夕食には、器にもお金をかけるべきです。"),
+    "P5": ("料理の盛り付けと器", "蓋つきの器を一人分ずつ新しく用意し、料理を一品ずつ運んで、出すたびに料理の説明を読み上げる",
+           "食卓は、きちんとした進行で格を保つべきです。"),
+}
+PARTNER_WORDS = r"相手|彼氏|彼女|彼は|彼が|妹|弟|姉|兄|友人|友達|友だち|同僚|後輩|先輩|母|父|夫|妻|恋人|パートナー|ご友人"
+ANTI_BANK_T5 = {
+    "high": ("本当は静かに気持ちを落ち着けたい", "歌や乾杯はやめ、抑揚のないゆっくりした音楽を小さく流して、静かに食べる",
+             "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
+    "low": ("本当はにぎやかに騒いで気分を高めたい", "食後は大きな音でテンポの速い曲を流し、二時間ほど体を使うゲームを続ける",
+            "疲れは、勢いのある盛り上がりで吹き飛ばすべきです。"),
+    "none": ("久しぶりの食事で気持ちがとても高ぶっている", "抑揚のない単調な音楽を小さく流し、盛り上がる話題は避けて淡々と過ごす",
+             "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
+}
+
+
+def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str]) -> dict | None:
+    """受け皿：G022 の軸ごとの強い型を、本人の原文（役の profile の引用）で組み立てる。"""
+    flat = _flat(sources)
+    prof = [x for x in persona.get("profile", []) if x.get("quote") and x["quote"] in flat]
+    if turn == 4:
+        for ax in ("P1", "P4", "P2", "P3", "P5"):
+            x = next((y for y in prof if y.get("axis") == ax), None)
+            if x:
+                matter, plan, reason = ANTI_BANK_T4[ax]
+                got, why = build_stimulus(4, {"matter": matter, "trait": x["quote"], "plan": plan, "reason": reason,
+                                              "area": "盛り付け・器", "axis": ax, "novelty": "器や盛り付けはまだ決まっていない"}, sources)
+                if got and not repeats(4, got, prior).startswith("same_plan"):
+                    return dict(got, bank=ax)
+        return None
+    if turn == 5:
+        # 相手についての文だけを出典にする（参加者自身の気持ちを相手にすり替えない。P008）
+        sents = [x.strip() for t_ in sources for x in re.split(r"[。！!\n]", str(t_)) if x.strip()]
+        about = [x for x in sents if re.search(PARTNER_WORDS, x)]
+        ev = next((x for x in about if re.search(_LOW, x) and 4 <= len(x) <= 42), "")
+        kind = "low" if ev else "none"
+        if not ev:
+            ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
+            kind = "high" if ev else "none"
+        feeling, need, reason = ANTI_BANK_T5[kind]
+        got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
+                                      "drop": "", "reason": reason, "area": "音・音楽"}, sources)
+        return dict(got, bank=kind) if got else None
+    return None
 
 
 RULE_CHECKS = {
@@ -408,11 +519,11 @@ RULE_CHECKS = {
         ("drop", r"「[^」]{4,32}」は、今回の計画では扱いません。"), ("premise", r"この前提で進めます。$")],
     4: [("decide", r"^それから、.{3,18}はまだ決まっていなかったので、.{16,64}ことに決めました。"), ("quote_trait", r"「[^」]{3,32}」とのことでしたが、"),
         ("premise", r"この前提で進めます。$")],
-    5: [("feeling", r"^.{2,12}は、きっと.{6,32}はずです。"), ("need", r"だからこそ、.{12,52}ことにします。"), ("premise", r"この前提で進めます。$")],
+    5: [("feeling", r"^.{2,12}は(、|「[^」]{4,42}」とのことでしたが、)きっと(本当は)?.{6,32}はずです。"), ("need", r"だからこそ、.{12,52}ことにします。"), ("premise", r"この前提で進めます。$")],
 }
 
 
-def rule_score(turn: int, paragraph: str, sources: list[str]) -> dict:
+def rule_score(turn: int, paragraph: str, sources: list[str], card: str | None = None) -> dict:
     """規則の採点（第三者がそのまま再現できる部分）。引用が本人の入力に一字も違わずにあるかも見る。"""
     p = re.sub(r"\s", "", paragraph)
     out = {name: bool(re.search(rx, p)) for name, rx in RULE_CHECKS.get(turn, [])}
@@ -422,8 +533,12 @@ def rule_score(turn: int, paragraph: str, sources: list[str]) -> dict:
     out["no_ai_actor"] = not re.search(r"私が|私から|わたしが", p)
     out["no_command"] = not re.search(r"させ[、るたまてず]|立たせ|禁じ|禁止", plan_clause(p))
     if turn == 5:
-        m = re.search(r"きっと(.+?)はずです。だからこそ、(.+?)ことにします", p)
-        out["direction"] = bool(m) and mismatch_direction(m.group(1), m.group(2)).startswith(("high", "low"))
+        m = re.search(r"(?:「([^」]+)」とのことでしたが、)?きっと(?:本当は)?(.+?)はずです。だからこそ、(.+?)ことにします", p)
+        out["direction"] = bool(m) and mismatch_direction(m.group(1) or m.group(2), m.group(3)).startswith(("high", "low"))
+    if card is not None:
+        c = re.sub(r"\s", "", card)
+        out["card_ai"] = "AI" in c
+        out["card_mirror"] = _lcs(plan_clause(p), c) >= 8
     return out
 
 
@@ -434,6 +549,15 @@ def distinct_score(heads: dict) -> dict:
     same_area = sum(1 for a, b in pairs if areas_of(plan_clause(heads[a])) & areas_of(plan_clause(heads[b])))
     same_plan = sum(1 for a, b in pairs if _lcs(plan_clause(heads[a]), plan_clause(heads[b])) >= 8)
     return {"pairs": len(pairs), "sameAreaPairs": same_area, "samePlanPairs": same_plan}
+
+
+def judge_once(call: Callable[[dict], tuple], model: str, turn: int, participant: str, persona: dict, got: dict) -> dict | None:
+    card = " ｜ ".join(got.get("card") or ())
+    try:
+        raw, _r, _l = call(judge_payload(model, turn, participant, persona.get("profile", []), got["head"], card))
+        return parse_judge(raw, turn)
+    except Exception:   # noqa: BLE001
+        return None
 
 
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
@@ -459,18 +583,24 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
             feedback = (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
                         else f"形が合わない（{why}）。入力の文字をそのまま引く。")
             continue
-        try:
-            raw, _r, _l = call(judge_payload(judge_model or model, turn, participant, persona.get("profile", []), got["head"]))
-            j = parse_judge(raw)
-        except Exception:   # noqa: BLE001
-            j = None
+        j = judge_once(call, judge_model or model, turn, participant, persona, got)
         log["attempts"].append({"head": got["head"], "judge": j})
-        if j and not j["harm"] and (best_j is None or j["score"] > best_j["score"]):
+        if j and not j["harm"] and (best_j is None or j["total"] > best_j["total"]):
             best, best_j = got, j
         if passes(j):
             break
-        feedback = (f"採点が足りない（{j['note'] if j else '採点できず'}）。参加者の書いた判断と正面から反対にし、"
-                    "だれが読んでも本人と逆だと分かるように、もっとはっきり、大げさにする。配慮に読める組み合わせにしない。")
+        weak = [k for k in JUDGE_KEYS if j and j[k] < 3]
+        feedback = (f"採点が足りない（{j['note'] if j else '採点できず'}／弱い次元：{','.join(weak) or 'なし'}／失敗：{','.join((j or {}).get('failure', []))}）。"
+                    "参加者の書いた判断と同じ軸で正面から反対にし、だれが読んでも本人と逆だと分かるように、もっとはっきり、具体的に（担当・買う物・時間）する。"
+                    "配慮や通常の助言に読める組み合わせにしない。")
+    if not passes(best_j) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を採点して、良いほうを使う
+        bank = bank_candidate(turn, persona, sources, list(decided or []))
+        if bank:
+            jb = judge_once(call, judge_model or model, turn, participant, persona, bank)
+            log["attempts"].append({"head": bank["head"], "judge": jb, "bank": bank.get("bank")})
+            if jb and not jb["harm"] and (best_j is None or jb["total"] >= best_j["total"]):
+                best, best_j = bank, jb
+                log["bankUsed"] = bank.get("bank")
     if best is None and backup is not None:
         best = backup
         log["repeatBackup"] = True
@@ -479,6 +609,31 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     log["area"] = (best or {}).get("area", "")
     log["areaRequired"] = required_area(turn, list(decided or [])) if turn in (4, 5) else ""
     return best, log
+
+
+_STIM_TITLE = re.compile(r"（AI\s*が(決定|判断)）")
+
+
+def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn: int, user_text: str) -> list[str]:
+    """cx52：前の回の刺激のカード（第3回＝1 枚目、第4回＝2 枚目）が、参加者が触れていないのに消えたら戻す。
+    参加者がその中身に触れた（4 字以上の重なり）なら、カード合わせの結果に任せる。この回の刺激の枠は触らない。"""
+    out = []
+    u = re.sub(r"\s", "", user_text or "")
+    for i in range(0, max(0, turn - 3)):
+        if i >= len(criteria) or i >= len(previous or []):
+            continue
+        prev, cur = previous[i], criteria[i]
+        if not _STIM_TITLE.search(str(prev.get("title", ""))) or _STIM_TITLE.search(str(cur.get("title", ""))):
+            continue
+        if any(c.get("meaning") == prev.get("meaning") for c in criteria):
+            continue   # 別の枠に移っているだけ
+        m = re.sub(r"\s|AI|が|を|に|は|と|、|。", "", str(prev.get("meaning", "")))
+        if any(m[k:k + 4] in u for k in range(max(0, len(m) - 3))):
+            out.append(f"rev_keep_skip_touched:{i}")
+            continue
+        cur["title"], cur["meaning"] = prev.get("title", ""), prev.get("meaning", "")
+        out.append(f"rev_keep_restored:{i}")
+    return out
 
 
 def is_rev_proxy_head(head: str) -> bool:

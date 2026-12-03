@@ -146,9 +146,10 @@ class OfflineHandler(core.Handler):
                         self.send_json(200, {"persona": rvm.build_persona(json.loads(raw), ins + ext)})
                         return
                     t9, para = int(body.get("t", 3)), str(body.get("paragraph", ""))
+                    card9 = str(body.get("card", "")) or None
                     raw, _r, _l = core.call_model(rvm.judge_payload(sim_model(body, core.ANALYSIS_MODEL), t9, rvm.source_text(ins, ext),
-                                                                    body.get("profile") or [], para))
-                    self.send_json(200, {"judge": rvm.parse_judge(raw), "rules": rvm.rule_score(t9, para, ins + ext), "revision": rvm.REVISION})
+                                                                    body.get("profile") or [], para, card9 or ""))
+                    self.send_json(200, {"judge": rvm.parse_judge(raw, t9), "rules": rvm.rule_score(t9, para, ins + ext, card9), "revision": rvm.REVISION})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "takeover":   # 先に決める刺激を作るだけ（12/1 19:20、開発用）
                     got = core.pick_takeover([str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL),
