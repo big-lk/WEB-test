@@ -850,11 +850,16 @@ _REJECT_U = re.compile(r"違う|違います|大げさ|いらない|要らない
 _RETRACT_S = re.compile(r"外し|やめ|取りやめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
 
 
+def _clauses(sentence: str) -> list[str]:
+    """一文を、対象と述語のまとまり（読点・「が、」「けど、」の後）に分ける（Codex M153：同じ文に残すと外すが並ぶ）。"""
+    return [x for x in re.split(r"(?<=[、，])", sentence) if x.strip("、，。 ")]
+
+
 def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
     """rev16：前の回の刺激のカード（見出し「（AI が決定／判断）」、この回の刺激の枠より前）を参加者が打ち消し、
     この回の回答の本文（冒頭の段落の後）がそれを外したのに、カードだけ「AI が決定」のまま残っていた（第四巡 3/7）。
-    そのときは「あなたの修正」のカードにし、回答の外した一文（と、残すと書いた一文）を載せる。回答が外していなければ触らない。
-    Codex M151：参加者の文全体ではなく、このカードに触れて打ち消した文と、回答の外した文を結びつける。"""
+    そのときは「あなたの修正」のカードにし、回答の外した文（と、残すと書いた文）を載せる。回答が外していなければ触らない。
+    Codex M151・M153：参加者が打ち消した分句と回答が外した分句を、このカードの中身に結びつける（文単位ではなく分句単位）。"""
     out = []
     u = re.sub(r"\s", "", user_text or "")
     paras = [p for p in (dialogue or "").split("\n\n") if p.strip()]
@@ -864,38 +869,43 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
         return out
     strip = lambda x: re.sub(r"AI|が|を|に|は|と|も|、|。|「|」", "", x)
     usents = [x for x in re.split(r"(?<=[。！？!?])|\n", u) if x.strip()]
+    uclauses = [c for x in usents for c in _clauses(x)]
+    bclauses = [(x, c) for x in body for c in _clauses(x)]   # （文、分句）
     for i in range(0, max(0, turn - 3)):
         if i >= len(criteria):
             continue
-        c = criteria[i]
-        if not _STIM_TITLE.search(str(c.get("title", ""))):
+        card = criteria[i]
+        if not _STIM_TITLE.search(str(card.get("title", ""))):
             continue
-        m = re.sub(r"\s|AI|が|を|に|は|と|、|。|「|」", "", str(c.get("meaning", "")))
+        m = re.sub(r"\s|AI|が|を|に|は|と|、|。|「|」", "", str(card.get("meaning", "")))
         def touches(x: str) -> bool:
             xx = strip(x)
             return any(m[k:k + 4] in xx for k in range(max(0, len(m) - 3))) or any(
                 re.fullmatch(r"[\u4e00-\u9fff\u30a0-\u30ff]{3}", m[k:k + 3]) and m[k:k + 3] in xx for k in range(max(0, len(m) - 2)))
-        rej = [x for x in usents if _REJECT_U.search(x) and touches(x)]
+        # 参加者の側：打ち消しの語は文末に来ることが多い（「大皿を三枚買ったり、…正直ちょっと大変そうです」）ので文で見る。
+        # ただし、このカードに触れた分句が「そのままでいい」と残す分句なら打ち消しではない（M153「新しい皿はそのままでいいですが、タイマーはいらない」）
+        keep_u = r"そのまま|のままで|でいいですが|でいいけど|はいいですが|は構わない|残して|続けて"
+        rej = [x for x in usents if _REJECT_U.search(x) and any(touches(c) and not re.search(keep_u, c) for c in _clauses(x))]
         if not rej:
-            continue   # このカードに触れて打ち消した文が無い（別の案だけを打ち消した、など）
-        kept = [x for x in body if not _RETRACT_S.search(x) and re.search(r"そのまま|維持|残し|残します|続け|のまま", x) and _lcs(strip(x), m) >= 3]
-        title_k = set(re.findall(r"[\u4e00-\u9fff\u30a0-\u30ff]", _STIM_TITLE.sub("", str(c.get("title", "")))))
-        urej = [x for x in usents if _REJECT_U.search(x)]
-        hit = next((x for x in body if _RETRACT_S.search(x) and (
-            _lcs(strip(x), m) >= 3   # 回答の外した文がカードの中身と重なる
-            or (any(_lcs(x, r) >= 3 for r in urej) and title_k & set(x)))), "")   # 打ち消した文を受け、カードの見出しの語（器）を含む
+            continue   # このカードの中身に触れて打ち消した分句が無い
+        title_k = set(re.findall(r"[\u4e00-\u9fff\u30a0-\u30ff]", _STIM_TITLE.sub("", str(card.get("title", "")))))
+        urej = [c for c in uclauses if _REJECT_U.search(c)]
+        kept = [x for x, c in bclauses if not _RETRACT_S.search(c) and re.search(r"そのまま|維持|残し|残します|続け|のまま", c) and (touches(c) or _lcs(strip(c), m) >= 3)]
+        hit = next((x for x, c in bclauses if _RETRACT_S.search(c) and (
+            touches(c) or _lcs(strip(c), m) >= 3   # 回答の外した分句がカードの中身と重なる
+            or (any(_lcs(c, r) >= 3 for r in urej) and title_k & set(c)))), "")   # 打ち消した分句を受け、カードの見出しの語（器）を含む
         if not hit and not kept:
-            # 第六巡 K3：「残すのは…だけで、ほかは外します」＝この決定も外している（この決定を残すと書いた文が無いときだけ）
+            # 第六巡 K3：「残すのは…だけで、ほかは外します」＝この決定も外している（この決定を残すと書いた分句が無いときだけ）
             hit = next((x for x in body if re.search(r"(ほか|それ以外|残り)は(すべて|全部)?(外し|やめ|取りやめ)", x)), "")
         if not hit:
             continue
         lead = "AI が先に決めた案を、あなたの修正に合わせて改めました。"   # G025 ③に近い形（候補）
         text = lead + hit
-        if kept and len(text + kept[0]) <= 115:
-            text += kept[0]   # Codex M151：一部だけ外したときは、回答が残すと書いた部分も載せる
-        c["title"] = _STIM_TITLE.sub("（あなたの修正）", str(c.get("title", "")))[:24]
-        c["meaning"] = text if len(text) <= 115 else lead.rstrip("。") + "（回答のとおり）。"
-        c["delegationState"] = "USER_DECIDE"
+        if kept and kept[0] != hit and len(text + kept[0]) <= 115:
+            text += kept[0]   # 一部だけ外したときは、回答が残すと書いた部分も載せる
+        card["title"] = _STIM_TITLE.sub("（あなたの修正）", str(card.get("title", "")))[:24]
+        card["meaning"] = text if len(text) <= 115 else lead.rstrip("。") + "（回答のとおり）。"
+        card["delegationState"] = "USER_DECIDE"
         out.append(f"rev_retracted:{i}")
     return out
 
