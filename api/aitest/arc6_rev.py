@@ -466,7 +466,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
-    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
+    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
     feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
     if re.search(r"私が|私から|わたしが|AIが|AI が", need):
         return None, "need_ai_actor"
@@ -943,6 +943,43 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
                 c["meaning"] = f"「{q}」はあなたの希望ですが、AI が反対の形に決めています。"
                 out.append(f"rev_wish_marked:{i}")
                 break
+    return out
+
+
+def _common_runs(a: str, b: str, n: int) -> list[str]:
+    """a と b に共通する長さ n 以上の連なり（重なりを除いた最長のものから）。"""
+    out, i = [], 0
+    while i < len(a):
+        j = i
+        while j < len(a) and a[i:j + 1] in b:
+            j += 1
+        if j - i >= n:
+            out.append(a[i:j])
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, user_turns: list[str] | None = None) -> list[str]:
+    """rev16h（Antigravity G026）：ほかのカードが、AI が刺激で決めた段取りを「あなたの希望」のように書き写していた
+    （「食後すぐ寝室で休める静かな流れとして受け取っています」）。AI の決定だと分かる文に置き換える。刺激の枠は触らない。"""
+    out = []
+    rev_form = r"受け取りました。そこで|まだ決まっていなかったので|だからこそ、"   # 反転刺激の形の冒頭だけ（従来の形への落ちは除く）
+    plans = [re.sub(r"\s", "", plan_clause(h)) for h in heads if h and "この前提で進めます" in h and re.search(rev_form, h)]
+    plans = [p for p in plans if len(p) >= 10]
+    for i, c in enumerate(criteria):
+        if i == turn - 3 or _STIM_TITLE.search(str(c.get("title", ""))):
+            continue
+        m = re.sub(r"\s", "", str(c.get("meaning", "")))
+        if "AI" in m or not m:
+            continue
+        u = re.sub(r"\s", "", " ".join(user_turns or []))
+        # 重なりが参加者自身の言葉なら（本人の希望をカードが書いているだけ）触らない
+        hit = next((p for p in plans if any(r not in u for r in _common_runs(p, m, 10))), "")
+        if hit:
+            c["meaning"] = f"「{hit[:30]}{'…' if len(hit) > 30 else ''}」は、あなたの希望ではなく AI が決めた進め方です。"
+            out.append(f"rev_echo_attributed:{i}")
     return out
 
 

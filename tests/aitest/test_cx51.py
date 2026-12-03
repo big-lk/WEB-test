@@ -240,6 +240,16 @@ class Cx51(unittest.TestCase):
         v = {"keep": "こういう場合、どう説明すればいいのでしょうか？", "drop": "大皿の具材と海苔を食卓に置く形を残したい", "meaning": "x", "plan": "y", "reason": "z", "area": "", "axis": "P3"}
         self.assertEqual(rv.build_stimulus(3, v, src)[1], "quote_question_mark")
 
+    def test_rev16h_stimulus_echo_attributed(self):
+        heads = ["「先生の昔話を笑いながら聞きたい」を中心にすると決めました。高級な料理で格式を整えることが、この希望をいちばん生かす形だと受け取りました。そこで、高級な一品を大皿で出し、食後は料理の話題に切り替えることにします。格式は料理で示すものです。この前提で進めます。"]
+        crit = [{"title": "受け取り方（AI が決定）", "meaning": "AI が…"},
+                {"title": "先生の昔話", "meaning": "先生の昔話を笑いながら聞く時間を、高級な一品を大皿で出したあと料理の話題へ切り替える流れとして受け取っています。"},
+                {"title": "x", "meaning": "先生の昔話を笑いながら聞きたい、と受け取っています。"}]
+        log = rv.attribute_stimulus_echo(crit, heads, 3, ["先生の昔話を笑いながら聞きたい"])
+        self.assertEqual(log, ["rev_echo_attributed:1"])
+        self.assertIn("AI が決めた", crit[1]["meaning"])
+        self.assertNotIn("AI", crit[2]["meaning"])   # 本人の言葉だけの重なりは触らない
+
 
 if __name__ == "__main__":
     unittest.main()

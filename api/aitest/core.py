@@ -5872,6 +5872,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, turn, dialogue,
                                                                    user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text])
+        if hasattr(arc6_rev_module(), "attribute_stimulus_echo"):   # rev16h（G026）
+            analysis_repairs += arc6_rev_module().attribute_stimulus_echo(
+                analysis["criteria"], _rev_heads, turn, user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text])
     if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
