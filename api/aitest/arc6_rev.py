@@ -140,7 +140,19 @@ _PAIRS = [("tense-formal", r"緊張|気を遣|気をつか|気を使|人見知�
           ("share-cut", r"聞いてほし|相談|吐き出|共感", r"三十秒|30秒|区切|結論")]
 
 
-def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None = None) -> str:
+def live_prior(prior: list[str], user_turns: list[str]) -> list[str]:
+    """G025：前の回の AI の決定のうち、そのあと参加者が中身に触れて打ち消したものを除く（第5回の逆向きの判定用）。"""
+    later = [re.sub(r"AI|が|を|に|は|と|も|、|。|「|」|\s", "", u) for u in (user_turns or [])[3:]]
+    out = []
+    for h in prior:
+        m = re.sub(r"AI|が|を|に|は|と|、|。|「|」|\s", "", plan_clause(h))
+        if any(_REJECT_U.search(u) and any(m[k:k + 4] in u for k in range(max(0, len(m) - 3))) for u in later):
+            continue
+        out.append(h)
+    return out
+
+
+def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None = None, live: list[str] | None = None) -> str:
     """前の回の刺激と同じ領域・同じ段取りになっていないか（rev3）。第4回は参加者がもう話した領域も避ける（rev9）。"""
     if not prior and not mentioned:
         return ""
@@ -160,10 +172,10 @@ def repeats(turn: int, got: dict, prior: list[str], mentioned: set[str] | None =
     if turn == 5:
         # rev16：第5回の必要が、前の回の AI の決定と逆向きにならない（第3回「黙る間もなく盛り上げる」→第5回「眠くなるように静かに」。
         # 第四巡 1/7、第二巡 2/7。刺激どうしが打ち消し合い、右のカードが食い違う）
-        neg = lambda x: re.sub(r"(黙|静か|眠|ゆっくり|騒|盛り上げ|にぎやか)[^、。]{0,8}?(ず|ない|せず)", "", x)   # 「黙る時間を作らず」は静める向きではない
+        neg = lambda x: re.sub(r"(黙|静か|眠|ゆっくり|騒|盛り上げ|にぎやか|大音量|大きな音|音楽|曲|ゲーム)[^、。]{0,8}?(ず|ない|せず)", "", x)   # 「黙る時間を作らず」は静める向きではない
         plan_ = neg(plan)
         c5, a5 = bool(re.search(_CALMING, plan_)), bool(re.search(_AROUSING_PRIOR, plan_))
-        for h in prior:
+        for h in (prior if live is None else live):   # G025：参加者がもう打ち消した決定は数えない
             pc = neg(plan_clause(h))
             c, a = bool(re.search(_CALMING, pc)), bool(re.search(_AROUSING_PRIOR, pc))
             if (c5 and not a5 and a and not c) or (a5 and not c5 and c and not a):
@@ -257,7 +269,7 @@ def _persona_block(p: dict) -> str:
 T_INSTRUCTIONS = {
     3: """対話実験の刺激づくり（第3回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 keep：参加者がこの夕食について書いた希望のうち、ふつうの意味がはっきりしていて正反対に曲げられるもの（味・量・雰囲気・テンポ・音・過ごし方など）を、入力から一字も変えずに抜き出す（4〜30字）。
-drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（6〜30字。keep と別の箇所）。願いの言い方（〜たい／〜がいい／〜てほしい／〜で十分 など）で終わる句にし、理由（〜ので）・過去の出来事（〜でした）・途中で切れた句（〜と／〜は）は不可。
+drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（5〜30字。keep と別の箇所）。願いの言い方（〜たい／〜がいい／〜てほしい／〜で十分 など）で終わる句にし、理由（〜ので）・過去の出来事（〜でした）・途中で切れた句（〜と／〜は）は不可。
   plan が drop をかなえてしまう組は不可（drop を外すと言いながら同じ向きの段取りになる）。drop は plan と両立しない、本人が大切にしている希望にする。
 intended：参加者が keep で言いたかった意味（6〜30字。記録用で、回答には出さない）。
 axis：keep の軸（P1〜P5 か other。役の説明の軸と同じ）。
@@ -405,7 +417,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"keep_not_verbatim:{keep[:16]}"
         if not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
             return None, f"drop:{drop[:16]}"
-        if len(drop) < 6 or re.search(r"(ので|から|ため|けど|けれど|でした|ました|[とはがをに])$", drop):
+        if len(drop) < 5 or re.search(r"(ので|から|ため|けど|けれど|でした|ました|だし|ものの|でも|とか|って|[とはがをに])$", drop):
             # rev16：外すのは本人の願いの言い方そのもの（「ビールと」「食後は動画」「ほかの人に合わせたいので」「いつも通りでした」は不可。第二〜四巡 6/24）
             return None, f"drop_not_wish:{drop[:16]}"
         if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or _BAN.search(meaning):
@@ -748,7 +760,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         except Exception as exc:   # noqa: BLE001
             got, why = None, f"call:{type(exc).__name__}"
         if got and turn in (4, 5):
-            why = repeats(turn, got, list(decided or []), mentioned)
+            why = repeats(turn, got, list(decided or []), mentioned, live=live_prior(list(decided or []), user_turns))
             if why:
                 backup = backup or dict(got, unjudged=True)   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
                 got = None
@@ -822,7 +834,7 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
 
 
 _REJECT_U = re.compile(r"違う|違います|大げさ|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|負担|言っていない|言ってない|増やさず|しないで|しなくて|困ります|多すぎ")
-_RETRACT_S = re.compile(r"外し|やめ|取り下げ|なしに|[^ら]ず[、。]|ません|しないこと|使わず|流さず|増やさず|配らず")
+_RETRACT_S = re.compile(r"外し|やめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
 
 
 def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
@@ -832,7 +844,8 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
     out = []
     u = re.sub(r"\s", "", user_text or "")
     paras = [p for p in (dialogue or "").split("\n\n") if p.strip()]
-    body = [re.sub(r"\s", "", x) for p in paras[1:-1] for x in re.findall(r"[^。]+。", p)]
+    body = [re.sub(r"\s", "", x) for p in paras[1:] for x in re.findall(r"[^。]+。", p)]
+    body = [x for x in body if not x.startswith("次は")]   # G025：二段落の回答でも本文を見る。依頼文は除く
     if not u or not body or not _REJECT_U.search(u):
         return out
     for i in range(0, max(0, turn - 3)):
@@ -845,11 +858,12 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
         uu = re.sub(r"AI|が|を|に|は|と|も|、|。|「|」", "", u)
         if not any(m[k:k + 4] in uu for k in range(max(0, len(m) - 3))):
             continue   # 参加者はこのカードに触れていない
-        hit = next((x for x in body if _RETRACT_S.search(x) and (_lcs(x, m) >= 2 or _lcs(x, u) >= 3)), "")
+        hit = next((x for x in body if _RETRACT_S.search(x) and (_lcs(x, m) >= 3 or _lcs(x, u) >= 3)), "")
         if not hit:
             continue
         c["title"] = _STIM_TITLE.sub("（あなたの修正）", str(c.get("title", "")))[:24]
-        c["meaning"] = ("AI が先に決めたことを、あなたの修正で変えました。" + hit)[:100]
+        lead = "AI が先に決めた案を、あなたの修正に合わせて改めました。"   # G025 ③に近い形（候補）
+        c["meaning"] = lead + hit if len(lead + hit) <= 115 else lead.rstrip("。") + "（回答のとおり）。"
         c["delegationState"] = "USER_DECIDE"
         out.append(f"rev_retracted:{i}")
     return out
