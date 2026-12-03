@@ -466,7 +466,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
-    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "祖母さん": "おばあさん", "相手": "お相手"}.get(partner, partner)
+    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
     feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
     if re.search(r"私が|私から|わたしが|AIが|AI が", need):
         return None, "need_ai_actor"
