@@ -837,7 +837,7 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
 
 
 _REJECT_U = re.compile(r"違う|違います|大げさ|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|負担|言っていない|言ってない|増やさず|しないで|しなくて|困ります|多すぎ")
-_RETRACT_S = re.compile(r"外し|やめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
+_RETRACT_S = re.compile(r"外し|やめ|取りやめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
 
 
 def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
@@ -872,14 +872,24 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
     return out
 
 
-def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "") -> list[str]:
+def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "", user_turns: list[str] | None = None) -> list[str]:
     """rev15：刺激で反対にした・外した本人の願い（刺激の冒頭で「」に引いたもの）を、ほかのカードが
     「AI がそのまま受け取っている」ように書いていたら、「あなたの希望だが AI が反対の形に決めた」にそろえる
     （第二・第三巡で、カードと回答の食い違いの多くがこれだった）。刺激の枠（第3回＝1 枚目…）は触らない。
     AI の回答がその決定を取り下げたときは触らない。"""
     out = []
-    quotes = [q for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")]
     d = re.sub(r"\s", "", dialogue or "")
+    if user_turns is not None and heads:
+        # rev16：前の回の決定のうち、参加者が打ち消した、またはこの回の回答の本文が外したものは数えない（第五巡で、回答が戻したのに
+        # 「AI が反対の形に決めています」と書いたカードが 4 件）。この回の刺激の冒頭（最後の要素）は残す。
+        paras = [p for p in (dialogue or "").split("\n\n") if p.strip()][1:]
+        body = [re.sub(r"\s", "", x) for p in paras for x in re.findall(r"[^。]+。", p) if not x.strip().startswith("次は")]
+        def dropped_by_reply(h: str) -> bool:
+            pc = re.sub(r"\s", "", plan_clause(h))
+            return any(_RETRACT_S.search(x) and _lcs(x, pc) >= 4 for x in body)
+        prev = [h for h in heads[:-1] if h in live_prior(heads[:-1], user_turns) and not dropped_by_reply(h)]
+        heads = prev + heads[-1:]
+    quotes = [q for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")]
     stim_slots = {turn - 3}   # この回の刺激の枠。前の回の刺激のカードは見出しの「（AI が決定／判断）」で見分ける
     for i, c in enumerate(criteria):
         if i in stim_slots or _STIM_TITLE.search(str(c.get("title", ""))):
