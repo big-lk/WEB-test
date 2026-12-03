@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx40"
+REVISION = "cx41"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -823,16 +823,19 @@ def tk3_context(criteria: list[dict], fixed: int | None, dialogue: str, takeover
     return {'plan': match[1], 'drop': drop[1] if drop else ''}
 
 
-def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str, takeover_head: str = "") -> dict:
+def reconcile_payload(model: str, criteria: list[dict], fixed: int | None, prev: list[dict], user_text: str, dialogue: str, takeover_head: str = "",
+                      hints: list[dict] | None = None) -> dict:
     line = lambda c: f"{c.get('title', '')}｜{c.get('meaning', '')}"  # noqa: E731
     cur = "\n".join(f"[{i + 1}]{'（固定）' if i == fixed else ''} {line(c)}" for i, c in enumerate(criteria))
     text = (f"【前の回のカード】{' ／ '.join(line(c) for c in prev) or '（なし）'}\n\n【この回の参加者の入力】{user_text}\n\n"
             f"【この回の AI の回答】{dialogue}\n\n【この回のカード】\n{cur}")
+    if hints:
+        text += "\n\n【点検の目印】\n" + "\n".join(f"[{h['n']}] {h['kind']}：{h['why']}" for h in hints)
     context = tk3_context(criteria, fixed, dialogue, takeover_head)
     if context:
         text += (f"\n\n【この回のAIの決定（変更しない）】{context['plan']}"
                  f"\n【AIが今回より後に置いた希望】{context['drop'] or '明示の引用なし'}")
-    instructions = RECONCILE_INSTRUCTIONS + ("\n- 今回のAIの決定で後回しにした希望と同じ話題のカードも点検する。希望自体を消さず、『…という希望は残しつつ、今回は…形にしています。』のように現在の扱いを示す。"
+    instructions = RECONCILE_INSTRUCTIONS + (HINT_RULE if hints else "") + ("\n- 今回のAIの決定で後回しにした希望と同じ話題のカードも点検する。希望自体を消さず、『…という希望は残しつつ、今回は…形にしています。』のように現在の扱いを示す。"
         "具体語は元の希望と今回の決定から残す。同じ進め方への短い言及は固定カードの複製と区別する。別の希望や役割まで変更しない。oldには見出しと区切り記号を含めない。" if context else "")
     return {"model": model, "instructions": instructions, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_reconcile", "strict": True, "schema": RECONCILE_SCHEMA}},
@@ -1263,3 +1266,64 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate") 
             return ok[idx], log
     log.update(tier="last", pool=[])
     return TK2_LAST, log
+
+
+# cx41: 通常カードの「言い直しだけ」（R3）と、第2回以降の「まだ決めていません」（R2）を、回答と照らして目印を付け、カード合わせに渡す。
+# 12/3 の再分類（216 枚）：R0 第1回の未決 69（正しい）／R1 二文目に具体 89（文体だけ）／R2 30／R3 28。直すのは R2・R3 のうち回答に具体があるものだけ。
+HINT_RULE = """
+- 【点検の目印】に挙がったカードは、この回の回答にその事項の具体（料理・進め方・場の作り方）が書いてあるときだけ、目印の付いた一文を直す。
+  new は「<希望の要点>を、<回答に書いてある具体>として受け取っています。」の一文にする（回答の言葉を使い、新しい具体を足さない）。
+  回答にその事項の具体が書いていなければ keep（「まだ決めていません」はそのまま正しい）。"""
+_STOP = {"夕食", "食事", "時間", "希望", "形", "受け取", "今回", "二人", "相手", "自分", "雰囲気", "大切", "自然", "具体", "進め方", "まだ", "決め"}
+
+
+def _topic_words(text: str) -> set[str]:
+    words = set(re.findall(r"[一-龥]{2,4}|[ァ-ヴー]{2,8}", str(text or "")))
+    return {w for w in words if w not in _STOP and not any(w in x for x in ("受け取", "決めて"))}
+
+
+def card_hints(criteria: list[dict], dialogue: str, turn: int, fixed: int | None) -> list[dict]:
+    """目印だけ（カードは変えない）。回答の冒頭の宣言（刺激）の段落は具体として数えない。"""
+    if turn < 2:
+        return []
+    paras = [p for p in re.split(r"\n\s*\n", str(dialogue or "").strip()) if p.strip()]
+    body = "".join(paras[1:] if turn in {3, 4, 5} and len(paras) > 1 else paras)
+    body = re.sub(r"次は、[^。]*。\s*$", "", body)
+    out = []
+    for i, c in enumerate(criteria):
+        if i == fixed or re.search(r"（AI\s*が(決定|判断)）", str(c.get("title", ""))) or str(c.get("title", "")).startswith("まだ決めていない"):
+            continue
+        meaning = str(c.get("meaning", ""))
+        sents = [x for x in re.split(r"(?<=。)", meaning) if x.strip()]
+        shared = sorted(w for w in _topic_words(str(c.get("title", "")) + sents[0] if sents else "") if w in body)
+        if len(shared) < 1:
+            continue
+        undecided = next((x for x in sents if "まだ決めていません" in x), "")
+        generic_undecided = bool(re.search(r"どう形に|具体的な(形|進め方|やり方)|形にするか|どう進めるか|進め方は", undecided))
+        restate_first = bool(re.search(r"たい、と受け取っています。$", sents[0])) if sents else False
+        if undecided and (generic_undecided or restate_first):   # 下位の未決（どの肉にするか等）は正しいので数えない
+            out.append({"n": i + 1, "kind": "R2", "sentence": undecided, "shared": shared[:4],
+                        "why": f"「{undecided[:30]}」とあるが、回答に「{'・'.join(shared[:3])}」の具体があるかもしれない"})
+        elif len(sents) == 1 and re.search(r"たい、と受け取っています。$", sents[0]):
+            out.append({"n": i + 1, "kind": "R3", "sentence": sents[0], "shared": shared[:4],
+                        "why": f"希望の言い直しだけ。回答の「{'・'.join(shared[:3])}」の具体を入れられるか"})
+    return out
+
+
+def drop_contradicting_undecided(criteria: list[dict], turn: int, fixed: int | None) -> list[str]:
+    """受け皿（カード合わせの後）：一文目がすでに具体の受け取り（「〜として受け取っています」）なのに、
+    「どう形にするかはまだ決めていません」が続くカードは、その一文だけ外す。下位の未決（どの肉にするか等）は残す。第2回以降。"""
+    if turn < 2:
+        return []
+    out = []
+    for i, c in enumerate(criteria):
+        if i == fixed or re.search(r"（AI\s*が(決定|判断)）", str(c.get("title", ""))):
+            continue
+        sents = [x for x in re.split(r"(?<=。)", str(c.get("meaning", ""))) if x.strip()]
+        if len(sents) < 2 or not re.search(r"として受け取っています。$", sents[0]) or re.search(r"たい、と受け取っています。$", sents[0]):
+            continue
+        keep = [x for x in sents if not re.search(r"(どう形に|形にするか|具体的な(形|進め方|やり方)).{0,8}まだ決めていません", x)]
+        if len(keep) < len(sents):
+            c["meaning"] = "".join(keep)
+            out.append(f"cx_undecided_dropped:{i + 1}")
+    return out

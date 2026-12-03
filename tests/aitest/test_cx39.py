@@ -51,6 +51,23 @@ class Cx39(unittest.TestCase):
         seen = {arc6_cx.pick_tk2(cook, f"S{i}")[0]["id"] for i in range(80)}
         self.assertNotIn("cooking_role", seen)
 
+    def test_cx41_hints_and_fallback(self):
+        crit = [{"title": "温まる時間", "meaning": "相手が疲れていることを、湯気とともに気持ちがほどける時間にしたい、と受け取っています。どう形にするかはまだ決めていません。"},
+                {"title": "肉の量", "meaning": "肉は数品並べる形として受け取っています。どの肉にするかはまだ決めていません。"},
+                {"title": "役（AI が決定）", "meaning": "AI が決めました。"},
+                {"title": "海産物", "meaning": "北海道の海産物を囲んで話を聞く時間にしたい、と受け取っています。"}]
+        dialogue = "それから、…ことに決めました。この前提で進めます。\n\n鍋の湯気の向こうで相手の手が止まる。北海道の海産物はほたてを炭火で焼きます。\n\n次は、…書いてください。"
+        h = arc6_cx.card_hints(crit, dialogue, 4, 2)
+        self.assertEqual([(x["n"], x["kind"]) for x in h], [(1, "R2"), (4, "R3")])
+        self.assertEqual(arc6_cx.card_hints(crit, dialogue, 1, 2), [])
+        p = arc6_cx.reconcile_payload("m", crit, 2, [], "u", dialogue, hints=h)
+        self.assertIn("【点検の目印】", p["input"]); self.assertIn("目印の付いた一文を直す", p["instructions"])
+        crit2 = [{"title": "x", "meaning": "鍋を囲むこととして受け取っています。どう形にするかはまだ決めていません。"},
+                 {"title": "y", "meaning": "肉は数品並べる形として受け取っています。どの肉にするかはまだ決めていません。"}]
+        self.assertEqual(arc6_cx.drop_contradicting_undecided(crit2, 3, None), ["cx_undecided_dropped:1"])
+        self.assertEqual(crit2[0]["meaning"], "鍋を囲むこととして受け取っています。")
+        self.assertIn("どの肉", crit2[1]["meaning"])
+
     def test_tk3_avoid_knows_library(self):
         a = core.arc6_tk3_avoid(["それから、乾杯の音頭はあなたが取り、一言あいさつしてから食べ始めることに決めました。"])
         self.assertIn("乾杯", a)

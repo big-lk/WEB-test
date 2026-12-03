@@ -5764,12 +5764,18 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             if turn in {3, 4, 5} and _fixed is None:
                 raise ValueError("stimulus_unresolved: keep all cards unchanged")
             _takeover_head = str((arc6_info or {}).get("head") or "") if turn == 5 else ""
-            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue, takeover_head=_takeover_head))
+            _hints = (_cxm.card_hints(analysis["criteria"], dialogue, turn, _fixed)
+                      if hasattr(_cxm, "card_hints") and str(body.get("cxHints", "on")) != "off" else [])   # cx41
+            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue,
+                                                               takeover_head=_takeover_head, hints=_hints))
             _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue, takeover_head=_takeover_head)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
+            if hasattr(_cxm, "drop_contradicting_undecided"):   # cx41 の受け皿
+                analysis_repairs += _cxm.drop_contradicting_undecided(analysis["criteria"], turn, _fixed)
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
-        cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000)}
+        cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
+                        "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
     if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
