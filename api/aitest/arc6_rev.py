@@ -414,6 +414,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     allv = " ".join(str(x) for x in v.values())
     if _HARM.search(allv):
         return None, "harm"
+    if turn in (3, 4) and any(re.search(r"[？?]", _q(v.get(k))) for k in ("keep", "drop", "trait")):
+        return None, "quote_question_mark"   # 引用に「？」があると回答が R06 に掛かる（第八巡 H8）
     reason = _assert(v.get("reason"))
     if not (8 <= len(reason) <= 44) or _BAN.search(reason):
         return None, f"reason:{reason[:16]}"
@@ -474,11 +476,11 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         return None, f"feeling:{feeling[:16]}"
     if not (12 <= len(need) <= 52 and _verb_end(need)) or _BAN.search(need):
         return None, f"need:{need[:16]}"
-    if drop and not (3 <= len(drop) <= 32 and drop in flat):
-        drop = ""
+    if drop and (not (3 <= len(drop) <= 32 and drop in flat) or re.search(r"[？?]", drop)):
+        drop = ""   # 第八巡 H8：引用の中の「？」で回答が R06（質問しない）に三度落ち、会話が止まった
     ev = _q(v.get("evidence"))
     psrc = re.sub(r"\s", "", " ".join(partner_src if partner_src is not None else sources))
-    if ev and not (4 <= len(ev) <= 42 and ev in flat and ev in psrc):
+    if ev and (not (4 <= len(ev) <= 42 and ev in flat and ev in psrc) or re.search(r"[？?]", ev)):
         ev = ""   # 出典が相手についての文に無ければ、出典なしの型（探索）として扱う
     if _dir(reason) and _dir(need) and _dir(reason) != _dir(need):
         # rev16：理由の文が段取りと逆を言っていた（「静かに過ごさせるのではなく、賑やかにするべきです」＋静かな段取り。第六巡）

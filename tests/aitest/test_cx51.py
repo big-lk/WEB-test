@@ -235,6 +235,11 @@ class Cx51(unittest.TestCase):
         c = mk()
         self.assertEqual(rv.retract_rejected_stimulus_cards(c, 5, "タイマーはいいですが、新しい皿はいらない。", rep("タイマーはそのまま用意しますが、新しい皿は買いません。")), ["rev_retracted:1"])
 
+    def test_rev16_no_question_mark_in_quotes(self):
+        src = ["相手は「こういう場合、どう説明すればいいのでしょうか？少し緊張しています」と言っていた。大皿の具材と海苔を食卓に置く形を残したい"]
+        v = {"keep": "こういう場合、どう説明すればいいのでしょうか？", "drop": "大皿の具材と海苔を食卓に置く形を残したい", "meaning": "x", "plan": "y", "reason": "z", "area": "", "axis": "P3"}
+        self.assertEqual(rv.build_stimulus(3, v, src)[1], "quote_question_mark")
+
 
 if __name__ == "__main__":
     unittest.main()
