@@ -1589,6 +1589,7 @@ async function submitTurn() {
         // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）
         ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
         ...cxRequestOptions(session.sessionId),
+        ...(session.arc6RevPersona && cxRequestOptions(session.sessionId).arc6Variant ? { arc6RevPersona: session.arc6RevPersona } : {}),
         turn: session.currentTurn,
         userText: text,
         history,
@@ -1615,6 +1616,8 @@ async function submitTurn() {
       Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
       logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
     }
+    // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）
+    if (result.meta?.arc6?.revPersona && !session.arc6RevPersona) session.arc6RevPersona = result.meta.arc6.revPersona;
     if (INTERVIEW && !PILOT && result.meta?.stim) {
       const st = result.meta.stim;
       const hist = session.stimHistory || [];

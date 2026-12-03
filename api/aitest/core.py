@@ -3545,6 +3545,45 @@ def arc6_tk2_model(texts: list[str], inputs: list[str], model: str, decided: lis
     return None
 
 
+def arc6_rev_module():
+    try:
+        from . import arc6_rev as mod
+    except ImportError:
+        import arc6_rev as mod
+    return mod
+
+
+def arc6_rev_on(body: dict, session_id: str) -> bool:
+    """cx51（使用者 12/4 00:39）：cx の第3〜5回を「反転」刺激にする。試験用の番号だけ。cxRev: "off" で cx50 に戻る。"""
+    return (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
+            and str(body.get("cxRev", "on")) != "off" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+
+
+def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: list[str], model: str,
+                      decided: list[str] | None = None) -> tuple[dict | None, dict]:
+    """反対の役（送り返されたものか、ここで作る）→ その回の反転刺激。結果と記録を返す。"""
+    rv = arc6_rev_module()
+    log: dict = {}
+    persona = rv.valid_persona(body.get("arc6RevPersona"))
+    if persona is None:
+        for _ in range(2):
+            try:
+                raw, _r, _l = call_model(rv.persona_payload(model, user_turns, interview))
+                persona = rv.build_persona(json.loads(raw), list(user_turns) + list(interview))
+            except Exception as exc:   # noqa: BLE001
+                log.setdefault("personaFail", []).append(type(exc).__name__)
+            if persona:
+                log["personaMade"] = turn
+                break
+    if persona is None:
+        log["fail"] = "persona"
+        return None, log
+    log["persona"] = persona
+    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided)
+    log.update(glog)
+    return info, log
+
+
 def arc6_variant_module(variant: str):
     """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。
     mix：12/1 の 3 版比較から、第4回（TK2 の候補＝本人に役を割り振る）・各回の指示・第4・5回の末尾だけ Codex 版、第3回・第5回は現行。"""
@@ -3988,7 +4027,7 @@ def arc6_quote_summary(assistant_turns: list[str], user_turns: list[str], states
             sent = sent.strip()
             if not ("決めました" in sent or "ことにします" in sent) or len(sent) > 90:
                 continue
-            partner = re.match(r"^(.{2,9}?)は、", head) if "思っているはず" in head else None
+            partner = re.match(r"^(.{2,9}?)は、", head) if ("思っているはず" in head or "はずです。だからこそ" in head) else None
             body_ = re.sub(r"(を中心にすると決めました|ことに決めました|ことにします|この前提で進めます|は、今回の計画では扱いません|は、今回は入れません|より、こちらを優先します)", "", head)
             grams = arc6_ngrams(body_)
             toks = {t for t in re.findall(r"[一-龥]{2,}|[ァ-ヶー]{2,}", body_) if t not in ARC6_STOP | {"今回", "計画", "前提"}}
@@ -4795,11 +4834,17 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     t3_form_used = t3_close_used = None
     misread_fail: list[str] = []
     misread_rejected: list[str] = []
+    rev3: tuple = (None, {})   # cx51：第3回の反転刺激の結果と記録
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and not (
+            rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                                      [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+                                      analysis_model))[0] is None:
+        claim = rev3[0]   # cx51：反転刺激（作れなければ下の従来の takeover）
     elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
         claim = pick_takeover([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                               extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
@@ -4999,6 +5044,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis_prompt == "v8" and str(body.get("cxPrompt", "v9")) != "v8":
         analysis_prompt = "v9"
     arc6_info: dict[str, Any] = {}
+    rev_log: dict = {}   # cx51：第4・5回の反転刺激の記録
 
     def arc6_codes(codes: list[str]) -> list[str]:
         # 短い回答では、決定の文が夕食の事柄でも「夕食」「料理」などの語が入らないことがある（「タコス」「具」「食後」）。arc6 だけ外す
@@ -5031,7 +5077,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                                "AI の好みで変えない。ほかの形をすすめない。")
         elif turn == 4:
             arc6_info = None
-            if _av == "claude2":
+            if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）
+                _dec4r = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+                _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
+                if _r4:
+                    arc6_info = dict(_r4, stimCode="T4-REV-model")
+            if arc6_info is None and _av == "claude2":
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
             if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
@@ -5081,7 +5132,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _tk3_avoid = arc6_tk3_avoid(_ain)
             # cx37: the cx34 fallback guard (tk3_extra_avoid / TK3_FALLBACKS) is off. In cx35 it widened the
             # avoid list of the model path too and 7/56 sessions failed T5 dialogue validation.
-            arc6_info = arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
+            _r5 = None
+            if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）
+                _r5, rev_log = arc6_rev_stimulus(5, body, _uin, _iv, analysis_model, decided=_dec)
+            arc6_info = _r5 or arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
                                  normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))
@@ -5104,6 +5158,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if required_control_sentence and turn in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。")
+        if arc6_rev_on(body, session_id) and ((turn == 3 and claim and claim.get("method") == "rev") or (turn in {4, 5} and rev_log.get("persona") and (
+                (arc6_info or {}).get("stimCode") == "T4-REV-model" or (arc6_info or {}).get("src") == "rev"))):
+            _rp = (rev3[1] if turn == 3 else rev_log).get("persona") or {}
+            turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
+                               + arc6_rev_module().BODY_RULE)
     if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
@@ -5921,10 +5980,13 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                           # cx50（Codex E059）：生成元・手順適合・提示を分けて残す（モデルの受け皿は事前に決めた手順の内）
                           "generationSource": (None if turn not in (3, 4, 5) else
                                                ("rule" if str(arc6_info.get("stimCode", "")).startswith("T4-D") else
-                                                "model" if str(arc6_info.get("stimCode", "")).startswith("T4-MOD") else "legacy") if turn == 4 else
+                                                "model" if str(arc6_info.get("stimCode", "")).startswith(("T4-MOD", "T4-REV")) else "legacy") if turn == 4 else
                                                ("rule" if (claim or {}).get("fallback") else "model") if turn == 3 else
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
                           "protocolStatus": "within" if turn in (3, 4, 5) else None,
+                          # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
+                          "revPersona": ((rev3[1] if turn == 3 else rev_log).get("persona") or None) if turn in (3, 4, 5) else None,
+                          "revLog": ({k: v for k, v in (rev3[1] if turn == 3 else rev_log).items() if k != "persona"} or None) if turn in (3, 4, 5) else None,
                           "exposure": (("delivered" if required_control_sentence and required_control_sentence[:14] in re.sub(r"\s", "", dialogue or "")
                                         or (required_control_sentence or "")[:14] in (dialogue or "") else "not_delivered") if turn in (3, 4, 5) else None)}
                          if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),

@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-REVISION = "cx50"
+REVISION = "cx51"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -681,7 +681,7 @@ def tk3_head(partner, feeling, plan, drop) -> str:
 
 
 def is_proxy_head(head: str) -> bool:
-    return '思っているはず' in head or 'とAIは判断しました' in head
+    return '思っているはず' in head or 'とAIは判断しました' in head or ('きっと' in head and 'はずです。だからこそ' in head)   # cx51 rev
 
 
 

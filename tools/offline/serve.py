@@ -138,6 +138,18 @@ class OfflineHandler(core.Handler):
                     dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed, str(body.get("dialogue", "")))
                     self.send_json(200, {"hints": hints, "log": log, "dropped": dropped, "criteria": crit, "revision": cxm.REVISION})
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") in ("revpersona", "revjudge"):   # cx51：反転刺激の役と採点（12/4、開発用）
+                    from api.aitest import arc6_rev as rvm
+                    ins, ext = [str(x) for x in body.get("inputs", [])][:8], [str(x) for x in body.get("extra", [])][:6]
+                    if body.get("kind") == "revpersona":
+                        raw, _r, _l = core.call_model(rvm.persona_payload(sim_model(body, core.ANALYSIS_MODEL), ins, ext))
+                        self.send_json(200, {"persona": rvm.build_persona(json.loads(raw), ins + ext)})
+                        return
+                    t9, para = int(body.get("t", 3)), str(body.get("paragraph", ""))
+                    raw, _r, _l = core.call_model(rvm.judge_payload(sim_model(body, core.ANALYSIS_MODEL), t9, rvm.source_text(ins, ext),
+                                                                    body.get("profile") or [], para))
+                    self.send_json(200, {"judge": rvm.parse_judge(raw), "rules": rvm.rule_score(t9, para, ins + ext), "revision": rvm.REVISION})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "takeover":   # 先に決める刺激を作るだけ（12/1 19:20、開発用）
                     got = core.pick_takeover([str(x) for x in body.get("inputs", [])][:8], sim_model(body, core.ANALYSIS_MODEL),
                                              extra=[str(x) for x in body.get("extra", [])][:6] or None)
