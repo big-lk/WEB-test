@@ -5078,7 +5078,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         elif turn == 4:
             arc6_info = None
             if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）
-                _dec4r = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+                _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
                 _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
                 if _r4:
                     arc6_info = dict(_r4, stimCode="T4-REV-model")
@@ -5134,7 +5134,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # avoid list of the model path too and 7/56 sessions failed T5 dialogue validation.
             _r5 = None
             if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）
-                _r5, rev_log = arc6_rev_stimulus(5, body, _uin, _iv, analysis_model, decided=_dec)
+                _r5, rev_log = arc6_rev_stimulus(5, body, _uin, _iv, analysis_model, decided=[h for h in _heads if "この前提で進めます" in h])
             arc6_info = _r5 or arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
