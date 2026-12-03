@@ -609,8 +609,9 @@
 - cx35：通常カードの除外文に AI の主語を残す `attribute_exclusions`（第3回に AI が外した希望と 4 字以上重なる「扱わ／扱いません」の文）。
 - cx36：第3回の理由は keep・choice・drop の事柄につなげる（`TAKEOVER_EXTRA`、cx だけ共通の指示の末尾に足す。Antigravity G014：cx33 の 12 会話中 6 件つながらない）。
 - cx37 ＝ cx35＋cx36−cx34。
+- cx38：arc6 cx の第3〜5回で、受理された回答に登録の宣言文（head）が無ければ冒頭に置く（cx37 の 1 本で第5回の宣言が消え、カードだけ「AI が判断」だった）。`dialogueAttempts` に cx_head_prepended。
 - 結果（haiku 模擬、各 56 本、Claude の audit_cx.py＝文字の一致）：cx33 は第3〜5回の宣言・除外・前提・刺激カードの印・AI 主語が 56/56（cx31 は第3回の印 33/54）。
-  総点（arc6_score r2）cx31 0.826／cx33 0.820／cx35 0.836（49 本完走）。cx37 は 15:19 開始。
+  総点（arc6_score r2）cx31 0.826／cx33 0.820／cx35 0.836（49 本完走）／cx37 0.825（55 本完走、構造 54〜55/55）。試読の候補は cx37 か cx38。
 - 説明文書（Docs）：https://claude.ai/artifact/U5Y9kZZQsTi184r8pRZpkf 。図は記録を実験画面に流し直して撮影（`/home/claude/scripts/arc6_shots.py`・`compose.py`、リポジトリ外）。
 - **同期の注意**：Mac の run/ へ送るとき、前と同じ置き場所の名前で出すと古い中身が書かれることがある（md5 が変わらない）。毎回新しい名前で置き、同期後に md5 と REVISION を確かめる。
   バッチの実行中に run/api を書き換えると再起動で失敗する（cx35 の開始直後 3 本）。
