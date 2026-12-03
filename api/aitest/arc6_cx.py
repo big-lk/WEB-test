@@ -1315,8 +1315,8 @@ def derive_form(plain: str) -> str:
 
 
 TK2_CODES = {it["id"]: TK2_DOMAIN[it["id"]] + derive_form(it["plain"]) for it in TK2_LIBRARY + [TK2_LAST]}
-# 場面の類（優先順）：S4 泊まり > S2 通話 > S3 外食 > S1 複数人 > S0 二人・家・対面。通話と対面の混在は SX。
-SCENE_CLASSES = ("SX", "S4", "S2", "S3", "S1", "S0")
+# 場面の類（優先順）：S2 通話 > S4 泊まり > S3 外食 > S1 複数人 > S0 二人・家・対面。通話と対面の混在は SX。
+SCENE_CLASSES = ("SX", "S2", "S4", "S3", "S1", "S0")
 # 類ごとの固定の順番（主刺激＝先頭、残りは予備）。案：使用者の確認待ち。根拠＝模擬での押し返し（片付け 31/36、買い出し 11/13、話題の役 41/71）と場面への合い方
 SCENE_ORDER = {   # cx48b：Antigravity G019 の案を採用（S0 の主刺激＝話題の役。片付けは家事の水準で、招いた側が片付けるのは普通と読まれやすい）
     "S0": ["topic_host", "cleanup_role", "photo_rule", "shopping_role", "toast_role"],
@@ -1337,6 +1337,8 @@ def scene_class(tags: set[str]) -> str:
     return "S0"
 
 
+# 符号の rank：p<n>＝SCENE_ORDER[類] の n 番目（1 始まりの位置。飛ばした候補も数える）、t<段>＝類の順が尽きて段の順で選んだ、
+# r<段>＝rotate、last＝最後の 1 文。決定の形 F は derive_form の規則が正（「あなたから〜する」は F3、「〜せず、」は F2）。
 def stim_code(turn: int, item_id: str, cls: str, rank: str) -> str:
     return f"T{turn}-{TK2_CODES.get(item_id, 'D0F0')}-{cls}-{item_id}-{rank}"
 
