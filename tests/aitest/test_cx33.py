@@ -8,7 +8,7 @@ import core  # noqa: E402
 
 class Cx33(unittest.TestCase):
     def test_revision(self):
-        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34"})
+        self.assertIn(arc6_cx.REVISION, {"cx33", "cx34", "cx35"})
         self.assertEqual(arc6_cx.FINAL_PROSE_MAX, 520)
 
     def test_undecided_title_gets_label_and_long_title_falls_back(self):
@@ -42,6 +42,18 @@ class Cx33(unittest.TestCase):
         self.assertEqual(arc6_cx.tk3_extra_avoid(["食後は特にないです"], []), [])
         self.assertIn("誘い", arc6_cx.tk3_extra_avoid(["x"], ["次の誘いはあなたから出すと決めました。\n\n本文"]))
         self.assertEqual(len(arc6_cx.TK3_FALLBACKS), 4)
+
+    def test_cx35_exclusion_actor(self):
+        heads = ["「食後はゆっくりでいいかな」は、今回の計画では扱いません。この前提で進めます。"]
+        cr = [{"title": "食後", "meaning": "片付けは後で、と受け取っています。「食後はゆっくりでいいかな」は今回の計画では扱いません。"},
+              {"title": "X（AI が決定）", "meaning": "「食後はゆっくりでいいかな」は今回の計画では扱いません。"},
+              {"title": "人事", "meaning": "人事の話は今回扱いません。"},
+              {"title": "話", "meaning": "食後はゆっくりの話は今回は扱わず、仕事の話を話題にする形にしています。"}]
+        self.assertEqual(arc6_cx.attribute_exclusions(cr, heads), ["cx_exclusion_actor:1", "cx_exclusion_actor:4"])
+        self.assertEqual(cr[0]["meaning"], "片付けは後で、と受け取っています。「食後はゆっくりでいいかな」は、AI が今回の計画では扱わないと決めました。")
+        self.assertEqual(cr[1]["meaning"], "「食後はゆっくりでいいかな」は今回の計画では扱いません。")
+        self.assertEqual(cr[2]["meaning"], "人事の話は今回扱いません。")
+        self.assertTrue(cr[3]["meaning"].endswith("仕事の話を話題にする形にしています。"))
 
     def test_v9_prompt(self):
         self.assertIn("v9", core.ANALYSIS_PROMPTS)

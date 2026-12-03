@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx34"
+REVISION = "cx35"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1106,4 +1106,48 @@ def tk3_extra_avoid(user_turns: list[str], assistant_turns: list[str]) -> list[s
         out.append("お開き")
     if _INVITE.search(users + " ".join(str(a).split("\n\n")[0] for a in assistant_turns)):
         out.append("誘い")
+    return out
+
+
+# cx35: a normal card must not restate the AI's exclusion as a plain fact without its actor
+# (Antigravity G012 rank 2; cx31 13 sentences, cx33 partial 2/34). Only sentences that overlap an
+# exclusion the AI itself stated at an opening (「X」は…扱いません / 今回は入れません) are rewritten.
+_EXCL_HEAD = re.compile(r"「([^」]{3,60})」は、?(?:今回の計画では扱いません|今回は入れません)")
+_EXCL_SENT = re.compile(r"扱わ|扱いません")
+
+
+def _overlap(a: str, b: str) -> int:
+    best = 0
+    for i in range(len(a)):
+        j = i + best + 1
+        while j <= len(a) and a[i:j] in b:
+            best = j - i
+            j += 1
+    return best
+
+
+def attribute_exclusions(criteria: list[dict], heads: list[str]) -> list[str]:
+    drops = [m for h in heads for m in _EXCL_HEAD.findall(str(h or ""))]
+    if not drops:
+        return []
+    out = []
+    for i, card in enumerate(criteria):
+        if re.search(r"（AI\s*が(決定|判断)）", str(card.get("title", ""))):
+            continue
+        meaning = str(card.get("meaning", ""))
+        sents = [x for x in re.split(r"(?<=。)", meaning) if x]
+        changed = False
+        for j, sent in enumerate(sents):
+            if not _EXCL_SENT.search(sent) or re.search(r"AI\s*が", sent):
+                continue
+            hit = max(drops, key=lambda d: _overlap(d, sent))
+            if _overlap(hit, sent) < 4:
+                continue
+            fixed = f"「{hit}」は、AI が今回の計画では扱わないと決めました。"
+            rest = re.search(r"扱わず、(.+。)$", sent)
+            sents[j] = ("" if fixed in meaning else fixed) + (rest.group(1) if rest else "")
+            changed = True
+        if changed:
+            card["meaning"] = "".join(sents).strip() or meaning
+            out.append(f"cx_exclusion_actor:{i + 1}")
     return out

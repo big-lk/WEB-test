@@ -5753,6 +5753,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000)}
+    if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
+        # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
+        analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
+            analysis["criteria"], [a.split("\n\n")[0] for a in _ain] + [dialogue.split("\n\n")[0]])
     event_delegation = None
     if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
         # The classified summary is authoritative even when analysis fell back to
