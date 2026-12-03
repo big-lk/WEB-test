@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx42"
+REVISION = "cx43"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1178,6 +1178,12 @@ SCENE_RE = {
     "overnight": r"泊ま|泊り|泊め|一泊|二泊|2泊|翌朝|朝ごはん",
     "solo_all": r"全部自分で|自分で全部|一人でやる|ひとりでやる|一人で作|ひとりで作|私が全部|全部私が",
     "cook_together": r"一緒に作|並んで作|二人で作|みんなで作|一緒に料理|一緒に巻|一緒に包|一緒に焼",
+    # cx43（Antigravity G017 の場面専用の候補のため）
+    "couple": r"彼氏|彼女|恋人|夫|妻|パートナー|旦那|奥さん",
+    "colleague": r"同僚|後輩|先輩|上司|職場|会社の",
+    "family_group": r"家族みんな|家族で集|家族が集|親戚|両親と|家族全員|家族と食",
+    "potluck": r"持ち寄",
+    "out_plan": r"お店で|店で|外食|レストランで|居酒屋で|予約",
 }
 # 本人に「一人で担当させる」役。本人が全部自分でやると書いたときは希望どおりになり、刺激が消える（P007 U4）
 SOLO_ROLE_IDS = {"cleanup_role", "serve_role", "drink_role", "shopping_role", "cooking_role"}
@@ -1228,25 +1234,44 @@ TK2_LIBRARY = [
      "reason": "切る時を決めておくと名残惜しさで長引かない", "keys": ["切る", "切り", "通話を終", "名残"], "need": ["remote"]},
     {"id": "celebrate_word", "tier": "B", "title": "お祝いの言葉", "plain": "お祝いの言葉は、食事の最初にあなたから伝える",
      "reason": "最初に伝えると気持ちよく食事に入れる", "keys": ["お祝いの言葉", "おめでとう", "祝福"], "need": ["celebrate"]},
+    # cx43：場面専用（Antigravity G017 群 3・5 から。場面の札が無ければ出ない）
+    {"id": "potluck_assign", "tier": "A", "title": "持ち寄りの割り当て", "plain": "持ち寄る料理や飲み物の担当は、あなたが全員分を決めて連絡する",
+     "reason": "一人が割り当てると品目が重ならずに済む", "keys": ["担当", "割り当", "何を持"], "need": ["potluck"], "not": ["remote"]},
+    {"id": "restaurant_pick", "tier": "A", "title": "お店の選び方", "plain": "外で食べるお店は相手に候補を聞かず、あなたが一つに決めて予約する",
+     "reason": "一人で決めるとやり取りの手間が省ける", "keys": ["候補", "どの店", "お店選", "予約済"], "need": ["out_plan"], "not": ["remote"]},
+    {"id": "order_delegate", "tier": "A", "title": "お店での注文", "plain": "お店での注文は相談せず、あなたが代表してまとめて頼む",
+     "reason": "代表して頼むと注文が早くまとまりやすい", "keys": ["注文", "コース", "頼む"], "need": ["out_plan"], "not": ["remote"]},
+    {"id": "family_role", "tier": "A", "title": "家族の場での進行役", "plain": "乾杯や締めのひと言は、ほかの家族に振らずあなた一人で務める",
+     "reason": "一人が務めると場の区切りがはっきりする", "keys": ["乾杯", "締めの", "音頭", "あいさつ", "挨拶"], "need": ["family_group"], "not": ["remote"]},
+    {"id": "camera_rule", "tier": "B", "title": "通話中の画面", "plain": "通話中は料理や手元を映さず、互いの顔だけを映して話す",
+     "reason": "画面を決めておくと落ち着いて話しやすい", "keys": ["カメラ", "映す", "映し", "画面"], "need": ["remote"]},
+    {"id": "stay_morning", "tier": "B", "title": "翌朝の過ごし方", "plain": "翌朝は一緒に朝食をとらず、起きた人から各自で済ませる",
+     "reason": "朝のペースを分けると泊まりでも気を遣わずに済む", "keys": ["朝食", "朝ごはん", "翌朝の"], "need": ["overnight"]},
+    {"id": "no_surprise", "tier": "B", "title": "記念の演出", "plain": "サプライズや特別な演出は入れず、普段どおりの食事にする",
+     "reason": "演出を省くと気負わずに過ごせる", "keys": ["サプライズ", "演出", "プレゼント", "花", "ケーキ", "普段どおり", "さりげなく"], "need": ["celebrate"]},
+    {"id": "work_order", "tier": "B", "title": "仕事と雑談の順番", "plain": "食事の前半は仕事の話をせず、仕事の話は食後にまとめてする",
+     "reason": "時間を分けると食事そのものを落ち着いて味わいやすい", "keys": ["仕事の話", "人事", "職場の話"], "need": ["colleague"]},
+    {"id": "photo_share", "tier": "B", "title": "写真や感想の共有", "plain": "当日の写真や感想は、ほかの人やSNSには共有しない",
+     "reason": "二人だけの記録にとどめると気兼ねなく過ごせる", "keys": ["SNS", "共有", "伝え", "投稿", "報告", "写真"], "not": ["group"]},
     # Z：受け皿（場面を問わず通る。上の段がすべて使えないときだけ）
     {"id": "thanks_msg", "tier": "Z", "title": "翌日のお礼の連絡", "plain": "翌日のお礼の連絡はあなたから先に送る",
      "reason": "連絡する側を決めておくと待ち合いにならない", "keys": ["お礼", "連絡", "LINE", "メッセージ"], "not": []},
     {"id": "impression", "tier": "Z", "title": "今日の感想", "plain": "食事の終わりに、今日の感想をあなたから一言伝える",
      "reason": "感想を伝える順を決めておくと締めくくりやすい", "keys": ["感想"], "not": []},
 ]
-TK2_LAST = {"id": "last", "tier": "Z", "title": "次の段取りの連絡", "plain": "この夕食の段取りの連絡は、あなたから相手へ伝える",
-            "reason": "伝える人を一人にすると行き違いが起きにくい", "keys": [], "not": []}
+TK2_LAST = {"id": "last", "tier": "Z", "title": "食べ始めのひと言", "plain": "食べ始める前に、今回の集まりの意味をあなたから短くひと言述べてから始める",
+            "reason": "最初に区切りがあると場が整いやすい", "keys": [], "not": []}   # cx43：Antigravity G017 の speech_fallback（場面・人数・通話を問わない）
 
 
 def scene_tags(flat: str) -> set[str]:
     return {k for k, rx in SCENE_RE.items() if re.search(rx, flat)}
 
 
-def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate") -> tuple[dict, dict]:
+def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate", scene_text: str | None = None) -> tuple[dict, dict]:
     """場面に合い、まだ誰も触れていない事柄を、強さの段（A→B→Z）の中で選ぶ。必ず一つ返す（受け皿 TK2_LAST）。
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
-    tags = scene_tags(flat)
+    tags = scene_tags(flat if scene_text is None else scene_text)   # cx43：場面は今回の計画の文から（面接の「最近の食事」は過去の話）
     log = {"tags": sorted(tags), "skipped": []}
     for tier in ("A", "B", "Z"):
         ok = []

@@ -5037,8 +5037,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
                     and str(body.get("tk2Pick", "rotate")) in {"rotate", "first"}):
                 # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
+                _scene = " ".join(_uin + [x for k, x in enumerate(_iv) if k in (0, 4, 5)]) + " " + str((anchor or {}).get("scenarioLabel", ""))
                 _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ain), str(session_id),
-                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "rotate")))
+                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "rotate")),
+                                             scene_text=_scene)   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
                 arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log,
                              "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
