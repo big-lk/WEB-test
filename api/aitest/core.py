@@ -5081,7 +5081,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
                 _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
                 if _r4:
-                    arc6_info = dict(_r4, stimCode="T4-REV-model")
+                    arc6_info = dict(_r4, stimCode="T4-REV-" + arc6_rev_module().AREA_CODE.get(_r4.get("area", ""), "x"))
             if arc6_info is None and _av == "claude2":
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
@@ -5159,7 +5159,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。")
         if arc6_rev_on(body, session_id) and ((turn == 3 and claim and claim.get("method") == "rev") or (turn in {4, 5} and rev_log.get("persona") and (
-                (arc6_info or {}).get("stimCode") == "T4-REV-model" or (arc6_info or {}).get("src") == "rev"))):
+                str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
             _rp = (rev3[1] if turn == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE)

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev4"
+REVISION = "rev5"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -53,6 +53,9 @@ AREA_KEYS = {
     "準備・買い物": r"買い出し|買う|買い|準備|仕込",
     "片付け": r"片付け|洗い場|皿洗い|食器を",
 }
+AREA_CODE = {"味・料理の中身": "taste", "量・品数": "amount", "盛り付け・器": "plate", "飲み物": "drink", "部屋の飾り・明かり": "room",
+             "音・音楽": "music", "服装・身だしなみ": "dress", "会話・話題": "talk", "食事のテンポ・時間": "tempo", "食後の過ごし方": "after",
+             "準備・買い物": "prep", "片付け": "cleanup"}
 _PLAN_RX = re.compile(r"(?:受け取り、|なかったので、|だからこそ、)(.+?)(?:ことにします|ことに決めました)")
 
 
@@ -80,6 +83,17 @@ def _lcs(a: str, b: str) -> int:
     return best
 
 
+# rev5：第4・5回の領域は、前の回で使っていない最初のものに決める（7 名の実走 rev4 で第4回が 7/7「部屋の明かり」になった）。
+# 使用者の例（手を抜きたい人に、精巧な盛り付けと新しい皿）にならい、第4回は盛り付け・器から。
+AREA_ORDER = {4: ["盛り付け・器", "飲み物", "服装・身だしなみ", "準備・買い物", "部屋の飾り・明かり", "量・品数"],
+              5: ["音・音楽", "食事のテンポ・時間", "会話・話題", "味・料理の中身", "食後の過ごし方"]}
+
+
+def required_area(turn: int, prior: list[str]) -> str:
+    used = set().union(*(areas_of(plan_clause(h)) for h in prior)) if prior else set()
+    return next((a for a in AREA_ORDER.get(turn, []) if a not in used), "")
+
+
 def repeats(turn: int, got: dict, prior: list[str]) -> str:
     """前の回の刺激と同じ領域・同じ段取り・同じ引用になっていないか（rev3）。"""
     if not prior:
@@ -89,6 +103,9 @@ def repeats(turn: int, got: dict, prior: list[str]) -> str:
     area = got.get("area", "")
     if area and area in used:
         return f"same_area:{area}"
+    need = required_area(turn, prior)
+    if need and area != need:
+        return f"area_not_required:{area}"
     if any(_lcs(plan, plan_clause(h)) >= 8 for h in prior):
         return "same_plan"
     return ""   # rev4：引用の重なりは許す（態度を示す言葉が少ない人で、第4回が三回とも作れなかった）
@@ -228,6 +245,9 @@ def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: li
     text = _persona_block(persona) + "\n\n" + source_text(user_turns, interview)
     if decided:
         text += "\n（これまでの AI の決定）\n" + "\n".join(decided)
+    area = required_area(turn, list(decided or []))
+    if area:
+        text += f"\n（この回で決める事柄の領域：{area}。area にはこれを書く）"
     if feedback:
         text += "\n\n（前の案の問題。直して作り直す）" + feedback
     return {"model": model, "instructions": T_INSTRUCTIONS[turn], "input": text, "reasoning": {"effort": "low"},
@@ -242,7 +262,7 @@ def _plan_norm(x: str) -> str:
 
 
 def _meaning_norm(x: str) -> str:
-    return re.sub(r"(こと)+$", "こと", re.sub(r"ことこと$", "こと", x))
+    return re.sub(r"(こと)+$", "こと", re.sub(r"ことにすること$|ことこと$", "こと", x))
 
 
 def _verb_end(x: str) -> bool:
@@ -306,7 +326,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str]) -> tuple[dict | None,
             + (f"「{drop}」より、こちらを優先します。" if drop else "") + "この前提で進めます。")
     title = f"{partner}の気持ち（AI が判断）"
     card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）", f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。")
-    return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason, "src": "rev",
+    return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
+            "src": "rev-" + AREA_CODE.get(_s(v.get("area")), "x"),
             "area": _s(v.get("area"))}, ""
 
 
@@ -423,6 +444,8 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                     "だれが読んでも本人と逆だと分かるように、もっとはっきり、大げさにする。配慮に読める組み合わせにしない。")
     log["judge"] = best_j
     log["passed"] = passes(best_j)
+    log["area"] = (best or {}).get("area", "")
+    log["areaRequired"] = required_area(turn, list(decided or [])) if turn in (4, 5) else ""
     return best, log
 
 

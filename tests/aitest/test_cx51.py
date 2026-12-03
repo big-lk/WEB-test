@@ -53,10 +53,13 @@ class Cx51(unittest.TestCase):
         t3 = "「食後はダラダラしたい感じです」を中心にすると決めました。これは食後も気を張ることだと受け取り、食卓を即座に片付け、次の議題を時間通りに進めることにします。食後こそ締まるものです。この前提で進めます。"
         same = {"plain": "食後は食器を即座に洗い場へ運び、次回の議題表を配る", "area": "片付け", "trait": "テキトーにつまめる感じがいいです"}
         other = {"plain": "料理は一皿ずつ花びらで飾り、白い大皿を六枚新しく買う", "area": "盛り付け・器", "trait": "テキトーにつまめる感じがいいです"}
+        self.assertTrue(rv.repeats(4, dict(other, area="飲み物"), [t3]).startswith("area_not_required"))
         self.assertTrue(rv.repeats(4, same, [t3]).startswith("same_"))
         self.assertEqual(rv._plan_norm("氷を入れた大きなグラスで一気に出すことにする"), "氷を入れた大きなグラスで一気に出す")
         self.assertEqual(rv._meaning_norm("さっさと解散することこと"), "さっさと解散すること")
         self.assertNotIn("盛り付け・器", rv.areas_of("食べ終わったらすぐ皿を全部下げ"))
+        self.assertEqual(rv.required_area(4, [t3]), "盛り付け・器")
+        self.assertEqual(rv._meaning_norm("慌ただしく動き回ることにすること"), "慌ただしく動き回ること")
         self.assertEqual(rv.repeats(4, other, [t3]), "")
         self.assertEqual(rv.distinct_score({3: t3, 4: "それから、器はまだ決まっていなかったので、白い大皿を六枚新しく買うことに決めました。この前提で進めます。"})["sameAreaPairs"], 0)
 
