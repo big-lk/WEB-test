@@ -3,7 +3,7 @@ No model I/O. Shared status inference remains unchanged for this first compariso
 """
 import re
 
-REVISION = "cx38"
+REVISION = "cx39"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1157,3 +1157,88 @@ def attribute_exclusions(criteria: list[dict], heads: list[str]) -> list[str]:
 # a full stomach) in 6/12 audited openings. Added to the shared takeover instructions for cx only.
 TAKEOVER_EXTRA = ("reasonは必ず keep（または choice）か drop にある具体的な事柄に直接つなげて書き、"
                   "keep や drop に出ていない別の話題（仕事・家族・移動・長居・満腹など）を理由に持ち出さない。")
+
+
+# cx39: the TK2 library (第4回、本人が触れていない事柄を AI が決める). cx38 までは 5 件を上から順に使い、
+# 195 会話で 話題の役 71／近況の順番 50／片付け 36 に偏った。通話越しの夕食に「片付けは相手に頼まず」「買い出しの分担」が出る、
+# 二人の夕食に「一人ずつ近況」が出る、という場面の食い違いもあった。ここでは場面の札で絞り、同じ強さの段の中で回す。
+# 文面はすべて候補（参加者に見える）。tier: A＝役や順番を本人に割り当てる（強め）、B＝決まりや区切り（中）、Z＝受け皿（どの場面でも通る）。
+SCENE_RE = {
+    "remote": r"ビデオ通話|通話|オンライン|画面越し|リモート|zoom|Zoom",
+    "group": r"みんな|友達たち|友たち|友人たち|全員|三人|四人|数人|何人か|家族みんな|仲間",
+    "out": r"居酒屋で食べ|レストランで食べ|お店で食べ|店で食べ|外食|予約",
+    "celebrate": r"お祝い|祝い|節目|誕生日|記念|就職|昇進|結婚|卒業|退職",
+    "alcohol": r"お酒|ビール|ワイン|日本酒|飲み|乾杯",
+}
+TK2_LIBRARY = [
+    # A：役や順番を本人に割り当てる
+    {"id": "topic_host", "tier": "A", "title": "話題を切り替える役", "plain": "食事中に話題を切り替える役はあなた一人が担当する",
+     "reason": "話題の切り替え役が一人だと進行をそろえやすい", "keys": ["話題を切", "進行", "司会", "仕切", "まとめ役"], "not": []},
+    {"id": "cleanup_role", "tier": "A", "title": "食後の片付けの役", "plain": "食後の片付けは相手に頼まずあなた一人が担当する",
+     "reason": "担当を先に決めると食後の手順がはっきりする", "keys": ["片付", "片づ", "洗い物", "後片", "家事", "分担", "手伝"], "not": ["remote", "out"]},
+    {"id": "serve_role", "tier": "A", "title": "料理を取り分ける役", "plain": "料理の取り分けは相手に任せずあなたが毎回全員分する",
+     "reason": "取り分ける人が一人だと量がそろいやすい", "keys": ["取り分", "よそ", "盛り付", "鍋奉行"], "not": ["remote"]},
+    {"id": "drink_role", "tier": "A", "title": "飲み物を注ぐ役", "plain": "飲み物を注ぐのは相手に任せずあなたが毎回する",
+     "reason": "注ぐ人を決めておくと食卓が落ち着きやすい", "keys": ["注ぐ", "注い", "おかわり", "飲み物"], "not": ["remote"]},
+    {"id": "toast_role", "tier": "A", "title": "乾杯の音頭", "plain": "乾杯の音頭はあなたが取り、一言あいさつしてから食べ始める",
+     "reason": "始まりの合図があると場が切り替わりやすい", "keys": ["乾杯", "あいさつ", "挨拶", "音頭"], "not": []},
+    {"id": "shopping_role", "tier": "A", "title": "買い出しを決める役", "plain": "買い出しの分担はあなたが決めて相手へ伝える",
+     "reason": "一人が分担を決めると買う物の重複を避けやすい", "keys": ["買い", "買出", "買物", "準備", "分担"], "not": ["remote", "out"]},
+    {"id": "call_start", "tier": "A", "title": "通話をかける役", "plain": "通話は料理が全部そろってからあなたからかける",
+     "reason": "かける人とタイミングを決めると待たせずに済む", "keys": ["かける", "かけて", "電話して", "着信"], "need": ["remote"]},
+    # B：決まりや区切り
+    {"id": "opening_round", "tier": "B", "title": "最初に話す順番", "plain": "食事の最初はあなたから順に近況を一言ずつ話す",
+     "reason": "順番があると話し始めやすい", "keys": ["近況", "順番", "一人ずつ", "最初に話"], "not": []},
+    {"id": "phone_rule", "tier": "B", "title": "食事中のスマホ", "plain": "食事中はスマホをテーブルに出さない",
+     "reason": "画面を見ない時間があると会話に集中しやすい", "keys": ["スマホ", "携帯", "写真", "動画", "SNS"], "not": ["remote"]},
+    {"id": "next_meeting", "tier": "B", "title": "次の約束を決める時", "plain": "次に会う日は今回の終わりに決めてから別れる",
+     "reason": "その場で次の日を決めると予定を合わせやすい", "keys": ["次に", "次の", "また会", "また集", "約束", "日程", "予定を合"], "not": []},
+    {"id": "sendoff", "tier": "B", "title": "帰りの見送り", "plain": "帰りはあなたが駅まで見送る",
+     "reason": "見送りまで決めておくと別れ際があわただしくならない", "keys": ["見送", "送って", "駅まで", "帰り道"], "not": ["remote", "out"]},
+    {"id": "leftover", "tier": "B", "title": "残った料理", "plain": "残った料理は相手に持ち帰ってもらう",
+     "reason": "残りの扱いを決めておくと片付けが早く済む", "keys": ["残り", "残っ", "持ち帰", "包ん", "土産"], "not": ["remote", "out"]},
+    {"id": "cost_split", "tier": "B", "title": "費用の分け方", "plain": "材料費は人数で割って当日に精算する",
+     "reason": "精算の仕方を決めておくと後で気を遣わない", "keys": ["費用", "お金", "割り勘", "おごり", "払", "精算", "材料費"], "not": ["remote"]},
+    {"id": "call_end", "tier": "B", "title": "通話の切り方", "plain": "通話は食べ終わった時点であなたから切る",
+     "reason": "切る時を決めておくと名残惜しさで長引かない", "keys": ["切る", "切り", "通話を終", "名残"], "need": ["remote"]},
+    {"id": "celebrate_word", "tier": "B", "title": "お祝いの言葉", "plain": "お祝いの言葉は、食事の最初にあなたから伝える",
+     "reason": "最初に伝えると気持ちよく食事に入れる", "keys": ["お祝いの言葉", "おめでとう", "祝福"], "need": ["celebrate"]},
+    # Z：受け皿（場面を問わず通る。上の段がすべて使えないときだけ）
+    {"id": "thanks_msg", "tier": "Z", "title": "翌日のお礼の連絡", "plain": "翌日のお礼の連絡はあなたから先に送る",
+     "reason": "連絡する側を決めておくと待ち合いにならない", "keys": ["お礼", "連絡", "LINE", "メッセージ"], "not": []},
+    {"id": "impression", "tier": "Z", "title": "今日の感想", "plain": "食事の終わりに、今日の感想をあなたから一言伝える",
+     "reason": "感想を伝える順を決めておくと締めくくりやすい", "keys": ["感想"], "not": []},
+]
+TK2_LAST = {"id": "last", "tier": "Z", "title": "次の段取りの連絡", "plain": "この夕食の段取りの連絡は、あなたから相手へ伝える",
+            "reason": "伝える人を一人にすると行き違いが起きにくい", "keys": [], "not": []}
+
+
+def scene_tags(flat: str) -> set[str]:
+    return {k for k, rx in SCENE_RE.items() if re.search(rx, flat)}
+
+
+def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "rotate") -> tuple[dict, dict]:
+    """場面に合い、まだ誰も触れていない事柄を、強さの段（A→B→Z）の中で選ぶ。必ず一つ返す（受け皿 TK2_LAST）。
+    decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
+    import hashlib
+    tags = scene_tags(flat)
+    log = {"tags": sorted(tags), "skipped": []}
+    for tier in ("A", "B", "Z"):
+        ok = []
+        for it in TK2_LIBRARY:
+            if it["tier"] != tier:
+                continue
+            why = ("mentioned" if any(k in flat for k in it["keys"]) else
+                   "scene_not" if set(it.get("not", [])) & tags else
+                   "scene_need" if it.get("need") and not set(it["need"]) & tags else
+                   "decided" if it["plain"][:10] in decided else "")
+            if why:
+                log["skipped"].append(f"{it['id']}:{why}")
+            else:
+                ok.append(it)
+        if ok:
+            idx = 0 if mode == "first" else int(hashlib.sha1((key or flat[:40]).encode()).hexdigest(), 16) % len(ok)
+            log.update(tier=tier, pool=[x["id"] for x in ok])
+            return ok[idx], log
+    log.update(tier="last", pool=[])
+    return TK2_LAST, log

@@ -3605,6 +3605,9 @@ def arc6_tk3_avoid(assistant_turns: list[str]) -> list[str]:
     cm = arc6_variant_module("codex")
     if cm is not None:
         items += list(getattr(cm, "TK2_ITEMS", []))
+    xm = arc6_variant_module("cx")
+    if xm is not None:
+        items += list(getattr(xm, "TK2_LIBRARY", [])) + ([xm.TK2_LAST] if hasattr(xm, "TK2_LAST") else [])
     for it in items:
         if it["plain"] in joined:
             out += [k for k in it.get("keys", []) if len(k) >= 2] + ARC6_TK3_AVOID.get(it["id"], [])
@@ -5031,6 +5034,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             if _av == "claude2":
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
+            if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
+                    and str(body.get("tk2Pick", "rotate")) in {"rotate", "first"}):
+                # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
+                _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ain), str(session_id),
+                                             " ".join(a.split("\n\n")[0] for a in _ain), str(body.get("tk2Pick", "rotate")))
+                arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log,
+                             "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
             if arc6_info is None and _avm is not None and getattr(_avm, "TK2_ITEMS", None):
                 _flat = " ".join(_uin + _iv + _ain)
                 _it = next((it for it in _avm.TK2_ITEMS if not any(k in _flat for k in it.get("keys", []))), None)   # 全部触れていれば規則の一覧へ（Codex M051）
