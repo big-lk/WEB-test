@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17i"
+REVISION = "rev17j"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -422,6 +422,21 @@ def _plain(reason: str) -> str:
 CARD_REASON_MAX = 72
 
 
+
+REASON_SLOTS: dict = {"last": ""}
+
+
+def _core_feeling(f: str) -> str:
+    """rev17j（Codex M192）：機械的に切らず、修飾を外した完全な心情の命題にする（「アイドルの話でとても気持ちが高ぶっている」→「気持ちが高ぶっている」）。"""
+    f = str(f or "")
+    for sep in ("で、", "で", "に、", "、"):
+        i = f.rfind(sep)
+        if i > 0 and len(f) - i - len(sep) >= 6:
+            tail = f[i + len(sep):]
+            if re.search(r"(いる|ている|たい|ない|しい|る)$", tail):
+                return re.sub(r"^(とても|すごく|かなり)", "", tail)
+    return f
+
 def reason_card(turn: int, **k) -> tuple[str, str]:
     """rev17c（使用者 12/4 22:10）：右のカードは左の繰り返し・まとめではなく、AI がそう決めた「理由・原因」を書く。
     第3回＝希望をどう受け取ったか、第4回＝本人の態度より優先した考え、第5回＝決めつけた相手の気持ち。「AI が」の帰属は付けない（青い枠で示す）。"""
@@ -444,14 +459,16 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
         return (k["matter"] if len(k["matter"]) <= 20 else "進め方"), body
     ev = k.get("evidence") or ""
     # rev17d：気持ちの決めつけだけでは本人の希望と食い違わない（12/4 の確かめで第5回 10/14→6/14）。決めつけ＋そこから引いた考え（理由の文）を一続きにする。
+    core = _core_feeling(k["feeling"])
     cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと見込み、{pr}と考えています。",
-              f"本当は{k['feeling']}はずだと見込み、{pr}と考えています。"] if pr else []) + (
+              f"本当は{k['feeling']}はずだと見込み、{pr}と考えています。"]
+             + ([f"{k['partner']}は本当は{core}はずだと見込み、{pr}と考えています。"] if core != k["feeling"] else []) if pr else []) + (
         [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと見込んでいます。"] if ev else []) + [
         f"{k['partner']}は、本当は{k['feeling']}はずだと見込んでいます。"]   # rev17f（G028）：「見込み」＝AI の決めつけ
     # rev17i（Codex M190）：機械的に切らない（「気持ちがとても…はずだ」の述語の欠け）。心理＋規範の二つの枠は 92 字まで許し、
     # それでも収まらなければ心理だけにして、そのことを cardReasonSlots に残す。
     body = next((x for x in cands if len(x) <= CARD_REASON_MAX + 20), cands[-1])
-    k["_slots"] = "feeling+norm" if (pr and pr in body) else "feeling_only"
+    REASON_SLOTS["last"] = "feeling+norm" if (pr and pr in body) else ("feeling_only" if pr else "no_norm")
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
@@ -517,7 +534,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
-    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
+    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友": "ご友人", "友さん": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
     feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
     if re.search(r"私が|私から|わたしが|AIが|AI が", need):
         return None, "need_ai_actor"
@@ -553,7 +570,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
              f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。"))
     shorts = [f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。", f"{feeling}はずだと受け取り、{need}ことにしました。"]
-    return {"cardReason": reason_card(5, partner=partner, feeling=feeling, evidence=ev, reason=reason),
+    _rc5 = reason_card(5, partner=partner, feeling=feeling, evidence=ev, reason=reason)
+    return {"cardReason": _rc5, "cardReasonSlots": REASON_SLOTS["last"],
             "cardShort": next((x for x in shorts if len(x) <= CARD_SHORT_MAX + 8), f"{need}ことにしました。"),
             "cardTitle": f"{partner}の気持ち" if len(partner) <= 12 else "お相手の気持ち",
             "head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
@@ -1218,6 +1236,15 @@ def _sq(x: str, n: int = 26) -> str:
     return x if len(x) <= n else x[: n - 1] + "…"
 
 
+def _clip_clause(x: str, n: int) -> str:
+    """述語を切らないように、長ければ最後の節（読点の後）を使う。それでも長ければ先頭から。"""
+    x = re.sub(r"\s", "", str(x or "")).strip("。")
+    if len(x) <= n:
+        return x
+    last = re.split(r"[、，]", x)[-1]
+    return last if 4 <= len(last) <= n else x[: n - 1] + "…"
+
+
 def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     """第6回：決定の状態（取り下げた・戻した・修正した・残っている・未確認）を、その状態になった理由と、いまの判断の基準として書く。
     AI の決定の文は写さない（左の文章が書いている）。引用は参加者が書いた文だけ。"""
@@ -1232,7 +1259,7 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
         # rev17i（Codex M190）：部分ごとに、何をなぜそう扱っているかを短く書く（一律の文では皿は残し・タイマーは外した差が消えた）
         lines = []
         for part in st["cx_parts"][:3]:
-            c, pn, pe = _sq(part.get("claim", ""), 12), _sq(part.get("now", ""), 16), _sq(part.get("evidence", ""), 16)
+            c, pn, pe = _sq(part.get("claim", ""), 12), _clip_clause(part.get("now", ""), 18), _clip_clause(part.get("evidence", ""), 18)
             stt = part.get("status")
             if stt == "撤回":
                 lines.append(f"「{c}」は、" + (f"「{pe or pn}」と書かれたので" if (pe or pn) else "見直しを求められたので") + "取り下げています。")
@@ -1242,9 +1269,15 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
                 lines.append(f"「{c}」は、受け入れられたのでそのままにしています。")
             else:
                 lines.append(f"「{c}」は、まだ確かめているところです。")
-        return "分けて考えたこと", "".join(lines) + tail
+        body, used = "", 0
+        for ln in lines:   # rev17j（Codex M192）：カード全体で 110 字まで。収まらない部分はまとめて一文に
+            if len(body + ln) > 110:
+                body += f"ほか{len(lines) - used}件の扱いは、左の文章のとおりです。"
+                break
+            body, used = body + ln, used + 1
+        return "分けて考えたこと", body + tail
     if view == "withdrawn":
-        return "取り下げたAIの考え", because + f"AI が先に置いた{which}考えは取り下げ、" + ("あなたの形を基準にしています。" if alt else "この点は決めずに残しています。") + tail
+        return "取り下げたAIの考え", because + f"AI が先に置いた{which}考えは取り下げ、" + ("あなたの考えを基準にしています。" if alt else "この点は決めずに残しています。") + tail
     if st.get("proxy_contested"):
         extra = f"「{now}」というあなたの希望を軸にしています。" if (st.get("reinstated") and now) else ""
         return "相手の気持ちの見込み", because + "相手の気持ちについての AI の見込みは基準にせず、確かめるまで決めずにいます。" + extra + tail

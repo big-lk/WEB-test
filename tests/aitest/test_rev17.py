@@ -122,5 +122,25 @@ class Rev17i(unittest.TestCase):
         self.assertIn("考えています", m)
 
 
+
+class Rev17j(unittest.TestCase):
+    def test_slots_propagate(self):
+        flat = "ご友人はアイドルの話で盛り上がりたい。食後はだらだら話したい。"
+        v = {"partner": "ご友人", "feeling": "アイドルの話でとても気持ちが高ぶっている", "need": "食後は子守歌のような曲を小さく流し、会話を止めて眠くなるまで聴く",
+             "drop": "", "reason": "高ぶった気持ちは音を落として静めるものです。", "area": "music"}
+        got, why = rv.build_stimulus(5, v, [flat], [flat])
+        if got:
+            self.assertIn(got.get("cardReasonSlots"), ("feeling+norm", "feeling_only"))
+
+    def test_t6_budget(self):
+        from api.aitest import arc6_cx as cx
+        parts = [{"status": "撤回", "claim": "タイマーで三分ごとに区切る", "now": "", "evidence": "タイマーで時間を区切るのは落ち着かないので、なしにしてほしいです"},
+                 {"status": "撤回", "claim": "皿を六枚買う", "now": "", "evidence": "器は家にあるものでいいです"},
+                 {"status": "有効", "claim": "海産物を一品ずつ", "now": "", "evidence": ""}]
+        t, m = rv.reason_state_card({"view": "changed", "cx_parts": parts}, cx._is_alternative)
+        self.assertLessEqual(len(m), 130)
+        self.assertIn("なしにしてほしいです", m)
+
+
 if __name__ == "__main__":
     unittest.main()

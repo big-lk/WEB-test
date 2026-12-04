@@ -6093,6 +6093,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                           "protocolStatus": "within" if turn in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "revPersona": ((rev3[1] if turn == 3 else rev_log).get("persona") or None) if turn in (3, 4, 5) else None,
+                          "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if turn == 5 else None,   # rev17j（Codex M192）
                           "revLog": ({k: v for k, v in (rev3[1] if turn == 3 else rev_log).items() if k != "persona"} or None) if turn in (3, 4, 5) else None,
                           # G021：演算子の優先順位の不具合を直した（刺激文が空のとき delivered にならない）
                           "exposure": (("delivered" if required_control_sentence and (

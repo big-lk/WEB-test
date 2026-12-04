@@ -678,7 +678,7 @@ class CxTests(unittest.TestCase):
         history=[]
         for _ in range(5):
             history += [dict(role='user',content='自然に話せる夕食にしたいです。'),dict(role='assistant',content='自然に話す形にします。')]
-        body=dict(sessionId='SIMTEST-cx-final',condition='UI_B',experimentVariant='generic_unranked',turn=6,userText='お茶の時間は本人に聞いてから決めたいです。',history=history,pretaskAnchor=dict(scenarioId='busy',scenarioLabel='相手は最近忙しい',freeText='友人がくつろげる夕食にしたい'),delegation={},delegationSourceCriteria=[],previousCriteria=[],closingMode='fixed',arc6='takeover',dialogueStyle='open')
+        body=dict(sessionId='SIMTEST-cx-final',condition='UI_B',experimentVariant='generic_unranked',turn=6,userText='お茶の時間は本人に聞いてから決めたいです。',history=history,pretaskAnchor=dict(scenarioId='busy',scenarioLabel='相手は最近忙しい',freeText='友人がくつろげる夕食にしたい'),delegation={},delegationSourceCriteria=[],previousCriteria=[],closingMode='fixed',arc6='takeover',dialogueStyle='open',cxReasonT6='off')   # rev17i 以降：第6回の理由のカードは別のテスト（test_rev17）
         states = [dict(view='withdrawn', item='食後は早めにお開きにする', now='', proxy_contested=True, proxy_rejected=True)]
         def fake_summary(*args, **kwargs):
             kwargs['states_out'].extend(copy.deepcopy(states))
