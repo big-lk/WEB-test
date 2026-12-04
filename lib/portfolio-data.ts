@@ -262,6 +262,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/taste-again',
     },
     {
+      id: 'iiyodomi',
+      title: 'Iiyodomi — Speaking Practice That Starts Where You Get Stuck',
+      type: 'Web app / Speaking practice · AI',
+      category: 'Web app / Speaking practice · AI',
+      year: '2026',
+      period: 'Graduate study · Personal project',
+      status: 'Web prototype (beta); not yet tested with people',
+      role: 'Independent: problem definition, interaction and UI, stall-detection logic, AI prompts, web prototype and simulation checks',
+      methods: 'Review of own use, personas and scenarios, competitor comparison, simulated-user checks',
+      next: 'The web prototype is usable (Japanese / English). Stall detection and leveling rules have only been checked on simulated data; next, 5–8 people will try it.',
+      description: 'Speaking practice for Chinese speakers studying and working in Japan. You practice what you actually need to say; when you get stuck, hints come step by step with the length of the pause; stalls in meetings can be recorded and turned into practice scripts.',
+      question: 'Reading and writing are fine, but speaking stalls. At a lab meeting it’s your turn; halfway through, the next word won’t come. Afterwards you only remember it went badly, not where you got stuck. Typical speaking apps drill textbook sentences and pronunciation scores, not the few lines you need tomorrow.',
+      process: [
+        ['Start from your own words', 'Just say it, mixing languages if needed; AI turns it into three versions for different settings, then you shadow and speak without looking.'],
+        ['Help only as much as needed', 'Reading at 2.5 s, key phrase at 5 s, whole sentence at 8 s: you try first.'],
+        ['Record real stalls in meetings', 'Tap on your turn; afterwards add what you meant and turn it into a script.'],
+        ['Stage set by how you speak', 'No exam levels: a 2-minute speaking check sets the stage; smoother speech accumulates faster.'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        'Getting stuck becomes the way into practice: stuck phrases go into the word bank automatically and come back at intervals.',
+        'Each of the five stages has its own speaking strategy: beginners are first coached to say less at a time, so each attempt has fewer stalls; topics are grouped into five tiers by how far they can be developed, matched to the stage.',
+        'The web prototype has Japanese and English profiles, 390 topics in 10 categories, an always-on-top meeting window and a test center.',
+      ],
+      research: {
+        sample: 'No testing with people yet. The core rules were checked on simulated data: speech was generated at the rhythm of real recognition (delay, intervals, misrecognized words) to compare what the screen shows with where the speaker actually is; then 200 simulated users of different ability practiced 10 rounds each, to see whether accumulation separates them.',
+        metrics: [
+          ['0.96–0.99', 'Pause detection rate (simulated)', 'About 0.1 false alarms per minute'],
+          ['5.6 → 1.8', 'Characters the cursor lags behind', 'After adding rate-based prediction'],
+          ['0.98', 'Level vs. ability after 10 rounds', 'Spearman, 200 simulated users'],
+        ],
+        decisions: [
+          ['Tell “slow” from “stuck”', 'Early rules counted slow speech as stalls; with “still adding words is not a stall”, false alarms fell to about 0.1 per minute.'],
+          ['The cursor must predict ahead', 'Recognition lags speech by 0.5–1 s, so following confirmed text alone trails by about 5 characters; rate-based prediction was added.'],
+          ['Accumulation must resist farming', 'Reading the whole script earned too much and levels bunched together; points now depend on how much of the script is shown, with a new level curve.'],
+        ],
+        limitation: 'All numbers come from simulation, not from people. False alarms in real meetings, recognition delay and whether the stages fit need testing with people.',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: 'Users · Scenes', title: 'The gap isn’t vocabulary; it’s the few seconds of “my turn”', text: 'The problem sits in the moment of speaking and just after: no help when stuck, and no memory of where it happened. Personas are split into three by language, stage and scene, to check that each feature fits real use.', images: [
+            { src: '/works/iiyodomi/storyboard-en.jpg', alt: 'Four-panel storyboard of getting stuck at a lab meeting', caption: 'From getting stuck at a lab meeting to not recalling where', wide: true },
+            { src: '/works/iiyodomi/personas-en.jpg', alt: 'Three assumed personas', caption: 'Assumed personas: grad student abroad, working in Japan, preparing English interviews', wide: true },
+          ] },
+        { kicker: 'Daily practice', title: 'Say it your way first, then practice a better version', text: 'Pick a topic each day and just say it. AI shapes it into three versions by setting, and you rely on the script less each round. Sentences you stalled on in meetings take the same path: the material is always what you need to say.', images: [
+            { src: '/works/iiyodomi/flow-en.jpg', alt: 'Daily practice and meeting paths', caption: 'Daily practice and meetings: two paths into the same practice', wide: true },
+          ] },
+        { kicker: 'The stuck moment', title: 'Only the help needed: wait, then hint step by step', text: 'The longer the pause, the more help: reading → key phrase → sentence → model. Slow speech that keeps adding words is not a stall; fillers like “ētto” don’t count as content. While shadowing, the cursor follows the voice and predicts ahead from the speaking rate to cover recognition delay.', images: [
+            { src: '/works/iiyodomi/hint-en.jpg', alt: 'Step-by-step hints and the shadowing cursor', caption: 'Left: hints by pause length. Right: shadowing cursor (said, predicted, next)', wide: true },
+          ] },
+        { kicker: 'Meetings', title: 'Record your own stalls in real meetings', text: 'Installed as a desktop app, it floats above the meeting app. Tap on your turn and mark stalls with a shortcut. Afterwards, see what came before and after each stall, add what you meant, and turn it into a practice script.', images: [
+            { src: '/works/iiyodomi/meeting-en.jpg', alt: 'Meeting mini window and review', caption: 'Meeting window → see where you got stuck → make a practice script', wide: true },
+          ] },
+        { kicker: 'Stages · Accumulation', title: 'Stages set by how you speak; smoother means faster', text: 'The five stages are drawn with a speaker’s props, from holding notes to standing at the podium. Each stage has its own speaking strategy and topic tier. Points follow how much you say, times a fluency multiplier; 200 simulated users checked that levels reflect ability.', images: [
+            { src: '/works/iiyodomi/levels-en.jpg', alt: 'Five stages, topic tiers and accumulation rules', caption: 'Five stages and topic tiers; accumulation rules and simulation check', wide: true },
+          ] },
+        { kicker: 'Why it matters', title: 'From one stall to being willing to speak', text: 'Each stall leaves something behind: in the moment you try first, afterwards it enters your word bank, and over time you can see your own change. The mechanisms are in the prototype; their effects still need testing with people.', images: [
+            { src: '/works/iiyodomi/impact-en.jpg', alt: 'Tree of design effects and outlook', caption: 'Three layers of what one stall leads to, and outlook', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: 'How it differs from typical AI speaking apps',
+        intro: 'Typical AI speaking apps center on courses, role-play and pronunciation feedback. This project focuses on what the user needs to say and on the moment of getting stuck.',
+        columns: ['Iiyodomi', 'Typical AI speaking apps (ELSA Speak, Speak, etc.)'],
+        rows: [
+          ['What you practice', 'Your own words: narration turned into a script; sentences you stalled on in meetings', 'Courses and role-play scenarios'],
+          ['When it helps', 'At the moment you get stuck, stepping up with the pause', 'Feedback on pronunciation, grammar etc. after speaking'],
+          ['What it tracks', 'Stalls, pauses, expressions you actually said', 'Pronunciation accuracy, scores and progress'],
+          ['Real situations', 'Records your stalls during meetings and turns them into scripts', 'Simulated interviews, meetings and other scenes'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
+    },
+    {
       id: 'smart-oven-timing',
       title: 'AI Prediction Oven: Set Time and Heat by Watching the Result',
       type: 'Smart appliance interaction / Photoshop concept',
@@ -888,6 +966,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/taste-again',
     },
     {
+      id: 'iiyodomi',
+      title: '言い淀み｜詰まった瞬間から始める話す練習',
+      type: 'Web アプリ / スピーキング練習 · AI',
+      category: 'Web アプリ / スピーキング練習 · AI',
+      year: '2026',
+      period: '大学院期 · 個人プロジェクト',
+      status: 'Web 試作（テスト版）。人によるテストは未実施',
+      role: '課題設定、インタラクションと画面、詰まり検出の仕組み、AI の指示文、Web 試作とシミュレーション検証を一人で担当',
+      methods: '自分の使用の振り返り、ユーザー像と場面、競合比較、シミュレーションによる検証',
+      next: 'Web 試作は利用可能（日本語 / 英語）。詰まり検出と昇段の規則はシミュレーションでのみ検証済み。次は 5〜8 人で実際に試す。',
+      description: '日本で学ぶ・働く中国語話者のための話す練習。練習するのは自分が話したいこと。詰まったら間の長さに応じて段階的にヒントを出す。会議中の詰まりも記録し、後で練習原稿にできる。',
+      question: '読み書きはできるのに、話すと詰まる。ゼミで自分の番になり、半分話したところで次の言葉が出てこない。終わってからは「うまく話せなかった」とだけ覚えていて、どこで詰まったかは思い出せない。よくある会話アプリは教材の文と発音の点数で、明日話す数文の練習にはならない。',
+      process: [
+        ['自分の言葉から始める', 'まず話してみる。中国語まじりでよい。AI が場面別の三通りに整え、シャドーイングと見ないで話す練習へ。'],
+        ['詰まったら必要な分だけ助ける', '2.5 秒で読み、5 秒でキーワード、8 秒で文全体。まず自分で考えてもらう。'],
+        ['会議で本当の詰まりを記録', '自分の番で押す。後で言いたかったことを補い、練習原稿にする。'],
+        ['話した様子で段を決める', '試験の級は見ない。2 分の発話評価で段を決め、なめらかなほど早く積み上がる。'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        '「詰まり」を練習の入口に変えた：詰まった所は自動で単語帳に入り、間隔をあけて練習に戻る。',
+        '五つの段それぞれに話し方の方針がある。最初は「一度に話す量を減らす」よう促し、一回の詰まりを減らす。話題は展開のしやすさで五つの群に分け、段に合わせて出す。',
+        'Web 試作で、日本語と英語の二つのプロフィール、10 分類 390 の話題、会議用の最前面の小窓、テストセンターを実装した。',
+      ],
+      research: {
+        sample: '人によるテストはまだ行っていない。中心となる規則はシミュレーションで確かめた：実際の音声認識の調子（遅れ、間隔、誤字）で発話を作り、画面の表示と実際に話している位置を比べた。さらに能力の違う 200 人を想定して各 10 回練習させ、積み重ねで人を見分けられるかを見た。',
+        metrics: [
+          ['0.96–0.99', '間の検出率（シミュレーション）', '誤検出は毎分約 0.1 回'],
+          ['5.6 → 1.8', 'カーソルの遅れ（字）', '話す速さによる予測を加えた後'],
+          ['0.98', '10 回後のレベルと能力の相関', 'Spearman、想定ユーザー 200 人'],
+        ],
+        decisions: [
+          ['「遅い」と「詰まる」を分ける', '初期の規則は話すのが遅いだけでも詰まりと数えた。「文字が増えていれば詰まりではない」に改め、誤検出は毎分約 0.1 回に。'],
+          ['カーソルは先を予測する', '認識は口より 0.5〜1 秒遅れ、確定位置だけを追うと約 5 字遅れる。話す速さによる予測を加えた。'],
+          ['点稼ぎを防ぐ', '原稿をすべて読むと点が多すぎ、レベルが詰まって差が出なかった。原稿を見る程度で係数を変え、昇段の曲線を作り直した。'],
+        ],
+        limitation: '数字はすべてシミュレーションによるもので、人での効果ではない。実際の会議での誤検出、認識の遅れ、段の妥当性は、人によるテストで確かめる必要がある。',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: 'ユーザー · 場面', title: '足りないのは語彙ではなく、「自分の番」の数秒', text: '問題は話しているその瞬間と、話した後にある。詰まったときに助けがなく、後からどこで詰まったかも思い出せない。ユーザー像を言語・段・場面で三つに分け、各機能が実際の使い方に合うかを確かめた。', images: [
+            { src: '/works/iiyodomi/storyboard-ja.jpg', alt: 'ゼミで詰まる場面の四コマ', caption: 'ゼミで詰まってから、後で詰まった所を思い出せないまで', wide: true },
+            { src: '/works/iiyodomi/personas-ja.jpg', alt: '想定した三つのユーザー像', caption: '想定したユーザー像：大学院留学、日本で就業、英語面接の準備', wide: true },
+          ] },
+        { kicker: '毎日の練習', title: 'まず自分の言葉で話し、それをよりよい言い方に', text: '毎日一つ話題を選び、まず話してみる。AI が場面ごとに三通りに整え、原稿を見る量を少しずつ減らす。会議で詰まった文も同じ道を通る：材料はどれも本人が話したいこと。', images: [
+            { src: '/works/iiyodomi/flow-ja.jpg', alt: '毎日の練習と会議の二つの道', caption: '毎日の練習と会議の二つの道が、同じ練習に合流する', wide: true },
+          ] },
+        { kicker: '詰まった瞬間', title: '必要な分だけ助ける：少し待ってから段階的にヒント', text: '間が長いほどヒントが増える：読み → キーワード → 文全体 → お手本。遅くても文字が増えていれば詰まりではなく、「えーと」などのフィラーは内容に数えない。シャドーイング中はカーソルが声についていき、話す速さで予測して認識の遅れを補う。', images: [
+            { src: '/works/iiyodomi/hint-ja.jpg', alt: '段階的なヒントとシャドーイングのカーソル', caption: '左：間の長さに応じたヒント。右：シャドーイングのカーソル（話した、予測、次）', wide: true },
+          ] },
+        { kicker: '会議', title: '実際の会議で自分の詰まりを記録する', text: 'PC アプリとして入れると会議アプリの上に浮かべられる。自分の番で押し、詰まったらショートカットで記録。会議の後、詰まりの前後を見て、言いたかったことを補い、そのまま練習原稿にする。', images: [
+            { src: '/works/iiyodomi/meeting-ja.jpg', alt: '会議用の小窓と会議後の振り返り', caption: '会議の小窓 → どこで詰まったかを見る → 練習原稿にする', wide: true },
+          ] },
+        { kicker: '段 · 積み重ね', title: '話した様子で段を決め、なめらかなほど早く上がる', text: '五つの段をスピーカーの持ち物で表した：メモを持つ段階から演台に立つ段階まで。段ごとに話し方の方針と合う話題の群がある。積み重ねは話した量に、なめらかさの倍率を掛けて数える。想定ユーザー 200 人で、レベルが能力を反映するかを確かめた。', images: [
+            { src: '/works/iiyodomi/levels-ja.jpg', alt: '五つの段、話題の群、積み重ねの規則', caption: '五つの段と話題の群。積み重ねの規則とシミュレーションによる検証', wide: true },
+          ] },
+        { kicker: 'デザインの意味', title: '一度の詰まりから、話そうと思えるまで', text: '詰まるたびに何かが残る：その場ではまず自分で考え、後で単語帳に入り、長い目で自分の変化が見える。仕組みは試作に入っているが、その効果は人によるテストで確かめる必要がある。', images: [
+            { src: '/works/iiyodomi/impact-ja.jpg', alt: 'デザインの意味の樹形図と展望', caption: '一度の詰まりがもたらす三つの層と展望', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: 'よくある AI 会話アプリとの違い',
+        intro: 'よくある AI 会話アプリは、コース、ロールプレイ、発音のフィードバックが中心。本作は、本人が話したいことと、詰まったその瞬間に重点を置いた。',
+        columns: ['言い淀み', 'よくある AI 会話アプリ（ELSA Speak、Speak など）'],
+        rows: [
+          ['何を練習するか', '自分が話したいこと：話した内容を原稿に整える。会議で詰まった文', 'コースとロールプレイの場面'],
+          ['いつ助けるか', '詰まったその瞬間、間の長さに応じて段階的に', '話した後に発音や文法などをフィードバック'],
+          ['何を見るか', '詰まり、間、自分で口にした表現', '発音の正確さ、点数、学習の進み具合'],
+          ['実際の場面', '会議中に自分の詰まりを記録し、後で練習原稿にする', '面接や会議などを模した会話'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
+    },
+    {
       id: 'smart-oven-timing',
       title: 'AI予測画像オーブン：仕上がりを見ながら時間と温度を決める',
       type: 'スマート家電インタラクション / Photoshop構想',
@@ -1427,6 +1583,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/taste-again',
     },
     {
+      id: 'iiyodomi',
+      title: '言い淀み｜从卡住的那一刻开始练口语',
+      type: 'Web 应用 / 口语练习 · AI',
+      category: 'Web 应用 / 口语练习 · AI',
+      year: '2026',
+      period: '研究生期 · 个人项目',
+      status: '网页原型（测试版），未做真人测试',
+      role: '独立完成：问题定义、交互与界面、卡顿识别逻辑、AI 提示词、网页原型与模拟验证',
+      methods: '自身使用复盘、用户画像与场景、竞品对比、模拟用户验证',
+      next: '网页原型已可试用（日语 / 英语）；卡顿识别和升级规则只在模拟数据上检验过，下一步请 5～8 人实测。',
+      description: '为在日本读研、工作的中国人设计的口语练习：练的是自己要说的话；卡住时按停顿时长逐级给提示；开会时也能记下卡点，会后做成练习稿。',
+      question: '读写不差，开口却常卡住：组会轮到自己，说到一半，下一个词出不来。会后只记得“没说好”，想不起卡在哪。常见的口语 App 练教材句子、打发音分数，练的不是自己明天要说的那几句。',
+      process: [
+        ['从自己的话开始', '随口说一段，可以中日混杂；AI 整理成三种场合的说法，再跟读、对着说。'],
+        ['卡住时只给必要的帮助', '停 2.5 秒给读音，5 秒给关键词，8 秒给整句：先让人自己想。'],
+        ['在会议里记下真实卡点', '轮到自己时点一下；会后补上当时想说的话，一键做成练习稿。'],
+        ['按开口表现定段位', '不看考试等级：2 分钟开口评测定段，越顺积累越快。'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        '把“卡住”变成练习的入口：卡过的地方自动进词库，按间隔回到练习里。',
+        '五个段位各有说话策略：刚开始先引导“一次少说一点”，减少每次的卡顿；话题按可发展量分五群，跟着段位出题。',
+        '网页原型已实现日语和英语两种档案、10 大类 390 个话题、会议置顶小窗和测试中心。',
+      ],
+      research: {
+        sample: '还没有真人测试。核心规则先用模拟数据检验：按真实识别的节奏（延迟、间隔、错字）生成发言，比较屏幕显示与实际说到的位置；再模拟 200 位能力不同的用户各练 10 轮，看积累能否把人分开。',
+        metrics: [
+          ['0.96–0.99', '停顿检出率（模拟）', '误报约每分钟 0.1 次'],
+          ['5.6 → 1.8', '光标落后的字数', '加入按语速预测之后'],
+          ['0.98', '10 轮后等级与能力的相关', 'Spearman，200 名模拟用户'],
+        ],
+        decisions: [
+          ['区分“慢”和“卡”', '早期规则把语速慢也算成卡顿；改为“字还在增加就不算卡”后，误报降到每分钟约 0.1 次。'],
+          ['光标要往前预测', '识别比嘴慢 0.5～1 秒，只跟确认的位置会落后约 5 字；加入按语速的预测。'],
+          ['积累要防刷分', '照稿全读拿分过多、等级挤在一起；改为按看稿程度给系数，并重设升级曲线。'],
+        ],
+        limitation: '以上数字都来自模拟，不代表真人效果。真实会议里的误报、识别延迟、段位是否合适，要靠真人测试确认。',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: '用户 · 场景', title: '卡住的不是词汇量，是“轮到我”的那几秒', text: '问题出在说的那一刻和说完之后：卡住时没人帮，事后又想不起卡在哪。用户画像按语言、段位和场景分成三类，用来检查每个功能是不是对得上真实用法。', images: [
+            { src: '/works/iiyodomi/storyboard-zh.jpg', alt: '组会发言卡住的四格分镜', caption: '从组会发言卡住，到会后想不起卡在哪', wide: true },
+            { src: '/works/iiyodomi/personas-zh.jpg', alt: '三类设想用户画像', caption: '设想的用户画像：留学读研、在日本工作、准备英文面试', wide: true },
+          ] },
+        { kicker: '每日练习', title: '先说自己的话，再练成更好的说法', text: '每天选一个话题，先随口说一段，AI 按场合整理成三种说法，再逐级减少看稿。会议里卡过的句子也走同一条路：材料都来自用户自己要说的话。', images: [
+            { src: '/works/iiyodomi/flow-zh.jpg', alt: '每日练习与会议两条路径', caption: '每日练习和会议两条路径，汇到同一个练习', wide: true },
+          ] },
+        { kicker: '卡住的那一刻', title: '只给必要的帮助：先等一等，再逐级提示', text: '停顿越久，提示越多：读音 → 关键词 → 整句 → 示范。语速慢但字在增加不算卡顿，「えーと」这类填充词不算内容。跟读时光标跟着声音走，并按语速预测，补上识别的延迟。', images: [
+            { src: '/works/iiyodomi/hint-zh.jpg', alt: '分级提示与跟读光标', caption: '左：按停顿时长逐级给提示；右：跟读光标（已说、预测、下一个）', wide: true },
+          ] },
+        { kicker: '会议', title: '在真实会议里记下自己的卡点', text: '装成电脑应用后可以浮在会议软件上；轮到自己时点一下，卡了用快捷键标记。会后看每处卡点前后说了什么，补一句当时想说的，直接做成练习稿。', images: [
+            { src: '/works/iiyodomi/meeting-zh.jpg', alt: '会议置顶小窗与会后复盘', caption: '会议小窗 → 会后看卡在哪 → 做成练习稿', wide: true },
+          ] },
+        { kicker: '段位 · 积累', title: '按开口表现定段，越顺升得越快', text: '五个段位用演讲者的道具表示：从拿着小抄到站上讲台。每段有不同的说话策略和适合的话题群。积累按说出的量计点，再乘流畅倍率；用 200 名模拟用户检验等级能否反映能力。', images: [
+            { src: '/works/iiyodomi/levels-zh.jpg', alt: '五个段位、话题群与积累规则', caption: '五个段位与话题群；积累规则与模拟检验', wide: true },
+          ] },
+        { kicker: '设计意义', title: '从一次卡顿到愿意开口', text: '每一次卡顿都会留下东西：当下先自己想，会后进入词库，长期看见自己的变化。这些机制已经在原型里，它们的效果还要靠真人测试确认。', images: [
+            { src: '/works/iiyodomi/impact-zh.jpg', alt: '设计意义的树状图与展望', caption: '一次卡顿带来的三层作用，以及展望', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: '和常见 AI 口语 App 的区别',
+        intro: '常见的 AI 口语 App 以课程、角色扮演和发音反馈为主。本作把重点放在用户自己要说的话，以及卡住的那一刻。',
+        columns: ['言い淀み', '常见 AI 口语 App（ELSA Speak、Speak 等）'],
+        rows: [
+          ['练什么', '自己要说的话：口述后整理成稿，会议里卡过的句子', '课程和角色扮演场景'],
+          ['什么时候帮', '卡住的当下，按停顿时长逐级给提示', '说完后给发音、语法等反馈'],
+          ['看什么', '卡点、停顿、自己说出口的表达', '发音准确度、分数和学习进度'],
+          ['真实场景', '在会议中记录自己的卡点，会后做成练习稿', '模拟面试、会议等场景对话'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
+    },
+    {
       id: 'smart-oven-timing',
       title: 'AI 预测图像烤箱：看着成品图调时间和温度',
       type: '智能家电交互 / PS 界面概念',
@@ -1757,7 +1991,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
 }
 
 export const workGroups = [
-  { key: 'main', ids: ['taste-again', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
+  { key: 'main', ids: ['taste-again', 'iiyodomi', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
   { key: 'explore', ids: ['frametrace', 'transparent-driving-hud', 'alive-energy-link'] },
   { key: 'other', ids: ['factory-planning', 'corporate-vi'] },
 ] as const
@@ -1767,6 +2001,7 @@ const timelineWorkIds = [
   'transparent-driving-hud',
   'frametrace',
   'taste-again',
+  'iiyodomi',
   'smart-oven-timing',
   'alive-energy-link',
   'fridge-timeline',

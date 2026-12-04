@@ -7,7 +7,7 @@ import { portfolioWorks } from '../lib/portfolio-data'
 import KanseiSignature from './kansei-signature'
 import { kansei } from '../lib/kansei'
 
-type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing'
+type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing' | 'iiyodomi'
 
 const labels = {
   en: {
@@ -64,6 +64,11 @@ const labels = {
 }
 
 const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
+  iiyodomi: {
+    en: 'Screens from the web prototype. From left: today’s plan, a hint while speaking (reading of the next word), and the stall map and rhythm after a round; lower left, the always-on-top meeting window. Japanese content, Chinese interface.',
+    ja: 'Web 試作の画面。左から、今日の練習、話している途中のヒント（次の語の読み）、一回終えた後の詰まりとリズム。左下は会議用の最前面の小窓。内容は日本語、画面の言語は中国語。',
+    zh: '网页原型的界面。从左到右：今日练习、说话中途的提示（下一个词的读音）、一轮结束后的卡点和节奏；左下是会议置顶小窗。练习内容为日语，界面为中文。',
+  },
   'co-creative-ai-training': {
     en: 'The dinner example is an illustrative scenario. The side panel lists the AI’s reading item by item; users can add a sentence to correct it, or change who decides an item.',
     ja: '夕食の例は説明用の想定場面。右側パネルがAIの読み取りを項目ごとに示し、ユーザーは一文を補って直すか、項目ごとに誰が判断するかを変えられる。',
