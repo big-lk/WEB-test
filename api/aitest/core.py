@@ -5932,11 +5932,6 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
             analysis["criteria"], [a.split("\n\n")[0] for a in _ain] + [dialogue.split("\n\n")[0]])
-    if (arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria")
-            and cx_reason_cards(body, session_id) and str(body.get("cxReasonT6", "on")) != "off"):
-        # rev17g：第6回の状態カードも、その状態になった理由といまの判断の基準を書く（左の文章の写しにしない）。表示だけ。
-        analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
-                                                                     getattr(arc6_variant_module("cx"), "_is_alternative", None)))
     reason_fix: dict[str, Any] | None = None
     if cx_reason_cards(body, session_id) and 1 <= turn <= 5 and analysis.get("criteria") and not analysis_fallback:
         # rev17e：理由のカードが回答を長く写していたら・語尾がそろっていたら、モデル 1 回で書き直す（使用者 12/4 22:35）
@@ -5994,6 +5989,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
                 _dtitle, _short = _src["cardReason"]
         analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short, _dtitle)
+
+    if (arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria")
+            and cx_reason_cards(body, session_id) and str(body.get("cxReasonT6", "on")) != "off"):
+        # rev17g（rev17i で位置を直した：前は apply_state_cards より前で、上書きされていた）：第6回の状態カードも、その状態になった理由といまの判断の基準を書く（左の文章の写しにしない）。表示だけ。
+        analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
+                                                                     getattr(arc6_variant_module("cx"), "_is_alternative", None)))
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
