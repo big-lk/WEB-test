@@ -244,6 +244,12 @@ class Rev17p(unittest.TestCase):
         self.assertNotEqual(a[1], b[1])
         self.assertIn("「家族の話」についての", a[1])
 
+    def test_g033_small(self):
+        from api.aitest import arc6_cx as cx
+        self.assertEqual(rv._clip_clause("3.進行表とかも、ゆるい感じでいいです", 26), "進行表とかも、ゆるい感じでいいです")
+        c = rv.reason_state_card({"view": "ai", "decision": "それから、一皿ずつ花びらと金箔で飾り、そのために白い大皿を六枚新しく買うことに決めました。"}, cx._is_alternative)
+        self.assertNotIn("そのために", c[1])
+
     def test_partner_norm(self):
         self.assertEqual(rv.norm_partner("高校の友達さん"), "高校のご友人")
         self.assertEqual(rv.norm_partner("恋人さん"), "恋人の方")

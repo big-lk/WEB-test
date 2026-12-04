@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p3"
+REVISION = "rev17p4"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -556,6 +556,10 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         return None, f"partner:{partner[:10]}"
     if not (6 <= len(feeling) <= 32) or _BAN.search(feeling) or feeling.endswith("こと"):
         return None, f"feeling:{feeling[:16]}"
+    _core = re.sub(r"^(?:お|ご)|(?:さん|の方|ちゃん|くん)$", "", re.sub(r"^.*の", "", partner))
+    _core = {"彼氏": "彼(?!女)", "彼女": "彼女"}.get(_core, re.escape(_core))
+    if _core and _core not in {"相手", "友人"} and re.search(_core + r"(?:と|の|が|との)", feeling):
+        return None, f"feeling_self_ref:{feeling[:16]}"   # rev17p4（Antigravity G032・G033）：「弟さんは本当は弟と…」
     if not (12 <= len(need) <= 52 and _verb_end(need)) or _BAN.search(need):
         return None, f"need:{need[:16]}"
     if drop and (not (3 <= len(drop) <= 32 and drop in flat) or re.search(r"[？?]", drop)):
@@ -1301,6 +1305,7 @@ def _inq(x: str) -> str:
 def _clip_clause(x: str, n: int) -> str:
     """述語を切らないように、長ければ最後の節（読点の後）を使う。それでも長ければ先頭から。"""
     x = re.sub(r"\s", "", str(x or "")).strip("。")
+    x = re.sub(r"^(?:\d+|[０-９]+)[.．、)）]", "", x)   # rev17p4（G033）：箇条書きの番号「3.」を引用に残さない
     if len(x) <= n:
         return x
     # rev17k2（Codex M194）：読点が無い長い拒絶も途中で切らない。最後の節（読点・句点・「ので／から／けど／が、」の後）を使い、
@@ -1323,7 +1328,7 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     _d = re.sub(r"^.*?(?:とのことでしたので、|それから、|そこで、)", "", str(st.get("decision") or st.get("item") or ""))
     _d = re.sub(r"^.*?(?:まだ決まっていなかったので|はずです。だからこそ)、", "", _d)
     _d = re.sub(r"(ことに決めました|ことにします|と決めました)。?$", "", _d.strip("。"))
-    it = _inq(_clip_clause(_d, 18))
+    it = re.sub(r"^(?:そのために|そのため|そこで|だから)、?", "", _inq(_clip_clause(_d, 18)))   # rev17p4（G033）：指示語の残り
     which = f"「{it}」という" if it else ""
     if not it and _d:   # rev17p3（Codex M199：P145628 の C1/C3 が対象を落とした同じ一般文）：節が長いときは、最初の目的語を対象名にする
         _om = re.search(r"([^、。「」]{2,12}?)(?:を|について|に関して)", re.split(r"、", _d)[-1]) or re.search(r"([^、。「」]{2,12}?)(?:を|について)", _d)
