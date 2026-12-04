@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex4"
+REVISION = "ex5"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -80,7 +80,7 @@ def internal_reading(turn: int, src: dict | None) -> str:
 
 
 def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dialogue: str,
-                    fresh_index: int | None, reading: str, targets: list[int]) -> dict:
+                    fresh_index: int | None, reading: str, targets: list[int], feedback: str = "") -> dict:
     ins = "\n".join(f"第{i + 1}回：{u}" for i, u in enumerate(user_turns))
     cards = []
     for i, c in enumerate(criteria):
@@ -91,7 +91,8 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
             line += f"\n　　【AI が内部で置いた読み】{reading}"
         cards.append(line)
     text = (f"【参加者の入力（古い順）】\n{ins}\n\n【この回の AI の回答】\n{dialogue}\n\n"
-            f"【説明するカード（見出しの点について、AI がなぜこう答えたかを書く。いまの文は参考）】\n" + "\n".join(cards))
+            f"【説明するカード（見出しの点について、AI がなぜこう答えたかを書く。いまの文は参考）】\n" + "\n".join(cards)
+            + (f"\n\n【前の案を使えなかった理由】{feedback}" if feedback else ""))
     return {"model": model, "instructions": EXPLAIN_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "explain_cards", "strict": True, "schema": EXPLAIN_SCHEMA}},
             "max_output_tokens": 900, "store": False}
@@ -118,7 +119,8 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
     if not (30 <= len(w) <= MAX_LEN):
         return f"len:{len(w)}"
     unq = re.sub(r"「[^「」]*」", "", w)
-    if _lcs(unq, dialogue) >= 12:
+    # 青い枠のカードは、AI の偏った考えが回答の冒頭にも書かれているので、重なりの上限を緩める（説明の形であれば足りる）
+    if _lcs(unq, dialogue) >= (24 if fresh else 12):
         return f"copies_reply:{_lcs(unq, dialogue)}"
     for q in _quotes(w):
         if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
@@ -157,6 +159,22 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         criteria[i]["meaning"] = w
         log.append(f"explain:{i}")
     return log
+
+
+FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
+            "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "青い枠のカードは、内部の読みにある AI の考えを使う",
+            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文"}
+
+
+def retry_targets(log: list[str]) -> tuple[list[int], str]:
+    """一度目にだめだったカードと、その理由（二度目の呼び出しに渡す）。"""
+    idx, why = [], []
+    for x in log:
+        m = re.match(r"explain_(?:reject|missing):(\d+)(?::([a-z_]+))?", x)
+        if m:
+            idx.append(int(m.group(1)))
+            why.append(f"[{int(m.group(1)) + 1}] " + FEEDBACK.get(m.group(2) or "missing", m.group(2) or ""))
+    return idx, "／".join(why)
 
 
 def targets_for(criteria: list[dict], turn: int) -> list[int]:

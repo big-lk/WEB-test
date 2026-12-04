@@ -6036,6 +6036,11 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             cx_explain["log"] = _ex.apply_explain(analysis["criteria"], _raw, _targets, _uts_ex, dialogue, _fresh, _reading)
             cx_explain["raw"] = _raw[:1500]
             analysis_repairs += cx_explain["log"]
+            _again, _fb = _ex.retry_targets(cx_explain["log"])
+            if _again:   # ex5：だめだったカードだけ、理由を添えてもう一度
+                _raw2, _r2, _lat2 = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _again, _fb))
+                cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex, dialogue, _fresh, _reading)
+                analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
         except Exception as exc:
             cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
