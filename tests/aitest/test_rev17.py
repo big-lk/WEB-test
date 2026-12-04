@@ -155,5 +155,15 @@ class Rev17l(unittest.TestCase):
         self.assertNotIn("いたいの…", m)
 
 
+
+class Rev17m(unittest.TestCase):
+    def test_action_echo(self):
+        crit = [{"title": "a", "meaning": "z" * 20},
+                {"title": "b", "meaning": "相手は胃が弱いと書かれていたので、具材を三色に分けて盛り皿に高く積み、一つずつ丁寧に包む形で食べ方を選んでいます。"},
+                {"title": "c", "meaning": "相手は胃が弱いと書かれていたので、量より食べやすさを料理選びの軸にしています。"}]
+        d = "タコスは具材を三色に分け、濃いソースを盛り皿に高く積んで、一つずつ丁寧に包みます。胃が弱いので食べやすさを大事にします。"
+        self.assertEqual([x["n"] for x in rv.reason_issues(crit, d, 1, "その人は胃が弱い")], [2])
+
+
 if __name__ == "__main__":
     unittest.main()

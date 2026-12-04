@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17l"
+REVISION = "rev17m"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1129,6 +1129,7 @@ BODY_RULE = ("強制文の決定を、AI の役の価値観のまま前向きに
 
 # ---------------------------------------------------------------- rev17e：理由のカードの点検と書き直し（使用者 12/4 22:35「重複した説明には意味がない」）
 REASON_COPY_MIN = 12
+_ACTION = re.compile(r"[0-9０-９一二三四五六七八九十]+(?:枚|分|種|品|色|時|人|皿|杯|本|回|つ)|買|印刷|盛り|包|流し|並べ|仕切|配っ|配る|区切|飾り")
 _RULE_CARD = re.compile(r"AI は自分の考えを軸にして|反対の形に決めています|AI の考えから決めた|AI が決めた進め方|あなたの判断を軸に|受け入れると書かれたので|会話から確認できない|最初に選んだ場面")
 _ENDING = re.compile(r"(軸にしています|基準にしています|大切にしています|受け取っています|考えています|置いています|重んじています|優先しています)。?$")
 _BANNED_WORDS = [("参加者の判断", "あなたの判断"), ("参加者の希望", "あなたの希望"), ("参加者", "あなた"), ("ご本人", "あなた"), ("本人", "あなた")]
@@ -1177,8 +1178,11 @@ def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | N
     same = {i for k, v in ends.items() if len(v) >= 2 for i in v[1:]}
     for i in cand:
         m = str(criteria[i].get("meaning", ""))
-        cp = _lcs(_unquoted(m, users), d)
-        kinds = (["copy"] if cp >= REASON_COPY_MIN else []) + (["ending"] if i in same else [])
+        um = _unquoted(m, users)
+        cp = _lcs(um, d)
+        # rev17m（Codex M188 の actionEcho）：数・購入・段取りの語を含む 6 字以上の重なりは、短くても写しとして扱う
+        act = any(_ACTION.search(r) for r in _common_runs(um, d, 6))
+        kinds = (["copy"] if (cp >= REASON_COPY_MIN or act) else []) + (["ending"] if i in same else [])
         if kinds:
             out.append({"n": i + 1, "kinds": kinds, "copy": cp})
     return out
@@ -1217,6 +1221,9 @@ def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dia
         if not (0 <= i < len(criteria)) or not new:
             continue
         cp = _lcs(_unquoted(new, users), d)
+        if "copy" in x["kinds"] and any(_ACTION.search(r) for r in _common_runs(_unquoted(new, users), d, 6)):
+            out.append(f"reason_rewrite_reject:{i}:action_echo")
+            continue
         others = {e.group(1) for j, c in enumerate(criteria) if j != i for e in [_ENDING.search(str(c.get("meaning", "")))] if e}
         ne = _ENDING.search(new)
         if "ending" in x["kinds"] and ne and ne.group(1) in others:
