@@ -1253,7 +1253,10 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     because = f"「{ev}」と書かれたので、" if ev else ""
     alt = bool(now) and (is_alternative(st.get("now", "")) if is_alternative else True)
     tail = "外した希望をどう扱うかは、まだ確かめています。" if st.get("cx_drop_unresolved") else ""
-    it = _sq(re.sub(r"^.*?(?:とのことでしたので、|それから、|そこで、)", "", str(st.get("decision") or st.get("item") or "")), 16)
+    _d = re.sub(r"^.*?(?:とのことでしたので、|それから、|そこで、)", "", str(st.get("decision") or st.get("item") or ""))
+    _d = re.sub(r"^.*?(?:まだ決まっていなかったので|はずです。だからこそ)、", "", _d)
+    _d = re.sub(r"(ことに決めました|ことにします|と決めました)。?$", "", _d.strip("。"))
+    it = _clip_clause(_d, 18)
     which = f"「{it}」という" if it else ""
     if st.get("cx_parts"):
         # rev17i（Codex M190）：部分ごとに、何をなぜそう扱っているかを短く書く（一律の文では皿は残し・タイマーは外した差が消えた）
