@@ -3587,6 +3587,19 @@ RECONCILE_REASON_RULE = (
     "参加者が AI の決定を取り下げ、回答もそれを受けた場合は「「…」と書かれたので、AI が先に決めた案は外し、あなたの判断を軸にしています。」の形にする。")
 
 
+def arc6_explain_module():
+    try:
+        from . import arc6_explain as mod
+    except ImportError:
+        import arc6_explain as mod
+    return mod
+
+
+def cx_explain_on(body: dict, session_id: str) -> bool:
+    """ex1（使用者 12/5 02:34・02:35）：右のカードを、別の説明の AI が「入力→読み・前提→回答の判断」の推論の過程として書く。cxExplain: "off" で rev17p。"""
+    return cx_reason_cards(body, session_id) and str(body.get("cxExplain", "on")) != "off"
+
+
 def cx_reason_cards(body: dict, session_id: str) -> bool:
     """rev17d（使用者 12/4 22:35）：右側のカードはすべて、回答の理由（判断の基準）を書く。cxCards: "summary" で rev17b の書き方。"""
     return arc6_rev_on(body, session_id) and str(body.get("cxCards", "reason")) != "summary"
@@ -6006,6 +6019,27 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
                                                                      getattr(arc6_variant_module("cx"), "_is_alternative", None)))
 
+    cx_explain: dict[str, Any] | None = None
+    if (arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback
+            and cx_explain_on(body, session_id)):
+        # ex1（使用者 12/5 02:34・02:35）：カードは推論の過程。別の呼び出しで、入力と回答の関係を解釈させる。だめなカードは従来の文のまま。
+        _ex = arc6_explain_module()
+        _uts_ex = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
+        _fresh = next((i for i, c in enumerate(analysis["criteria"]) if c.get("fresh")), None)
+        _src_ex = ((claim or {}) if turn == 3 else (arc6_info or {})) if 3 <= turn <= 5 else {}
+        _reading = _ex.internal_reading(turn, _src_ex if isinstance(_src_ex, dict) else {})
+        _targets = _ex.targets_for(analysis["criteria"], turn)
+        cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading}
+        _t0 = time.time()
+        try:
+            _raw, _r, _lat = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _targets))
+            cx_explain["log"] = _ex.apply_explain(analysis["criteria"], _raw, _targets, _uts_ex, dialogue, _fresh, _reading)
+            cx_explain["raw"] = _raw[:1500]
+            analysis_repairs += cx_explain["log"]
+        except Exception as exc:
+            cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        cx_explain["ms"] = int((time.time() - _t0) * 1000)
+
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
     if sturn in {3, 4} and required_control_sentence:
@@ -6089,7 +6123,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
-                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "finalProse": cx_final_prose,
+                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None,
                           "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if turn == 3
                                        else arc6_info.get("stimCode") if turn == 4
