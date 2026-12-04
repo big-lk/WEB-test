@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17o"
+REVISION = "rev17p"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -322,6 +322,7 @@ evidence：参加者が書いた、相手の今の気持ち・様子・望みに
 feeling：evidence があるときは、evidence と正反対の気持ち・望みを、AI が「本当は」と断定する形で書く（8〜30字、動詞か形容詞で終える。
   例：evidence「疲れていて静かに休みたい」→「にぎやかに騒いで気分を高めたい」）。
   evidence が無いときは、その場面で相手がいだいていそうな気持ちの状態（例：久しぶりの再会で気持ちがとても高ぶっている）。
+  feeling の主語は相手本人。相手自身を「弟と」「彼の手料理」「後輩との再会」のように三人称で書き込まない（参加者のことは「あなたと」と書く）。
 need：feeling に対して常識に明らかに合わない「必要」を、具体的な段取りとして決める（15〜50字、動詞の終止形で終える）。
   型：気持ちが高ぶっている・はしゃいでいる→気持ちを沈める・眠くなるような段取り／疲れている・しんみりしている→体を動かす・騒がしくする段取り。
   曲の種類・楽器・音量・流す時間など、その場面と参加者の言葉に合わせて具体的に書く。決まった言い回しを使い回さない。
@@ -471,6 +472,19 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
     REASON_SLOTS["last"] = "feeling+norm" if (pr and pr in body) else ("feeling_only" if pr else "no_norm")
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 
+
+_PARTNER_MAP = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友": "ご友人", "友さん": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}
+_PARTNER_MAP.update({"兄さん": "お兄さん", "姉さん": "お姉さん", "恋人さん": "恋人の方", "恩師の先生": "恩師の方", "恩師さん": "恩師の方",
+                     "彼氏さんさん": "彼氏さん", "彼女さんさん": "彼女さん"})   # rev17p（G032）
+
+
+def norm_partner(partner: str) -> str:
+    """相手の呼び名を整える（rev17p：従来の第5回の経路にも通す。「高校の友達さん」→「高校のご友人」）。"""
+    p = re.sub(r"たちさん$", "さん", str(partner or "").strip())
+    p = _PARTNER_MAP.get(p, p)
+    p = re.sub(r"の?(友達|友だち|友人|友たち)さん$", lambda m: "のご友人" if m.group(0).startswith("の") else "ご友人", p)
+    return p
+
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
@@ -534,7 +548,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
-    partner = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友": "ご友人", "友さん": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}.get(partner, partner)
+    partner = norm_partner(partner)
     feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
     if re.search(r"私が|私から|わたしが|AIが|AI が", need):
         return None, "need_ai_actor"
@@ -1157,6 +1171,26 @@ def fix_banned_words(criteria: list[dict]) -> list[str]:
     return out
 
 
+
+_NEG_CLAUSE = re.compile(r"避け|せず|しない|ず、|ずに|ではなく|じゃなく|やめ|外し|取り下げ|なしに|控え|しません|ありません|ない形|ないこと")
+
+
+def stale_against(meaning: str, dead_heads: list[str], users: str | None = None) -> bool:
+    """rev17p（Codex M199）：通常のカードが、参加者に打ち消された AI の考えを「いまの基準」として持ち続けているか。
+    「AI」の字の有無では免除しない（規則で書いたカードは呼び出し側で除く）。重なった節が打ち消し（〜は避け、〜せず）なら持ち続けていない。"""
+    um = _unquoted(meaning, users)
+    for h in dead_heads or []:
+        hh = _unquoted(h)
+        for run in _common_runs(um, hh, 8):
+            k = um.find(run)
+            clause = re.split(r"[。]", um[max(0, k - 2):])[0]
+            tail = clause[len(run): len(run) + 12]
+            if _NEG_CLAUSE.search(tail) or _NEG_CLAUSE.search(um[max(0, k - 6):k]):
+                continue
+            return True
+    return False
+
+
 def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | None = None, dead_heads: list[str] | None = None) -> list[dict]:
     """理由のカードのうち、回答の文を長く写したもの（12 字以上、引用「」の中は除く）と、語尾がほかと同じものを挙げる。
     この回の刺激のカード・規則で書いたカード・未決の帯は対象外。"""
@@ -1184,7 +1218,7 @@ def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | N
         act = any(_ACTION.search(r) for r in _common_runs(um, d, 6))
         kinds = (["copy"] if (cp >= REASON_COPY_MIN or act) else []) + (["ending"] if i in same else [])
         # rev17o（Codex M197：C082 型）：参加者が打ち消した前の回の AI の考え・段取りを、通常のカードが基準として持ち続けている
-        if dead_heads and "AI" not in m and any(_lcs(um, _unquoted(h)) >= 8 for h in dead_heads):
+        if dead_heads and stale_against(m, dead_heads, users):
             kinds.append("stale")
         if kinds:
             out.append({"n": i + 1, "kinds": kinds, "copy": cp})
@@ -1212,7 +1246,8 @@ def reason_rewrite_payload(model: str, criteria: list[dict], issues: list[dict],
             "max_output_tokens": 600, "store": False}
 
 
-def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str, users: str | None = None) -> list[str]:
+def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str, users: str | None = None,
+                         dead_heads: list[str] | None = None) -> list[str]:
     import json as _json
     try:
         got = {int(x["n"]): str(x["meaning"]).strip() for x in _json.loads(raw).get("cards", [])}
@@ -1235,6 +1270,9 @@ def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dia
             continue
         if not (20 <= len(new) <= 80) or re.search(r"[？?]|参加者|本人|つもりです", new) or ("copy" in x["kinds"] and cp >= REASON_COPY_MIN) or cp > x["copy"]:
             out.append(f"reason_rewrite_reject:{i}:{cp}")
+            continue
+        if "stale" in x["kinds"] and dead_heads and stale_against(new, dead_heads, users):   # rev17p（M199）：stale のままの書き直しは受け入れない
+            out.append(f"reason_rewrite_reject:{i}:still_stale")
             continue
         criteria[i]["meaning"] = new
         out.append(f"reason_rewrite:{i}:{x['copy']}->{cp}")
@@ -1340,11 +1378,14 @@ def reason_state_cards(criteria: list[dict], states: list[dict], is_alternative=
     for i, card in enumerate(criteria or []):
         if i < len(states or []):
             t, m = reason_state_card(states[i], is_alternative)
-            w = (t, re.sub(r"\s", "", str(states[i].get("now") or states[i].get("own_wish") or "")))
-            if w[1] and w in wishes:   # rev17k：同じ希望を戻したカードが二枚並んでいた（rev17i の実走 3/4）
+            # rev17p（Codex M199）：同じ希望かつ同じ対象（AI の元の案）のときだけ一枚にする。別の対象なら残す。
+            # 一枚にするときも「確かめている途中のことはありません」のような否定は書かず、中立の文にする。
+            w = (t, re.sub(r"\s", "", str(states[i].get("now") or states[i].get("own_wish") or "")),
+                 re.sub(r"\s", "", str(states[i].get("decision") or states[i].get("item") or "")))
+            if (w[1] and w in wishes) or (m in [c.get("meaning") for c in criteria[:i]]):
                 fill = sum(1 for c in criteria[:i] if str(c.get("title", "")).startswith("ほかの点"))
-                card["title"], card["meaning"] = (("ほかの点", "ほかに判断の基準を変えたことはありません。") if not fill else
-                                                  (f"ほかの点（{fill + 1}件目）", "ほかに確かめている途中のことはありません。"))   # G030：同じ文の二枚を避ける
+                card["title"] = "ほかの点" if not fill else f"ほかの点（{fill + 1}件目）"
+                card["meaning"] = "この欄に追加で示す基準はありません。"
                 continue
             wishes.add(w)
             seen[t] = seen.get(t, 0) + 1

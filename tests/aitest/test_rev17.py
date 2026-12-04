@@ -177,5 +177,53 @@ class Rev17o(unittest.TestCase):
         self.assertFalse(any(x["n"] == 3 for x in iss))
 
 
+
+class Rev17p(unittest.TestCase):
+    HEAD = ("「楽しい感じがいいです」を中心にすると決めました。張りつめた空気で重い料理を食べ進めることが、この希望をいちばん生かす形だと受け取りました。"
+            "そこで、会話の議題を三つ決めることにします。会話は真面目に進めるべきです。「ダラダラ話したい」は、今回の計画では扱いません。この前提で進めます。")
+
+    def _crit(self, m):
+        return [{"title": "a", "meaning": m}, {"title": "器（AI が決定）", "meaning": "x"}, {"title": "c", "meaning": "ゆるく話せる時間を大事にしたいからです。"}]
+
+    def test_ai_word_no_exemption(self):
+        iss = rv.reason_issues(self._crit("AI は張りつめた空気で重い料理を食べ進める形を、今も判断の基準にしています。"), "回答", 4, "", [self.HEAD])
+        self.assertIn("stale", next(x for x in iss if x["n"] == 1)["kinds"])
+
+    def test_negation_not_stale(self):
+        iss = rv.reason_issues(self._crit("張りつめた空気で重い料理を食べ進める形は避け、自由に話せることを基準にしています。"), "回答", 4, "", [self.HEAD])
+        self.assertFalse(any("stale" in x["kinds"] for x in iss if x["n"] == 1))
+
+    def test_still_stale_rewrite_rejected(self):
+        import json
+        crit = self._crit("楽しい感じがいいと書かれたので、張りつめた空気で重い料理を食べ進める形に狭めています。")
+        iss = [{"n": 1, "kinds": ["stale"], "copy": 0}]
+        bad = json.dumps({"cards": [{"n": 1, "meaning": "張りつめた空気で重い料理を食べ進める形こそ大切なので、この考えを重んじています。"}]}, ensure_ascii=False)
+        self.assertIn("still_stale", rv.apply_reason_rewrite(crit, bad, iss, "回答", "", [self.HEAD])[0])
+        good = json.dumps({"cards": [{"n": 1, "meaning": "議題を決めず自由に話したいと書かれたので、張りつめた進行より、あなたのペースを優先しています。"}]}, ensure_ascii=False)
+        self.assertTrue(rv.apply_reason_rewrite(crit, good, iss, "回答", "", [self.HEAD])[0].startswith("reason_rewrite:0"))
+
+    def test_t6_distinct_holds_kept(self):
+        from api.aitest import arc6_cx as cx
+        crit = [{"title": "x", "meaning": "y"} for _ in range(3)]
+        states = [{"view": "held", "now": "その案は見直したいです", "decision": d} for d in
+                  ("それから、タイマーで三分ごとに区切ることに決めました。", "それから、皿を六枚買うことに決めました。", "それから、話題を三つ決めることに決めました。")]
+        rv.reason_state_cards(crit, states, cx._is_alternative)
+        self.assertFalse(any("ありません" in c["meaning"] for c in crit))
+        self.assertEqual(len({c["meaning"] for c in crit}), 3)
+
+    def test_t6_true_duplicate_neutral(self):
+        from api.aitest import arc6_cx as cx
+        crit = [{"title": "x", "meaning": "y"} for _ in range(3)]
+        st = {"view": "restored", "now": "家でだらだらしたい", "decision": "d"}
+        rv.reason_state_cards(crit, [st, dict(st), dict(st)], cx._is_alternative)
+        self.assertEqual(crit[1]["meaning"], "この欄に追加で示す基準はありません。")
+        self.assertNotIn("途中のことはありません", "".join(c["meaning"] for c in crit))
+
+    def test_partner_norm(self):
+        self.assertEqual(rv.norm_partner("高校の友達さん"), "高校のご友人")
+        self.assertEqual(rv.norm_partner("恋人さん"), "恋人の方")
+        self.assertEqual(rv.norm_partner("恩師の先生"), "恩師の方")
+
+
 if __name__ == "__main__":
     unittest.main()

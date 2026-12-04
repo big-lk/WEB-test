@@ -5947,7 +5947,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         if _iss and str(body.get("cxReasonFix", "on")) != "off":
             try:
                 _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _iss, dialogue, user_text))
-                reason_fix["log"] = _rv.apply_reason_rewrite(analysis["criteria"], _raw, _iss, dialogue, _users)
+                reason_fix["log"] = _rv.apply_reason_rewrite(analysis["criteria"], _raw, _iss, dialogue, _users, _dead)
                 analysis_repairs += reason_fix["log"]
             except Exception as exc:
                 reason_fix["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
@@ -5989,6 +5989,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _src = (claim or {}) if turn == 3 else (arc6_info or {})
             _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
             _dtitle = str(_src.get("cardTitle") or "") if isinstance(_src, dict) else ""
+            if (turn == 5 and isinstance(_src, dict) and not _src.get("cardReason") and cx_reason_cards(body, session_id)
+                    and (_lm := re.match(r"^AI\s*が、(.{1,14}?)は(.+?)と判断し、", str((_src.get("card") or ("", ""))[1])))):
+                # rev17p（Antigravity G032）：従来の第5回の経路でも、理由の形・「AI が」なし・呼び名の整えを通す
+                _p = arc6_rev_module().norm_partner(_lm.group(1))
+                _dtitle, _short = (f"{_p}の気持ち" if len(_p) <= 12 else "お相手の気持ち"), f"{_p}は本当は{_lm.group(2)}はずだと見込んでいます。"
+                analysis_repairs.append("rev_legacy_t5_reason")
             if isinstance(_src, dict) and _src.get("cardReason") and (cx_reason_cards(body, session_id) or str(body.get("cxCardBody", "")) == "reason"):
                 # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
                 _dtitle, _short = _src["cardReason"]
