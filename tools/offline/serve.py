@@ -135,14 +135,28 @@ class OfflineHandler(core.Handler):
                     reading = str(body.get("reading", ""))
                     targets = [int(i) for i in body.get("targets", list(range(len(crit))))]
                     initial = str(body.get("initial", ""))[:600]
-                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial))
+                    from api.aitest import arc6_rev as rvm
+                    t9 = len(uts)
+                    ains = [str(x) for x in body.get("priorAi", [])]
+                    prior = [h for h in ([a.split("\n\n")[0] for a in ains[2:]] if t9 >= 4 else []) if "この前提で進めます" in h]
+                    dead = [h for h in prior if h not in rvm.live_prior(prior, uts)]
+                    facts = {}
+                    for i, c in enumerate(crit):
+                        f = [("関係しそうな入力：" + "／".join(r)) for r in [exm.related_inputs(c, uts, initial)] if r]
+                        if c.get("aiMark") and not c.get("fresh"):
+                            stx = exm.prior_status(c, prior, dead, dlg)
+                            if stx:
+                                f.append(stx)
+                        if f:
+                            facts[i] = f
+                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial, facts=facts))
                     log = exm.apply_explain(crit, raw, targets, uts + [initial], dlg, fresh, reading)
                     again, fb = exm.retry_targets(log)
                     retry = []
                     if again:
-                        raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial))
+                        raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial, facts=facts))
                         retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading)
-                    self.send_json(200, {"log": log, "retry": retry, "criteria": crit, "raw": raw[:2000], "revision": exm.REVISION})
+                    self.send_json(200, {"log": log, "retry": retry, "criteria": crit, "facts": facts, "raw": raw[:2000], "revision": exm.REVISION})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "reconcile":   # cx41 の確かめ：記録済みの回のカードに目印を付けてカード合わせだけ行う（12/3 夜、開発用）
                     from api.aitest import arc6_cx as cxm
