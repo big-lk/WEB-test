@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17k"
+REVISION = "rev17l"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1241,8 +1241,13 @@ def _clip_clause(x: str, n: int) -> str:
     x = re.sub(r"\s", "", str(x or "")).strip("。")
     if len(x) <= n:
         return x
-    last = re.split(r"[、，]", x)[-1]
-    return last if 4 <= len(last) <= n else x[: n - 1] + "…"
+    # rev17k2（Codex M194）：読点が無い長い拒絶も途中で切らない。最後の節（読点・句点・「ので／から／けど／が、」の後）を使い、
+    # それでも収まらなければ引用しない（空を返し、呼び出し側は引用なしの文にする）。
+    for pat in (r"[、，。！？!?]", r"(?:ので|から|けど|けれど|が、)"):
+        last = re.split(pat, x)[-1]
+        if 4 <= len(last) <= n:
+            return last
+    return ""
 
 
 def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
@@ -1262,7 +1267,8 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
         # rev17i（Codex M190）：部分ごとに、何をなぜそう扱っているかを短く書く（一律の文では皿は残し・タイマーは外した差が消えた）
         lines = []
         for part in st["cx_parts"][:3]:
-            c, pn, pe = _sq(part.get("claim", ""), 12), _clip_clause(part.get("now", ""), 18), _clip_clause(part.get("evidence", ""), 18)
+            c = _clip_clause(part.get("claim", ""), 14) or _sq(part.get("claim", ""), 12)
+            pn, pe = _clip_clause(part.get("now", ""), 18), _clip_clause(part.get("evidence", ""), 18)
             stt = part.get("status")
             if stt == "撤回":
                 lines.append(f"「{c}」は、" + (f"「{pe or pn}」と書かれたので" if (pe or pn) else "見直しを求められたので") + "取り下げています。")
@@ -1273,8 +1279,10 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
             else:
                 lines.append(f"「{c}」は、まだ確かめているところです。")
         body, used = "", 0
-        for ln in lines:   # rev17j（Codex M192）：カード全体で 110 字まで。収まらない部分はまとめて一文に
-            if len(body + ln) > 110:
+        for n_i, ln in enumerate(lines):   # rev17j／k2（Codex M192・M194）：tail と「ほか N 件」の文の長さを先に取っておき、カード全体で 110 字まで
+            rest = len(lines) - n_i - 1
+            reserve = len(tail) + (len(f"ほか{rest}件の扱いは、左の文章のとおりです。") if rest else 0)
+            if len(body + ln) + reserve > 110:
                 body += f"ほか{len(lines) - used}件の扱いは、左の文章のとおりです。"
                 break
             body, used = body + ln, used + 1

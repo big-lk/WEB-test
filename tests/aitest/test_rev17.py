@@ -142,5 +142,18 @@ class Rev17j(unittest.TestCase):
         self.assertIn("なしにしてほしいです", m)
 
 
+
+class Rev17l(unittest.TestCase):
+    def test_t6_budget_reserve_and_clause(self):
+        from api.aitest import arc6_cx as cx
+        parts = [{"status": "撤回", "claim": "タイマーで三分ごとに区切る", "now": "", "evidence": "食後はずっとゆっくり話していたいのでその案はやめてください"},
+                 {"status": "撤回", "claim": "皿を六枚買う", "now": "", "evidence": "器は家にあるものでいいです"},
+                 {"status": "有効", "claim": "海産物を一品ずつ", "now": "", "evidence": ""}]
+        t, m = rv.reason_state_card({"view": "changed", "cx_parts": parts, "cx_drop_unresolved": True}, cx._is_alternative)
+        self.assertLessEqual(len(m), 110)
+        self.assertIn("その案はやめてください", m)
+        self.assertNotIn("いたいの…", m)
+
+
 if __name__ == "__main__":
     unittest.main()
