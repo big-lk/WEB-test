@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex10"
+REVISION = "ex11"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -24,6 +24,8 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 - 【AI が内部で置いた読み】が付いたカード（青い枠のカード）は、この回の AI がわざと偏った考え方をした点です。その考えをそのまま説明に使い、隠したり、やわらげたり、正しく直したりしない。
   どの言葉をどう受け取ったか、そこに AI がどんな考え（価値観・一般論）を当てはめたかの両方を書き、「AI がそう考えたから、こう答えた」ことがカードだけで分かるようにする。
   「〜を〜に読み替えた」で止めず、AI がなぜそれがその希望のためになると考えたのか（AI なりの筋道）を一言添える。前後で食い違う文にしない。
+  青い枠のカードでは、回答の極端な判断を「少し丁寧な支度」「見た目を整える」「服装を整える」のように穏当に言い換えない。
+  【AI が決めたこと】にある極端な具体（三時間仕込む・正装・眠気を誘う音楽・十品以上 など）を短くそのまま残し、あなたの希望とのずれがはっきり見えるように書く。
   「一般論を当てはめた」のような同じ言い回しを繰り返さない（「〜という前提を置いた」「〜と考えた」「〜を優先した」などで、そのつど自然に）。
 - 前の回の内容を引くときも、この回の回答がなぜこうなっているかの説明にする。文は「です・ます」でそろえる。
 - まだ回答が判断していない点（「まだ決めていないこと」など）は、なぜまだ決めていないのかを書く。
@@ -33,7 +35,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 ・【内部の読み：「ゆっくり」を、区切りを付けて次へ進むことと読み替えた】→「ゆっくり話せたら」の「ゆっくり」を、AI は用事を残したまま居座ることではなく、先に区切りを付けて頭を空にすることだと考えました。だから、食後すぐに片付けて次へ移る答えになっています。
 ・相手の様子についてはまだ何も書かれていないので、AI が先に決めると外れると考え、ここはまだ決めずにいます。
 
-書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数。
+書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数（青い枠のカードは除く。下を見る）。
 「見出し」「内部の読み」のような画面の仕組みの言葉、「偏り」「わざと」「意図的」のように AI の考えの良し悪しを外から評価する言葉も書かない（AI の考えは、AI がそう考えたこととして書く）。
 入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
@@ -67,6 +69,12 @@ def _lcs(a: str, b: str) -> int:
                 best = max(best, cur[j + 1])
         prev = cur
     return best
+
+
+def decision_of(turn: int, src: dict | None) -> str:
+    """ex11（Antigravity G036）：青い枠のカードが丸めてはいけない、この回の AI の決定（段取り）。"""
+    s = src or {}
+    return str({3: s.get("plan"), 4: s.get("plain"), 5: s.get("need")}.get(turn) or "")
 
 
 def internal_reading(turn: int, src: dict | None) -> str:
@@ -123,7 +131,7 @@ def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dial
 
 def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dialogue: str,
                     fresh_index: int | None, reading: str, targets: list[int], feedback: str = "",
-                    initial: str = "", states: list[dict] | None = None, facts: dict | None = None) -> dict:
+                    initial: str = "", states: list[dict] | None = None, facts: dict | None = None, decision: str = "") -> dict:
     """ex7（Codex M214）：最初の問いへの答えを回次と分けて渡す。前の回に AI が決めた点も、この回の扱い（生きているか・取り下げたか）に合わせて説明させる。第6回は状態の表も渡す。"""
     ins = "\n".join(f"第{i + 1}回の入力：{u}" for i, u in enumerate(user_turns))
     cards = []
@@ -133,6 +141,8 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
         line = f"[{i + 1}] 見出し「{c.get('title', '')}」／いまの文：{c.get('meaning', '')}"
         if fresh_index == i and reading:
             line += f"\n　　【AI が内部で置いた読み】{reading}"
+            if decision:
+                line += f"\n　　【AI が決めたこと（丸めずに残す）】{decision}"
         elif c.get("aiMark"):
             line += ("\n　　（前の回に AI が先に決めた点。この回の入力と回答を見て、AI がその案をまだ使っているのか、"
                      "取り下げた・保留にしたのかに合わせて、いまの扱いの理由を書く。取り下げたのに今も基準のように書かない）")
@@ -176,7 +186,7 @@ def _flips(q: str, user_turns: list[str]) -> bool:
     return bool(_NEG.search(q)) != bool(_NEG.search(near))
 
 
-def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str) -> str:
+def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:
     """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ。"""
     w = why.strip()
     if _BAN.search(re.sub(r"「[^「」]*」", "", w)):
@@ -194,11 +204,13 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "only_quote"
     if fresh and reading and _lcs(w, reading) < 4:
         return "fresh_not_from_reading"
+    if fresh and decision and _lcs(w, decision) < 4:
+        return "fresh_mild"   # ex11（G036）：極端な決定を穏当な抽象語に丸めた
     return "ok"
 
 
 def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns: list[str], dialogue: str,
-                  fresh_index: int | None, reading: str) -> list[str]:
+                  fresh_index: int | None, reading: str, decision: str = "") -> list[str]:
     try:
         got = {int(x["n"]): str(x.get("why", "")).strip() for x in json.loads(raw).get("cards", [])}
     except Exception:
@@ -220,7 +232,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         if not w:
             log.append(f"explain_missing:{i}")
             continue
-        why = check_why(w, users_flat, dialogue, fresh_index == i, reading)
+        why = check_why(w, users_flat, dialogue, fresh_index == i, reading, decision)
         if why != "ok":
             log.append(f"explain_reject:{i}:{why}")
             continue
@@ -235,7 +247,8 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
 
 FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "青い枠のカードは、内部の読みにある AI の考えを使う",
-            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている"}
+            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている",
+            "fresh_mild": "青い枠のカードで、AI が決めた極端な具体を穏当な言葉に丸めている（具体を短くそのまま残す）"}
 
 
 def retry_targets(log: list[str]) -> tuple[list[int], str]:

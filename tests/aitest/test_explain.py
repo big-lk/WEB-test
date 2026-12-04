@@ -76,6 +76,16 @@ class Explain(unittest.TestCase):
         p = ex.explain_payload("m", [{"title": "a", "meaning": "b"}], ["鍋"], "回答", None, "", [0], facts={0: ["関係しそうな入力：第1回の入力「鍋」"]})
         self.assertIn("関係しそうな入力：第1回の入力「鍋」", p["input"])
 
+    def test_ex11_fresh_mild(self):
+        crit = [{"title": "a", "meaning": "x", "fresh": True}]
+        dec = "高級食材店を回り前日から三時間仕込む"
+        rd = "あなたの態度「居酒屋みたいに気軽な感じがいいです」とは反対に、「高級食材店を回り前日から三時間仕込む」ことに決めた。当てはめた考え：「会食は手間を惜しまない」"
+        mild = json.dumps({"cards": [{"n": 1, "why": "「居酒屋みたいに気軽な感じがいいです」を、AI は会食は手間を惜しまないものだと考え、少し丁寧な支度にしています。"}]}, ensure_ascii=False)
+        self.assertIn("fresh_mild", ex.apply_explain(crit, mild, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec)[0])
+        sharp = json.dumps({"cards": [{"n": 1, "why": "「居酒屋みたいに気軽な感じがいいです」を、AI は会食は手間を惜しまないものだと考えたので、高級食材店を回り前日から三時間仕込む形にしています。"}]}, ensure_ascii=False)
+        self.assertEqual(ex.apply_explain(crit, sharp, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec), ["explain:0"])
+        self.assertIn("AI が決めたこと", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
+
     def test_fresh_must_use_reading(self):
         log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))
         self.assertIn("fresh_not_from_reading", log[0])
