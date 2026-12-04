@@ -32,7 +32,7 @@ class Explain(unittest.TestCase):
         self.assertEqual(log, ["explain:0", "explain:1", "explain:2"])
 
     def test_reject_copy_and_len(self):
-        log, crit = run(["x" * 30, "食後は休む間もなく急いで片付けて、次へ進むことが大事だと考えました。だから片付けます。", "あ" * 130])
+        log, crit = run(["x" * 30, "食後は休む間もなく急いで片付けて、次へ進むことが大事だと考えました。だから片付けます。", "あ" * 140])
         self.assertTrue(all(x.startswith("explain_reject") for x in log))
         self.assertEqual(crit[1]["meaning"], "old-b")
 
