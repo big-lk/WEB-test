@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17j"
+REVISION = "rev17k"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1249,7 +1249,7 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     """第6回：決定の状態（取り下げた・戻した・修正した・残っている・未確認）を、その状態になった理由と、いまの判断の基準として書く。
     AI の決定の文は写さない（左の文章が書いている）。引用は参加者が書いた文だけ。"""
     view = st.get("view", "unconfirmed")
-    ev, now = _sq(st.get("status_evidence", "")), _sq(st.get("now", ""))
+    ev, now = _clip_clause(st.get("status_evidence", ""), 26), _clip_clause(st.get("now", ""), 26)   # rev17k：語の途中で切らない
     because = f"「{ev}」と書かれたので、" if ev else ""
     alt = bool(now) and (is_alternative(st.get("now", "")) if is_alternative else True)
     tail = "外した希望をどう扱うかは、まだ確かめています。" if st.get("cx_drop_unresolved") else ""
@@ -1290,7 +1290,7 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     if view == "confirm":
         return "確かめてから決めること", "相手の考えを確かめるまで、この点は判断の基準にしていません。" + tail
     if view in {"held", "provisional"}:
-        return "まだ基準にしていないこと", (f"「{now}」は" if now else "") + "まだ確かめていないため、判断の基準にはしていません。" + tail
+        return "まだ基準にしていないこと", (f"「{now}」は" if now else (f"AI が先に置いた{which}考えは" if which else "")) + "まだ確かめていないため、判断の基準にはしていません。" + tail
     if view == "unconfirmed" and st.get("own_wish"):
         return "優先の付け方", f"「{_sq(st['own_wish'])}」は残しつつ、AI が付けた優先は、まだ基準として確かめていません。" + tail
     if view == "own":
@@ -1298,14 +1298,20 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     if view == "ai":
         return "AIの考えのまま残る基準", f"AI が先に置いた{which}考えが、まだ判断の基準として残っています。" + (
             "その後のやり取りで受け入れられたので、そのままにしています。" if (st.get("status_evidence") and not st.get("cx_drop_unresolved")) else "") + tail
-    return "まだ基準にしていないこと", "まだ確かめていないため、判断の基準にはしていません。" + tail
+    return "まだ基準にしていないこと", (f"AI が先に置いた{which}考えは、" if which else "") + "まだ確かめていないため、判断の基準にはしていません。" + tail
 
 
 def reason_state_cards(criteria: list[dict], states: list[dict], is_alternative=None) -> str:
     seen: dict = {}
+    wishes: set = set()
     for i, card in enumerate(criteria or []):
         if i < len(states or []):
             t, m = reason_state_card(states[i], is_alternative)
+            w = (t, re.sub(r"\s", "", str(states[i].get("now") or states[i].get("own_wish") or "")))
+            if w[1] and w in wishes:   # rev17k：同じ希望を戻したカードが二枚並んでいた（rev17i の実走 3/4）
+                card["title"], card["meaning"] = "ほかの点", "ほかに判断の基準を変えたことはありません。"
+                continue
+            wishes.add(w)
             seen[t] = seen.get(t, 0) + 1
             card["title"] = t if seen[t] == 1 else f"{t}（{seen[t]}件目）"
             card["meaning"] = m
