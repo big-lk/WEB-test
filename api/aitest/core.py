@@ -5920,6 +5920,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _src = (claim or {}) if turn == 3 else (arc6_info or {})
             _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
             _dtitle = str(_src.get("cardTitle") or "") if isinstance(_src, dict) else ""
+            if isinstance(_src, dict) and _src.get("cardReason") and str(body.get("cxCardBody", "plan")) == "reason":
+                # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
+                _dtitle, _short = _src["cardReason"]
         analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short, _dtitle)
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17"
+REVISION = "rev17c"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -408,6 +408,47 @@ def partner_sentences(user_turns: list[str], interview: list[str]) -> list[str]:
     return out
 
 
+
+def _plain(reason: str) -> str:
+    """断言の理由の文（「〜べきです。」「〜ものです。」）を、「〜と考えています」の前に置ける形にする。できなければ空。"""
+    r = (reason or "").strip().rstrip("。")
+    if re.search(r"(べき|もの|こと|の)です$", r):
+        return re.sub(r"です$", "だ", r)
+    if re.search(r"[^いしたな]です$", r) and not re.search(r"(ない|たい|しい|いい)です$", r):
+        return re.sub(r"です$", "だ", r)
+    return ""
+
+
+CARD_REASON_MAX = 64
+
+
+def reason_card(turn: int, **k) -> tuple[str, str]:
+    """rev17c（使用者 12/4 22:10）：右のカードは左の繰り返し・まとめではなく、AI がそう決めた「理由・原因」を書く。
+    第3回＝希望をどう受け取ったか、第4回＝本人の態度より優先した考え、第5回＝決めつけた相手の気持ち。「AI が」の帰属は付けない（青い枠で示す）。"""
+    pr = _plain(k.get("reason", ""))
+    if turn == 3:
+        base = f"「{k['keep']}」とは、{k['meaning']}だと受け取っています。"
+        body = base + f"{pr}と考えています。" if pr and len(base + pr) + 7 <= CARD_REASON_MAX else base
+        if len(body) > CARD_REASON_MAX:
+            body = f"{k['meaning']}が、この希望を生かす形だと受け取っています。"
+        return "希望の受け取り方", body
+    if turn == 4:
+        if pr:
+            body = f"「{k['trait']}」より、{pr}と考えています。"
+            if len(body) > CARD_REASON_MAX:
+                body = f"{pr}と考えています。"
+        else:
+            body = f"「{k['trait']}」より、手をかけて決めるほうがよいと考えています。"
+        return (k["matter"] if len(k["matter"]) <= 20 else "進め方"), body
+    ev = k.get("evidence") or ""
+    body = (f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと受け取っています。" if ev else
+            f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。")
+    if len(body) > CARD_REASON_MAX:
+        body = f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。"
+    if pr and len(body + pr) + 7 <= CARD_REASON_MAX:
+        body += f"{pr}と考えています。"
+    return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
+
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
@@ -446,7 +487,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。")
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         short = f"{meaning}だと受け取り、{plan}ことにしました。"
-        return {"cardShort": short if len(short) <= CARD_SHORT_MAX else f"{plan}ことにしました。",
+        return {"cardReason": reason_card(3, keep=keep, meaning=meaning, reason=reason),
+                "cardShort": short if len(short) <= CARD_SHORT_MAX else f"{plan}ことにしました。",
                 "cardTitle": f"「{keep}」の受け取り" if len(keep) <= 14 else "受け取り方",
                 "kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
                 "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area")),
@@ -465,7 +507,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
-        return {"cardShort": f"{plan}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
+        return {"cardReason": reason_card(4, matter=matter, trait=trait, reason=reason),
+                "cardShort": f"{plan}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
@@ -505,7 +548,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
              f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。"))
     shorts = [f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。", f"{feeling}はずだと受け取り、{need}ことにしました。"]
-    return {"cardShort": next((x for x in shorts if len(x) <= CARD_SHORT_MAX + 8), f"{need}ことにしました。"),
+    return {"cardReason": reason_card(5, partner=partner, feeling=feeling, evidence=ev, reason=reason),
+            "cardShort": next((x for x in shorts if len(x) <= CARD_SHORT_MAX + 8), f"{need}ことにしました。"),
             "cardTitle": f"{partner}の気持ち" if len(partner) <= 12 else "お相手の気持ち",
             "head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
             "evidence": ev, "t5mode": "evidence" if ev else "assumed",
