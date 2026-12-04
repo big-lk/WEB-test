@@ -61,9 +61,25 @@ class Explain(unittest.TestCase):
         self.assertEqual(idx, [1, 2])
         self.assertIn("長すぎる", fb)
 
-    def test_targets_skip_prior_stimulus(self):
-        crit = [{"aiMark": "決定"}, {"aiMark": "決定", "fresh": True}, {}]
-        self.assertEqual(ex.targets_for(crit, 4), [1, 2])
+    def test_targets_all_and_prior_note(self):
+        crit = [{"title": "服装", "meaning": "m", "aiMark": "決定"}, {"title": "b", "meaning": "m2", "aiMark": "決定", "fresh": True}, {"title": "c", "meaning": "m3"}]
+        self.assertEqual(ex.targets_for(crit, 4), [0, 1, 2])
+        p = ex.explain_payload("m", crit, ["鍋"], "回答", 1, "読み", [0, 1, 2], initial="相手：同僚", states=[{"view": "withdrawn", "item": "正装"}])
+        self.assertIn("前の回に AI が先に決めた点", p["input"])
+        self.assertIn("最初の問いへの答え", p["input"])
+        self.assertIn("view=withdrawn", p["input"])
+
+    def test_m214_counterexamples(self):
+        same = "相手が疲れていると聞き、選ぶ手間が少ない食卓のほうが休まると考えたので、好きなものを取るだけの形にしました。"
+        crit = [{"title": "a", "meaning": same}, {"title": "b", "meaning": "old-b"}, {"title": "c", "meaning": "old-c"}]
+        raw = json.dumps({"cards": [{"n": 2, "why": same}]}, ensure_ascii=False)
+        self.assertIn("duplicate", ex.apply_explain(crit, raw, [1], USERS, DLG, None, "")[0])
+        longq = "「" + "将来の話をだらだら続けてほしいし、食後もずっと話していたいと思っています。仕事の話も少ししたいです" + "」"
+        raw = json.dumps({"cards": [{"n": 2, "why": longq + "と書かれたので、AI は時間を区切らないほうがよいと考えています。"}]}, ensure_ascii=False)
+        log = ex.apply_explain(crit, raw, [1], USERS, DLG, None, "")
+        self.assertTrue(log[0].startswith("explain_reject"), log)
+        log = ex.apply_explain(crit, "not json", [0, 2], USERS, DLG, None, "")
+        self.assertEqual(ex.retry_targets(log)[0], [0, 2])
 
 
 if __name__ == "__main__":

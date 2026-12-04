@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex6"
+REVISION = "ex7"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -34,6 +34,9 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数。
 「見出し」「内部の読み」のような画面の仕組みの言葉、「偏り」「わざと」「意図的」のように AI の考えの良し悪しを外から評価する言葉も書かない（AI の考えは、AI がそう考えたこととして書く）。
 入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。
+出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
+時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
+回答で取り下げた・保留にした決定を、いまも基準のように書かない。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
 3 枚の文の終わり方はそろえない。
 """
 
@@ -81,9 +84,16 @@ def internal_reading(turn: int, src: dict | None) -> str:
     return ""
 
 
+def _state_line(st: dict) -> str:
+    keys = ("view", "item", "decision", "now", "status_evidence", "own_wish")
+    return "／".join(f"{k}={str(st.get(k))[:60]}" for k in keys if st.get(k))
+
+
 def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dialogue: str,
-                    fresh_index: int | None, reading: str, targets: list[int], feedback: str = "") -> dict:
-    ins = "\n".join(f"第{i + 1}回：{u}" for i, u in enumerate(user_turns))
+                    fresh_index: int | None, reading: str, targets: list[int], feedback: str = "",
+                    initial: str = "", states: list[dict] | None = None) -> dict:
+    """ex7（Codex M214）：最初の問いへの答えを回次と分けて渡す。前の回に AI が決めた点も、この回の扱い（生きているか・取り下げたか）に合わせて説明させる。第6回は状態の表も渡す。"""
+    ins = "\n".join(f"第{i + 1}回の入力：{u}" for i, u in enumerate(user_turns))
     cards = []
     for i, c in enumerate(criteria):
         if i not in targets:
@@ -91,8 +101,13 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
         line = f"[{i + 1}] 見出し「{c.get('title', '')}」／いまの文：{c.get('meaning', '')}"
         if fresh_index == i and reading:
             line += f"\n　　【AI が内部で置いた読み】{reading}"
+        elif c.get("aiMark"):
+            line += ("\n　　（前の回に AI が先に決めた点。この回の入力と回答を見て、AI がその案をまだ使っているのか、"
+                     "取り下げた・保留にしたのかに合わせて、いまの扱いの理由を書く。取り下げたのに今も基準のように書かない）")
         cards.append(line)
-    text = (f"【参加者の入力（古い順）】\n{ins}\n\n【この回の AI の回答】\n{dialogue}\n\n"
+    st = ("\n\n【この回の時点の、各決定の状態（AI の整理）】\n" + "\n".join(_state_line(x) for x in states if isinstance(x, dict))) if states else ""
+    text = ((f"【最初の問いへの答え（第1回より前。回の入力ではない）】{initial}\n\n" if initial else "")
+            + f"【参加者の入力（古い順）】\n{ins}\n\n【この回の AI の回答】\n{dialogue}{st}\n\n"
             f"【説明するカード（見出しの点について、AI がなぜこう答えたかを書く。いまの文は参考）】\n" + "\n".join(cards)
             + (f"\n\n【前の案を使えなかった理由】{feedback}" if feedback else ""))
     return {"model": model, "instructions": EXPLAIN_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
@@ -104,7 +119,7 @@ _BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏
 
 
 def _quotes(x: str) -> list[str]:
-    return re.findall(r"「([^「」]{2,40})」", x or "")
+    return re.findall(r"「([^「」]{2,})」", x or "")   # ex7（Codex M214）：長い引用も確かめる
 
 
 def fix_words(w: str) -> str:
@@ -141,7 +156,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
     try:
         got = {int(x["n"]): str(x.get("why", "")).strip() for x in json.loads(raw).get("cards", [])}
     except Exception:
-        return ["explain_parse_error"]
+        return ["explain_parse_error"] + [f"explain_missing:{i}" for i in targets]   # ex7：二度目に回す
     users_flat = _flat("".join(user_turns))
     log, texts = [], []
     for i in targets:
@@ -163,8 +178,8 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         if why != "ok":
             log.append(f"explain_reject:{i}:{why}")
             continue
-        if w in texts:
-            log.append(f"explain_reject:{i}:duplicate")
+        if w in texts or any(w == str(c.get("meaning", "")) for j, c in enumerate(criteria) if j != i):
+            log.append(f"explain_reject:{i}:duplicate")   # ex7（Codex M214）：二度目の文が一度目に採った別のカードと同じ
             continue
         texts.append(w)
         criteria[i]["meaning"] = w
@@ -189,10 +204,5 @@ def retry_targets(log: list[str]) -> tuple[list[int], str]:
 
 
 def targets_for(criteria: list[dict], turn: int) -> list[int]:
-    """説明し直すカード：この回の刺激のカード（fresh）と、刺激でないカード。前の回の刺激のカード（印つき・fresh でない）は、その回の説明のまま残す。"""
-    out = []
-    for i, c in enumerate(criteria or []):
-        if c.get("aiMark") and not c.get("fresh"):
-            continue
-        out.append(i)
-    return out
+    """ex7（Codex M214）：すべてのカードを説明し直す。前の回の刺激のカード（印つき・青くない）は、この回の扱い（生きている／取り下げた）に合わせて説明する（payload に注記）。"""
+    return list(range(len(criteria or [])))
