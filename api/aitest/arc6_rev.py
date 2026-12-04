@@ -431,7 +431,8 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
         # AI 自身の価値観による上書き（主導権）として読めるよう、「生かすには、あえて〜を優先すべき」の形にする。
         body = f"「{k['keep']}」を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
         if len(body) > CARD_REASON_MAX:
-            body = f"この希望を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
+            # rev17g：「この希望」ではどの希望か分からない（rev17f の実走 4/4）。引用を短くして残す。
+            body = f"「{_sq(k['keep'], 12)}」を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
         return "希望の生かし方", body
     if turn == 4:
         if pr:
