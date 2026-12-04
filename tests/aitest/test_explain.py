@@ -37,10 +37,20 @@ class Explain(unittest.TestCase):
         self.assertEqual(crit[1]["meaning"], "old-b")
 
     def test_words_fixed_and_paraphrase_unquoted(self):
-        log, crit = run(["x", "参加者が「食後は話をのんびり続けたい」と書いたので、AI は時間を区切らないほうが休まると考え、食後の時間を決めずにいます。", "x"], fresh=None, targets=(1,))
+        log, crit = run(["x", "参加者が「急いで片付けずにゆっくり話したい」と書いたので、AI は時間を区切らないほうが休まると考え、食後の時間を決めずにいます。", "x"], fresh=None, targets=(1,))
         self.assertEqual(log, ["explain:1"])
         self.assertNotIn("参加者", crit[1]["meaning"])
-        self.assertNotIn("「食後は話をのんびり続けたい」", crit[1]["meaning"])
+        self.assertNotIn("「急いで片付けずにゆっくり話したい」", crit[1]["meaning"])
+
+    def test_ex6_leak_and_invented_quote(self):
+        log, crit = run(["x", "【AI が内部で置いた読み】AIは相手が疲れていると考え、選ぶ手間の少ない食卓のほうが休まると判断して、好きなものを取る形にしました。", "x"], fresh=None, targets=(1,))
+        self.assertEqual(log, ["explain:1"])
+        self.assertNotIn("【", crit[1]["meaning"])
+        self.assertIn("AI は", crit[1]["meaning"])
+        log, _ = run(["x", "第5回で「将来の話をだらだら続けてほしい」と言われたので、AI は食後の時間を区切らないほうがよいと考えています。", "x"], fresh=None, targets=(1,))
+        self.assertIn("invented_quote", log[0])
+        log, _ = run(["x", "AI は相手を思うと、この読みは偏りの結果ですが、食後はゆっくり過ごす形のほうがよいと考えました。", "x"], fresh=None, targets=(1,))
+        self.assertIn("banned", log[0])
 
     def test_fresh_must_use_reading(self):
         log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))

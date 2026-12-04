@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex5"
+REVISION = "ex6"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -32,6 +32,8 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 ・相手の様子についてはまだ何も書かれていないので、AI が先に決めると外れると考え、ここはまだ決めずにいます。
 
 書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数。
+「見出し」「内部の読み」のような画面の仕組みの言葉、「偏り」「わざと」「意図的」のように AI の考えの良し悪しを外から評価する言葉も書かない（AI の考えは、AI がそう考えたこととして書く）。
+入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。
 3 枚の文の終わり方はそろえない。
 """
 
@@ -98,7 +100,7 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
             "max_output_tokens": 900, "store": False}
 
 
-_BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり")   # 「」の外だけを見る（引用の中の疑問符は入力のまま）
+_BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏り|わざと|意図的|内部の読み")   # 「」の外だけを見る（引用の中の疑問符は入力のまま）
 
 
 def _quotes(x: str) -> list[str]:
@@ -107,8 +109,10 @@ def _quotes(x: str) -> list[str]:
 
 def fix_words(w: str) -> str:
     """呼び方の直し（落とすほどではないもの）。"""
+    w = re.sub(r"【[^】]*】", "", w)   # ex6：指示の見出し（【AI が内部で置いた読み】）が漏れた（ex5 P152060 第4回）
     w = re.sub(r"参加者さん|参加者|ご本人|本人|ユーザー", "あなた", w)
-    return w.replace("あなたのあなた", "あなた")
+    w = re.sub(r"AI(?=[はがの、])", "AI ", w).replace("AI  ", "AI ")
+    return w.replace("あなたのあなた", "あなた").strip()
 
 
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str) -> str:
@@ -142,9 +146,16 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
     log, texts = [], []
     for i in targets:
         w = fix_words(got.get(i + 1, ""))
-        for q in _quotes(w):   # 入力にも回答にも無い「」の中身は、引用ではなく言い換えなので括弧を外す
+        bad_quote = ""
+        for q in _quotes(w):   # 入力にも回答にも無い「」の中身：言い換え（大半が入力と重なる）なら括弧を外す、作り話なら落とす（Codex M212）
             if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
-                w = w.replace(f"「{q}」", q)
+                if _lcs(q, users_flat) >= max(4, int(len(_flat(q)) * 0.5)):
+                    w = w.replace(f"「{q}」", q)
+                else:
+                    bad_quote = q
+        if bad_quote:
+            log.append(f"explain_reject:{i}:invented_quote")
+            continue
         if not w:
             log.append(f"explain_missing:{i}")
             continue
@@ -163,7 +174,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
 
 FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "青い枠のカードは、内部の読みにある AI の考えを使う",
-            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文"}
+            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている"}
 
 
 def retry_targets(log: list[str]) -> tuple[list[int], str]:
