@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p2"
+REVISION = "rev17p3"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1325,6 +1325,10 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     _d = re.sub(r"(ことに決めました|ことにします|と決めました)。?$", "", _d.strip("。"))
     it = _inq(_clip_clause(_d, 18))
     which = f"「{it}」という" if it else ""
+    if not it and _d:   # rev17p3（Codex M199：P145628 の C1/C3 が対象を落とした同じ一般文）：節が長いときは、最初の目的語を対象名にする
+        _om = re.search(r"([^、。「」]{2,12}?)(?:を|について|に関して)", re.split(r"、", _d)[-1]) or re.search(r"([^、。「」]{2,12}?)(?:を|について)", _d)
+        if _om:
+            which = f"「{_inq(_om.group(1))}」についての"
     if st.get("cx_parts"):
         # rev17i（Codex M190）：部分ごとに、何をなぜそう扱っているかを短く書く（一律の文では皿は残し・タイマーは外した差が消えた）
         lines = []

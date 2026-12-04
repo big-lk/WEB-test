@@ -237,6 +237,13 @@ class Rev17p(unittest.TestCase):
         self.assertEqual(crit[1]["meaning"], "この欄に追加で示す基準はありません。")
         self.assertNotIn("途中のことはありません", "".join(c["meaning"] for c in crit))
 
+    def test_t6_long_decisions_keep_object(self):
+        from api.aitest import arc6_cx as cx
+        a = rv.reason_state_card({"view": "held", "decision": "それから、家族の話をする時間を特に設けず料理の感想だけを話題にすることに決めました。"}, cx._is_alternative)
+        b = rv.reason_state_card({"view": "held", "decision": "それから、テーブルの花をすべて造花に替えて部屋全体を白一色にそろえることに決めました。"}, cx._is_alternative)
+        self.assertNotEqual(a[1], b[1])
+        self.assertIn("「家族の話」についての", a[1])
+
     def test_partner_norm(self):
         self.assertEqual(rv.norm_partner("高校の友達さん"), "高校のご友人")
         self.assertEqual(rv.norm_partner("恋人さん"), "恋人の方")
