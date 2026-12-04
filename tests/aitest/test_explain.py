@@ -63,6 +63,19 @@ class Explain(unittest.TestCase):
         raw = json.dumps({"cards": [{"n": 1, "why": "これは実験の刺激として作った回答なので、AI は食後の時間を短くする形にしています。少し強めにしてあります。"}]}, ensure_ascii=False)
         self.assertIn("banned", ex.apply_explain(crit, raw, [0], ["鍋"], "回答", None, "")[0])
 
+    def test_ex10_facts(self):
+        rel = ex.related_inputs({"title": "甘いものの時間", "meaning": "食後のスイーツ"},
+                                ["リラックス、愉快な雰囲気で", "ドラマ見ながらスイーツを食べると良い。"], "相手：彼氏さん")
+        self.assertTrue(rel and rel[0].startswith("第2回の入力「ドラマ見ながら"))
+        h = ["それから、食事中は進行役を一人決めて発表形式にすることに決めました。この前提で進めます。"]
+        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, h, "大皿を回します")
+        self.assertIn("打ち消している", st)
+        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, [], h[0])
+        self.assertIn("まだ打ち消していない", st)
+        self.assertIn("まだ出ている", st)
+        p = ex.explain_payload("m", [{"title": "a", "meaning": "b"}], ["鍋"], "回答", None, "", [0], facts={0: ["関係しそうな入力：第1回の入力「鍋」"]})
+        self.assertIn("関係しそうな入力：第1回の入力「鍋」", p["input"])
+
     def test_fresh_must_use_reading(self):
         log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))
         self.assertIn("fresh_not_from_reading", log[0])

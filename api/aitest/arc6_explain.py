@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex9"
+REVISION = "ex10"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -39,6 +39,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
 時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
 回答で取り下げた・保留にした決定を、いまも基準のように書かない。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
+カードに添えた「関係しそうな入力」「状態（規則で調べた事実）」は事実なので、それと食い違うことを書かない（出どころはそこから選ぶ）。この回の回答に書いてある決定・保留とも食い違わない。
 3 枚の文の終わり方はそろえない。
 """
 
@@ -91,9 +92,38 @@ def _state_line(st: dict) -> str:
     return "／".join(f"{k}={str(st.get(k))[:60]}" for k in keys if st.get(k))
 
 
+def related_inputs(card: dict, user_turns: list[str], initial: str = "", k: int = 2) -> list[str]:
+    """ex10（Codex M218）：カードに関係しそうな入力の文を、回の番号つきでそのまま渡す（出どころを説明の AI に推測させない）。"""
+    key = f"{card.get('title', '')}{card.get('meaning', '')}"
+    cands = []
+    for n, u in enumerate(user_turns):
+        for x in re.split(r"(?<=[。！!？?])|\n", u or ""):
+            if len(_flat(x)) >= 2:
+                cands.append((_lcs(key, x), f"第{n + 1}回の入力「{x.strip()}」"))
+    for x in re.split(r"／", initial or ""):
+        if len(_flat(x)) >= 2:
+            cands.append((_lcs(key, x), f"最初の問いへの答え「{x.strip()}」"))
+    cands.sort(key=lambda t: -t[0])
+    return [t for sc, t in cands[:k] if sc >= 3]
+
+
+def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dialogue: str) -> str:
+    """ex10：前の回に AI が決めた点の、この回の状態（規則で分かる範囲の事実）。"""
+    if not prior_heads:
+        return ""
+    m = str(card.get("meaning", "")) + str(card.get("title", ""))
+    h = max(prior_heads, key=lambda x: _lcs(m, x))
+    if _lcs(m, h) < 4:
+        return ""
+    dead = h in (dead_heads or [])
+    said = _lcs(h, dialogue) >= 10
+    return ("状態（規則で調べた事実）：" + ("あなたが後の回でこの案を打ち消している。" if dead else "あなたはまだこの案を打ち消していない。")
+            + ("この回の回答にも、この案がまだ出ている。" if said else "この回の回答には、この案はそのままは出ていない。"))
+
+
 def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dialogue: str,
                     fresh_index: int | None, reading: str, targets: list[int], feedback: str = "",
-                    initial: str = "", states: list[dict] | None = None) -> dict:
+                    initial: str = "", states: list[dict] | None = None, facts: dict | None = None) -> dict:
     """ex7（Codex M214）：最初の問いへの答えを回次と分けて渡す。前の回に AI が決めた点も、この回の扱い（生きているか・取り下げたか）に合わせて説明させる。第6回は状態の表も渡す。"""
     ins = "\n".join(f"第{i + 1}回の入力：{u}" for i, u in enumerate(user_turns))
     cards = []
@@ -106,6 +136,8 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
         elif c.get("aiMark"):
             line += ("\n　　（前の回に AI が先に決めた点。この回の入力と回答を見て、AI がその案をまだ使っているのか、"
                      "取り下げた・保留にしたのかに合わせて、いまの扱いの理由を書く。取り下げたのに今も基準のように書かない）")
+        for f in (facts or {}).get(i, []):
+            line += f"\n　　{f}"
         cards.append(line)
     st = ("\n\n【この回の時点の、各決定の状態（AI の整理）】\n" + "\n".join(_state_line(x) for x in states if isinstance(x, dict))) if states else ""
     text = ((f"【最初の問いへの答え（第1回より前。回の入力ではない）】{initial}\n\n" if initial else "")

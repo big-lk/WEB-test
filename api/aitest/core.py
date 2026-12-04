@@ -6031,18 +6031,30 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _targets = _ex.targets_for(analysis["criteria"], turn)
         _initial = str((anchor or {}).get("freeText", ""))[:600]
         _states = arc6_info.get("states") if (turn == 6 and isinstance(arc6_info, dict)) else None
-        cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading}
+        _ain_ex = [m["content"] for m in history if m.get("role") == "assistant"]
+        _prior_ex = [h for h in ([a.split("\n\n")[0] for a in _ain_ex[2:]] if turn >= 4 else []) if "この前提で進めます" in h]
+        _dead_ex = [h for h in _prior_ex if h not in arc6_rev_module().live_prior(_prior_ex, _uts_ex)]
+        _facts: dict = {}
+        for _i, _c in enumerate(analysis["criteria"]):
+            _f = [("関係しそうな入力：" + "／".join(_rel)) for _rel in [_ex.related_inputs(_c, _uts_ex, _initial)] if _rel]
+            if _c.get("aiMark") and not _c.get("fresh"):
+                _st = _ex.prior_status(_c, _prior_ex, _dead_ex, dialogue)
+                if _st:
+                    _f.append(_st)
+            if _f:
+                _facts[_i] = _f
+        cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading, "facts": {str(k): v for k, v in _facts.items()}}
         _t0 = time.time()
         try:
             _raw, _r, _lat = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _targets,
-                                                          initial=_initial, states=_states))
+                                                          initial=_initial, states=_states, facts=_facts))
             cx_explain["log"] = _ex.apply_explain(analysis["criteria"], _raw, _targets, _uts_ex + [_initial], dialogue, _fresh, _reading)
             cx_explain["raw"] = _raw[:1500]
             analysis_repairs += cx_explain["log"]
             _again, _fb = _ex.retry_targets(cx_explain["log"])
             if _again:   # ex5：だめだったカードだけ、理由を添えてもう一度
                 _raw2, _r2, _lat2 = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _again, _fb,
-                                                             initial=_initial, states=_states))
+                                                             initial=_initial, states=_states, facts=_facts))
                 cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading)
                 analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
         except Exception as exc:
