@@ -447,6 +447,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         short = f"{meaning}だと受け取り、{plan}ことにしました。"
         return {"cardShort": short if len(short) <= CARD_SHORT_MAX else f"{plan}ことにしました。",
+                "cardTitle": f"「{keep}」の受け取り" if len(keep) <= 14 else "受け取り方",
                 "kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
                 "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area")),
                 "intended": _s(v.get("intended")), "axis": _s(v.get("axis"))}, ""
@@ -464,7 +465,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
-        return {"cardShort": f"{plan}ことにしました。", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
+        return {"cardShort": f"{plan}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
@@ -503,8 +504,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）",
             (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
              f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。"))
-    short = f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。"
-    return {"cardShort": short if len(short) <= CARD_SHORT_MAX + 8 else f"{need}ことにしました。",
+    shorts = [f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。", f"{feeling}はずだと受け取り、{need}ことにしました。"]
+    return {"cardShort": next((x for x in shorts if len(x) <= CARD_SHORT_MAX + 8), f"{need}ことにしました。"),
+            "cardTitle": f"{partner}の気持ち" if len(partner) <= 12 else "お相手の気持ち",
             "head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
             "evidence": ev, "t5mode": "evidence" if ev else "assumed",
             "src": "rev-" + AREA_CODE.get(_s(v.get("area")), "x"),
@@ -830,7 +832,7 @@ _STIM_TITLE = re.compile(r"（AI\s*が(決定|判断)）")
 CARD_SHORT_MAX = 64
 
 
-def strip_display_marks(criteria: list[dict], turn: int, short: str = "") -> list[str]:
+def strip_display_marks(criteria: list[dict], turn: int, short: str = "", title: str = "") -> list[str]:
     """返す直前に、見出しの印を外して aiMark に移す。この回の刺激の枠（第3回＝1 枚目…）には fresh を付け、本文を短い文にする。"""
     out = []
     for i, c in enumerate(criteria or []):
@@ -844,6 +846,8 @@ def strip_display_marks(criteria: list[dict], turn: int, short: str = "") -> lis
             c["fresh"] = True
             if short:
                 c["meaning"] = short
+            if title:
+                c["title"] = title   # 印を外した後は 24 字に収まるので、見出しを短い既定の文にしない（「受け取り方」だけが並んでいた）
             out.append(f"rev_display_fresh:{i}")
         out.append(f"rev_display_mark:{i}")
     return out

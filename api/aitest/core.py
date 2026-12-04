@@ -5915,11 +5915,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
 
     if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
         # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。
-        _short = ""
+        _short, _dtitle = "", ""
         if 3 <= turn <= 5 and not analysis_fallback:
             _src = (claim or {}) if turn == 3 else (arc6_info or {})
             _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
-        analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short)
+            _dtitle = str(_src.get("cardTitle") or "") if isinstance(_src, dict) else ""
+        analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short, _dtitle)
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
