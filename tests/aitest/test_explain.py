@@ -92,6 +92,11 @@ class Explain(unittest.TestCase):
         self.assertEqual(ex.apply_explain(crit, sharp, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec), ["explain:0"])
         self.assertIn("AI が決めたこと", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
 
+    def test_ex15_z049(self):
+        h = ["それから、食事中は会話を禁じて静かに食べきることに決めました。この前提で進めます。"]
+        st = ex.prior_status({"title": "静かな食卓", "meaning": "会話を禁じて静かに食べきる"}, h, [], "回答です。", ["a", "b", "c", "d", "あと会話禁止はやめて。笑いながら食べたい。"])
+        self.assertIn("根拠「あと会話禁止はやめて」", st)
+
     def test_m221_polarity(self):
         self.assertFalse(ex._flips("食後に自然に話したい", ["食後に自然に話したい、片付けは急がず"]))
         self.assertTrue(ex._flips("会話をやめて", ["会話をやめず話したい"]))

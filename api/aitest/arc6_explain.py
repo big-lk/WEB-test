@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex14"
+REVISION = "ex15"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -150,6 +150,9 @@ _WITHDRAW = re.compile(r"取り下げ|外し|やめ|改め|戻し|見直|保留|
 _REJECT = re.compile(r"違う|違い|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|しないで|しなくて|多すぎ|大変|そこまで|勝手に|ないでほしい|ないでください|嫌")
 
 
+_COMMON2 = {"食事", "料理", "当日", "時間", "夕食", "食卓", "計画", "全部", "一緒", "最初", "前日", "自分", "相手", "今回", "大事", "気持"}
+
+
 def _core(head: str) -> str:
     return _BOILER.sub("", re.sub(r"「[^」]*」", "", head or ""))
 
@@ -166,6 +169,8 @@ def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dial
         return ""
     out = []
     keys = [core[k:k + 3] for k in range(0, max(0, len(core) - 2), 2)]
+    # ex15（Codex M221 の Z049：「会話を禁じて」と「会話禁止はやめて」）：漢字・カタカナの二字の語も手がかりにする（よくある語は除く）
+    keys += [b for b in re.findall(r"(?=([一-龥ァ-ヴー]{2}))", core) if b not in _COMMON2]
     rej = [u for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)
            for _ in [0]]
     rej_s = next((x for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)), "")
