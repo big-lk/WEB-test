@@ -6058,6 +6058,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                                                              initial=_initial, states=_states, facts=_facts, decision=_decision))
                 cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision)
                 analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
+            if _fresh is not None and _reading and f"explain:{_fresh}" not in (cx_explain.get("log", []) + cx_explain.get("retry", [])):
+                _rc = _ex.rule_card(turn, _src_ex if isinstance(_src_ex, dict) else {})   # ex12：二度ともだめなら、規則で組む説明
+                if _rc:
+                    analysis["criteria"][_fresh]["meaning"] = _rc
+                    cx_explain["ruleCard"] = True
+                    analysis_repairs.append(f"explain_rule_card:{_fresh}")
         except Exception as exc:
             cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
         cx_explain["ms"] = int((time.time() - _t0) * 1000)

@@ -86,6 +86,13 @@ class Explain(unittest.TestCase):
         self.assertEqual(ex.apply_explain(crit, sharp, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec), ["explain:0"])
         self.assertIn("AI が決めたこと", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
 
+    def test_ex12_rule_card(self):
+        c = ex.rule_card(4, {"trait": "ちゃんとしたのはいらない", "plain": "白い大皿を六枚新しく買う", "reason": "特別な日には器にも手をかけるべきです。"})
+        self.assertIn("白い大皿を六枚新しく買う", c)
+        self.assertIn("と考えたので", c)
+        self.assertNotIn("生かすには", ex.rule_card(3, {"phrase": "a", "opposite": "bすること", "plan": "c する", "reason": ""}))
+        self.assertEqual(ex.rule_card(4, {}), "")
+
     def test_fresh_must_use_reading(self):
         log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))
         self.assertIn("fresh_not_from_reading", log[0])

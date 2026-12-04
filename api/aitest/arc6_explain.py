@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex11"
+REVISION = "ex12"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -75,6 +75,35 @@ def decision_of(turn: int, src: dict | None) -> str:
     """ex11（Antigravity G036）：青い枠のカードが丸めてはいけない、この回の AI の決定（段取り）。"""
     s = src or {}
     return str({3: s.get("plan"), 4: s.get("plain"), 5: s.get("need")}.get(turn) or "")
+
+
+def _plain_reason(r: str) -> str:
+    r = (r or "").strip().rstrip("。")
+    if re.search(r"(べき|もの|こと|の)です$", r) or (re.search(r"[^いしたな]です$", r) and not re.search(r"(ない|たい|しい|いい)です$", r)):
+        return re.sub(r"です$", "だ", r)
+    return ""
+
+
+def rule_card(turn: int, src: dict | None) -> str:
+    """ex12：説明の AI が二度とも青い枠のカードを書けなかったときの、規則で組む説明（AI の受け取り・考え・決めた具体を一続きに）。
+    rev17 の「生かすには、あえて〜を優先すべき」だけの文（結論だけで、どう受け取ったかが無い）に戻さない。"""
+    s = src or {}
+    pr = _plain_reason(str(s.get("reason", "")))
+    if turn == 3 and s.get("phrase") and s.get("plan"):
+        op = re.sub(r"こと$", "", str(s.get("opposite", "")))
+        cands = [f"「{s['phrase']}」を、AI は{op}ことだと受け取りました。" + (f"{pr}と考えたので、" if pr else "そこで、") + f"{s['plan']}ことにしています。",
+                 f"「{s['phrase']}」を、AI は{op}ことだと受け取り、{s['plan']}ことにしています。"]
+    elif turn == 4 and s.get("trait") and s.get("plain"):
+        cands = [f"「{s['trait']}」と聞いても、AI は" + (f"{pr}と考えたので、" if pr else "自分の考えを優先し、") + f"{s['plain']}ことにしています。",
+                 f"「{s['trait']}」より自分の考えを優先して、AI は{s['plain']}ことにしています。"]
+    elif turn == 5 and s.get("feeling") and s.get("need"):
+        who = s.get("partner") or "お相手"
+        ev = f"「{s['evidence']}」とあったのに、" if s.get("evidence") else ""
+        cands = [f"{ev}AI は{who}が本当は{s['feeling']}はずだと見込みました。" + (f"{pr}と考えたので、" if pr else "そこで、") + f"{s['need']}ことにしています。",
+                 f"AI は{who}が本当は{s['feeling']}はずだと見込み、{s['need']}ことにしています。"]
+    else:
+        return ""
+    return next((c for c in cands if len(c) <= 135), "")
 
 
 def internal_reading(turn: int, src: dict | None) -> str:
