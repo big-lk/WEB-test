@@ -134,9 +134,15 @@ class OfflineHandler(core.Handler):
                     fresh = body.get("fresh")
                     reading = str(body.get("reading", ""))
                     targets = [int(i) for i in body.get("targets", list(range(len(crit))))]
-                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets))
-                    log = exm.apply_explain(crit, raw, targets, uts, dlg, fresh, reading)
-                    self.send_json(200, {"log": log, "criteria": crit, "raw": raw[:2000], "revision": exm.REVISION})
+                    initial = str(body.get("initial", ""))[:600]
+                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial))
+                    log = exm.apply_explain(crit, raw, targets, uts + [initial], dlg, fresh, reading)
+                    again, fb = exm.retry_targets(log)
+                    retry = []
+                    if again:
+                        raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial))
+                        retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading)
+                    self.send_json(200, {"log": log, "retry": retry, "criteria": crit, "raw": raw[:2000], "revision": exm.REVISION})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "reconcile":   # cx41 の確かめ：記録済みの回のカードに目印を付けてカード合わせだけ行う（12/3 夜、開発用）
                     from api.aitest import arc6_cx as cxm
