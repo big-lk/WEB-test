@@ -80,5 +80,19 @@ class Rev17e(unittest.TestCase):
         self.assertTrue(rv.apply_reason_rewrite(crit, bad, iss, d)[0].startswith("reason_rewrite_reject"))
 
 
+
+class Rev17g(unittest.TestCase):
+    def test_state_reason(self):
+        from api.aitest import arc6_cx as cx
+        crit = [{"title": "x", "meaning": "y"}, {"title": "x", "meaning": "y"}, {"title": "x", "meaning": "y"}]
+        states = [{"view": "withdrawn", "status_evidence": "面接するのは違う", "decision": "お相手は高ぶっているはずです。"},
+                  {"view": "restored", "now": "家でだらだらしたい"}, {"view": "restored", "now": "鍋は鍋のまま"}]
+        rv.reason_state_cards(crit, states, cx._is_alternative)
+        self.assertEqual(crit[0]["title"], "取り下げたAIの考え")
+        self.assertIn("と書かれたので", crit[0]["meaning"])
+        self.assertEqual(crit[2]["title"], "戻したあなたの基準（2件目）")
+        self.assertNotIn("参加者", "".join(c["meaning"] for c in crit))
+
+
 if __name__ == "__main__":
     unittest.main()

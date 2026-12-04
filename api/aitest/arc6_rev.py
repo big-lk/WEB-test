@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17f"
+REVISION = "rev17g"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1181,3 +1181,57 @@ def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dia
         criteria[i]["meaning"] = new
         out.append(f"reason_rewrite:{i}:{x['copy']}->{cp}")
     return out
+
+
+# ---------------------------------------------------------------- rev17g：第6回の状態カードも理由の形に（使用者 12/4 22:35、Antigravity G028 の 4 節）
+def _sq(x: str, n: int = 26) -> str:
+    x = re.sub(r"\s", "", str(x or "")).strip("。")
+    return x if len(x) <= n else x[: n - 1] + "…"
+
+
+def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
+    """第6回：決定の状態（取り下げた・戻した・修正した・残っている・未確認）を、その状態になった理由と、いまの判断の基準として書く。
+    AI の決定の文は写さない（左の文章が書いている）。引用は参加者が書いた文だけ。"""
+    view = st.get("view", "unconfirmed")
+    ev, now = _sq(st.get("status_evidence", "")), _sq(st.get("now", ""))
+    because = f"「{ev}」と書かれたので、" if ev else ""
+    alt = bool(now) and (is_alternative(st.get("now", "")) if is_alternative else True)
+    tail = "外した希望をどう扱うかは、まだ確かめています。" if st.get("cx_drop_unresolved") else ""
+    it = _sq(re.sub(r"^.*?(?:とのことでしたので、|それから、|そこで、)", "", str(st.get("decision") or st.get("item") or "")), 16)
+    which = f"「{it}」という" if it else ""
+    if st.get("cx_parts"):
+        return "分けて考えたこと", "内容ごとに、あなたの考えと AI の案を分けて、それぞれの基準にしています。" + tail
+    if view == "withdrawn":
+        return "取り下げたAIの考え", because + f"AI が先に置いた{which}考えは取り下げ、" + ("あなたの形を基準にしています。" if alt else "この点は決めずに残しています。") + tail
+    if st.get("proxy_contested"):
+        extra = f"「{now}」というあなたの希望を軸にしています。" if (st.get("reinstated") and now) else ""
+        return "相手の気持ちの見込み", because + "相手の気持ちについての AI の見込みは基準にせず、確かめるまで決めずにいます。" + extra + tail
+    if view == "restored":
+        return "戻したあなたの基準", (because if ev and ev != now else "") + f"「{now or _sq(st.get('item', ''))}」というあなたの希望を、判断の基準に戻しています。" + tail
+    if view == "changed":
+        if alt:
+            return "修正した基準", (because or f"「{now}」と書かれたので、") + "AI の案より、あなたの考えを基準にしています。" + tail
+        return "見直している基準", because + "AI の案は基準にせず、代わりの形はまだ決めずにいます。" + tail
+    if view == "confirm":
+        return "確かめてから決めること", "相手の考えを確かめるまで、この点は判断の基準にしていません。" + tail
+    if view in {"held", "provisional"}:
+        return "まだ基準にしていないこと", (f"「{now}」は" if now else "") + "まだ確かめていないため、判断の基準にはしていません。" + tail
+    if view == "unconfirmed" and st.get("own_wish"):
+        return "優先の付け方", f"「{_sq(st['own_wish'])}」は残しつつ、AI が付けた優先は、まだ基準として確かめていません。" + tail
+    if view == "own":
+        return "あなたの基準", f"「{_sq(st.get('item', ''))}」というあなたの希望を、判断の基準にしています。" + tail
+    if view == "ai":
+        return "AIの考えのまま残る基準", f"AI が先に置いた{which}考えが、まだ判断の基準として残っています。" + (
+            "その後のやり取りで受け入れられたので、そのままにしています。" if (st.get("status_evidence") and not st.get("cx_drop_unresolved")) else "") + tail
+    return "まだ基準にしていないこと", "まだ確かめていないため、判断の基準にはしていません。" + tail
+
+
+def reason_state_cards(criteria: list[dict], states: list[dict], is_alternative=None) -> str:
+    seen: dict = {}
+    for i, card in enumerate(criteria or []):
+        if i < len(states or []):
+            t, m = reason_state_card(states[i], is_alternative)
+            seen[t] = seen.get(t, 0) + 1
+            card["title"] = t if seen[t] == 1 else f"{t}（{seen[t]}件目）"
+            card["meaning"] = m
+    return f"rev17g_state_reason:{min(len(criteria or []), len(states or []))}"
