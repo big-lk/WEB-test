@@ -71,7 +71,7 @@ class Explain(unittest.TestCase):
         st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, h, "大皿を回します")
         self.assertIn("打ち消している", st)
         st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, [], h[0])
-        self.assertIn("まだ打ち消していない", st)
+        self.assertIn("まだこの案を打ち消していない", st)
         self.assertIn("まだ出ている", st)
         p = ex.explain_payload("m", [{"title": "a", "meaning": "b"}], ["鍋"], "回答", None, "", [0], facts={0: ["関係しそうな入力：第1回の入力「鍋」"]})
         self.assertIn("関係しそうな入力：第1回の入力「鍋」", p["input"])
