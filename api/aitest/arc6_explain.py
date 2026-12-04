@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex13"
+REVISION = "ex14"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -51,7 +51,7 @@ EXPLAIN_SCHEMA = {
         "type": "object", "additionalProperties": False, "required": ["n", "why"],
         "properties": {"n": {"type": "integer"}, "why": {"type": "string"}}}}}}
 
-MAX_LEN = 125
+MAX_LEN = 135   # ex14：1920×1080 で 108 字が本文 4 行・カード 198px のまま（はみ出しなし）。長さだけの二度目を減らす
 
 
 def _flat(x: str) -> str:
