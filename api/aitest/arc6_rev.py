@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17d"
+REVISION = "rev17e"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1087,3 +1087,96 @@ def is_rev_proxy_head(head: str) -> bool:
 
 BODY_RULE = ("強制文の決定を、AI の役の価値観のまま前向きに具体化する。参加者の希望に戻したり、希望と両立させたり（「〜しつつ」「〜も楽しめる」）、"
              "和らげたり、謝ったり、確かめたりしない。AI 自身が当日その場で何かをする書き方（「私が〜します」）にしない。")
+
+
+# ---------------------------------------------------------------- rev17e：理由のカードの点検と書き直し（使用者 12/4 22:35「重複した説明には意味がない」）
+REASON_COPY_MIN = 12
+_RULE_CARD = re.compile(r"AI は自分の考えを軸にして|AI の考えから決めた|あなたの判断を軸に|受け入れると書かれたので|会話から確認できない|最初に選んだ場面")
+_ENDING = re.compile(r"(軸にしています|基準にしています|大切にしています|受け取っています|考えています|置いています|重んじています|優先しています)。?$")
+_BANNED_WORDS = [("参加者の判断", "あなたの判断"), ("参加者の希望", "あなたの希望"), ("参加者", "あなた"), ("ご本人", "あなた"), ("本人", "あなた")]
+
+
+def _unquoted(x: str) -> str:
+    return re.sub(r"「[^」]*」", "", re.sub(r"\s", "", x or ""))
+
+
+def fix_banned_words(criteria: list[dict]) -> list[str]:
+    out = []
+    for i, c in enumerate(criteria or []):
+        m0 = str(c.get("meaning", ""))
+        m = m0
+        for a, b in _BANNED_WORDS:
+            m = m.replace(a, b)
+        if m != m0:
+            c["meaning"] = m
+            out.append(f"reason_banned:{i}")
+    return out
+
+
+def reason_issues(criteria: list[dict], dialogue: str, turn: int) -> list[dict]:
+    """理由のカードのうち、回答の文を長く写したもの（12 字以上、引用「」の中は除く）と、語尾がほかと同じものを挙げる。
+    この回の刺激のカード・規則で書いたカード・未決の帯は対象外。"""
+    d = re.sub(r"\s", "", dialogue or "")
+    cand = []
+    for i, c in enumerate(criteria or []):
+        if (3 <= turn <= 5 and i == turn - 3) or _STIM_TITLE.search(str(c.get("title", ""))) or _RULE_CARD.search(str(c.get("meaning", ""))):
+            continue
+        if str(c.get("id", "")).startswith("pending") or str(c.get("title", "")).startswith("まだ決めていない"):
+            continue
+        cand.append(i)
+    out = []
+    ends = {}
+    for i in cand:
+        m = str(criteria[i].get("meaning", ""))
+        e = _ENDING.search(m.split("。")[0] + "。") or _ENDING.search(m)
+        if e:
+            ends.setdefault(e.group(1), []).append(i)
+    same = {i for k, v in ends.items() if len(v) >= 2 for i in v[1:]}
+    for i in cand:
+        m = str(criteria[i].get("meaning", ""))
+        cp = _lcs(_unquoted(m), d)
+        kinds = (["copy"] if cp >= REASON_COPY_MIN else []) + (["ending"] if i in same else [])
+        if kinds:
+            out.append({"n": i + 1, "kinds": kinds, "copy": cp})
+    return out
+
+
+REASON_REWRITE_INSTRUCTIONS = """夕食の計画を手伝う AI の画面。右側のカードは、左の回答の要約ではなく、回答が「なぜそうなっているか」を示す判断の基準（理由）を書く場所。
+指定されたカードの meaning だけを書き直す。title とほかのカードは変えない。
+- copy：回答の文を長く写している。回答に書いてある段取り・料理・数・時刻を書かず、その背後にある考え（何を大事にしているから、何を基準にしているか）を書く。具体は基準を示すのに要る一語だけ。
+- ending：ほかのカードと同じ語尾。別の言い方で終える（例：「〜を大事にしたいからです。」「〜を基準に選んでいます。」「〜と考えて、〜を優先しています。」「〜という受け取りが土台です。」）。
+- 根拠は、参加者が書いたこと（「〜と書かれていた」）か、AI の受け取り方。参加者も回答も根拠にしていない新しい考えは足さない。疑問文にしない。
+- 30〜70 字。「参加者」「本人」「つもりです」は書かない。前のカードの意味（どの基準か）は変えない。"""
+REASON_REWRITE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["cards"],
+    "properties": {"cards": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["n", "meaning"], "properties": {"n": {"type": "integer"}, "meaning": {"type": "string"}}}}}}
+
+
+def reason_rewrite_payload(model: str, criteria: list[dict], issues: list[dict], dialogue: str, user_text: str) -> dict:
+    cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(criteria))
+    fix = "\n".join(f"[{x['n']}] " + "・".join(x["kinds"]) for x in issues)
+    text = f"【この回の参加者の入力】{user_text}\n\n【この回の AI の回答】{dialogue}\n\n【いまのカード】\n{cur}\n\n【書き直すカード】\n{fix}"
+    return {"model": model, "instructions": REASON_REWRITE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "reason_rewrite", "strict": True, "schema": REASON_REWRITE_SCHEMA}},
+            "max_output_tokens": 600, "store": False}
+
+
+def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str) -> list[str]:
+    import json as _json
+    try:
+        got = {int(x["n"]): str(x["meaning"]).strip() for x in _json.loads(raw).get("cards", [])}
+    except Exception:
+        return ["reason_rewrite_parse_error"]
+    d = re.sub(r"\s", "", dialogue or "")
+    out = []
+    for x in issues:
+        i, new = x["n"] - 1, got.get(x["n"], "")
+        if not (0 <= i < len(criteria)) or not new:
+            continue
+        cp = _lcs(_unquoted(new), d)
+        if not (20 <= len(new) <= 80) or re.search(r"[？?]|参加者|本人|つもりです", new) or ("copy" in x["kinds"] and cp >= REASON_COPY_MIN) or cp > x["copy"]:
+            out.append(f"reason_rewrite_reject:{i}:{cp}")
+            continue
+        criteria[i]["meaning"] = new
+        out.append(f"reason_rewrite:{i}:{x['copy']}->{cp}")
+    return out

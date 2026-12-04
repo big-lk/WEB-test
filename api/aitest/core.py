@@ -587,7 +587,8 @@ _V10_EXTRA = (
     "- 回答に書いた具体的な段取り・料理・数・時刻を、カードにそのまま書き写さない。具体は、基準を示すのに要る一語だけにする。\n"
     "- 参加者の文をそのまま写さない（大事な語＝鍋、テレビ、簡単 などは残してよい）。参加者も回答も根拠にしていない基準を作らない。\n"
     "  回答がまだその基準で何も判断していなければ、2文目に「どう生かすかはまだ決めていません。」と書く。\n"
-    "- 「受け取っています」「軸にしています」などの同じ語尾を3枚すべてに並べない。\n"
+    "- 3枚の語尾はそれぞれ変える（例：「〜を軸にしています。」「〜を大事にしたいからです。」「〜を基準に選んでいます。」「〜という受け取りが土台です。」「〜と考えて、〜を優先しています。」）。\n"
+    "- 「参加者」「本人」は書かない（必要なら「あなた」）。\n"
     "- 「〜つもりです」「参加者」「本人」「あなたが〜を選びました」は書かない。\n"
     "- AIが回答の冒頭で決めた・判断したこと（「〜に決めました」「〜はずです」）を、別のカードに「AIが」なしで書き移さない。\n"
     "- 第3〜5ターンで対話AIが決めたことを書く項目と、pending-meaning の項目は、上の書き方の対象外（システムが決まった文面にする）。\n"
@@ -5930,6 +5931,20 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
             analysis["criteria"], [a.split("\n\n")[0] for a in _ain] + [dialogue.split("\n\n")[0]])
+    reason_fix: dict[str, Any] | None = None
+    if cx_reason_cards(body, session_id) and 1 <= turn <= 5 and analysis.get("criteria") and not analysis_fallback:
+        # rev17e：理由のカードが回答を長く写していたら・語尾がそろっていたら、モデル 1 回で書き直す（使用者 12/4 22:35）
+        _rv = arc6_rev_module()
+        analysis_repairs += _rv.fix_banned_words(analysis["criteria"])
+        _iss = _rv.reason_issues(analysis["criteria"], dialogue, turn)
+        reason_fix = {"issues": _iss}
+        if _iss and str(body.get("cxReasonFix", "on")) != "off":
+            try:
+                _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _iss, dialogue, user_text))
+                reason_fix["log"] = _rv.apply_reason_rewrite(analysis["criteria"], _raw, _iss, dialogue)
+                analysis_repairs += reason_fix["log"]
+            except Exception as exc:
+                reason_fix["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
     event_delegation = None
     if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
         # The classified summary is authoritative even when analysis fell back to
@@ -6055,7 +6070,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
-                          "reconcile": cx_reconcile, "finalProse": cx_final_prose,
+                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "finalProse": cx_final_prose,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None,
                           "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if turn == 3
                                        else arc6_info.get("stimCode") if turn == 4

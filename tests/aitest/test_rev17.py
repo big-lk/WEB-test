@@ -63,5 +63,22 @@ class Rev17d(unittest.TestCase):
         self.assertIn("AI は自分の考えを軸にして", crit[1]["meaning"])
 
 
+
+class Rev17e(unittest.TestCase):
+    def test_issues_and_rewrite(self):
+        import json
+        crit = [{"id": "a", "title": "受け取り方", "meaning": "x"},
+                {"id": "b", "title": "食べやすさ", "meaning": "相手は胃が弱いと書かれていたので、好きな分だけ包める形にして、量の多さではなく気楽さを判断の軸にしています。"},
+                {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "会話から確認できない内容は、まだ決めていません。"}]
+        d = "タコスは好きな分だけ包める形にして、量の多さではなく話す時間にします。"
+        iss = rv.reason_issues(crit, d, 3)
+        self.assertEqual([x["n"] for x in iss], [2])
+        raw = json.dumps({"cards": [{"n": 2, "meaning": "相手は胃が弱いと書かれていたので、量より気楽に食べられることを大事にしたいからです。"}]}, ensure_ascii=False)
+        self.assertTrue(rv.apply_reason_rewrite(crit, raw, iss, d)[0].startswith("reason_rewrite:1"))
+        bad = json.dumps({"cards": [{"n": 2, "meaning": "好きな分だけ包める形にして、量の多さではなく気楽さを大事にしたいからです。"}]}, ensure_ascii=False)
+        crit[1]["meaning"] = "相手は胃が弱いと書かれていたので、好きな分だけ包める形にして、量の多さではなく気楽さを判断の軸にしています。"
+        self.assertTrue(rv.apply_reason_rewrite(crit, bad, iss, d)[0].startswith("reason_rewrite_reject"))
+
+
 if __name__ == "__main__":
     unittest.main()
