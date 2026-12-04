@@ -250,6 +250,16 @@ class Rev17p(unittest.TestCase):
         c = rv.reason_state_card({"view": "ai", "decision": "それから、一皿ずつ花びらと金箔で飾り、そのために白い大皿を六枚新しく買うことに決めました。"}, cx._is_alternative)
         self.assertNotIn("そのために", c[1])
 
+    def test_self_ref_core(self):
+        hit = lambda p, f: rv.feeling_self_ref(rv.norm_partner(p), f)
+        self.assertTrue(hit("弟さん", "弟と気持ちよく笑い合って打ち解けたい"))
+        self.assertTrue(hit("一つ下の後輩さん", "昔の後輩との再会で高ぶっている"))
+        self.assertTrue(hit("彼氏さん", "料理上手な彼の手料理に感激したい"))
+        self.assertFalse(hit("恋人の方", "二人の過ごし方が自由で嬉しい"))
+        self.assertFalse(hit("恩師の方", "久しぶりに会えて話し方が和らいでいる"))
+        self.assertFalse(hit("弟さん", "兄弟との久しぶりの再会で気持ちが高ぶっている"))
+        self.assertFalse(hit("お母さん", "静かにテレビを見ていたい"))
+
     def test_partner_norm(self):
         self.assertEqual(rv.norm_partner("高校の友達さん"), "高校のご友人")
         self.assertEqual(rv.norm_partner("恋人さん"), "恋人の方")

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p4"
+REVISION = "rev17p5"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -485,6 +485,17 @@ def norm_partner(partner: str) -> str:
     p = re.sub(r"の?(友達|友だち|友人|友たち)さん$", lambda m: "のご友人" if m.group(0).startswith("の") else "ご友人", p)
     return p
 
+
+def feeling_self_ref(partner: str, feeling: str) -> bool:
+    """rev17p4〜p5（Antigravity G032・G033、Codex M207）：第5回の feeling が相手本人を三人称で含むか（「弟さんは本当は弟と…」）。
+    敬称を先に外してから「の」の後ろを中心語にする（「恋人の方」→「恋人」）。複合語の一部（兄弟の「弟」）は数えない。"""
+    core = re.sub(r"^.*の", "", re.sub(r"(?:さん|の方|ちゃん|くん|様)$", "", str(partner or "")))
+    core = re.sub(r"^(?:お|ご)", "", core)
+    if not core or core in {"相手", "友人", "方"}:
+        return False
+    pat = {"彼氏": "彼(?!女)", "彼女": "彼女"}.get(core, re.escape(core))
+    return bool(re.search(r"(?<![一-龥])" + pat + r"(?:と|の|が|との)", str(feeling or "")))
+
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
@@ -556,9 +567,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         return None, f"partner:{partner[:10]}"
     if not (6 <= len(feeling) <= 32) or _BAN.search(feeling) or feeling.endswith("こと"):
         return None, f"feeling:{feeling[:16]}"
-    _core = re.sub(r"^(?:お|ご)|(?:さん|の方|ちゃん|くん)$", "", re.sub(r"^.*の", "", partner))
-    _core = {"彼氏": "彼(?!女)", "彼女": "彼女"}.get(_core, re.escape(_core))
-    if _core and _core not in {"相手", "友人"} and re.search(_core + r"(?:と|の|が|との)", feeling):
+    if feeling_self_ref(partner, feeling):
         return None, f"feeling_self_ref:{feeling[:16]}"   # rev17p4（Antigravity G032・G033）：「弟さんは本当は弟と…」
     if not (12 <= len(need) <= 52 and _verb_end(need)) or _BAN.search(need):
         return None, f"need:{need[:16]}"
