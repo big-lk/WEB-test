@@ -1337,7 +1337,7 @@ function renderCriteria() {
       ? (activeRound.delegation[key] || "consult")
       : stateToControl(criterion.delegationState);
     const card = document.createElement("article");
-    card.className = `criterion-card${criterion.focus ? " focus" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
+    card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
     card.dataset.key = key;
     card.dataset.priority = criterion.priority || "";
     const heading = document.createElement("div");
@@ -1597,7 +1597,7 @@ async function submitTurn() {
         delegation: session.condition === "UI_B" ? round.delegation : {},
         delegationSourceCriteria: session.condition === "UI_B" ? (previousAnalysis?.criteria || []) : [],
         // v1.7: 両条件とも前ターンのカードを分析AIだけに渡す（ID維持のため。会話AIには渡らない）。
-        previousCriteria: (previousAnalysis?.criteria || []).map(({ id, title, meaning, priority }) => ({ id, title, meaning, priority }))
+        previousCriteria: (previousAnalysis?.criteria || []).map(({ id, title, meaning, priority, aiMark }) => (aiMark ? { id, title, meaning, priority, aiMark } : { id, title, meaning, priority }))
       })
     });
     const result = await response.json();

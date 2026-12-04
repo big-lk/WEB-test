@@ -767,3 +767,6 @@ html[data-para] .message.ai .message-bubble { white-space: pre-line; }
 
 /* cx final plan has explicit sections and source/history lines. */
 .message-bubble.cx-final-summary { white-space: pre-wrap; }
+
+/* rev17（12/4）：この回の刺激で AI が新しく決めたカードを青い枠で示す。outline なので大きさと視線の領域は変わらない */
+.criterion-card.fresh, html[data-layout] .criterion-card.fresh { outline: 3px solid var(--blue, #2f5fd0); outline-offset: -2px; }

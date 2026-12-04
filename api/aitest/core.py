@@ -4808,9 +4808,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if isinstance(previous_raw, list):
         for item in previous_raw[:4]:
             if isinstance(item, dict) and str(item.get("id", "")).strip():
+                _mark = str(item.get("aiMark", ""))   # rev17：画面には出さない「（AI が決定／判断）」を、中の処理のために戻す
+                _ttl = str(item.get("title", ""))[:80]
+                if _mark in ("決定", "判断") and "（AI が" not in _ttl:
+                    _ttl = f"{_ttl}（AI が{_mark}）"
                 previous_criteria.append({
                     "id": str(item.get("id", "")).strip()[:80],
-                    "title": str(item.get("title", ""))[:80],
+                    "title": _ttl,
                     "meaning": str(item.get("meaning", ""))[:240],
                     "priority": str(item.get("priority", ""))[:8],
                 })
@@ -5908,6 +5912,14 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _previous, _previous_reason = _txt, _bad
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+
+    if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
+        # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。
+        _short = ""
+        if 3 <= turn <= 5 and not analysis_fallback:
+            _src = (claim or {}) if turn == 3 else (arc6_info or {})
+            _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
+        analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short)
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None

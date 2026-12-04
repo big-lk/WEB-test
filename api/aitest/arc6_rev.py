@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev16"
+REVISION = "rev17"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -445,7 +445,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         card = (title if len(title) <= 24 else "受け取り方（AI が決定）",
                 f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。")
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
-        return {"kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
+        short = f"{meaning}だと受け取り、{plan}ことにしました。"
+        return {"cardShort": short if len(short) <= CARD_SHORT_MAX else f"{plan}ことにしました。",
+                "kind": "rev", "phrase": keep, "opposite": meaning, "plan": plan, "conflict": keep, "drop": drop, "reason": reason,
                 "head": head, "card": card, "close": close, "method": "rev", "area": _s(v.get("area")),
                 "intended": _s(v.get("intended")), "axis": _s(v.get("axis"))}, ""
     if turn == 4:
@@ -462,7 +464,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
                 f"「{trait}」とのことでしたが、{reason}この前提で進めます。")
         title = f"{matter}（AI が決定）"
         card = (title if len(title) <= 24 else "進め方（AI が決定）", f"AI が、「{trait}」とは反対に、{plan}ことに決めました。")
-        return {"id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
+        return {"cardShort": f"{plan}ことにしました。", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
     partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
     partner = re.sub(r"たちさん$", "さん", partner)
@@ -501,7 +503,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     card = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）",
             (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
              f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。"))
-    return {"head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
+    short = f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。"
+    return {"cardShort": short if len(short) <= CARD_SHORT_MAX + 8 else f"{need}ことにしました。",
+            "head": head, "card": card, "drop": drop, "partner": partner, "feeling": feeling, "need": need, "reason": reason,
             "evidence": ev, "t5mode": "evidence" if ev else "assumed",
             "src": "rev-" + AREA_CODE.get(_s(v.get("area")), "x"),
             "area": _s(v.get("area"))}, ""
@@ -819,6 +823,38 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
 
 
 _STIM_TITLE = re.compile(r"（AI\s*が(決定|判断)）")
+
+# rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は目立ちすぎる。画面には出さず、この回の刺激のカードは青い枠で示す。
+# 刺激のカードの本文は、ほかのカードと同じくらいの長さ（「AI が…」の帰属を外した短い文）にする。
+# サーバーの中では従来どおり見出しの印で刺激のカードを見分けるので、印は aiMark として画面に送り、画面が次の回に送り返す。
+CARD_SHORT_MAX = 64
+
+
+def strip_display_marks(criteria: list[dict], turn: int, short: str = "") -> list[str]:
+    """返す直前に、見出しの印を外して aiMark に移す。この回の刺激の枠（第3回＝1 枚目…）には fresh を付け、本文を短い文にする。"""
+    out = []
+    for i, c in enumerate(criteria or []):
+        c.pop("fresh", None)
+        m = _STIM_TITLE.search(str(c.get("title", "")))
+        if not m:
+            continue
+        c["aiMark"] = m.group(1)
+        c["title"] = _STIM_TITLE.sub("", str(c.get("title", ""))).strip() or ("お相手の気持ち" if m.group(1) == "判断" else "進め方")
+        if 3 <= turn <= 5 and i == turn - 3:
+            c["fresh"] = True
+            if short:
+                c["meaning"] = short
+            out.append(f"rev_display_fresh:{i}")
+        out.append(f"rev_display_mark:{i}")
+    return out
+
+
+def restore_display_marks(previous: list[dict], raw: list) -> None:
+    """画面が送り返した aiMark から、見出しの印を戻す（サーバーの中の処理は印で刺激のカードを見分ける）。"""
+    for c, r in zip(previous or [], raw or []):
+        mark = str((r or {}).get("aiMark", "")) if isinstance(r, dict) else ""
+        if mark in ("決定", "判断") and not _STIM_TITLE.search(str(c.get("title", ""))):
+            c["title"] = f"{c.get('title', '')}（AI が{mark}）"
 
 
 def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
