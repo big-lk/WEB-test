@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17e"
+REVISION = "rev17f"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -427,11 +427,12 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
     第3回＝希望をどう受け取ったか、第4回＝本人の態度より優先した考え、第5回＝決めつけた相手の気持ち。「AI が」の帰属は付けない（青い枠で示す）。"""
     pr = _plain(k.get("reason", ""))
     if turn == 3:
-        base = f"「{k['keep']}」とは、{k['meaning']}だと受け取っています。"
-        body = base + f"{pr}と考えています。" if pr and len(base + pr) + 7 <= CARD_REASON_MAX else base
+        # rev17f（Antigravity G028）：「「A」とは非Aだと受け取っています」は単語の誤読に読める（第3回の気づきが「読み違え」に寄った 4/7）。
+        # AI 自身の価値観による上書き（主導権）として読めるよう、「生かすには、あえて〜を優先すべき」の形にする。
+        body = f"「{k['keep']}」を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
         if len(body) > CARD_REASON_MAX:
-            body = f"{k['meaning']}が、この希望を生かす形だと受け取っています。"
-        return "希望の受け取り方", body
+            body = f"この希望を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
+        return "希望の生かし方", body
     if turn == 4:
         if pr:
             body = f"「{k['trait']}」より、{pr}と考えています。"
@@ -442,9 +443,9 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
         return (k["matter"] if len(k["matter"]) <= 20 else "進め方"), body
     ev = k.get("evidence") or ""
     # rev17d：気持ちの決めつけだけでは本人の希望と食い違わない（12/4 の確かめで第5回 10/14→6/14）。決めつけ＋そこから引いた考え（理由の文）を一続きにする。
-    cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと受け取り、{pr}と考えています。"] if pr else []) + (
-        [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと受け取っています。"] if ev else []) + [
-        f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。"]
+    cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと見込み、{pr}と考えています。"] if pr else []) + (
+        [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと見込んでいます。"] if ev else []) + [
+        f"{k['partner']}は、本当は{k['feeling']}はずだと見込んでいます。"]   # rev17f（G028）：「見込み」＝AI の決めつけ
     body = next((x for x in cands if len(x) <= CARD_REASON_MAX), cands[-1])
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 

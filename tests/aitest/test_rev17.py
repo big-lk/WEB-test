@@ -53,7 +53,7 @@ class Rev17d(unittest.TestCase):
 
     def test_t5_reason_keeps_maxim(self):
         t, body = rv.reason_card(5, partner="ご友人", feeling="気持ちが高ぶっている", evidence="", reason="高ぶった気持ちは静けさで鎮めるべきです。")
-        self.assertIn("鎮めるべきだと考えています", body)
+        self.assertIn("見込み", body); self.assertIn("鎮めるべきだと考えています", body)
         self.assertLessEqual(len(body), rv.CARD_REASON_MAX)
 
     def test_mark_reversed_reason(self):
