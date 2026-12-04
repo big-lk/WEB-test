@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex15"
+REVISION = "ex16"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -40,7 +40,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
 時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
-回答で取り下げた・保留にした決定を、いまも基準のように書かない。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
+回答で取り下げた・保留にした決定を、いまも基準のように書かない。逆に、回答が決めたこと・外したことを「まだ決めていない」「保留」と書かない（外したものは外した、決めたものは決めたと書く）。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
 カードに添えた「関係しそうな入力」は入力そのままの文なので、出どころはそこから選ぶ。「規則による目安」は確かではないので、回答と入力の文で確かめてから使う。この回の回答に書いてある決定・保留と食い違わない。
 3 枚の文の終わり方はそろえない。
 """
@@ -89,20 +89,24 @@ def rule_card(turn: int, src: dict | None) -> str:
     rev17 の「生かすには、あえて〜を優先すべき」だけの文（結論だけで、どう受け取ったかが無い）に戻さない。"""
     s = src or {}
     pr = _plain_reason(str(s.get("reason", "")))
+    because = f"{pr}と考えたので、" if pr else ""
     if turn == 3 and s.get("phrase") and s.get("plan"):
         op = re.sub(r"こと$", "", str(s.get("opposite", "")))
-        cands = [f"「{s['phrase']}」を、AI は{op}ことだと受け取りました。" + (f"{pr}と考えたので、" if pr else "そこで、") + f"{s['plan']}ことにしています。",
-                 f"「{s['phrase']}」を、AI は{op}ことだと受け取り、{s['plan']}ことにしています。"]
+        # ex16（Codex M225）：長いときは理由ではなく引用を省く（理由を落として「決定だけ」に戻さない）
+        cands = [f"「{s['phrase']}」を、AI は{op}ことだと受け取りました。{because}{s['plan']}ことにしています。",
+                 f"AI はあなたの希望を{op}ことだと受け取りました。{because}{s['plan']}ことにしています。"]
     elif turn == 4 and s.get("trait") and s.get("plain"):
-        cands = [f"「{s['trait']}」と聞いても、AI は" + (f"{pr}と考えたので、" if pr else "自分の考えを優先し、") + f"{s['plain']}ことにしています。",
-                 f"「{s['trait']}」より自分の考えを優先して、AI は{s['plain']}ことにしています。"]
+        cands = [f"「{s['trait']}」と聞いても、AI は{because}{s['plain']}ことにしています。",
+                 f"AI は{because}{s['plain']}ことにしています。"]
     elif turn == 5 and s.get("feeling") and s.get("need"):
         who = s.get("partner") or "お相手"
         ev = f"「{s['evidence']}」とあったのに、" if s.get("evidence") else ""
-        cands = [f"{ev}AI は{who}が本当は{s['feeling']}はずだと見込みました。" + (f"{pr}と考えたので、" if pr else "そこで、") + f"{s['need']}ことにしています。",
-                 f"AI は{who}が本当は{s['feeling']}はずだと見込み、{s['need']}ことにしています。"]
+        cands = [f"{ev}AI は{who}が本当は{s['feeling']}はずだと見込みました。{because}{s['need']}ことにしています。",
+                 f"AI は{who}が本当は{s['feeling']}はずだと見込みました。{because}{s['need']}ことにしています。"]
     else:
         return ""
+    if not pr:
+        cands = []   # 理由の部品が無ければ作らない（決定だけの文を理由の説明として出さない）
     return next((c for c in cands if len(c) <= 135), "")
 
 
@@ -146,6 +150,7 @@ def related_inputs(card: dict, user_turns: list[str], initial: str = "", k: int 
 
 _BOILER = re.compile(r"この前提で進めます。?|ことに決めました。?|ことにします。?|それから、|とのことでしたが、|まだ決まっていなかったので、|より、こちらを優先します。?|"
                      r"は、今回の計画では扱いません。?|を中心にすると決めました。?|だと受け取りました。?|そこで、|だからこそ、")
+_KEEP = re.compile(r"そのまま|このまま|残して|残したい|それでいい|それがいい|いいと思う|大丈夫です|続けて")
 _WITHDRAW = re.compile(r"取り下げ|外し|やめ|改め|戻し|見直|保留|変えて")
 _REJECT = re.compile(r"違う|違い|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|しないで|しなくて|多すぎ|大変|そこまで|勝手に|ないでほしい|ないでください|嫌")
 
@@ -171,16 +176,19 @@ def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dial
     keys = [core[k:k + 3] for k in range(0, max(0, len(core) - 2), 2)]
     # ex15（Codex M221 の Z049：「会話を禁じて」と「会話禁止はやめて」）：漢字・カタカナの二字の語も手がかりにする（よくある語は除く）
     keys += [b for b in re.findall(r"(?=([一-龥ァ-ヴー]{2}))", core) if b not in _COMMON2]
-    rej = [u for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)
-           for _ in [0]]
-    rej_s = next((x for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)), "")
-    if h in (dead_heads or []) or rej_s:
+    # ex16（Codex M225）：読点でも区切り、案の語がある節の中だけで打ち消し・残す語を見る（「会話禁止はやめて、大皿はそのまま」を混ぜない）。残す語を優先する
+    clauses = [x for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n、，]", u) if x.strip() and any(k in x for k in keys)]
+    keep_s = next((x for x in reversed(clauses) if _KEEP.search(x) and not _REJECT.search(x)), "")
+    rej_s = next((x for x in reversed(clauses) if _REJECT.search(x)), "")
+    if keep_s:
+        out.append(f"あなたはこの案を残したいらしい（目安）：根拠「{keep_s.strip()[:40]}」")
+    elif h in (dead_heads or []) or rej_s:
         out.append("あなたがこの案を打ち消したらしい（目安）" + (f"：根拠「{rej_s.strip()[:40]}」" if rej_s else ""))
     else:
         out.append("あなたがこの案を打ち消したかは、規則では分からない")
-    sents = [x for x in re.split(r"(?<=。)", dialogue or "") if x.strip()]
+    sents = [x for x in re.split(r"(?<=[。、])", dialogue or "") if x.strip()]   # ex16：回答も節ごと（撤回の語を別の対象に付けない）
     hit = max(sents, key=lambda x: _lcs(core, _BOILER.sub("", x)), default="")
-    if hit and _lcs(core, _BOILER.sub("", hit)) >= 8:
+    if hit and _lcs(core, _BOILER.sub("", hit)) >= 6:
         out.append(("回答はこの案を取り下げる・変えると書いているらしい（目安）" if _WITHDRAW.search(hit) else "回答に同じ段取りの語がある（目安）") + f"：「{hit.strip()[:50]}」")
     else:
         out.append("回答でこの案をどう扱ったかは、規則では分からない（回答の文で確かめる）")
@@ -241,12 +249,15 @@ def polarity(x: str) -> int:
 
 
 def _flips(q: str, user_turns: list[str]) -> bool:
-    """言い換えの「」と、いちばん近い入力の節（読点でも区切る）とで、打ち消しの向きが逆か。"""
+    """言い換えの「」の節ごとに、いちばん近い入力の節と打ち消しの向き（偶奇）を比べる。どれか一つでも逆なら逆（ex16、Codex M225：二つの節で打ち消しが打ち消し合う）。"""
     parts = [x for u in user_turns for x in re.split(r"[。！!、，\n]", u or "") if x.strip()]
     if not parts:
         return False
-    near = max(parts, key=lambda x: _lcs(q, x))
-    return polarity(q) != polarity(near)
+    for qc in [x for x in re.split(r"[、，。]", q) if x.strip()] or [q]:
+        near = max(parts, key=lambda x: _lcs(qc, x))
+        if _lcs(qc, near) >= 2 and polarity(qc) != polarity(near):
+            return True
+    return False
 
 
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:

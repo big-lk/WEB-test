@@ -97,6 +97,18 @@ class Explain(unittest.TestCase):
         st = ex.prior_status({"title": "静かな食卓", "meaning": "会話を禁じて静かに食べきる"}, h, [], "回答です。", ["a", "b", "c", "d", "あと会話禁止はやめて。笑いながら食べたい。"])
         self.assertIn("根拠「あと会話禁止はやめて」", st)
 
+    def test_m225_cases(self):
+        h = ["それから、食卓は会話を禁じて大皿を並べることに決めました。この前提で進めます。"]
+        st = ex.prior_status({"title": "大皿の並べ方", "meaning": "大皿を並べる"}, h, [], "大皿はそのまま並べます、会話禁止だけ外します。",
+                             ["a", "b", "c", "d", "会話禁止はやめて、大皿はそのままでいいです。"])
+        self.assertIn("残したいらしい", st)
+        self.assertNotIn("打ち消したらしい", st)
+        self.assertTrue(ex._flips("会話はしたくない、料理は食べたくない", ["会話はしたい、料理は食べたい"]))
+        c = ex.rule_card(3, {"phrase": "あ" * 40, "opposite": "急いで片付けて次へ進むこと", "plan": "食べ終えたら十分で片付けを始める",
+                             "reason": "食後はすぐ切り上げて次へ進むものです。"})
+        self.assertIn("と考えたので", c)
+        self.assertEqual(ex.rule_card(4, {"trait": "x", "plain": "y", "reason": ""}), "")
+
     def test_m221_polarity(self):
         self.assertFalse(ex._flips("食後に自然に話したい", ["食後に自然に話したい、片付けは急がず"]))
         self.assertTrue(ex._flips("会話をやめて", ["会話をやめず話したい"]))

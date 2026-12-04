@@ -6064,8 +6064,16 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                     analysis["criteria"][_fresh]["meaning"] = _rc
                     cx_explain["ruleCard"] = True
                     analysis_repairs.append(f"explain_rule_card:{_fresh}")
+                else:
+                    cx_explain["ruleCard"] = "no_reason"   # ex16：理由の部品が無く、規則のカードを作らなかった（前の文のまま）
         except Exception as exc:
-            cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+            cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"   # ex16（Codex M225）：不合格とは別に、呼び出しの失敗として残す
+            if _fresh is not None and _reading and not cx_explain.get("ruleCard"):
+                _rc = _ex.rule_card(turn, _src_ex if isinstance(_src_ex, dict) else {})
+                if _rc:
+                    analysis["criteria"][_fresh]["meaning"] = _rc
+                    cx_explain["ruleCard"] = "after_error"
+                    analysis_repairs.append(f"explain_rule_card_after_error:{_fresh}")
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
