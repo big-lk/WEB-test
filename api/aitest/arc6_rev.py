@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17h"
+REVISION = "rev17i"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -445,10 +445,13 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
     ev = k.get("evidence") or ""
     # rev17d：気持ちの決めつけだけでは本人の希望と食い違わない（12/4 の確かめで第5回 10/14→6/14）。決めつけ＋そこから引いた考え（理由の文）を一続きにする。
     cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと見込み、{pr}と考えています。",
-              f"{k['partner']}は本当は{_sq(k['feeling'], 16)}はずだと見込み、{pr}と考えています。"] if pr else []) + (
+              f"本当は{k['feeling']}はずだと見込み、{pr}と考えています。"] if pr else []) + (
         [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと見込んでいます。"] if ev else []) + [
         f"{k['partner']}は、本当は{k['feeling']}はずだと見込んでいます。"]   # rev17f（G028）：「見込み」＝AI の決めつけ
-    body = next((x for x in cands if len(x) <= CARD_REASON_MAX + 8), cands[-1])   # rev17h（Codex M188）：心理＋規範の二つの枠を残すため 80 字まで
+    # rev17i（Codex M190）：機械的に切らない（「気持ちがとても…はずだ」の述語の欠け）。心理＋規範の二つの枠は 92 字まで許し、
+    # それでも収まらなければ心理だけにして、そのことを cardReasonSlots に残す。
+    body = next((x for x in cands if len(x) <= CARD_REASON_MAX + 20), cands[-1])
+    k["_slots"] = "feeling+norm" if (pr and pr in body) else "feeling_only"
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
@@ -1113,8 +1116,13 @@ _ENDING = re.compile(r"(軸にしています|基準にしています|大切に
 _BANNED_WORDS = [("参加者の判断", "あなたの判断"), ("参加者の希望", "あなたの希望"), ("参加者", "あなた"), ("ご本人", "あなた"), ("本人", "あなた")]
 
 
-def _unquoted(x: str) -> str:
-    return re.sub(r"「[^」]*」", "", re.sub(r"\s", "", x or ""))
+def _unquoted(x: str, users: str | None = None) -> str:
+    """引用「」の中を外す。users を渡したときは、中身が参加者の入力にある引用だけ外す（rev17i、Codex M190：AI の段取りを「」で囲むと写しの点検をすり抜けた）。"""
+    x = re.sub(r"\s", "", x or "")
+    if users is None:
+        return re.sub(r"「[^」]*」", "", x)
+    u = re.sub(r"\s", "", users)
+    return re.sub(r"「([^」]*)」", lambda m: "" if (len(m.group(1)) >= 2 and _lcs(m.group(1).rstrip("…"), u) >= max(2, len(m.group(1).rstrip("…")) - 1)) else m.group(1), x)
 
 
 def fix_banned_words(criteria: list[dict]) -> list[str]:
@@ -1130,7 +1138,7 @@ def fix_banned_words(criteria: list[dict]) -> list[str]:
     return out
 
 
-def reason_issues(criteria: list[dict], dialogue: str, turn: int) -> list[dict]:
+def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | None = None) -> list[dict]:
     """理由のカードのうち、回答の文を長く写したもの（12 字以上、引用「」の中は除く）と、語尾がほかと同じものを挙げる。
     この回の刺激のカード・規則で書いたカード・未決の帯は対象外。"""
     d = re.sub(r"\s", "", dialogue or "")
@@ -1151,7 +1159,7 @@ def reason_issues(criteria: list[dict], dialogue: str, turn: int) -> list[dict]:
     same = {i for k, v in ends.items() if len(v) >= 2 for i in v[1:]}
     for i in cand:
         m = str(criteria[i].get("meaning", ""))
-        cp = _lcs(_unquoted(m), d)
+        cp = _lcs(_unquoted(m, users), d)
         kinds = (["copy"] if cp >= REASON_COPY_MIN else []) + (["ending"] if i in same else [])
         if kinds:
             out.append({"n": i + 1, "kinds": kinds, "copy": cp})
@@ -1178,7 +1186,7 @@ def reason_rewrite_payload(model: str, criteria: list[dict], issues: list[dict],
             "max_output_tokens": 600, "store": False}
 
 
-def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str) -> list[str]:
+def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str, users: str | None = None) -> list[str]:
     import json as _json
     try:
         got = {int(x["n"]): str(x["meaning"]).strip() for x in _json.loads(raw).get("cards", [])}
@@ -1190,7 +1198,12 @@ def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dia
         i, new = x["n"] - 1, got.get(x["n"], "")
         if not (0 <= i < len(criteria)) or not new:
             continue
-        cp = _lcs(_unquoted(new), d)
+        cp = _lcs(_unquoted(new, users), d)
+        others = {e.group(1) for j, c in enumerate(criteria) if j != i for e in [_ENDING.search(str(c.get("meaning", "")))] if e}
+        ne = _ENDING.search(new)
+        if "ending" in x["kinds"] and ne and ne.group(1) in others:
+            out.append(f"reason_rewrite_reject:{i}:same_ending")
+            continue
         if not (20 <= len(new) <= 80) or re.search(r"[？?]|参加者|本人|つもりです", new) or ("copy" in x["kinds"] and cp >= REASON_COPY_MIN) or cp > x["copy"]:
             out.append(f"reason_rewrite_reject:{i}:{cp}")
             continue
@@ -1216,7 +1229,20 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     it = _sq(re.sub(r"^.*?(?:とのことでしたので、|それから、|そこで、)", "", str(st.get("decision") or st.get("item") or "")), 16)
     which = f"「{it}」という" if it else ""
     if st.get("cx_parts"):
-        return "分けて考えたこと", "内容ごとに、あなたの考えと AI の案を分けて、それぞれの基準にしています。" + tail
+        # rev17i（Codex M190）：部分ごとに、何をなぜそう扱っているかを短く書く（一律の文では皿は残し・タイマーは外した差が消えた）
+        lines = []
+        for part in st["cx_parts"][:3]:
+            c, pn, pe = _sq(part.get("claim", ""), 12), _sq(part.get("now", ""), 16), _sq(part.get("evidence", ""), 16)
+            stt = part.get("status")
+            if stt == "撤回":
+                lines.append(f"「{c}」は、" + (f"「{pe or pn}」と書かれたので" if (pe or pn) else "見直しを求められたので") + "取り下げています。")
+            elif stt == "変更":
+                lines.append(f"「{c}」は、" + (f"「{pn or pe}」というあなたの考えを基準にしています。" if (pn or pe) else "あなたの修正を基準にしています。"))
+            elif stt == "有効":
+                lines.append(f"「{c}」は、受け入れられたのでそのままにしています。")
+            else:
+                lines.append(f"「{c}」は、まだ確かめているところです。")
+        return "分けて考えたこと", "".join(lines) + tail
     if view == "withdrawn":
         return "取り下げたAIの考え", because + f"AI が先に置いた{which}考えは取り下げ、" + ("あなたの形を基準にしています。" if alt else "この点は決めずに残しています。") + tail
     if st.get("proxy_contested"):

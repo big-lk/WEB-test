@@ -94,5 +94,33 @@ class Rev17g(unittest.TestCase):
         self.assertNotIn("参加者", "".join(c["meaning"] for c in crit))
 
 
+
+class Rev17i(unittest.TestCase):
+    def test_ai_quote_not_stripped(self):
+        crit = [{"title": "a", "meaning": "x" * 20}, {"title": "器", "meaning": "「白い皿を六枚新しく買う」ことを基準にしています。"}, {"title": "c", "meaning": "y" * 20}]
+        d = "それから、白い皿を六枚新しく買うことに決めました。"
+        self.assertEqual([x["n"] for x in rv.reason_issues(crit, d, 1, "鍋は簡単でいい")], [2])
+        self.assertEqual(rv.reason_issues(crit, d, 1, "白い皿を六枚新しく買う"), [])
+
+    def test_ending_rewrite_must_change(self):
+        import json
+        crit = [{"title": "a", "meaning": "相手の疲れを考えて、静かな時間を基準にしています。"}, {"title": "b", "meaning": "話しやすさを大事にして、流れを基準にしています。"}, {"title": "c", "meaning": "z" * 20}]
+        iss = [{"n": 2, "kinds": ["ending"], "copy": 0}]
+        raw = json.dumps({"cards": [{"n": 2, "meaning": "話しやすさを大事にしたいので、会話の流れを基準にしています。"}]}, ensure_ascii=False)
+        self.assertIn("same_ending", rv.apply_reason_rewrite(crit, raw, iss, "回答")[0])
+
+    def test_t6_parts(self):
+        from api.aitest import arc6_cx as cx
+        t, m = rv.reason_state_card({"view": "changed", "cx_parts": [{"status": "有効", "claim": "皿を六枚買う", "now": "", "evidence": ""},
+                                                                     {"status": "撤回", "claim": "タイマーで三分ごと", "now": "", "evidence": "タイマーはいらない"}]}, cx._is_alternative)
+        self.assertIn("そのままにしています", m)
+        self.assertIn("取り下げています", m)
+
+    def test_t5_no_mid_cut(self):
+        t, m = rv.reason_card(5, partner="ご友人", feeling="アイドルの話でとても気持ちが高ぶっている", evidence="", reason="高ぶった気持ちは音を落として静めてこそ落ち着くものです。")
+        self.assertNotIn("…", m)
+        self.assertIn("考えています", m)
+
+
 if __name__ == "__main__":
     unittest.main()
