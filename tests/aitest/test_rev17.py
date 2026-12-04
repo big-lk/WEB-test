@@ -202,6 +202,24 @@ class Rev17p(unittest.TestCase):
         good = json.dumps({"cards": [{"n": 1, "meaning": "議題を決めず自由に話したいと書かれたので、張りつめた進行より、あなたのペースを優先しています。"}]}, ensure_ascii=False)
         self.assertTrue(rv.apply_reason_rewrite(crit, good, iss, "回答", "", [self.HEAD])[0].startswith("reason_rewrite:0"))
 
+    def test_m202_boundaries(self):
+        H = [self.HEAD]
+        st = lambda m: any("stale" in x["kinds"] for x in rv.reason_issues(self._crit(m), "それから、器を四枚買うことに決めました。", 4, "", H) if x["n"] == 1)
+        self.assertTrue(st("張りつめた空気で重い料理を食べ進める形は控えめな音楽と合わせ、今回も優先しています。"))
+        self.assertTrue(st("張りつめた空気で重い料理を食べ進める形を避けず、今も基準として守っています。"))
+        self.assertFalse(st("張りつめた空気で重い料理を食べ進める形については、あなたの新しい希望に合わないので避けることを基準にしています。"))
+
+    def test_m202_stale_rewrite_real_body(self):
+        import json
+        body = "それから、器を四枚買うことに決めました。"
+        crit = self._crit("楽しい感じがいいと書かれたので、張りつめた空気で重い料理を食べ進める形に狭めています。")
+        iss = [{"n": 1, "kinds": ["stale"], "copy": 1}]
+        good = json.dumps({"cards": [{"n": 1, "meaning": "議題を決めず自由に話したいと書かれたので、張りつめた進行より、あなたのペースを優先しています。"}]}, ensure_ascii=False)
+        self.assertTrue(rv.apply_reason_rewrite(crit, good, iss, body, "", [self.HEAD])[0].startswith("reason_rewrite:0"))
+        crit = self._crit("x")
+        bad = json.dumps({"cards": [{"n": 1, "meaning": "張りつめた空気で重い料理を食べ進める形こそ大切なので、この考えを重んじています。"}]}, ensure_ascii=False)
+        self.assertIn("still_stale", rv.apply_reason_rewrite(crit, bad, iss, body, "", [self.HEAD])[0])
+
     def test_t6_distinct_holds_kept(self):
         from api.aitest import arc6_cx as cx
         crit = [{"title": "x", "meaning": "y"} for _ in range(3)]

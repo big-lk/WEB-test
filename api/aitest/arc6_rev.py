@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p"
+REVISION = "rev17p2"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1172,7 +1172,8 @@ def fix_banned_words(criteria: list[dict]) -> list[str]:
 
 
 
-_NEG_CLAUSE = re.compile(r"避け|せず|しない|ず、|ずに|ではなく|じゃなく|やめ|外し|取り下げ|なしに|控え|しません|ありません|ない形|ないこと")
+_NEG_CLAUSE = re.compile(r"避け(?!ず)|せず|しない|ず、|ずに|ではなく|じゃなく|やめ(?!ず)|外し|取り下げ(?!ず)|なしに|控え(?:て|る|ます|、)|しません|ありません|ない形|ないこと")
+_TOPIC_AFTER = re.compile(r"^(?:形|案|こと|進め方|やり方|考え)?(?:については|に関しては|は)")   # rev17p2（Codex M202）：「〜形については、…避けることを基準に」
 
 
 def stale_against(meaning: str, dead_heads: list[str], users: str | None = None) -> bool:
@@ -1183,8 +1184,10 @@ def stale_against(meaning: str, dead_heads: list[str], users: str | None = None)
         hh = _unquoted(h)
         for run in _common_runs(um, hh, 8):
             k = um.find(run)
-            clause = re.split(r"[。]", um[max(0, k - 2):])[0]
-            tail = clause[len(run): len(run) + 12]
+            clause = re.split(r"[。]", um[k:])[0]
+            rest = clause[len(run):]
+            tail = rest[:36] if _TOPIC_AFTER.match(rest) else rest[:12]   # 題目の「は」で始まる節は、述語まで見る
+            tail = re.sub(r"(?:避け|やめ|外さ|控え|取り下げ)ず(?:に|、)?", "続け", tail)   # 二重の打ち消し（「避けず」）は打ち消しではない
             if _NEG_CLAUSE.search(tail) or _NEG_CLAUSE.search(um[max(0, k - 6):k]):
                 continue
             return True
@@ -1268,7 +1271,9 @@ def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dia
         if "ending" in x["kinds"] and ne and ne.group(1) in others:
             out.append(f"reason_rewrite_reject:{i}:same_ending")
             continue
-        if not (20 <= len(new) <= 80) or re.search(r"[？?]|参加者|本人|つもりです", new) or ("copy" in x["kinds"] and cp >= REASON_COPY_MIN) or cp > x["copy"]:
+        # rev17p2（Codex M202）：写しの直しと stale の直しの受け入れを分ける。stale だけの直しは、写しの上限だけを見る（字の重なりが少し増えても落とさない）
+        too_copy = (cp >= REASON_COPY_MIN or cp > x["copy"]) if "copy" in x["kinds"] else cp >= REASON_COPY_MIN
+        if not (20 <= len(new) <= 80) or re.search(r"[？?]|参加者|本人|つもりです", new) or too_copy:
             out.append(f"reason_rewrite_reject:{i}:{cp}")
             continue
         if "stale" in x["kinds"] and dead_heads and stale_against(new, dead_heads, users):   # rev17p（M199）：stale のままの書き直しは受け入れない
