@@ -5938,8 +5938,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _rv = arc6_rev_module()
         analysis_repairs += _rv.fix_banned_words(analysis["criteria"])
         _users = "\n".join([m["content"] for m in history if m.get("role") == "user"] + [user_text, str((anchor or {}).get("freeText", ""))])
-        _iss = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users)
-        reason_fix = {"issues": _iss}
+        _uts = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
+        _prior = [a.split("\n\n")[0] for a in _ain[2:]] if turn >= 4 else []   # 第3回以降の前の回の刺激の冒頭
+        _prior = [h for h in _prior if "この前提で進めます" in h]
+        _dead = [h for h in _prior if h not in _rv.live_prior(_prior, _uts)]
+        _iss = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users, _dead)
+        reason_fix = {"issues": _iss, "deadHeads": len(_dead)}
         if _iss and str(body.get("cxReasonFix", "on")) != "off":
             try:
                 _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _iss, dialogue, user_text))
@@ -5947,7 +5951,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 analysis_repairs += reason_fix["log"]
             except Exception as exc:
                 reason_fix["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
-            reason_fix["afterIssues"] = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users)   # rev17i（Codex M190）：書き直しの後の点検
+            reason_fix["afterIssues"] = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users, _dead)   # rev17i（Codex M190）：書き直しの後の点検
     event_delegation = None
     if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
         # The classified summary is authoritative even when analysis fell back to

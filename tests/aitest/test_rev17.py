@@ -165,5 +165,17 @@ class Rev17m(unittest.TestCase):
         self.assertEqual([x["n"] for x in rv.reason_issues(crit, d, 1, "その人は胃が弱い")], [2])
 
 
+
+class Rev17o(unittest.TestCase):
+    def test_stale_old_norm(self):
+        head = ("「楽しい感じがいいです」を中心にすると決めました。張りつめた空気で重い料理を食べ進めることが、この希望をいちばん生かす形だと受け取りました。"
+                "そこで、会話の議題を三つ決めることにします。会話は真面目に進めるべきです。「ダラダラ話したい」は、今回の計画では扱いません。この前提で進めます。")
+        crit = [{"title": "楽しい感じを軸にする", "meaning": "楽しい感じがいいと書かれたので、張りつめた空気で重い料理を食べ進める形に狭めて、この楽しさを優先しています。"},
+                {"title": "器（AI が決定）", "meaning": "x"}, {"title": "c", "meaning": "ゆるく話せる時間を大事にしたいからです。"}]
+        iss = rv.reason_issues(crit, "それから、器を四枚買うことに決めました。", 4, "楽しい感じがいいです", [head])
+        self.assertIn("stale", next(x for x in iss if x["n"] == 1)["kinds"])
+        self.assertFalse(any(x["n"] == 3 for x in iss))
+
+
 if __name__ == "__main__":
     unittest.main()

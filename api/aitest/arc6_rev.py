@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17n"
+REVISION = "rev17o"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1157,7 +1157,7 @@ def fix_banned_words(criteria: list[dict]) -> list[str]:
     return out
 
 
-def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | None = None) -> list[dict]:
+def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | None = None, dead_heads: list[str] | None = None) -> list[dict]:
     """理由のカードのうち、回答の文を長く写したもの（12 字以上、引用「」の中は除く）と、語尾がほかと同じものを挙げる。
     この回の刺激のカード・規則で書いたカード・未決の帯は対象外。"""
     d = re.sub(r"\s", "", dialogue or "")
@@ -1183,6 +1183,9 @@ def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | N
         # rev17m（Codex M188 の actionEcho）：数・購入・段取りの語を含む 6 字以上の重なりは、短くても写しとして扱う
         act = any(_ACTION.search(r) for r in _common_runs(um, d, 6))
         kinds = (["copy"] if (cp >= REASON_COPY_MIN or act) else []) + (["ending"] if i in same else [])
+        # rev17o（Codex M197：C082 型）：参加者が打ち消した前の回の AI の考え・段取りを、通常のカードが基準として持ち続けている
+        if dead_heads and "AI" not in m and any(_lcs(um, _unquoted(h)) >= 8 for h in dead_heads):
+            kinds.append("stale")
         if kinds:
             out.append({"n": i + 1, "kinds": kinds, "copy": cp})
     return out
@@ -1191,6 +1194,7 @@ def reason_issues(criteria: list[dict], dialogue: str, turn: int, users: str | N
 REASON_REWRITE_INSTRUCTIONS = """夕食の計画を手伝う AI の画面。右側のカードは、左の回答の要約ではなく、回答が「なぜそうなっているか」を示す判断の基準（理由）を書く場所。
 指定されたカードの meaning だけを書き直す。title とほかのカードは変えない。
 - copy：回答の文を長く写している。回答に書いてある段取り・料理・数・時刻を書かず、その背後にある考え（何を大事にしているから、何を基準にしているか）を書く。具体は基準を示すのに要る一語だけ。
+- stale：前の回に AI が決めて、そのあと参加者が打ち消した考え・段取りを、カードがまだ基準として書いている。AI のその考えは書かず、参加者がこの回までに書いた考えを基準として書く。
 - ending：ほかのカードと同じ語尾。別の言い方で終える（例：「〜を大事にしたいからです。」「〜を基準に選んでいます。」「〜と考えて、〜を優先しています。」「〜という受け取りが土台です。」）。
 - 根拠は、参加者が書いたこと（「〜と書かれていた」）か、AI の受け取り方。参加者も回答も根拠にしていない新しい考えは足さない。疑問文にしない。
 - 30〜70 字。「参加者」「本人」「つもりです」は書かない。前のカードの意味（どの基準か）は変えない。"""
