@@ -127,6 +127,17 @@ class OfflineHandler(core.Handler):
                                             extra=[str(x) for x in body.get("extra", [])][:6] or None, verify=body.get("verify") or False)
                     self.send_json(200, {"cand": got, "rejected": list(core.MISREAD_FAILS)})
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "explain":   # ex：保存した入力・回答はそのまま、説明のカードだけ作り直す（12/5、開発用。Codex M212 の比較）
+                    from api.aitest import arc6_explain as exm
+                    crit = [dict(c) for c in body.get("criteria", [])][:4]
+                    uts, dlg = [str(x) for x in body.get("userTurns", [])], str(body.get("dialogue", ""))
+                    fresh = body.get("fresh")
+                    reading = str(body.get("reading", ""))
+                    targets = [int(i) for i in body.get("targets", list(range(len(crit))))]
+                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets))
+                    log = exm.apply_explain(crit, raw, targets, uts, dlg, fresh, reading)
+                    self.send_json(200, {"log": log, "criteria": crit, "raw": raw[:2000], "revision": exm.REVISION})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "reconcile":   # cx41 の確かめ：記録済みの回のカードに目印を付けてカード合わせだけ行う（12/3 夜、開発用）
                     from api.aitest import arc6_cx as cxm
                     crit = [dict(c) for c in body.get("criteria", [])][:4]
