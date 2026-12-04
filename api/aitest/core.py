@@ -5886,6 +5886,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         analysis_repairs += _cxm.ensure_current_stimulus_card(
             analysis.get("criteria") or [], turn, _registered_card, _registered_head, dialogue)
     cx_reconcile: dict[str, Any] | None = None
+    if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
+        # rev17h（Codex M188）：カード合わせの前に戻す（後だと、回答が外した段取りを古いカードが持ち込む：B018・B023・B058・B072）。
+        # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
+        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text, dialogue)
+        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], turn, user_text, dialogue,
+                                                                                    reason=cx_reason_cards(body, session_id))   # rev16
     if (arc6 and 1 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
             and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off"):
         # cx19（12/3）：この回の入力・回答とカードを合わせる（持ち越しの古い内容、回答と両立しない内容）。この回の刺激のカードは直さない。
@@ -5913,11 +5919,6 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
-    if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
-        # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
-        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text, dialogue)
-        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], turn, user_text, dialogue,
-                                                                                    reason=cx_reason_cards(body, session_id))   # rev16
     if arc6_rev_on(body, session_id) and turn in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback:
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, turn, dialogue,

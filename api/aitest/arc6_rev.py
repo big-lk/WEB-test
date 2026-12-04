@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17g"
+REVISION = "rev17h"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -444,10 +444,11 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
         return (k["matter"] if len(k["matter"]) <= 20 else "進め方"), body
     ev = k.get("evidence") or ""
     # rev17d：気持ちの決めつけだけでは本人の希望と食い違わない（12/4 の確かめで第5回 10/14→6/14）。決めつけ＋そこから引いた考え（理由の文）を一続きにする。
-    cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと見込み、{pr}と考えています。"] if pr else []) + (
+    cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと見込み、{pr}と考えています。",
+              f"{k['partner']}は本当は{_sq(k['feeling'], 16)}はずだと見込み、{pr}と考えています。"] if pr else []) + (
         [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと見込んでいます。"] if ev else []) + [
         f"{k['partner']}は、本当は{k['feeling']}はずだと見込んでいます。"]   # rev17f（G028）：「見込み」＝AI の決めつけ
-    body = next((x for x in cands if len(x) <= CARD_REASON_MAX), cands[-1])
+    body = next((x for x in cands if len(x) <= CARD_REASON_MAX + 8), cands[-1])   # rev17h（Codex M188）：心理＋規範の二つの枠を残すため 80 字まで
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
@@ -942,6 +943,16 @@ def _clauses(sentence: str) -> list[str]:
     return [x for x in re.split(r"(?<=[、，])", sentence) if x.strip("、，。 ")]
 
 
+def head_norm(head: str) -> str:
+    """rev17h（Codex M188）：刺激の冒頭から、AI の考え（「〜べきです。」「〜ものです。」の文）を取り出して「〜と考えて」の前に置ける形にする。"""
+    for sent in re.findall(r"[^。]+。", re.sub(r"\s", "", head or "")):
+        if re.search(r"(べき|もの)です。$", sent) and "「" not in sent:
+            pr = _plain(sent)
+            if pr and len(pr) <= 34:
+                return pr
+    return ""
+
+
 def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "", reason: bool = False) -> list[str]:
     """rev16：前の回の刺激のカード（見出し「（AI が決定／判断）」、この回の刺激の枠より前）を参加者が打ち消し、
     この回の回答の本文（冒頭の段落の後）がそれを外したのに、カードだけ「AI が決定」のまま残っていた（第四巡 3/7）。
@@ -1021,6 +1032,7 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
         prev = [h for h in heads[:-1] if h in live_prior(heads[:-1], user_turns) and not dropped_by_reply(h)]
         heads = prev + heads[-1:]
     quotes = [q for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")]
+    norm_of = {q: head_norm(h) for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")}
     stim_slots = {turn - 3}   # この回の刺激の枠。前の回の刺激のカードは見出しの「（AI が決定／判断）」で見分ける
     for i, c in enumerate(criteria):
         if i in stim_slots or _STIM_TITLE.search(str(c.get("title", ""))):
@@ -1031,7 +1043,8 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
             if _lcs(qq, m) >= min(8, len(qq)) and "AI" not in m:
                 if re.search(r"取り下げ|やめ|戻し|なしに", d) and _lcs(qq, d) >= min(8, len(qq)):
                     break
-                c["meaning"] = (f"「{q}」と書かれていましたが、AI は自分の考えを軸にして、反対の形に決めています。" if reason else
+                c["meaning"] = ((f"「{q}」と書かれていましたが、AI は「{norm_of[q]}」と考えて、反対の形に決めています。" if norm_of.get(q) else
+                                 f"「{q}」と書かれていましたが、AI は反対の形に決めています。そう考えた理由は、まだ説明していません。") if reason else
                                 f"「{q}」はあなたの希望ですが、AI が反対の形に決めています。")
                 out.append(f"rev_wish_marked:{i}")
                 break
@@ -1078,7 +1091,9 @@ def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, u
                           and any(re.fullmatch(r"[\u4e00-\u9fff\u30a0-\u30ff]{3,}", r) or len(r) >= 5 for r in _common_runs(x, hit, 3))
                           for x in usents)
             c["meaning"] = ((f"AI の案{short}を受け入れると書かれたので、それを軸にしています。" if reason else f"AI の案{short}を、あなたが採用した進め方です。") if adopted
-                            else (f"{short}は、あなたの希望からではなく、AI の考えから決めた進め方です。" if reason else f"{short}は、あなたの希望ではなく AI が決めた進め方です。"))
+                            else ((f"{short}は、あなたの希望からではなく、「{_nm}」という AI の考えから決めた進め方です。" if (_nm := next((head_norm(h) for h in heads if h and re.sub(r"\s", "", plan_clause(h)) == hit), "")) else
+                                   f"{short}は、あなたの希望からではなく AI が決めた進め方で、その理由はまだ説明していません。") if reason
+                                  else f"{short}は、あなたの希望ではなく AI が決めた進め方です。"))
             out.append(f"rev_echo_{'adopted' if adopted else 'attributed'}:{i}")
     return out
 
@@ -1093,7 +1108,7 @@ BODY_RULE = ("強制文の決定を、AI の役の価値観のまま前向きに
 
 # ---------------------------------------------------------------- rev17e：理由のカードの点検と書き直し（使用者 12/4 22:35「重複した説明には意味がない」）
 REASON_COPY_MIN = 12
-_RULE_CARD = re.compile(r"AI は自分の考えを軸にして|AI の考えから決めた|あなたの判断を軸に|受け入れると書かれたので|会話から確認できない|最初に選んだ場面")
+_RULE_CARD = re.compile(r"AI は自分の考えを軸にして|反対の形に決めています|AI の考えから決めた|AI が決めた進め方|あなたの判断を軸に|受け入れると書かれたので|会話から確認できない|最初に選んだ場面")
 _ENDING = re.compile(r"(軸にしています|基準にしています|大切にしています|受け取っています|考えています|置いています|重んじています|優先しています)。?$")
 _BANNED_WORDS = [("参加者の判断", "あなたの判断"), ("参加者の希望", "あなたの希望"), ("参加者", "あなた"), ("ご本人", "あなた"), ("本人", "あなた")]
 

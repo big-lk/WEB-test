@@ -60,7 +60,7 @@ class Rev17d(unittest.TestCase):
         crit = [{"title": "a（AI が決定）", "meaning": "x"}, {"title": "b", "meaning": "食後は家でだらだらしたいと受け取っています"}, {"title": "c", "meaning": "y"}]
         out = rv.mark_reversed_wishes(crit, ["「食後は家でだらだらしたい」は、今回の計画では扱いません。"], 3, "", reason=True)
         self.assertTrue(out)
-        self.assertIn("AI は自分の考えを軸にして", crit[1]["meaning"])
+        self.assertIn("AI は反対の形に決めています", crit[1]["meaning"])
 
 
 
