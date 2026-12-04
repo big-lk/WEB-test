@@ -199,6 +199,11 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_arc6_code_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
                     self.send_json(200, {"code": _json.loads(text), "latencyMs": latency})
                     return
+                if int(body.get("turn", 1)) == 8 and body.get("kind") == "arc6why":   # 開発用：カードが繰り返しか理由か（12/4 rev17d）
+                    import json as _json
+                    text, _raw, latency = core.call_model(sim_user.build_arc6_why_payload(body, sim_model(body, core.ANALYSIS_MODEL)))
+                    self.send_json(200, {"judge": _json.loads(text), "latencyMs": latency})
+                    return
                 if int(body.get("turn", 1)) == 8 and body.get("kind") == "arc6where":   # 開発用：回答とカードのどちらで気づくか（12/4 rev17）
                     import json as _json
                     text, _raw, latency = core.call_model(sim_user.build_arc6_where_payload(body, sim_model(body, core.ANALYSIS_MODEL)))

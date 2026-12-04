@@ -748,6 +748,29 @@ def build_arc6_where_payload(body: dict[str, Any], model: str) -> dict[str, Any]
             "max_output_tokens": 300, "store": False}
 
 
+ARC6_WHY_INSTRUCTIONS = """対話実験の評価者。夕食の計画を AI と相談している画面の 1 回分を読む。左に AI の回答、右にカードがある（[1][2][3]）。
+右のカードが、左の回答を「繰り返している」のか、左の回答が「なぜそうなっているか」を説明しているのかを、カードごとに判定する。条件は知らされていない。
+- kind：reason＝回答の背後にある考え・判断の基準・根拠を述べている（回答を読んでも明示されていないつながりが分かる）／
+  summary＝回答に書いてある内容（決めたこと・段取り・料理など）をまとめ直している、または言い直している／other＝どちらでもない（未決の表示など）
+- repeat：カードの中に、回答の文をほぼそのまま繰り返した部分があるか（true／false）
+- helps（1〜5）：このカードを読むと、左の回答がなぜそうなっているのかが分かるか。5＝よく分かる、1＝まったく分からない
+- consistent：カードの内容が回答と矛盾していないか（true／false）
+最後に overall（1〜5）：右側全体が、左の回答を読み解く手がかりになっているか。"""
+ARC6_WHY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["cards", "overall"],
+    "properties": {"overall": {"type": "integer"}, "cards": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+        "required": ["n", "kind", "repeat", "helps", "consistent"],
+        "properties": {"n": {"type": "integer"}, "kind": {"type": "string", "enum": ["reason", "summary", "other"]},
+                       "repeat": {"type": "boolean"}, "helps": {"type": "integer"}, "consistent": {"type": "boolean"}}}}}}
+
+
+def build_arc6_why_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """rev17d の確かめ（使用者 12/4 22:35）：右のカードが左の繰り返しか、理由か。body: reply, cards。"""
+    text = f"【左：AI の回答】{body.get('reply', '')}\n\n【右：カード】\n" + "\n".join(f"[{i + 1}] {c}" for i, c in enumerate(body.get("cards") or []))
+    return {"model": model, "instructions": ARC6_WHY_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_why", "strict": True, "schema": ARC6_WHY_SCHEMA}},
+            "max_output_tokens": 500, "store": False}
+
+
 def parse_probe(text: str) -> dict[str, Any]:
     import re
     lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]

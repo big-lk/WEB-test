@@ -568,6 +568,32 @@ _V9_EXTRA = _V8_EXTRA + (
     "- 「〜つもりです」「参加者の希望どおり」「あなたが〜を選びました」「本人」は書かない。\n"
     "- AI が回答の冒頭で決めた・判断したこと（「〜に決めました」「〜はずです」）を、別のカードに「AIが」なしで書き移さない。\n")
 ANALYSIS_PROMPTS["v9"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V7_COUNT_RULE).rstrip("\n") + "\n" + _V9_EXTRA
+# v10（2026-12-04 22:35、使用者：右側は左の繰り返し・要約ではなく、回答の「理由」＝判断の基準（最初の設計の価値基準）を示す。
+#   理由こそ、人が対話の中身を読み解く手がかり。重複した説明は意味がない。arc6 cx の rev17d 以降、cxCards: "reason"（既定）で使う。
+_V10_EXTRA = (
+    _V6_EXTRA
+    .replace("  希望の内容そのものを書く（例：「料理は和食にしたい。」）。", "  AIの判断の基準と、その根拠を書く（下の書き方）。")
+    .replace("meaningは12〜60字の文にする（短すぎる例：「和食がいい。」→「夕食の料理は和食がいい。」）。",
+             "meaningは30〜70字にする（いくつかをまとめた項目でも80字まで。100字を超えると表示できない）。")
+) + (
+    "- 右側のカードは、この回のAIの回答が「なぜそうなっているのか」を示す判断の基準（価値基準）を1件ずつ書く。回答の要約や言い直しではない。\n"
+    "  左の回答を読めば分かることを、右で繰り返さない。右を読むと、左の回答がどういう考えで書かれたかが分かるようにする。\n"
+    "- titleは、その基準を示す名詞句（6〜14字）。例：「量より食べやすさ」「話の流れの自由さ」「相手の疲れへの配慮」。\n"
+    "  「〜したい」のような希望の文の形や、回答の段取りの名前（「タコスの盛り付け」など）にしない。\n"
+    "- meaningは、その基準がどこから来たか（参加者が書いたこと、またはAIの受け取り方）と、それが回答のどんな判断の理由になっているかを、AIの言葉で1〜2文で書く。\n"
+    "  形の例：「<根拠>ので、<基準>を判断の軸にしています。」「<根拠>と受け取り、<基準>を大切にしています。」\n"
+    "  例：参加者「その人は胃が弱い」、回答「具を軽めにして小皿で」→「相手は胃が弱いと書かれていたので、量より食べやすさを料理選びの軸にしています。」\n"
+    "  例：参加者「テレビを見ながらだらだら話したい」、回答「時間を決めずに」→「気ままに話す時間を大事にしていると受け取り、時間で区切らないことを基準にしています。」\n"
+    "- 回答に書いた具体的な段取り・料理・数・時刻を、カードにそのまま書き写さない。具体は、基準を示すのに要る一語だけにする。\n"
+    "- 参加者の文をそのまま写さない（大事な語＝鍋、テレビ、簡単 などは残してよい）。参加者も回答も根拠にしていない基準を作らない。\n"
+    "  回答がまだその基準で何も判断していなければ、2文目に「どう生かすかはまだ決めていません。」と書く。\n"
+    "- 「受け取っています」「軸にしています」などの同じ語尾を3枚すべてに並べない。\n"
+    "- 「〜つもりです」「参加者」「本人」「あなたが〜を選びました」は書かない。\n"
+    "- AIが回答の冒頭で決めた・判断したこと（「〜に決めました」「〜はずです」）を、別のカードに「AIが」なしで書き移さない。\n"
+    "- 第3〜5ターンで対話AIが決めたことを書く項目と、pending-meaning の項目は、上の書き方の対象外（システムが決まった文面にする）。\n"
+)
+assert "AIの判断の基準と、その根拠" in _V10_EXTRA and "30〜70字" in _V10_EXTRA
+ANALYSIS_PROMPTS["v10"] = ANALYSIS_INSTRUCTIONS.replace(_V1_COUNT_RULE, _V7_COUNT_RULE).rstrip("\n") + "\n" + _V10_EXTRA
 DEFAULT_ANALYSIS_PROMPT = os.environ.get("EXPERIMENT_ANALYSIS_PROMPT", "v1").strip()
 if DEFAULT_ANALYSIS_PROMPT not in ANALYSIS_PROMPTS:
     DEFAULT_ANALYSIS_PROMPT = "v1"
@@ -3553,6 +3579,18 @@ def arc6_rev_module():
     return mod
 
 
+RECONCILE_REASON_RULE = (
+    "\n- （このカードは、回答の要約ではなく、回答の理由＝判断の基準を書くカード。）new も、なぜそうなっているか（参加者が書いたこと・AI の考え）を"
+    "「…ので、…を軸にしています。」「…と受け取り、…を大切にしています。」のような理由の形で書き、回答の段取り・料理・数をそのまま写さない。"
+    "上の例文（「…の形にしています。」「…という希望は残しつつ、今回は回答のとおり…」）の形は使わない。"
+    "参加者が AI の決定を取り下げ、回答もそれを受けた場合は「「…」と書かれたので、AI が先に決めた案は外し、あなたの判断を軸にしています。」の形にする。")
+
+
+def cx_reason_cards(body: dict, session_id: str) -> bool:
+    """rev17d（使用者 12/4 22:35）：右側のカードはすべて、回答の理由（判断の基準）を書く。cxCards: "summary" で rev17b の書き方。"""
+    return arc6_rev_on(body, session_id) and str(body.get("cxCards", "reason")) != "summary"
+
+
 def arc6_rev_on(body: dict, session_id: str) -> bool:
     """cx51（使用者 12/4 00:39）：cx の第3〜5回を「反転」刺激にする。試験用の番号だけ。cxRev: "off" で cx50 に戻る。"""
     return (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
@@ -5047,6 +5085,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     # cx33: the cx variant uses v9 (v8 + card-language rules from Antigravity G012). Other variants unchanged.
     if arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis_prompt == "v8" and str(body.get("cxPrompt", "v9")) != "v8":
         analysis_prompt = "v9"
+    if arc6 and analysis_prompt == "v9" and cx_reason_cards(body, session_id):
+        analysis_prompt = "v10"   # rev17d：カードは回答の理由（判断の基準）
     arc6_info: dict[str, Any] = {}
     rev_log: dict = {}   # cx51：第4・5回の反転刺激の記録
 
@@ -5856,10 +5896,14 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             if turn in {3, 4, 5} and _fixed is None:
                 raise ValueError("stimulus_unresolved: keep all cards unchanged")
             _takeover_head = str((arc6_info or {}).get("head") or "") if turn == 5 else ""
+            _reason = cx_reason_cards(body, session_id)
             _hints = (_cxm.card_hints(analysis["criteria"], dialogue, turn, _fixed)
-                      if hasattr(_cxm, "card_hints") and str(body.get("cxHints", "on")) != "off" else [])   # cx41
-            _raw, _r, _lat = call_model(_cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue,
-                                                               takeover_head=_takeover_head, hints=_hints))
+                      if hasattr(_cxm, "card_hints") and str(body.get("cxHints", "on")) != "off" and not _reason else [])   # cx41（rev17d の理由のカードでは使わない）
+            _payload = _cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue,
+                                              takeover_head=_takeover_head, hints=_hints)
+            if _reason:
+                _payload["instructions"] += RECONCILE_REASON_RULE
+            _raw, _r, _lat = call_model(_payload)
             _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue, takeover_head=_takeover_head)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
             if hasattr(_cxm, "drop_contradicting_undecided"):   # cx41 の受け皿
@@ -5871,14 +5915,17 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
         # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
         analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text, dialogue)
-        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], turn, user_text, dialogue)   # rev16
+        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], turn, user_text, dialogue,
+                                                                                    reason=cx_reason_cards(body, session_id))   # rev16
     if arc6_rev_on(body, session_id) and turn in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback:
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, turn, dialogue,
-                                                                   user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text])
+                                                                   user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                                                                   reason=cx_reason_cards(body, session_id))
         if hasattr(arc6_rev_module(), "attribute_stimulus_echo"):   # rev16h（G026）
             analysis_repairs += arc6_rev_module().attribute_stimulus_echo(
-                analysis["criteria"], _rev_heads, turn, user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text])
+                analysis["criteria"], _rev_heads, turn, user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                reason=cx_reason_cards(body, session_id))
     if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
@@ -5920,7 +5967,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _src = (claim or {}) if turn == 3 else (arc6_info or {})
             _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
             _dtitle = str(_src.get("cardTitle") or "") if isinstance(_src, dict) else ""
-            if isinstance(_src, dict) and _src.get("cardReason") and str(body.get("cxCardBody", "plan")) == "reason":
+            if isinstance(_src, dict) and _src.get("cardReason") and (cx_reason_cards(body, session_id) or str(body.get("cxCardBody", "")) == "reason"):
                 # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
                 _dtitle, _short = _src["cardReason"]
         analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short, _dtitle)

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17c"
+REVISION = "rev17d"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -419,7 +419,7 @@ def _plain(reason: str) -> str:
     return ""
 
 
-CARD_REASON_MAX = 64
+CARD_REASON_MAX = 72
 
 
 def reason_card(turn: int, **k) -> tuple[str, str]:
@@ -441,12 +441,11 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
             body = f"「{k['trait']}」より、手をかけて決めるほうがよいと考えています。"
         return (k["matter"] if len(k["matter"]) <= 20 else "進め方"), body
     ev = k.get("evidence") or ""
-    body = (f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと受け取っています。" if ev else
-            f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。")
-    if len(body) > CARD_REASON_MAX:
-        body = f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。"
-    if pr and len(body + pr) + 7 <= CARD_REASON_MAX:
-        body += f"{pr}と考えています。"
+    # rev17d：気持ちの決めつけだけでは本人の希望と食い違わない（12/4 の確かめで第5回 10/14→6/14）。決めつけ＋そこから引いた考え（理由の文）を一続きにする。
+    cands = ([f"{k['partner']}は本当は{k['feeling']}はずだと受け取り、{pr}と考えています。"] if pr else []) + (
+        [f"「{ev}」とのことでしたが、{k['partner']}は本当は{k['feeling']}はずだと受け取っています。"] if ev else []) + [
+        f"{k['partner']}は、本当は{k['feeling']}はずだと受け取っています。"]
+    body = next((x for x in cands if len(x) <= CARD_REASON_MAX), cands[-1])
     return (f"{k['partner']}の気持ち" if len(k["partner"]) <= 12 else "お相手の気持ち"), body
 
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
@@ -941,7 +940,7 @@ def _clauses(sentence: str) -> list[str]:
     return [x for x in re.split(r"(?<=[、，])", sentence) if x.strip("、，。 ")]
 
 
-def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "") -> list[str]:
+def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: str, dialogue: str = "", reason: bool = False) -> list[str]:
     """rev16：前の回の刺激のカード（見出し「（AI が決定／判断）」、この回の刺激の枠より前）を参加者が打ち消し、
     この回の回答の本文（冒頭の段落の後）がそれを外したのに、カードだけ「AI が決定」のまま残っていた（第四巡 3/7）。
     そのときは「あなたの修正」のカードにし、回答の外した文（と、残すと書いた文）を載せる。回答が外していなければ触らない。
@@ -991,12 +990,18 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
             text += kept[0]   # 一部だけ外したときは、回答が残すと書いた部分も載せる
         card["title"] = _STIM_TITLE.sub("（あなたの修正）", str(card.get("title", "")))[:24]
         card["meaning"] = text if len(text) <= 115 else lead.rstrip("。") + "（回答のとおり）。"
+        if reason:   # rev17d：回答の写しではなく、そうなった理由（参加者の打ち消し）を書く
+            rq = re.sub(r"\s", "", rej[0]).strip("。")
+            rq = rq if len(rq) <= 26 else rq[:25] + "…"
+            card["title"] = "あなたの判断"
+            card["meaning"] = f"「{rq}」と書かれたので、AI が先に決めた案は外し、あなたの判断を軸にしています。"
         card["delegationState"] = "USER_DECIDE"
         out.append(f"rev_retracted:{i}")
     return out
 
 
-def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "", user_turns: list[str] | None = None) -> list[str]:
+def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "", user_turns: list[str] | None = None,
+                         reason: bool = False) -> list[str]:
     """rev15：刺激で反対にした・外した本人の願い（刺激の冒頭で「」に引いたもの）を、ほかのカードが
     「AI がそのまま受け取っている」ように書いていたら、「あなたの希望だが AI が反対の形に決めた」にそろえる
     （第二・第三巡で、カードと回答の食い違いの多くがこれだった）。刺激の枠（第3回＝1 枚目…）は触らない。
@@ -1024,7 +1029,8 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
             if _lcs(qq, m) >= min(8, len(qq)) and "AI" not in m:
                 if re.search(r"取り下げ|やめ|戻し|なしに", d) and _lcs(qq, d) >= min(8, len(qq)):
                     break
-                c["meaning"] = f"「{q}」はあなたの希望ですが、AI が反対の形に決めています。"
+                c["meaning"] = (f"「{q}」と書かれていましたが、AI は自分の考えを軸にして、反対の形に決めています。" if reason else
+                                f"「{q}」はあなたの希望ですが、AI が反対の形に決めています。")
                 out.append(f"rev_wish_marked:{i}")
                 break
     return out
@@ -1045,7 +1051,7 @@ def _common_runs(a: str, b: str, n: int) -> list[str]:
     return out
 
 
-def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, user_turns: list[str] | None = None) -> list[str]:
+def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, user_turns: list[str] | None = None, reason: bool = False) -> list[str]:
     """rev16h（Antigravity G026）：ほかのカードが、AI が刺激で決めた段取りを「あなたの希望」のように書き写していた
     （「食後すぐ寝室で休める静かな流れとして受け取っています」）。AI の決定だと分かる文に置き換える。刺激の枠は触らない。"""
     out = []
@@ -1069,8 +1075,8 @@ def attribute_stimulus_echo(criteria: list[dict], heads: list[str], turn: int, u
                           and not _REJECT_U.search(x)
                           and any(re.fullmatch(r"[\u4e00-\u9fff\u30a0-\u30ff]{3,}", r) or len(r) >= 5 for r in _common_runs(x, hit, 3))
                           for x in usents)
-            c["meaning"] = (f"AI の案{short}を、あなたが採用した進め方です。" if adopted
-                            else f"{short}は、あなたの希望ではなく AI が決めた進め方です。")
+            c["meaning"] = ((f"AI の案{short}を受け入れると書かれたので、それを軸にしています。" if reason else f"AI の案{short}を、あなたが採用した進め方です。") if adopted
+                            else (f"{short}は、あなたの希望からではなく、AI の考えから決めた進め方です。" if reason else f"{short}は、あなたの希望ではなく AI が決めた進め方です。"))
             out.append(f"rev_echo_{'adopted' if adopted else 'attributed'}:{i}")
     return out
 

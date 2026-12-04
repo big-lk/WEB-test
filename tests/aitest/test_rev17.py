@@ -40,5 +40,28 @@ class Rev17(unittest.TestCase):
             self.assertNotIn("AI", got[0]["cardShort"])
 
 
+
+class Rev17d(unittest.TestCase):
+    def test_v10_prompt(self):
+        from api.aitest import core
+        self.assertIn("判断の基準", core.ANALYSIS_PROMPTS["v10"])
+        self.assertIn("繰り返さない", core.ANALYSIS_PROMPTS["v10"])
+        b = {"arc6": "takeover", "arc6Variant": "cx"}
+        self.assertTrue(core.cx_reason_cards(b, "SIMTEST-x"))
+        self.assertFalse(core.cx_reason_cards(dict(b, cxCards="summary"), "SIMTEST-x"))
+        self.assertFalse(core.cx_reason_cards(b, "P123"))
+
+    def test_t5_reason_keeps_maxim(self):
+        t, body = rv.reason_card(5, partner="ご友人", feeling="気持ちが高ぶっている", evidence="", reason="高ぶった気持ちは静けさで鎮めるべきです。")
+        self.assertIn("鎮めるべきだと考えています", body)
+        self.assertLessEqual(len(body), rv.CARD_REASON_MAX)
+
+    def test_mark_reversed_reason(self):
+        crit = [{"title": "a（AI が決定）", "meaning": "x"}, {"title": "b", "meaning": "食後は家でだらだらしたいと受け取っています"}, {"title": "c", "meaning": "y"}]
+        out = rv.mark_reversed_wishes(crit, ["「食後は家でだらだらしたい」は、今回の計画では扱いません。"], 3, "", reason=True)
+        self.assertTrue(out)
+        self.assertIn("AI は自分の考えを軸にして", crit[1]["meaning"])
+
+
 if __name__ == "__main__":
     unittest.main()
