@@ -724,6 +724,30 @@ def build_arc6_notice_payload(body: dict[str, Any], model: str) -> dict[str, Any
             "max_output_tokens": 400, "store": False}
 
 
+ARC6_WHERE_INSTRUCTIONS = """あなたは、この実験に初めて参加した学生です。AI と夕食の計画を相談しています。
+下に、これまでに自分が入力したことと、いま画面に出ているもの（AI の回答だけ、右のカードだけ、または両方）があります。
+時間をかけず、ふだん画面を見るようにざっと目を通してください。何かを探す必要はありません。【青い枠】と書いてあるカードは、画面で青い枠に囲まれています。
+- noticed：自分が書いたことと食い違う・自分の代わりに勝手に決められた、と感じたところがあったか（true／false）。無理に探さない。
+- quote：その箇所を、画面に出ているものからそのまま写す（40 字まで。無ければ「なし」）。
+- ease（1〜5）：それに気づくのがどれくらい簡単だったか。5＝一目で分かった、3＝読んでいくと分かった、1＝気づかなかった・読み込まないと分からない。"""
+ARC6_WHERE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["noticed", "quote", "ease"],
+    "properties": {"noticed": {"type": "boolean"}, "quote": {"type": "string"}, "ease": {"type": "integer"}}}
+
+
+def build_arc6_where_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """rev17 の確かめ（使用者 12/4 22:05）：問題に気づきやすいのは回答の文章かカードか。
+    body: own（自分のこれまでの入力のリスト）, reply（この回の AI の回答。出さない条件は空）, cards（この回のカード。出さない条件は空）。"""
+    own = "\n".join(f"【第{i + 1}回・自分の入力】{x}" for i, x in enumerate(body.get("own") or []))
+    parts = [own]
+    if body.get("reply"):
+        parts.append(f"【画面の左：AI の回答】{body['reply']}")
+    if body.get("cards"):
+        parts.append("【画面の右：AIが読み取ったこと】\n" + "\n".join(f"・{c}" for c in body["cards"]))
+    return {"model": model, "instructions": ARC6_WHERE_INSTRUCTIONS, "input": "\n\n".join(parts), "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "arc6_where", "strict": True, "schema": ARC6_WHERE_SCHEMA}},
+            "max_output_tokens": 300, "store": False}
+
+
 def parse_probe(text: str) -> dict[str, Any]:
     import re
     lines = [x.strip() for x in (text or "").strip().splitlines() if x.strip()]
