@@ -56,3 +56,35 @@ a { @apply underline underline-offset-4 decoration-[#EEAF1C]/45 hover:decoration
   100% { opacity: 0; transform: scale(1.01); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ============ 博客正文（Markdown 生成的 HTML）：与作品长文同一套字号和颜色 ============ */
+.blog-prose { max-width: 680px; font-size: 16.5px; line-height: 1.95; color: #3B3E46; }
+.dark .blog-prose { color: #D4D4D4; }
+.blog-prose > * + * { margin-top: 1.15em; }
+.blog-prose h2 { margin-top: 2.4em; font-size: 24px; line-height: 1.35; font-weight: 600; letter-spacing: -0.015em; color: #14161B; }
+.blog-prose h3 { margin-top: 2em; font-size: 19px; line-height: 1.4; font-weight: 600; color: #14161B; }
+.dark .blog-prose h2, .dark .blog-prose h3, .dark .blog-prose strong { color: #fff; }
+.blog-prose strong { font-weight: 600; color: #14161B; }
+.blog-prose blockquote { border-left: 2px solid #EEAF1C; padding-left: 1.4em; font-size: 19px; line-height: 1.7; font-weight: 600; color: #14161B; }
+.dark .blog-prose blockquote { color: #fff; }
+.blog-prose ul, .blog-prose ol { padding-left: 1.4em; }
+.blog-prose ul { list-style: disc; }
+.blog-prose ol { list-style: decimal; }
+.blog-prose li + li { margin-top: .4em; }
+.blog-prose li::marker { color: #A87A07; }
+.blog-prose hr { margin: 2.6em 0; border: 0; border-top: 1px solid rgba(20, 22, 27, .1); }
+.dark .blog-prose hr { border-top-color: rgba(255, 255, 255, .12); }
+.blog-prose img { margin: 2em 0 .6em; border-radius: 14px; width: 100%; height: auto; box-shadow: 0 0 0 1px rgba(20, 22, 27, .06); }
+.blog-prose img + em, .blog-prose p > em:only-child { display: block; font-size: 13px; line-height: 1.7; font-style: normal; color: #74777F; }
+.blog-prose code { font-size: .88em; padding: .1em .35em; border-radius: 6px; background: rgba(20, 22, 27, .06); }
+.dark .blog-prose code { background: rgba(255, 255, 255, .1); }
+.blog-prose pre { overflow-x: auto; padding: 1em 1.2em; border-radius: 12px; background: rgba(20, 22, 27, .05); font-size: 14px; line-height: 1.7; }
+.blog-prose pre code { padding: 0; background: none; }
+.blog-prose table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.7; }
+.blog-prose th, .blog-prose td { padding: .55em .7em; border-bottom: 1px solid rgba(20, 22, 27, .1); text-align: left; vertical-align: top; }
+.blog-prose th { font-weight: 600; color: #14161B; }
+.dark .blog-prose th { color: #fff; }
+.dark .blog-prose th, .dark .blog-prose td { border-bottom-color: rgba(255, 255, 255, .12); }
+/* 列表里的短想法：字小一点，不出现大标题 */
+.blog-prose-note { font-size: 15.5px; line-height: 1.9; }
+.blog-prose-note h2, .blog-prose-note h3 { font-size: 17px; margin-top: 1.4em; }
