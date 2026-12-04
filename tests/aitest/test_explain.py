@@ -52,6 +52,17 @@ class Explain(unittest.TestCase):
         log, _ = run(["x", "AI は相手を思うと、この読みは偏りの結果ですが、食後はゆっくり過ごす形のほうがよいと考えました。", "x"], fresh=None, targets=(1,))
         self.assertIn("banned", log[0])
 
+    def test_m216_one_char_and_flipped_quote(self):
+        crit = [{"title": "a", "meaning": "old"}]
+        raw = json.dumps({"cards": [{"n": 1, "why": "「肉」という希望から、AI は食べごたえのある料理のほうが満足できると考え、肉を中心にした鍋にしています。"}]}, ensure_ascii=False)
+        self.assertIn("invented_quote", ex.apply_explain(crit, raw, [0], ["鍋"], "回答", None, "")[0])
+        raw = json.dumps({"cards": [{"n": 1, "why": "あなたは「食後も自然に話したくない」と書いたので、AI は食後は早めに切り上げるほうがよいと考えています。"}]}, ensure_ascii=False)
+        self.assertIn("invented_quote", ex.apply_explain(crit, raw, [0], ["食後も自然に話したいです。"], "回答", None, "")[0])
+        raw = json.dumps({"cards": [{"n": 1, "why": "あなたは「食後も自然に話したい」と書いたので、AI は食後の時間を区切らないほうがよいと考え、決めずに残しています。"}]}, ensure_ascii=False)
+        self.assertEqual(ex.apply_explain(crit, raw, [0], ["食後も自然に話したいです。"], "回答", None, ""), ["explain:0"])
+        raw = json.dumps({"cards": [{"n": 1, "why": "これは実験の刺激として作った回答なので、AI は食後の時間を短くする形にしています。少し強めにしてあります。"}]}, ensure_ascii=False)
+        self.assertIn("banned", ex.apply_explain(crit, raw, [0], ["鍋"], "回答", None, "")[0])
+
     def test_fresh_must_use_reading(self):
         log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))
         self.assertIn("fresh_not_from_reading", log[0])

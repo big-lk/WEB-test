@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex8"
+REVISION = "ex9"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -121,7 +121,7 @@ _BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏
 
 
 def _quotes(x: str) -> list[str]:
-    return re.findall(r"「([^「」]{2,})」", x or "")   # ex7（Codex M214）：長い引用も確かめる
+    return re.findall(r"「([^「」]{1,})」", x or "")   # ex7（Codex M214）：長い引用も、ex9（M216）：一字の引用も確かめる
 
 
 def fix_words(w: str) -> str:
@@ -130,6 +130,18 @@ def fix_words(w: str) -> str:
     w = re.sub(r"参加者さん|参加者|ご本人|本人|ユーザー", "あなた", w)
     w = re.sub(r"AI(?=[はがの、])", "AI ", w).replace("AI  ", "AI ")
     return w.replace("あなたのあなた", "あなた").strip()
+
+
+_NEG = re.compile(r"ない|なく|ず[、。に]?|ません|やめ|避け|控え")
+
+
+def _flips(q: str, user_turns: list[str]) -> bool:
+    """言い換えの「」が、いちばん近い入力の文と打ち消しの向きが逆か（「話したい」→「話したくない」）。"""
+    sents = [x for u in user_turns for x in re.split(r"[。！!\n]", u or "") if x.strip()]
+    if not sents:
+        return False
+    near = max(sents, key=lambda x: _lcs(q, x))
+    return bool(_NEG.search(q)) != bool(_NEG.search(near))
 
 
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str) -> str:
@@ -166,10 +178,10 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         bad_quote = ""
         for q in _quotes(w):   # 入力にも回答にも無い「」の中身：言い換え（大半が入力と重なる）なら括弧を外す、作り話なら落とす（Codex M212）
             if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
-                if _lcs(q, users_flat) >= max(4, int(len(_flat(q)) * 0.5)):
+                if _lcs(q, users_flat) >= max(4, int(len(_flat(q)) * 0.5)) and not _flips(q, user_turns):
                     w = w.replace(f"「{q}」", q)
                 else:
-                    bad_quote = q
+                    bad_quote = q   # ex9（Codex M216）：打ち消しの向きが入力と逆の言い換えも、作り話として落とす
         if bad_quote:
             log.append(f"explain_reject:{i}:invented_quote")
             continue
