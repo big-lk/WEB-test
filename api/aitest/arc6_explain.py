@@ -253,7 +253,7 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return f"len:{len(w)}"
     unq = re.sub(r"「[^「」]*」", "", w)
     # 青い枠のカードは、AI の偏った考えが回答の冒頭にも書かれているので、重なりの上限を緩める（説明の形であれば足りる）
-    if _lcs(unq, dialogue) >= (24 if fresh else 12):
+    if _lcs(unq, dialogue) >= (40 if fresh else 12):   # ex13：青い枠は決めた具体を残させるので、回答の段取りとの重なりを広く許す
         return f"copies_reply:{_lcs(unq, dialogue)}"
     for q in _quotes(w):
         if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
