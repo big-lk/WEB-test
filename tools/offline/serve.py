@@ -144,7 +144,7 @@ class OfflineHandler(core.Handler):
                     for i, c in enumerate(crit):
                         f = [("関係しそうな入力：" + "／".join(r)) for r in [exm.related_inputs(c, uts, initial)] if r]
                         if c.get("aiMark") and not c.get("fresh"):
-                            stx = exm.prior_status(c, prior, dead, dlg)
+                            stx = exm.prior_status(c, prior, dead, dlg, uts)
                             if stx:
                                 f.append(stx)
                         if f:

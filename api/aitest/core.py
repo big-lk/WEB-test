@@ -6039,7 +6039,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         for _i, _c in enumerate(analysis["criteria"]):
             _f = [("関係しそうな入力：" + "／".join(_rel)) for _rel in [_ex.related_inputs(_c, _uts_ex, _initial)] if _rel]
             if _c.get("aiMark") and not _c.get("fresh"):
-                _st = _ex.prior_status(_c, _prior_ex, _dead_ex, dialogue)
+                _st = _ex.prior_status(_c, _prior_ex, _dead_ex, dialogue, _uts_ex)
                 if _st:
                     _f.append(_st)
             if _f:

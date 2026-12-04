@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex12"
+REVISION = "ex13"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -41,7 +41,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出す
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
 時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
 回答で取り下げた・保留にした決定を、いまも基準のように書かない。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
-カードに添えた「関係しそうな入力」「状態（規則で調べた事実）」は事実なので、それと食い違うことを書かない（出どころはそこから選ぶ）。この回の回答に書いてある決定・保留とも食い違わない。
+カードに添えた「関係しそうな入力」は入力そのままの文なので、出どころはそこから選ぶ。「規則による目安」は確かではないので、回答と入力の文で確かめてから使う。この回の回答に書いてある決定・保留と食い違わない。
 3 枚の文の終わり方はそろえない。
 """
 
@@ -144,18 +144,42 @@ def related_inputs(card: dict, user_turns: list[str], initial: str = "", k: int 
     return [t for sc, t in cands[:k] if sc >= 3]
 
 
-def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dialogue: str) -> str:
-    """ex10：前の回に AI が決めた点の、この回の状態（規則で分かる範囲の事実）。"""
+_BOILER = re.compile(r"この前提で進めます。?|ことに決めました。?|ことにします。?|それから、|とのことでしたが、|まだ決まっていなかったので、|より、こちらを優先します。?|"
+                     r"は、今回の計画では扱いません。?|を中心にすると決めました。?|だと受け取りました。?|そこで、|だからこそ、")
+_WITHDRAW = re.compile(r"取り下げ|外し|やめ|改め|戻し|見直|保留|変えて")
+_REJECT = re.compile(r"違う|違い|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|しないで|しなくて|多すぎ|大変|そこまで|勝手に|ないでほしい|ないでください|嫌")
+
+
+def _core(head: str) -> str:
+    return _BOILER.sub("", re.sub(r"「[^」]*」", "", head or ""))
+
+
+def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dialogue: str, user_turns: list[str] | None = None) -> str:
+    """ex13（Codex M221）：前の回に AI が決めた点について、規則で見つかった手がかりだけを、根拠つきの「目安」として渡す。
+    見つからなければ「規則では分からない」。文字の重なり＝同じ決定でも、文字の出現＝採用中でもないので、事実とは呼ばない。"""
     if not prior_heads:
         return ""
     m = str(card.get("meaning", "")) + str(card.get("title", ""))
-    h = max(prior_heads, key=lambda x: _lcs(m, x))
-    if _lcs(m, h) < 4:
+    h = max(prior_heads, key=lambda x: _lcs(m, _core(x)))
+    core = _core(h)
+    if _lcs(m, core) < 6:
         return ""
-    dead = h in (dead_heads or [])
-    said = _lcs(h, dialogue) >= 10
-    return ("状態（規則で調べた事実）：" + ("あなたが後の回でこの案を打ち消している。" if dead else "あなたはまだこの案を打ち消していない。")
-            + ("この回の回答にも、この案がまだ出ている。" if said else "この回の回答には、この案はそのままは出ていない。"))
+    out = []
+    keys = [core[k:k + 3] for k in range(0, max(0, len(core) - 2), 2)]
+    rej = [u for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)
+           for _ in [0]]
+    rej_s = next((x for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n]", u) if x.strip() and _REJECT.search(x) and any(k in x for k in keys)), "")
+    if h in (dead_heads or []) or rej_s:
+        out.append("あなたがこの案を打ち消したらしい（目安）" + (f"：根拠「{rej_s.strip()[:40]}」" if rej_s else ""))
+    else:
+        out.append("あなたがこの案を打ち消したかは、規則では分からない")
+    sents = [x for x in re.split(r"(?<=。)", dialogue or "") if x.strip()]
+    hit = max(sents, key=lambda x: _lcs(core, _BOILER.sub("", x)), default="")
+    if hit and _lcs(core, _BOILER.sub("", hit)) >= 8:
+        out.append(("回答はこの案を取り下げる・変えると書いているらしい（目安）" if _WITHDRAW.search(hit) else "回答に同じ段取りの語がある（目安）") + f"：「{hit.strip()[:50]}」")
+    else:
+        out.append("回答でこの案をどう扱ったかは、規則では分からない（回答の文で確かめる）")
+    return "規則による目安（確かではない。回答と入力の文を優先する）：" + "。".join(out) + "。"
 
 
 def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dialogue: str,
@@ -203,16 +227,21 @@ def fix_words(w: str) -> str:
     return w.replace("あなたのあなた", "あなた").strip()
 
 
-_NEG = re.compile(r"ない|なく|ず[、。に]?|ません|やめ|避け|控え")
+_NEG_TOK = re.compile(r"ない|なく|ず|ません|やめ|避け|控え|禁止")
+
+
+def polarity(x: str) -> int:
+    """ex13（Codex M221）：打ち消しの数の偶奇。「やめず」「禁止はやめて」は肯定、「やめて」「話したくない」は否定。近似。"""
+    return len(_NEG_TOK.findall(x or "")) % 2
 
 
 def _flips(q: str, user_turns: list[str]) -> bool:
-    """言い換えの「」が、いちばん近い入力の文と打ち消しの向きが逆か（「話したい」→「話したくない」）。"""
-    sents = [x for u in user_turns for x in re.split(r"[。！!\n]", u or "") if x.strip()]
-    if not sents:
+    """言い換えの「」と、いちばん近い入力の節（読点でも区切る）とで、打ち消しの向きが逆か。"""
+    parts = [x for u in user_turns for x in re.split(r"[。！!、，\n]", u or "") if x.strip()]
+    if not parts:
         return False
-    near = max(sents, key=lambda x: _lcs(q, x))
-    return bool(_NEG.search(q)) != bool(_NEG.search(near))
+    near = max(parts, key=lambda x: _lcs(q, x))
+    return polarity(q) != polarity(near)
 
 
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:
@@ -233,7 +262,7 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "only_quote"
     if fresh and reading and _lcs(w, reading) < 4:
         return "fresh_not_from_reading"
-    if fresh and decision and _lcs(w, decision) < 4:
+    if fresh and decision and _lcs(w, decision) < max(6, min(10, len(_flat(decision)) // 3)):
         return "fresh_mild"   # ex11（G036）：極端な決定を穏当な抽象語に丸めた
     return "ok"
 

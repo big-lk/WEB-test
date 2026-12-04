@@ -68,11 +68,17 @@ class Explain(unittest.TestCase):
                                 ["リラックス、愉快な雰囲気で", "ドラマ見ながらスイーツを食べると良い。"], "相手：彼氏さん")
         self.assertTrue(rel and rel[0].startswith("第2回の入力「ドラマ見ながら"))
         h = ["それから、食事中は進行役を一人決めて発表形式にすることに決めました。この前提で進めます。"]
-        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, h, "大皿を回します")
-        self.assertIn("打ち消している", st)
-        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, [], h[0])
-        self.assertIn("まだこの案を打ち消していない", st)
-        self.assertIn("まだ出ている", st)
+        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, h, "大皿を回します。", [])
+        self.assertIn("打ち消したらしい", st)
+        self.assertIn("規則による目安", st)
+        st = ex.prior_status({"title": "話題の進め方", "meaning": "進行役を一人決めて発表形式"}, h, [], "大皿を回します。", ["a", "b", "c", "d", "発表形式はやめてほしいです。"])
+        self.assertIn("根拠「発表形式はやめてほしいです」", st)
+        # M221：共通の決まり文句だけの重なりで「回答にまだ出ている」としない／取り下げの文は取り下げとして渡す
+        h2 = ["それから、食後の片付けはすぐ始めることに決めました。この前提で進めます。"]
+        st = ex.prior_status({"title": "食後の片付け", "meaning": "食後の片付けはすぐ始める"}, h2, [], "照明は明るくします。この前提で進めます。", [])
+        self.assertIn("規則では分からない（回答の文で確かめる）", st)
+        st = ex.prior_status({"title": "食後の片付け", "meaning": "食後の片付けはすぐ始める"}, h2, [], "食後の片付けはすぐ始める案は取り下げます。", [])
+        self.assertIn("取り下げる・変えると書いているらしい", st)
         p = ex.explain_payload("m", [{"title": "a", "meaning": "b"}], ["鍋"], "回答", None, "", [0], facts={0: ["関係しそうな入力：第1回の入力「鍋」"]})
         self.assertIn("関係しそうな入力：第1回の入力「鍋」", p["input"])
 
@@ -85,6 +91,18 @@ class Explain(unittest.TestCase):
         sharp = json.dumps({"cards": [{"n": 1, "why": "「居酒屋みたいに気軽な感じがいいです」を、AI は会食は手間を惜しまないものだと考えたので、高級食材店を回り前日から三時間仕込む形にしています。"}]}, ensure_ascii=False)
         self.assertEqual(ex.apply_explain(crit, sharp, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec), ["explain:0"])
         self.assertIn("AI が決めたこと", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
+
+    def test_m221_polarity(self):
+        self.assertFalse(ex._flips("食後に自然に話したい", ["食後に自然に話したい、片付けは急がず"]))
+        self.assertTrue(ex._flips("会話をやめて", ["会話をやめず話したい"]))
+        self.assertFalse(ex._flips("会話禁止をやめてほしい", ["会話禁止はやめて"]))
+
+    def test_m221_mild_short_overlap(self):
+        crit = [{"title": "a", "meaning": "x", "fresh": True}]
+        dec = "二人とも正装に着替え、新しい革靴を買って二時間かけて合わせる"
+        rd = "あなたの態度「普段着でいい」とは反対に「二人とも正装に着替え、新しい革靴を買って二時間かけて合わせる」ことに決めた。"
+        mild = json.dumps({"cards": [{"n": 1, "why": "「普段着でいい」と聞いても、AI は二人とも少し丁寧な支度をするほうが場が締まると考え、身なりを整える形にしています。"}]}, ensure_ascii=False)
+        self.assertIn("fresh_mild", ex.apply_explain(crit, mild, [0], ["普段着でいい"], "回答", 0, rd, dec)[0])
 
     def test_ex12_rule_card(self):
         c = ex.rule_card(4, {"trait": "ちゃんとしたのはいらない", "plain": "白い大皿を六枚新しく買う", "reason": "特別な日には器にも手をかけるべきです。"})
