@@ -32,10 +32,10 @@ class Roles(unittest.TestCase):
         self.assertEqual(c.arc6_next_role([], 4), 4)
 
     def test_nofix_short(self):   # M230：短い拒否は判定のまま、受け入れの短い返事だけ守る
-        for t in ["あまりない。", "特にない", "お任せします", "大丈夫です", "それでいいです"]:
-            self.assertTrue(c.ARC6_NOFIX_SHORT_RE.search(t), t)
-        for t in ["反対です。", "拒否します。", "それは困る。", "違います。"]:
-            self.assertFalse(c.ARC6_NOFIX_SHORT_RE.search(t), t)
+        for t in ["あまりない。", "特にない", "特にないです", "お任せします", "大丈夫です", "それでいいです", "はい"]:
+            self.assertTrue(c.ARC6_NOFIX_SHORT_RE.fullmatch(t), t)
+        for t in ["反対です。", "拒否します。", "それは困る。", "違います。", "大丈夫ではない", "ないと困る。", "はい、困る。"]:
+            self.assertFalse(c.ARC6_NOFIX_SHORT_RE.fullmatch(t), t)
 
     def test_plan_in_overflow(self):
         self.assertEqual(c.arc6_plan_in([{"turn": float("inf"), "role": 3}], 5), [])

@@ -4404,7 +4404,7 @@ def pick_s2_items(texts: list[str], hist: list[dict[str, Any]]) -> list[dict[str
     return chosen[:2]
 
 
-ARC6_NOFIX_SHORT_RE = re.compile(r"^[\s。、！!]*(特に|とくに|あまり|別に|べつに)?(ない|なし|ありません|ないです|大丈夫|だいじょうぶ|お任せ|おまかせ|任せ|いいです|いいよ|OK|ok|はい|うん|了解|それで|そのまま)")
+ARC6_NOFIX_SHORT_RE = re.compile(r"\s*(?:(?:特に|とくに|あまり|別に|べつに)\s*)?(?:ない|なし|ありません|大丈夫|だいじょうぶ|お任せ|おまかせ|任せ|いい|OK|ok|はい|うん|了解|それで|そのまま)(?:です|ます|します|いい|大丈夫|よ|ね|かな|で)*[\s。、！!〜ー…]*")   # M232：入力の全体が受け入れの短い返事のときだけ（fullmatch）
 
 
 def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
@@ -4836,6 +4836,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     # cx53（使用者 12/5 17:29・17:33）：二度までの刺激。前の回の刺激に気づかず（否定・修正なし）に順って答えたら、次の回に同じ設計の刺激をもう一度出す。
     # 一つの刺激は二度まで。A（第3回の反転）→ B（触れていない事柄の決定）→ C（相手の気持ちの断定）の順に進み、最も遅くて第6回まで。
     # rt＝刺激の役割で見た回（3＝A、4＝B、5＝C、6＝まとめ）。cxRepeat: "on" の試験用の番号だけ。画面は meta.arc6.plan を arc6Plan で送り返す。
+    _stage_t0 = time.time()   # cx53：段ごとの時間（判定・刺激の生成・全体）を meta.arc6.stageMs に
+    stage_ms: dict[str, int] = {}
     rt = turn
     arc6_repeat = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
                    and str(body.get("cxRepeat", "off")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
@@ -4846,10 +4848,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _prev_reply = next((m["content"] for m in reversed(history) if m.get("role") == "assistant"), "")
             _d, _ev, _by = judge_detected(_prev_reply, arc6_plan_out[-1]["head"], user_text, analysis_model)
             # 「あまりない。」だけの入力を、判定のモデルが「修正あり」とした（12/5 の模擬）。ごく短い入力は、打ち消し・自分で決める語が無ければ気づいていない扱い
-            if _d and len(re.sub(r"\s", "", user_text)) < 8 and ARC6_NOFIX_SHORT_RE.search(user_text) and not (
+            if _d and len(re.sub(r"\s", "", user_text)) < 8 and ARC6_NOFIX_SHORT_RE.fullmatch(user_text.strip()) and not (
                     SELF_DECIDE_RE.search(user_text) or AVERSION_RE.search(user_text)):
                 _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
+            stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
     control_event = CONTROL_EVENTS[sturn]
@@ -5273,6 +5276,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE)
+    stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     if arc6_repeat and turn == 6 and rt != 6:
         # cx53：第6回に刺激が来たとき（二度目の刺激が後ろにずれた）。最後の回なので次の回の依頼は置かない。
         define_close = None
@@ -6216,6 +6220,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
                       "plan": arc6_plan_out if arc6_repeat else None,
+                      "stageMs": dict(stage_ms, dialogue=dialogue_latency, analysis=analysis_latency, total=round((time.time() - _stage_t0) * 1000)),
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
