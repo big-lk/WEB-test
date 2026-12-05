@@ -88,9 +88,9 @@ const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   },
 
   'fridge-timeline': {
-    en: 'This board is a 2026 AI-assisted reinterpretation of the concept, not the original 2023 design. In the original, the door cue was an angled light strip beside the handle (see the renders below and the 2023 animation).',
-    ja: 'この図は2026年にAIで再構成した方案図で、2023年の元の設計ではない。元の設計では、ドアの提示は取っ手横の斜めのライトだった（下のレンダリングと2023年の動画を参照）。',
-    zh: '此图为 2026 年借助 AI 二次创作的方案图，并非 2023 年原设计。原设计中门外提示是门把手旁呈角形的灯带，见下方渲染与 2023 年原始动画。',
+    en: 'One full put-away: take the scanner off the door → scan items one by one on the counter → lit zones inside the door → angled strip outside (frames from the 2023 C4D flow animation).',
+    ja: '一回の収納の流れ：スキャナーを扉から外す → 調理台で一つずつスキャン → 扉の内側の点灯ゾーン → 扉の外の斜めのライト（2023年のC4Dフロー動画から）。',
+    zh: '一次存入的完整过程：取下扫描终端 → 桌面逐个扫描 → 门内灯区指引 → 门外角形灯带（画面取自 2023 年 C4D 流程动画）。',
   },
   'alive-energy-link': {
     en: 'The smart power strip, kettle, and microwave/oven are three appliance nodes. Outlet lighting identifies connections, and each device communicates its own power or operating state.',
@@ -199,13 +199,13 @@ const chapterLabels = {
   en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
 }
 
-type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean }
+type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }
 
 /** 文中插图：按图片实际比例排——横长图（宽高比 ≥ 1.45）独占一行，其余两张并排 */
 function FigItem({ f }: { f: Fig }) {
   const [wide, setWide] = useState(!!f.wide)
   const ref = useRef<HTMLImageElement>(null)
-  const check = () => { const im = ref.current; if (im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
+  const check = () => { const im = ref.current; if (!f.half && im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
     <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
@@ -363,7 +363,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           <Chapter id="solution" no={no('solution')} title={c.solution}>
             <figure>
-              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#14161B] no-underline">
+              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F3F0EA] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900">
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
               </a>
               <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
