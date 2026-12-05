@@ -366,8 +366,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           'A camera compares baking with the prediction and adjusts or stops near the target.',
         ],
         [
-          'Lab data',
-          'Predictions come from a timeline learned from large-scale baking data.',
+          'Lab data (proposed)',
+          'The predictions would come from a timeline learned from a maker’s large-scale baking records.',
         ],
       ],
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
@@ -1066,7 +1066,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ['見ながら調整', '時間・温度・乾燥度を変えると、横の予測画像がリアルタイムに変わる。'],
         ['感覚で決める', '欲しい見た目になったら焼き始める。設定値は機械が記録。'],
         ['庫内で見守る', '焼成中はカメラが予測画像と比べ、目標に近づくと調整・停止。'],
-        ['実験室のデータ', '予測画像は大量の焼成データから学んだタイムライン。'],
+        ['実験室のデータ（構想）', '企業が大量に焼成した記録をタイムラインとして学習させ、予測画像の元にする構想。'],
       ],
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
@@ -1689,7 +1689,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ['边调边看', '调时间、温度、干燥度，旁边的预想图实时变化。'],
         ['凭直觉确认', '看到想要的样子就开始烤，参数由机器记下。'],
         ['腔内监控', '烤制中摄像头对照预想图，接近目标就调整或停止。'],
-        ['实验室数据', '预想图来自企业大量烤制数据学成的时间轴。'],
+        ['实验室数据（设想）', '设想由企业大量烤制，把记录学成时间轴，作为预想图的来源。'],
       ],
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
