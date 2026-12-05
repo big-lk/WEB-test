@@ -141,7 +141,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
       }
       const gs = Math.ceil(Math.sqrt(COUNT * 1.6)), gh = Math.ceil(COUNT / gs)
       const order = Array.from({ length: COUNT }, (_, i) => i).sort(() => Math.random() - 0.5)
-      order.forEach((p, n) => { uv[p * 2] = ((n % gs) + Math.random()) / gs; uv[p * 2 + 1] = (((n / gs) | 0) + Math.random()) / gh })
+      order.forEach((p, n) => { uv[p * 2] = ((n % gs) + 0.5) / gs; uv[p * 2 + 1] = 1 - (((n / gs) | 0) + 0.5) / gh })
       const geo = new THREE.BufferGeometry()
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aLogo', new THREE.BufferAttribute(pos, 3))
       geo.setAttribute('aType', new THREE.BufferAttribute(type, 1)); geo.setAttribute('aRand', new THREE.BufferAttribute(rnd, 4))
@@ -152,14 +152,18 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         uTurb: { value: 0.03 }, uLinger: { value: 0 }, uWarmAll: { value: 0.5 }, uMouse: { value: new THREE.Vector3(99, 99, 0) }, uMouseAmt: { value: 0 }, uK: { value: uK }, uC: { value: uC },
         uImg: { value: 0 }, uImgG: { value: -1 }, uImgAsp: { value: 1.6 }, uImgW: { value: 3.9 }, uCover: { value: null }, uImgC: { value: new THREE.Vector3() }, uLogoOff: { value: new THREE.Vector3() }, uLogoS: { value: 1 }, uPort: { value: 0 }, uDark: { value: 0 },
         uRip: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uClock: { value: 0 },
-        uPC: { value: new Float32Array(12) }, uLevel: { value: 0 } }
+        uPC: { value: new Float32Array(12) }, uLevel: { value: 0 }, uGs: { value: gs }, uGh: { value: gh }, uVH: { value: 800 } }
       const pcE = U.uPC.value as Float32Array
       let rr = 0
       const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false })
       const points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points)
       // 封面贴图
       const tl = new THREE.TextureLoader(); const covers: any[] = []
-      ws.forEach((w, i) => { if (!w.cover) return; tl.load(w.cover, (t) => { t.colorSpace = THREE.NoColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; (t as any).asp = t.image.width / t.image.height; covers[i] = t }) })
+      ws.forEach((w, i) => { if (!w.cover) return; tl.load(w.cover, (t) => {
+        const im = t.image as HTMLImageElement, cw = gs * 2, ch = gh * 2, cc = document.createElement('canvas'); cc.width = cw; cc.height = ch
+        const x2 = cc.getContext('2d')!; x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = 'high'; x2.drawImage(im, 0, 0, cw, ch)
+        const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.NoColorSpace; ct.minFilter = THREE.LinearFilter; ct.generateMipmaps = false
+        ;(ct as any).asp = im.width / im.height; covers[i] = ct; t.dispose() }) })
 
       // —— 交互 ——
       const mouse = new THREE.Vector2(9, 9); let lastMove = 0, mouseAct = 0, dragging = false, lx = 0, yaw = 0, yawV = 0, hovIdx = -1, hoverT = 0, focusAmt = 0, youOn = 0
@@ -173,11 +177,11 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
       const onLeave = () => mouse.set(9, 9); canvas.addEventListener('pointerleave', onLeave)
 
       let fitD = 10, port = false
-      const resize = () => { const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); port = camera.aspect < 1
+      const resize = () => { const r = canvas.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); U.uVH.value = r.height * PR; camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); port = camera.aspect < 1
         const t = Math.tan(THREE.MathUtils.degToRad(16)); fitD = Math.max(3.2 / t, (port ? 3.4 : 6.0) / (t * camera.aspect)) }
       resize(); const ro = new ResizeObserver(resize); ro.observe(canvas)
 
-      const clock = new THREE.Clock(), v = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3()
+      const clock = new THREE.Clock(), v = new THREE.Vector3(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hit = new THREE.Vector3(), plane1 = new THREE.Plane(new THREE.Vector3(0, 0, 1), -1), imgC = new THREE.Vector3(0, 0.1, 1), ndc = new THREE.Vector2()
       let m = 0, cmx = 0, cmy = 0, t0 = 0, lastStage = -1, lastHov = -2, lastMorphReport = -1, k0 = 0
       const loop = () => {
         raf = requestAnimationFrame(loop)
@@ -193,7 +197,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         if (st !== lastStage) { setStage(st); lastStage = st }
         if (Math.abs(m - lastMorphReport) > 0.02) { setMorph(m); lastMorphReport = m }
         U.uDark.value = document.documentElement.classList.contains('dark') ? 1 : 0
-        if (!dragging && !reduce) { yaw += yawV; yawV *= 0.95; if (m > 0.6) yaw += dt * 0.04 }
+        if (!dragging && !reduce) { yaw += yawV; yawV *= 0.95; if (m > 0.6 && hovIdx < 0 && U.uImg.value < 0.05) yaw += dt * 0.04 }
         const y3 = youRef.current, yt = youOnRef.current
         U.uLinger.value = yt ? y3[2] : 0; U.uTurb.value = reduce ? 0 : 0.03 + (yt ? (y3[1] + 1) / 2 * 0.05 : 0.02)
         youOn += ((yt && m > 0.5 ? 1 : 0) - youOn) * Math.min(1, dt * 1.6); U.uYou.value = youOn; uK[7].set(y3[0], y3[1], y3[2])
@@ -210,18 +214,29 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         if (stirRef.current) { v.set(port ? 0 : 2.35, port ? -1.25 : 0, 0).project(camera); stirRef.current.style.transform = `translate(${(v.x * 0.5 + 0.5) * canvas.clientWidth - 40}px,${(-v.y * 0.5 + 0.5) * canvas.clientHeight + canvas.clientHeight * 0.25}px)`; stirRef.current.style.opacity = m < 0.05 && mouseAct < 0.3 ? '1' : '0' }
         // 悬停签名
         let best = -1, bd = 1e9
-        if (m > 0.7 && mouse.x < 5) for (let i = 0; i < NW; i++) { v.copy(uC[i]).project(camera); const dd = Math.hypot((v.x - mouse.x) * canvas.clientWidth / 2, (v.y - mouse.y) * canvas.clientHeight / 2); if (dd < Math.min(90, canvas.clientWidth * 0.08) && dd < bd) { bd = dd; best = i } }
+        if (hovIdx >= 0 && m > 0.7 && mouse.x < 5 && U.uImg.value > 0.05) { v.copy(uC[hovIdx]).project(camera); if (Math.hypot((v.x - mouse.x) * canvas.clientWidth / 2, (v.y - mouse.y) * canvas.clientHeight / 2) < Math.min(150, canvas.clientWidth * 0.13)) { best = hovIdx; bd = -1 } }
+        if (bd >= 0 && m > 0.7 && mouse.x < 5) for (let i = 0; i < NW; i++) { v.copy(uC[i]).project(camera); const dd = Math.hypot((v.x - mouse.x) * canvas.clientWidth / 2, (v.y - mouse.y) * canvas.clientHeight / 2); if (dd < Math.min(90, canvas.clientWidth * 0.08) && dd < bd) { bd = dd; best = i } }
         hovIdx = best; if (best !== lastHov) { setHovered(best); lastHov = best; canvas.style.cursor = best >= 0 ? 'pointer' : 'grab' }
         hoverT = best >= 0 ? hoverT + dt : 0
         const imgOn = best >= 0 && hoverT > 0.25 && m > 0.8 && !!covers[best]
-        if (U.uImg.value < 0.02 && best >= 0 && covers[best] && U.uImgG.value !== best) { U.uImgG.value = best; const tx = covers[best]; U.uCover.value = tx; const asp = tx.asp, maxW = port ? 3.2 : 4.4, maxH = port ? 2.3 : 2.6; U.uImgW.value = Math.min(maxW, maxH * asp); U.uImgAsp.value = asp }
+        if (U.uImg.value < 0.02 && best >= 0 && covers[best] && U.uImgG.value !== best) { U.uImgG.value = best; const tx = covers[best]; U.uCover.value = tx }
         U.uImg.value += ((imgOn && U.uImgG.value === best ? 1 : 0) - U.uImg.value) * Math.min(1, dt * (imgOn ? 1.8 : 3.2))
-        U.uImgC.value.set(0, 0.1, 1.0); U.uPort.value = port ? 1 : 0
+        U.uPort.value = port ? 1 : 0
+        if (U.uImg.value > 0.001 || best >= 0) {   // 图所在平面 z=1；按屏幕像素算出空着的区域，换成场景单位
+          const W = canvas.clientWidth, Hh = canvas.clientHeight, upp = 2 * Math.tan(THREE.MathUtils.degToRad(16)) * (camera.position.z - 1) / Hh
+          const tx = U.uCover.value as { asp?: number } | null, asp = tx?.asp ?? 1.6
+          // 桌面：左侧作品卡片与内容右边缘之间；手机：屏幕全宽，卡片下方、面板上方
+          const side = Math.max(20, W / 2 - 576), L = port ? 14 : side + 300 + 32, R = port ? W - 14 : W - side - 8, T = port ? 290 : 104, B = port ? Hh - 190 : Hh - 96
+          ndc.set(((L + R) / 2) / W * 2 - 1, -((T + B) / 2) / Hh * 2 + 1); ray.setFromCamera(ndc, camera); ray.ray.intersectPlane(plane1, imgC)   // 屏幕上的中心点反投到 z=1 的平面
+          const maxW = (R - L) * upp, maxH = (B - T) * upp
+          U.uImgW.value = Math.min(maxW, maxH * asp); U.uImgAsp.value = asp; U.uImgC.value.copy(imgC)
+        }
+        if (panelRef.current) { const hide = U.uImg.value > 0.01 && !port; panelRef.current.style.opacity = hide ? String(Math.max(0, 1 - U.uImg.value * 1.6)) : ''; panelRef.current.style.pointerEvents = hide && U.uImg.value > 0.3 ? 'none' : '' }
         const fi = best >= 0 ? best : youOn > 0.5 && nearestRef.current >= 0 ? nearestRef.current : -1
         if (fi >= 0) U.uFocus.value = fi; focusAmt += ((fi >= 0 ? (best >= 0 ? 1 : 0.35) : 0) - focusAmt) * 0.1; U.uFocusAmt.value = focusAmt
         labelRefs.current.forEach((el, i) => { if (!el) return; v.copy(uC[i]); v.y -= 0.62; v.project(camera)
           el.style.transform = `translate(-50%,0) translate(${((v.x * 0.5 + 0.5) * canvas.clientWidth).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * canvas.clientHeight).toFixed(1)}px)`
-          el.style.opacity = String(Math.max(0, (m - 0.75) / 0.25) * (best >= 0 && best !== i ? 0.3 : 1) * (1 - U.uImg.value * 0.7)) })
+          el.style.opacity = String(Math.max(0, (m - 0.75) / 0.25) * (best >= 0 && best !== i ? 0.3 : 1) * Math.max(0, 1 - U.uImg.value * 1.4)) })
         U.uTime.value = t * (reduce ? 0 : 1) * (1 - (yt ? y3[2] : 0) * 0.35); U.uMorph.value = m
         // —— 声音：感性向量决定演奏方式 ——
         U.uClock.value = t

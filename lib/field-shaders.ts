@@ -24,10 +24,10 @@ uniform vec3 uK[8]; uniform vec3 uC[8];
 uniform float uImg,uImgG,uLogoS,uImgAsp,uImgW,uPort,uDark;
 #define port2 (uPort>.5)
 uniform vec3 uImgC,uLogoOff; uniform sampler2D uCover;
-uniform vec4 uRip[4]; uniform float uClock; uniform float uPC[12]; uniform float uLevel;
+uniform vec4 uRip[4]; uniform float uClock; uniform float uPC[12]; uniform float uLevel; uniform float uGs,uGh,uVH;
 attribute vec2 aUV;
 attribute vec3 aLogo; attribute vec4 aRand; attribute float aType,aGroup,aT; attribute vec2 aPair;
-varying vec3 vCol; varying float vA;
+varying vec3 vCol; varying float vA; varying float vImg;
 ${NOISE}
 vec3 signature(int g,float t,vec4 r){
   vec3 k=uK[g];
@@ -71,11 +71,11 @@ void main(){
   // 悬停：该作品的粒子飞到中心，拼成真实封面图
   float ia=uImg; float ia2=clamp(ia*1.7-aRand.y*.7,0.,1.); ia2=ia2*ia2*(3.-2.*ia2);
   float H=uImgW/uImgAsp; vec3 aImg=vec3((aUV.x-.5)*uImgW,(aUV.y-.5)*H,(aRand.z-.5)*.06);
-  vec3 tex=texture2D(uCover,aUV).rgb; float bgd=length(tex-mix(vec3(.94,.925,.895),vec3(.06,.065,.075),uDark));
-  vec3 imgP=uImgC+aImg+curl(aImg*2.+vec3(uTime*.2))*.012;
-  pos=mix(pos,imgP+curl(pos*.8+uTime*.1)*sin(ia2*3.14159)*.6,ia2);
+  vec3 tex=texture2D(uCover,aUV).rgb;
+  vec3 imgP=uImgC+aImg+curl(aImg*2.+vec3(uTime*.2))*.003;   // 成图后只留极轻的呼吸，不再抖
+  pos=mix(pos,imgP+curl(pos*.8+uTime*.1)*sin(ia2*3.14159)*.4,ia2);
   // 鼠标：像搅动墨
-  vec3 d=pos-uMouse; float dl=length(d.xy); float f=exp(-dl*dl/.8)*uMouseAmt;
+  vec3 d=pos-uMouse; float dl=length(d.xy); float f=exp(-dl*dl/.8)*uMouseAmt*(1.-ia2);   // 成图时鼠标不再搅动图
   pos.xy+=normalize(d.xy+1e-4)*f*1.1; pos.xy+=vec2(-d.y,d.x)*f*1.1; pos.z+=f*.9; pos+=curl(pos*1.4+vec3(uTime*.3))*f*.35;
   // 声音：每个音从发声处推出一圈涟漪
   float rip=0.;
@@ -89,16 +89,19 @@ void main(){
   float a0=mix(cg>.5?.88:.62,alpha,m);
   float isF=(g==int(uFocus+.5)&&g<7)?uFocusAmt:0.;
   vA=a0*(1.-uFocusAmt*.55*(1.-isF)*step(.5,m)*float(g<7))+isF*.1;
-  vA=mix(vA,smoothstep(.03,.2,bgd),ia2);
+  float ed=min(min(aUV.x,1.-aUV.x),min(aUV.y,1.-aUV.y)); float fe=smoothstep(0.,.035,ed+(aRand.x-.5)*.025);   // 整张图不透明，只在四边散开
+  vA=mix(vA,fe,ia2);
   rip=min(rip,1.); vCol=mix(vCol,gl,rip*.55); vA=min(1.,vA+rip*.3);
   float eh=min(e,1.)*step(.5,m)*(1.-ia2); vCol=mix(vCol,gl,eh*.7); vA=min(1.,vA+eh*.35);
   vec4 mv=modelViewMatrix*vec4(pos,1.);
   gl_Position=projectionMatrix*mv;
   float sz=mix(uSize*(.55+aRand.x*.9)*(cg>.5?1.15:1.)*(1.+isF*.6),uSize*(port2?1.5:1.3),ia2);
-  sz*=1.+eh*.6+uLevel*.18*step(.5,m);
-  gl_PointSize=sz*uPR*(14./-mv.z);
+  sz*=1.+eh*.6+uLevel*.18*step(.5,m)*(1.-ia2);
+  float cell=max(uImgW/uGs,uImgW/uImgAsp/uGh)*1.5; vImg=ia2;               // 成图时一个粒子正好盖住一个格子
+  float pxImg=cell*projectionMatrix[1][1]*uVH*.5/-mv.z;
+  gl_PointSize=mix(sz*uPR*(14./-mv.z),pxImg,ia2);
 }`
 
 export const FRAG = `
-varying vec3 vCol; varying float vA;
-void main(){ vec2 c=gl_PointCoord-.5; float d=length(c); if(d>.5) discard; float a=smoothstep(.5,.15,d)*vA; gl_FragColor=vec4(vCol,a); }`
+varying vec3 vCol; varying float vA; varying float vImg;
+void main(){ vec2 c=gl_PointCoord-.5; float d=length(c); if(d>.5) discard; float a=mix(smoothstep(.5,.15,d),smoothstep(.5,.36,d),vImg)*vA; /* 成图时点更实，连成画面 */ gl_FragColor=vec4(vCol,a); }`
