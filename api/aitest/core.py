@@ -6212,6 +6212,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
                       "plan": arc6_plan_out if arc6_repeat else None,
+                      "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
