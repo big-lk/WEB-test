@@ -458,7 +458,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
             'Two-way: from image to settings, or from settings to image',
           ], images: [
-            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese)' },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
@@ -1761,7 +1761,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度', '双向调节：从图到参数，或从参数到图'], images: [
-            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面）' },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
