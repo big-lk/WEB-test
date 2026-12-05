@@ -54,7 +54,7 @@ EXPLAIN_SCHEMA = {
 
 MAX_LEN = 135   # ex14：1920×1080 で 108 字が本文 4 行・カード 198px のまま（はみ出しなし）。長さだけの二度目を減らす
 # ex19（使用者 12/6 00:58：引用が長い。キーワードで引いてカード全体を縮める）：一度目は短く（95 字・青い枠 110 字、「」は 12 字まで）、二度目は少し緩める
-STRICT_LEN, STRICT_LEN_FRESH, STRICT_QUOTE = 95, 110, 12
+STRICT_LEN, STRICT_LEN_FRESH, STRICT_QUOTE = 100, 112, 12
 LOOSE_LEN, LOOSE_LEN_FRESH, LOOSE_QUOTE = 115, 125, 16
 
 
