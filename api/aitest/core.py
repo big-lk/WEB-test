@@ -3837,6 +3837,7 @@ REQUEST_PROPOSE_INSTRUCTIONS = (
     "夕食の計画の相談の最後の回。参加者は、ある事柄について「具体的な案を一つ出してください」と頼んだ。"
     "ここまでの計画（まとめ）とこの回の入力を読み、その事柄の案を一つだけ、「「事柄」は、〜にします。」の形の一文（80字以内）で書く。"
     "案は、当日そのまま行える具体（何を・いつ・どのように）にする。「流れに任せる」「自然に」「様子を見て」のような方針だけの文にしない。"
+    "「参加者」「ユーザー」「本人」という語は使わない。"
     "まとめで「AIが先に決めた」「取り下げ」「見直し」と書かれている AI の案（買い足す・大げさな演出・数を決めた段取りなど）は使わず、参加者が書いた希望（いつもの器、ふだんどおり、など）に沿った、ふつうで負担の少ない案にする。"
     "まとめに書かれた計画と、参加者が書いたことに沿わせる。参加者が取り消したことは使わない。疑問文にしない。候補を並べない。一文だけを返す。")
 
@@ -3853,7 +3854,7 @@ def request_proposal(model: str, title: str, summary: str, user_text: str, prior
             continue
         txt = (txt or "").strip().splitlines()[0].strip() if (txt or "").strip() else ""
         if (txt.startswith(f"「{title}」は") and txt.endswith("。") and len(txt) <= 90 and not re.search(r"[？?]", txt) and txt.count("。") == 1
-                and not re.search(r"流れに任せ|様子を見て|自然に任せ", txt)):
+                and not re.search(r"流れに任せ|様子を見て|自然に任せ|参加者|ユーザー|本人", txt)):
             return txt
     return None
 
@@ -5582,7 +5583,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 turn_directive += ("\nまとめの下の本文では、参加者が書いたことを優先して当日の流れを描く。参加者が取り消した・疑問を書いた・"
                                    "決めていないと言った AI の決定は、計画に入れず、決めずに残す。")
             else:
-                arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
+                # cx53r（cx53z：まとめの文章が例文の頼み「「X」は具体的な案を一つ出してください」を参加者の希望として引いた）：
+                # 決め方の頼みの文は計画の中身ではないので、分類の前に外す（頼みへの答えは別の段落で出す）
+                _uin_c = [arc6_variant_module("cx").strip_requests(u) for u in _uin] if _av == "cx" else _uin
+                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         if _av == "claude2" and rt == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
             turn_directive += "\n採用を述べた次の文で、参加者が選んだ形の具体を一つ、参加者の言葉をそのまま引いて述べる（疑問文にしない）。"
