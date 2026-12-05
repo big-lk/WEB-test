@@ -11,7 +11,7 @@ def check(name, c, detail=''):
 segs = [(float(e['t_sim']), e['value'], e['note']) for e in ev if e['type'] == 'segment']
 print(f"== {pid} cond={meta['cond']} 总时长设定 {meta['durMin']} 分钟")
 check('依次进入 1 → 2 → 3 段', [s[1] for s in segs] == ['1', '2', '3'], ' | '.join(f'{t:.0f}s 段{v} {n}' for t, v, n in segs))
-check('第二段按 cond，第一、三段无提示', 'cond=' + meta['cond'] in segs[1][2] and 'cond=A' in segs[0][2] and 'cond=A' in segs[2][2])
+check('第二段按 cond，第一、三段无提示', 'cond=' + meta['cond'] in segs[1][2] and 'cond=N' in segs[0][2] and 'cond=N' in segs[2][2])
 end = float([e for e in ev if e['type'] == 'session_end'][0]['t_sim'])
 dur = [segs[1][0] - segs[0][0], segs[2][0] - segs[1][0], end - segs[2][0]]
 want = [m * meta['durMin'] / sum(meta['config']['segmentsMin']) for m in meta['config']['segmentsMin']]

@@ -63,10 +63,13 @@ export function initBot(ctx) {
           }
           if (!p.done && !p.hintDecided && c.display === 'glyph') {
             p.hintDecided = true;
-            if (S.cond === 'B') {                    // B：提示在中控屏上——先低头读，读完才可能去看路边（概率更低、更晚）
-              p.read = true; mode = 'read'; until = t + U(1.0, 1.8); setTarget(U(36, 50), U(-30, -18));
-              if (!p.will && rnd() < P.hintFollowB) { p.will = true; p.at = Math.max(0.2, c.tta - U(1.3, 2.0)); }
-            } else if (!p.will && rnd() < P.hintFollow) { p.will = true; p.at = Math.max(0.3, c.tta - U(0.5, 0.9)); }
+            if (S.cond === 'A') {                    // A：提示音 + 仪表上的文字——先低头读，读完才可能去看路边（概率更低、更晚）
+              p.read = true; mode = 'read'; until = t + U(0.8, 1.5); setTarget(U(-5, 5), U(-30, -24));
+              if (!p.will && rnd() < P.hintFollowA) { p.will = true; p.at = Math.max(0.2, c.tta - U(1.3, 2.0)); }
+            } else {                                 // B：只有 HUD 和灯带，看手机时多半看不到；C：还有语音，看手机也听得到
+              const pf = S.cond === 'C' ? P.hintFollowVoice : P.hintFollow * (mode === 'phone' ? 0.3 : 1);
+              if (!p.will && rnd() < pf) { p.will = true; p.at = Math.max(0.3, c.tta - U(0.5, 0.9)); }
+            }
           }
           if (p.will && !p.done && c.tta <= p.at && mode !== 'read') {
             p.done = true; mode = 'cue'; until = t + p.dur; track = eyeMode;

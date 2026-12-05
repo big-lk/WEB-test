@@ -24,6 +24,7 @@ uniform vec3 uK[8]; uniform vec3 uC[8];
 uniform float uImg,uImgG,uLogoS,uImgAsp,uImgW,uPort,uDark;
 #define port2 (uPort>.5)
 uniform vec3 uImgC,uLogoOff; uniform sampler2D uCover;
+uniform vec4 uRip[4]; uniform float uClock; uniform float uPC[12]; uniform float uLevel;
 attribute vec2 aUV;
 attribute vec3 aLogo; attribute vec4 aRand; attribute float aType,aGroup,aT; attribute vec2 aPair;
 varying vec3 vCol; varying float vA;
@@ -41,7 +42,7 @@ vec3 signature(int g,float t,vec4 r){
 }
 void main(){
   int g=int(aGroup+.5);
-  float gold; vec3 target; float alpha; float scaleG=1.;
+  float gold; vec3 target; float alpha; float scaleG=1.; float e=0.;
   if(g<8){
     scaleG = g==7 ? .95*uYou : .64;
     target=signature(g,aT,aRand)*scaleG+uC[g];
@@ -49,6 +50,11 @@ void main(){
     gold=step(aRand.w,warmth*.85+.06);
     alpha=gold>.5?.9:.62;
     if(g==7){ target=signature(g,aT,aRand)*scaleG*(1.-uImg)+uC[g]; vec3 dust=(aRand.xyz-.5)*vec3(16.,9.,6.); target=mix(dust,target,uYou); alpha=mix(.22,.9,uYou); }
+    // 看得见的和声：环按五度圈分 12 段，正在响的音名那一段向外绽开（签名环最强，作品环轻声回响）
+    float tt=fract(aT)*12.;
+    for(int i=0;i<12;i++){ float di=abs(tt-float(i)); di=min(di,12.-di); e+=uPC[i]*max(0.,1.-di*.85); }
+    e=min(e,1.4)*(g==7?mix(.45,1.,uYou):.5);
+    target=uC[g]+(target-uC[g])*(1.+e*(g==7?.5:.36)+uLevel*.08); target.z+=e*.12;
   } else {
     vec3 A=uC[int(aPair.x+.5)], B=uC[int(aPair.y+.5)];
     float s=fract(aT+uTime*(.05+.06*aRand.x)*(1.15-uLinger*.5));
@@ -71,6 +77,11 @@ void main(){
   // 鼠标：像搅动墨
   vec3 d=pos-uMouse; float dl=length(d.xy); float f=exp(-dl*dl/.8)*uMouseAmt;
   pos.xy+=normalize(d.xy+1e-4)*f*1.1; pos.xy+=vec2(-d.y,d.x)*f*1.1; pos.z+=f*.9; pos+=curl(pos*1.4+vec3(uTime*.3))*f*.35;
+  // 声音：每个音从发声处推出一圈涟漪
+  float rip=0.;
+  for(int i=0;i<4;i++){ vec4 r=uRip[i]; float age=uClock-r.z; if(age<0.||age>5.) continue;
+    vec2 dv=pos.xy-r.xy; float dd=length(dv); float w=exp(-pow((dd-age*1.2)/.22,2.))*r.w*exp(-age*.75)*step(.5,m)*(1.-ia2);
+    pos.xy+=normalize(dv+1e-4)*w*.15; pos.z+=w*.1; rip+=w; }
   // 颜色
   float logoGold=aType; float cg=mix(logoGold,gold,m);
   vec3 ink=mix(vec3(.075,.085,.105),vec3(.9,.89,.86),uDark), gl=vec3(.93,.68,.11);
@@ -79,9 +90,12 @@ void main(){
   float isF=(g==int(uFocus+.5)&&g<7)?uFocusAmt:0.;
   vA=a0*(1.-uFocusAmt*.55*(1.-isF)*step(.5,m)*float(g<7))+isF*.1;
   vA=mix(vA,smoothstep(.03,.2,bgd),ia2);
+  rip=min(rip,1.); vCol=mix(vCol,gl,rip*.55); vA=min(1.,vA+rip*.3);
+  float eh=min(e,1.)*step(.5,m)*(1.-ia2); vCol=mix(vCol,gl,eh*.7); vA=min(1.,vA+eh*.35);
   vec4 mv=modelViewMatrix*vec4(pos,1.);
   gl_Position=projectionMatrix*mv;
   float sz=mix(uSize*(.55+aRand.x*.9)*(cg>.5?1.15:1.)*(1.+isF*.6),uSize*(port2?1.5:1.3),ia2);
+  sz*=1.+eh*.6+uLevel*.18*step(.5,m);
   gl_PointSize=sz*uPR*(14./-mv.z);
 }`
 

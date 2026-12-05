@@ -1,8 +1,9 @@
 // 驾驶 HMI 注意力实验 · WebXR 主程序（Quest 3 浏览器 / 桌面预览）
 import * as THREE from './vendor/three.module.js';
-import { CONFIG } from './config.js';
+import { CONFIG, CUE_NAMES } from './config.js';
 import { initBot } from './simbot.js';
 import { initCues } from './cues.js';
+import { initAudio } from './audio.js';
 import { buildCockpit } from './cockpit.js';
 import { initScenery, makeFacade } from './scenery.js';
 
@@ -31,7 +32,7 @@ function setupSegments() {
 }
 const segmentAt = s => (s < S.segBounds[0] ? 1 : s < S.segBounds[1] ? 2 : 3);
 // 当前生效的方案：只有第二段按 cond，第一、三段不显示任何方案提示（等同 A）
-const effCond = () => (S.segment === 2 ? S.cond : 'A');
+const effCond = () => (S.segment === 2 ? S.cond : 'N');   // 第一、三段一律无提示（N）
 
 // ───────────────────────── 随机数（按被试编号可复现）─────────────────────────
 function hashStr(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -115,10 +116,28 @@ mountScreen(cluster, 0.21, 0.074, [0, 0.895, -0.608], 0, -18);   // 仪表屏：
 // 向驾驶员一侧转 14°、向后仰 12°；这两个角度下屏幕四角都不会碰到仪表台和下方的中控面板。
 const center = canvasPanel(0.30, 0.20, 480, 320);
 mountScreen(center, 0.30, 0.20, [0.53, 0.86, -0.552], -14, -12, { size: [0.08, 0.05, 0.05], pos: [0.53, 0.80, -0.595] });
+// 中控屏的第三人称视角：在本车后上方架一台相机，把同一个场景再渲染一遍，贴在中控屏画布的后面（画布透明，只画叠加的文字和标记）。
+// 渲染这一遍时隐藏座舱、显示一个本车的外形（平时不显示）。
+const CV = CONFIG.center || { view: 'media' }, CCAM = CV.camera || { height: 5.2, back: 9.5, pitchDeg: -13, fov: 50 };
+const chaseRT = new THREE.WebGLRenderTarget(720, 480); chaseRT.texture.colorSpace = THREE.SRGBColorSpace;
+const chaseCam = new THREE.PerspectiveCamera(CCAM.fov, 480 / 320, 0.5, 420); chaseCam.position.set(CAR_CX, CCAM.height, CCAM.back); chaseCam.rotation.set(CCAM.pitchDeg * DEG, 0, 0); cockpitRoot.add(chaseCam);
+const chaseScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.20), new THREE.MeshBasicMaterial({ map: chaseRT.texture, toneMapped: false, fog: false }));
+chaseScreen.position.copy(center.mesh.position); chaseScreen.quaternion.copy(center.mesh.quaternion); chaseScreen.translateZ(-0.001); chaseScreen.visible = false; cockpit.add(chaseScreen);   // 屏幕背壳的正面在 -0.002，贴图放在它和画布之间
+let egoBody = null, chaseFrame = 0;
+const chaseOn = () => CV.view === 'chase' && (CV.chaseFor === 'all' || S.cond === 'A') && S.phase !== 'idle';
+function renderChase() {
+  const on = chaseOn(); chaseScreen.visible = on; if (!on) return;
+  if (chaseFrame++ % (CV.everyNFrames || 2)) return;
+  if (!egoBody) { egoBody = makeCar(0xe8eef2); egoBody.position.set(CAR_CX, 0, 0.3); egoBody.visible = false; cockpitRoot.add(egoBody); }
+  const xrOn = renderer.xr.enabled, prev = renderer.getRenderTarget();
+  cockpit.visible = false; egoBody.visible = true; renderer.xr.enabled = false;
+  renderer.setRenderTarget(chaseRT); renderer.render(scene, chaseCam); renderer.setRenderTarget(prev);
+  renderer.xr.enabled = xrOn; cockpit.visible = true; egoBody.visible = false;
+}
 // HUD 虚像：7.5 m 处，10°×3.5°，中心下俯 4°
-const HUD_D = 7.5, HUD_HALF = 10, HUD_W = 2 * HUD_D * Math.tan(HUD_HALF * DEG), HUD_H = HUD_W * 360 / 1024;   // HUD 宽 20°、高约 7°
+const HUD_D = 7.5, HUD_HALF = 6, HUD_W = 2 * HUD_D * Math.tan(HUD_HALF * DEG), HUD_H = HUD_W * 360 / 1024;   // HUD 宽 12°、高约 4.2°：接近量产 AR-HUD（约 10°×4°）
 const hud = canvasPanel(HUD_W, HUD_H, 1024, 360, { depthTest: false, renderOrder: 10 });
-hud.mesh.position.set(0, EYE - HUD_D * Math.tan(6 * DEG), -HUD_D); cockpit.add(hud.mesh);
+hud.mesh.position.set(0, EYE - HUD_D * Math.tan(5 * DEG), -HUD_D); cockpit.add(hud.mesh);
 // 说明面板（校准、说明、结束）
 const panel = canvasPanel(1.2, 0.6, 1024, 512, { depthTest: false, renderOrder: 20 });
 panel.mesh.position.set(0, EYE, -1.6); cockpit.add(panel.mesh);
@@ -429,7 +448,7 @@ function drawHMI(dt) {
     const driving = S.phase === 'drive' || S.phase === 'brief';
     if (driving) {
       // HMI 区域的边框：淡底 + 细线 + 四角加粗，三个方案相同，让这块区域和下面的仪表屏分得开
-      c.fillStyle = 'rgba(10,18,22,0.24)'; c.beginPath(); c.roundRect(5, 5, W - 10, H - 10, 26); c.fill();
+      c.fillStyle = 'rgba(10,18,22,0.12)'; c.beginPath(); c.roundRect(5, 5, W - 10, H - 10, 26); c.fill();
       c.strokeStyle = 'rgba(214,245,249,0.38)'; c.lineWidth = 3; c.stroke();
       c.strokeStyle = 'rgba(214,245,249,0.85)'; c.lineWidth = 6; c.lineCap = 'round';
       for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -494,12 +513,36 @@ const pulseDms = () => 0.55 + 0.45 * Math.abs(Math.sin(hmiPulseT * 4));
 const vignette = new THREE.Mesh(new THREE.RingGeometry(0.42, 1.4, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthTest: false, fog: false }));
 vignette.position.set(0, 0, -0.6); vignette.renderOrder = 15; vignette.visible = false; camera.add(vignette);
 // 线索提示的显示状态由 cues.js 提供；没有线索模块时为空
-let cueDisplay = () => ({ mode: null, key: '' }), drawCueOnCenter = null;
+let cueDisplay = () => ({ mode: null, key: '' }), drawCueOnCenter = null, cueCenterKey = () => '';
 let drawCueOnHud = () => {};
 
 let clusterKey = '';
+// 仪表上的预防动作提示：三个方案、三段都有（UN R171 5.5.4.1.8：系统发起的动作要用视觉告知驾驶员）。只说「车在做什么」，不说哪里、为什么
+function drawManeuver(c, x, y) {
+  const m = S.prevDv > 0 ? 'slow' : S.prevDx < 0 ? 'left' : S.prevDx > 0 ? 'right' : '';
+  if (!m) return;
+  c.save(); c.strokeStyle = c.fillStyle = COLORS.l2; c.lineWidth = 5; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (m === 'slow') {
+    for (const dy of [-10, 6]) { c.beginPath(); c.moveTo(x - 14, y + dy - 8); c.lineTo(x, y + dy + 4); c.lineTo(x + 14, y + dy - 8); c.stroke(); }
+  } else {
+    const s = m === 'left' ? -1 : 1;
+    c.beginPath(); c.moveTo(x, y + 20); c.lineTo(x, y + 4); c.quadraticCurveTo(x, y - 8, x + s * 20, y - 14); c.stroke();
+    c.beginPath(); c.moveTo(x + s * 20, y - 14); c.lineTo(x + s * 6, y - 20); c.moveTo(x + s * 20, y - 14); c.lineTo(x + s * 13, y - 1); c.stroke();
+  }
+  c.restore();
+}
+// 方案 A 的旧做法（config.explain.where = 'cluster' 时用）：仪表上的系统解释：车在做什么 + 因为什么。文字见 config.explain
+function drawClusterExplain(c) {
+  const n = cueNow();
+  if (S.cond !== 'A' || CONFIG.explain.where !== 'cluster' || cueDisplay().mode !== 'glyph' || !n.id) return false;   // 默认在中控屏解释（见 drawCenter），仪表只留预防动作图标
+  c.save(); c.fillStyle = 'rgba(60,198,214,0.14)'; c.beginPath(); c.roundRect(222, 92, 278, 80, 12); c.fill();
+  c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#e8eef2'; c.font = `bold 24px ${FONT}`;
+  c.fillText(CONFIG.explain.action[n.action] || '车辆正在预防', 274, 116);
+  c.fillStyle = '#b9c6cf'; c.font = `21px ${FONT}`; c.fillText(CONFIG.explain.reason[`${n.type}|${n.side}`] || CUE_NAMES[n.type], 274, 150);
+  c.restore(); drawManeuver(c, 246, 130); return true;
+}
 function drawCluster(stage, pulse, dmsSt, dmsCol) {
-  const kmh = Math.round(S.egoSpeed * 3.6), key = `${kmh}|${stage}|${Math.round(pulse * 5)}|${dmsSt}|${dmsCol && dmsSt !== 'remind' ? Math.round(pulseDms() * 4) : 0}`;
+  const kmh = Math.round(S.egoSpeed * 3.6), key = `${kmh}|${stage}|${Math.round(pulse * 5)}|${dmsSt}|${dmsCol && dmsSt !== 'remind' ? Math.round(pulseDms() * 4) : 0}|${S.prevDv > 0}|${Math.sign(S.prevDx)}|${S.cond === 'A' ? cueDisplay().key : ''}`;
   if (key === clusterKey) return; clusterKey = key;
   const c = cluster.ctx; c.fillStyle = '#0d1114'; c.fillRect(0, 0, 512, 180);
   c.textBaseline = 'middle'; c.textAlign = 'left';
@@ -510,16 +553,37 @@ function drawCluster(stage, pulse, dmsSt, dmsCol) {
   if (stage === 'takeover') {
     c.globalAlpha = pulse; capsule(c, 250, 100, 230, 60, COLORS.takeover);
     c.fillStyle = '#fff'; c.font = `bold 36px ${FONT}`; c.fillText('请接管', 365, 131); c.globalAlpha = 1;
-  }
+  } else if (!drawClusterExplain(c)) drawManeuver(c, 270, 130);
   cluster.tex.needsUpdate = true;
 }
 
 let centerKey = '';
 function drawCenter() {   // 中控屏：正在播放的内容每 45 秒换一条，进度条在走；偶尔弹出一条消息
   const song = SCN ? SCN.song() : ['轻音乐电台', ''], nt = notice(), note = nt && nt.target === 'center' ? nt : null;
-  const prog = (S.simT % 45) / 45, key = `${song[0]}|${Math.floor(prog * 60)}|${note ? note.id : ''}|${S.cond === 'B' && activeHazard()?.stage !== 'takeover' ? cueDisplay().key : ''}`;
+  const ex = S.cond === 'A' && CONFIG.explain.where === 'center' ? cueCenterKey() : '';   // 方案 A：解释时在中控屏上标出线索并说明
+  const chase = chaseOn(), prog = (S.simT % 45) / 45;
+  const key = `${chase ? 'ch' : ''}|${ex ? `ex|${ex}` : ''}|${song[0]}|${Math.floor(prog * 60)}|${note ? note.id : ''}`;
   if (centerKey === key) return; centerKey = key;
   const c = center.ctx, W = 480, H = 320, hue = (song[0].length * 67) % 360;
+  if (chase) {   // 第三人称画面在画布后面：画布只画叠加内容
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(13,17,20,0.72)'; c.beginPath(); c.roundRect(12, 12, 150, 34, 17); c.fill();
+    c.fillStyle = '#3cc6d6'; c.font = `bold 19px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('辅助驾驶 L2', 28, 30);
+    const explained = ex && drawCueOnCenter && drawCueOnCenter(c, W, H, chaseCam);
+    if (!explained) {   // 平时：底部一条正在播放
+      c.fillStyle = 'rgba(13,17,20,0.72)'; c.beginPath(); c.roundRect(12, H - 52, W - 24, 40, 12); c.fill();
+      c.fillStyle = `hsl(${hue},45%,55%)`; c.beginPath(); c.arc(36, H - 32, 10, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#c9d3da'; c.font = `20px ${FONT}`; c.fillText(song[0], 56, H - 31);
+      c.fillStyle = '#2b3a44'; c.fillRect(290, H - 34, 160, 4); c.fillStyle = '#3cc6d6'; c.fillRect(290, H - 34, 160 * prog, 4);
+    }
+    if (note) {
+      c.fillStyle = '#f4f6f8'; c.beginPath(); c.roundRect(14, 54, W - 28, 60, 14); c.fill();
+      c.fillStyle = '#e5383b'; c.beginPath(); c.arc(40, 84, 9, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#1d2a33'; c.font = `bold 24px ${FONT}`; c.fillText(note.text.slice(0, 16), 60, 85);
+    }
+    center.tex.needsUpdate = true; return;
+  }
+  if (ex && drawCueOnCenter && drawCueOnCenter(c, W, H)) { center.tex.needsUpdate = true; return; }
   c.fillStyle = '#12171b'; c.fillRect(0, 0, W, H);
   c.fillStyle = `hsl(${hue},45%,42%)`; c.fillRect(30, 60, 120, 120); c.fillStyle = `hsl(${hue},45%,62%)`; c.beginPath(); c.arc(90, 120, 34, 0, Math.PI * 2); c.fill();
   c.fillStyle = '#e8eef2'; c.font = `bold 30px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -531,7 +595,6 @@ function drawCenter() {   // 中控屏：正在播放的内容每 45 秒换一�
     c.fillStyle = '#e5383b'; c.beginPath(); c.arc(40, 42, 9, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#1d2a33'; c.font = `bold 24px ${FONT}`; c.fillText(note.text.slice(0, 16), 60, 43);
   }
-  if (drawCueOnCenter && activeHazard()?.stage !== 'takeover') drawCueOnCenter(c, W, H);
   center.tex.needsUpdate = true;
 }
 
@@ -703,6 +766,7 @@ addEventListener('pointermove', e => {
 });
 
 // ───────────────────────── 流程 ─────────────────────────
+let AUDIO = null;
 function begin(opts) {
   Object.assign(S, opts);
   rand = mulberry32(hashStr(S.pid));
@@ -713,9 +777,12 @@ function begin(opts) {
   logEvent('session_start', '', '', S.cond, `pid=${S.pid};dur=${S.durMin};xr=${S.xr};scale=${S.timeScale};sim=${S.sim};record=${S.record};seg_m=${S.segBounds.map(Math.round).join('/')}`);
   buildSchedule();
   if (S.record && !CONFIG.record.hazards) schedule = [];
-  CUES = initCues({ THREE, CONFIG, S, world, cockpit, head, gaze, eye, aoiOf, logEvent, makeCar, mat, box, canvasPanel, activeHazard, dms, CRUISE, EYE, LOG });
+  if (!AUDIO) AUDIO = initAudio(CONFIG);
+  AUDIO.unlock();                                                  // 开始按钮这次点击解锁声音
+  if (S.cond === 'C') AUDIO.probe(['ack', ...CONFIG.cues.map(c => `${c.type}_${c.side}`)]).then(() => logEvent('voice_files', '', '', AUDIO.files().length, AUDIO.files().join(' ')));
+  CUES = initCues({ THREE, CONFIG, S, world, cockpit, head, gaze, eye, aoiOf, logEvent, makeCar, mat, box, canvasPanel, activeHazard, dms, CRUISE, EYE, LOG, AUDIO, CAR_CX });
   SCN = initScenery({ THREE, CONFIG, S, world, cockpitRoot, roadside, oncoming, SPAN, CRUISE, logEvent, mat, box, canvasPanel, makeCar, mulberry32, FONT });
-  stepCues = CUES.step; cueNow = CUES.now; cueDisplay = CUES.display; drawCueOnHud = CUES.drawOnHud; drawCueOnCenter = CUES.drawOnCenter;
+  stepCues = CUES.step; cueNow = CUES.now; cueDisplay = CUES.display; drawCueOnHud = CUES.drawOnHud; drawCueOnCenter = CUES.drawOnCenter; cueCenterKey = CUES.centerKey;
   if (S.sim) bot = initBot({ CONFIG, S, DEG, camera, head, dms, hazards, activeHazard, cockpitPos, bearingDeg, onPress, hashStr, mulberry32, cueNow: () => cueNow(), simLook: qs.get('simLook'), simEarly: qs.get('simEarly') === '1', simEye: qs.get('simEye') === '1', pushEye, notice });
   document.body.classList.add('running');
   if (S.record) {   // 录像模式：不校准、不显示说明，直接从第二段开头开始
@@ -826,6 +893,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (haveHead && S.phase !== 'drive') logFrame(rdt);
     if (performance.now() - LOG.lastUp > CONFIG.uploadEverySec * 1000 && S.phase !== 'end') { LOG.lastUp = performance.now(); upload(); }
   }
+  renderChase();
   renderer.render(scene, camera);
 });
 

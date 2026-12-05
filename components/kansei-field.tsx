@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FieldPiano } from '../lib/field-piano'
+import { PIECES, DEFAULT_PIECE, nearestPiece, loadScores, type PieceId, type Scores } from '../lib/field-music'
 import { useLanguage, type Language } from './language-context'
 import LogoMark from './logo-mark'
 import { getOrderedPortfolioWorks } from '../lib/portfolio-data'
@@ -16,38 +18,47 @@ const FC: Record<Language, {
   s1: [string, string, string, string, string]; s2: [string, string, string, string, string]
   panelEyebrow: string; panelTitle: string; panelSub: string; poles: [string, string][]; enc: [string, string, string]; youIdle: string; youDone: string; go: string
   legendTitle: string; legend: string; legend2: string; warm: string; agency: string; linger: string; click: string; nogl: string
+  snd: { listen: string; off: string; loading: string; prep: string; now: string; cancel: string; credit: string }
 }> = {
   zh: {
     stir: '试着搅动它', tags: ['产品经理', '交互设计', '感性工学', '智能硬件', '汽车 HMI'], rail: ['介绍', '感性场'], scroll: '滚动',
     s1: ['01 / 映射', '感性工学，是把感受', '翻译', '成形状。', '同一团粒子散成 7 件作品，每件的形态都由它的感性向量算出来——不是画出来的。'],
     s2: ['02 / 潜在关系', '作品之间，有看不见的', '流', '。', '共享同一个感性词的作品之间有粒子流动：2022 年的冰箱和 2025 年的驾驶 HMI，在回应同一种「安心」。'],
-    panelEyebrow: 'SD · 你的感性签名', panelTitle: '拖动三根量表', panelSub: '散落的尘埃会按同一套语法，凝聚成属于你的形状。',
-    poles: [['冷静', '温暖'], ['被引导', '自己做主'], ['高效', '有余韵']], enc: ['金色比例', '环的起伏', '颗粒扩散'],
-    youIdle: '移动任意一根量表，生成你的签名。', youDone: '你的签名已在中心成形。与它最接近的作品——', go: '去看这个作品 →',
-    legendTitle: '签名语法', legend: '环的起伏次数 = 自主度 · 颗粒扩散 = 余韵 · 金色比例 = 温度', legend2: '作品之间的流 = 共享的感性词',
+    panelEyebrow: 'SD · 心印', panelTitle: '三尺量心', panelSub: '浮尘万点，循一法而聚，自成其形。',
+    poles: [['冷静', '温暖'], ['被引导', '自己做主'], ['高效', '有余韵']], enc: ['金之几分', '环之几起', '尘之几散'],
+    youIdle: '轻移一尺，心印自生。', youDone: '心印已成。与之相契者——', go: '往而观之 →',
+    legendTitle: '印之法', legend: '环起几重，见其自主；尘散几许，见其余韵；金色几分，见其温度。', legend2: '诸作之间暗流往来，皆因同感。',
     warm: '温暖', agency: '自主', linger: '余韵', click: '点击进入案例 →', nogl: '当前浏览器不支持 WebGL，已显示静态版本。',
+    snd: { listen: '以声感之', off: '归于寂静', loading: '琴声渐醒…', prep: '{n} 秒后，琴音将起', now: '即刻聆之', cancel: '且慢', credit: '谱出 Mutopia（公有领域）· 琴音采自 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   ja: {
     stir: 'かき混ぜてみて', tags: ['プロダクトマネージャー', 'インタラクションデザイン', '感性工学', 'スマートハードウェア', '車載 HMI'], rail: ['紹介', '感性場'], scroll: 'スクロール',
     s1: ['01 / 写像', '感性工学とは、感じたことを', '形', 'に訳すこと。', '同じ粒子が 7 つの作品に分かれ、それぞれの形は感性ベクトルから計算されます。'],
     s2: ['02 / 潜在的な関係', '作品のあいだには、見えない', '流れ', 'がある。', '同じ感性語を共有する作品のあいだを粒子が流れます。'],
-    panelEyebrow: 'SD · あなたの感性シグネチャ', panelTitle: '3 本の尺度を動かす', panelSub: '散らばった粒子が同じ文法で、あなたの形に集まります。',
-    poles: [['冷静', '温かい'], ['導かれる', '自分で決める'], ['効率的', '余韻がある']], enc: ['金色の割合', '環の起伏', '粒子の広がり'],
-    youIdle: 'どれか 1 本を動かすと、あなたのシグネチャが生まれます。', youDone: 'シグネチャが中心にできました。いちばん近い作品——', go: 'この作品を見る →',
-    legendTitle: 'シグネチャの文法', legend: '環の起伏 = 自律度 · 粒子の広がり = 余韻 · 金色の割合 = 温かさ', legend2: '作品間の流れ = 共有する感性語',
+    panelEyebrow: 'SD · 心のしるし', panelTitle: '三つの尺で、心を測る', panelSub: '散る塵は一つの理に従い、やがてあなたの形を結ぶ。',
+    poles: [['冷静', '温かい'], ['導かれる', '自分で決める'], ['効率的', '余韻がある']], enc: ['金のひかり', '環のうねり', '塵のひろがり'],
+    youIdle: 'ひとつ動かせば、しるしが生まれる。', youDone: 'しるしは結ばれた。いちばん近いもの——', go: '訪ねる →',
+    legendTitle: 'しるしの理', legend: '環のうねりは自律を、塵のひろがりは余韻を、金のひかりは温かさを映す。', legend2: '作品のあいだを流れるのは、同じひとつの感じ方。',
     warm: '温かさ', agency: '自律', linger: '余韻', click: 'クリックで事例へ →', nogl: 'このブラウザは WebGL に対応していないため、静的版を表示しています。',
+    snd: { listen: '音で感じる', off: '静けさへ', loading: 'ピアノが目覚めてゆく…', prep: '{n} 秒ののち、ピアノの音が立ちのぼる', now: 'いま聴く', cancel: 'しばし待つ', credit: '譜 Mutopia（パブリックドメイン）· 音 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   en: {
     stir: 'Try stirring it', tags: ['Product Manager', 'Interaction Design', 'Kansei Engineering', 'Smart Hardware', 'Automotive HMI'], rail: ['Intro', 'Kansei field'], scroll: 'Scroll',
     s1: ['01 / Mapping', 'Kansei engineering ', 'translates', ' feeling into form.', 'One cloud of particles becomes 7 works — each shape computed from its kansei vector, not drawn.'],
     s2: ['02 / Latent links', 'Between the works runs an unseen ', 'flow', '.', 'Works that share a kansei word exchange particles: a 2022 fridge and a 2025 driving HMI answer the same need for reassurance.'],
-    panelEyebrow: 'SD · YOUR KANSEI SIGNATURE', panelTitle: 'Move the three scales', panelSub: 'Scattered dust gathers into your own shape, using the same grammar.',
-    poles: [['Calm', 'Warm'], ['Guided', 'Self-directed'], ['Efficient', 'Lingering']], enc: ['Gold ratio', 'Ring waves', 'Spread'],
-    youIdle: 'Move any scale to generate your signature.', youDone: 'Your signature has formed. The closest work —', go: 'See this work →',
-    legendTitle: 'Signature grammar', legend: 'Ring waves = agency · Spread = lingering · Gold ratio = warmth', legend2: 'Flows between works = shared kansei words',
+    panelEyebrow: 'SD · The mark of a feeling', panelTitle: 'Three measures of the heart', panelSub: 'Scattered dust, bound by one grammar, gathers into a shape that is yours.',
+    poles: [['Calm', 'Warm'], ['Guided', 'Self-directed'], ['Efficient', 'Lingering']], enc: ['measure of gold', 'folds of the ring', 'drift of the dust'],
+    youIdle: 'Move a single measure, and your mark appears.', youDone: 'Your mark has formed. Nearest in spirit —', go: 'Go and see →',
+    legendTitle: 'The grammar of a mark', legend: 'The folds of the ring speak of agency; the drift of the dust, of lingering; the measure of gold, of warmth.', legend2: 'What flows between the works is a feeling they share.',
     warm: 'Warm', agency: 'Agency', linger: 'Linger', click: 'Click to open the case →', nogl: 'WebGL is not available; showing the static version.',
+    snd: { listen: 'Feel it in sound', off: 'Return to stillness', loading: 'The piano is waking…', prep: 'In {n} seconds, the piano will rise', now: 'Listen now', cancel: 'Not yet', credit: 'Score Mutopia (public domain) · Piano Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
 }
+
+const SOUND_DEFAULT = [0.1, -0.35, 0.35]
+const VEL = [0.6, 0.26, 0.4]
+/** 音名 → 五度圈位置（C G D A E B F# C# G# D# A# F），相邻的段和声上也相近 */
+const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]
 
 const COVER_FALLBACK: Record<string, string> = {
   'co-creative-ai-training': '/works/portfolio/generated/ai-cocreation-chat-v2.png',
@@ -68,6 +79,15 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
   const [panelOpen, setPanelOpen] = useState(false)
   const youRef = useRef<[number, number, number]>([0, 0, 0])
   const youOnRef = useRef(false)
+  const [sound, setSound] = useState<'off' | 'arming' | 'loading' | 'on'>('off')
+  const [count, setCount] = useState(10)
+  const armRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [pieceId, setPieceId] = useState<PieceId>(DEFAULT_PIECE)
+  const barRefs = useRef<(HTMLElement | null)[]>([])
+  const panelRef = useRef<HTMLElement>(null)
+  const audioRef = useRef<{ piano: FieldPiano | null; scores: Scores | null; on: boolean; active: boolean; cur: PieceId; want: PieceId; wantT: number
+    pos: Partial<Record<PieceId, { beat: number; idx: number }>>; moved: number; toneT: number; ripT: number; p: number[] }>({
+    piano: null, scores: null, on: false, active: false, cur: DEFAULT_PIECE, want: DEFAULT_PIECE, wantT: 0, pos: {}, moved: 0, toneT: 0, ripT: 0, p: [...SOUND_DEFAULT] })
 
   const works = useMemo(() => {
     const all = getOrderedPortfolioWorks(language)
@@ -130,7 +150,11 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
       const uK = [...ws.map((w) => new THREE.Vector3(...w.v)), new THREE.Vector3()], uC = Array.from({ length: 8 }, () => new THREE.Vector3())
       const U: Record<string, { value: any }> = { uTime: { value: 0 }, uMorph: { value: 0 }, uSize: { value: mobile ? 2.4 : 2.1 }, uPR: { value: PR }, uYou: { value: 0 }, uFocus: { value: -1 }, uFocusAmt: { value: 0 },
         uTurb: { value: 0.03 }, uLinger: { value: 0 }, uWarmAll: { value: 0.5 }, uMouse: { value: new THREE.Vector3(99, 99, 0) }, uMouseAmt: { value: 0 }, uK: { value: uK }, uC: { value: uC },
-        uImg: { value: 0 }, uImgG: { value: -1 }, uImgAsp: { value: 1.6 }, uImgW: { value: 3.9 }, uCover: { value: null }, uImgC: { value: new THREE.Vector3() }, uLogoOff: { value: new THREE.Vector3() }, uLogoS: { value: 1 }, uPort: { value: 0 }, uDark: { value: 0 } }
+        uImg: { value: 0 }, uImgG: { value: -1 }, uImgAsp: { value: 1.6 }, uImgW: { value: 3.9 }, uCover: { value: null }, uImgC: { value: new THREE.Vector3() }, uLogoOff: { value: new THREE.Vector3() }, uLogoS: { value: 1 }, uPort: { value: 0 }, uDark: { value: 0 },
+        uRip: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uClock: { value: 0 },
+        uPC: { value: new Float32Array(12) }, uLevel: { value: 0 } }
+      const pcE = U.uPC.value as Float32Array
+      let rr = 0
       const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false })
       const points = new THREE.Points(geo, mat); points.frustumCulled = false; scene.add(points)
       // 封面贴图
@@ -139,7 +163,8 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
 
       // —— 交互 ——
       const mouse = new THREE.Vector2(9, 9); let lastMove = 0, mouseAct = 0, dragging = false, lx = 0, yaw = 0, yawV = 0, hovIdx = -1, hoverT = 0, focusAmt = 0, youOn = 0
-      const onMove = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); lastMove = performance.now()
+      let px = -1, py = -1
+      const onMove = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); if (px >= 0) audioRef.current.moved += Math.min(80, Math.hypot(e.clientX - px, e.clientY - py)); px = e.clientX; py = e.clientY; mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); lastMove = performance.now()
         if (dragging) { const dx = e.clientX - lx; lx = e.clientX; if (U.uMorph.value > 0.5) { yawV = dx * 0.0035; yaw += yawV } } }
       const onDown = (e: PointerEvent) => { dragging = true; lx = e.clientX; downAt = [e.clientX, e.clientY] }
       let downAt = [0, 0]
@@ -160,7 +185,8 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         // 滚动进度
         const wrap = wrapRef.current; if (!wrap) return
         const rect = wrap.getBoundingClientRect(); const prog = Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - window.innerHeight)))
-        if (rect.bottom < 0 || rect.top > window.innerHeight) return
+        const A = audioRef.current
+        if (rect.bottom < 0 || rect.top > window.innerHeight) { if (A.on && A.active) { A.active = false; A.piano?.fade(0, 1.2) } return }
         const mT = Math.min(1, prog / 0.38)
         m += (mT - m) * Math.min(1, dt * 2.6)
         const st = m < 0.35 ? 0 : prog < 0.7 ? 1 : 2
@@ -197,13 +223,83 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
           el.style.transform = `translate(-50%,0) translate(${((v.x * 0.5 + 0.5) * canvas.clientWidth).toFixed(1)}px,${((-v.y * 0.5 + 0.5) * canvas.clientHeight).toFixed(1)}px)`
           el.style.opacity = String(Math.max(0, (m - 0.75) / 0.25) * (best >= 0 && best !== i ? 0.3 : 1) * (1 - U.uImg.value * 0.7)) })
         U.uTime.value = t * (reduce ? 0 : 1) * (1 - (yt ? y3[2] : 0) * 0.35); U.uMorph.value = m
+        // —— 声音：感性向量决定演奏方式 ——
+        U.uClock.value = t
+        { // 和声能量衰减（余韵越长，花瓣留得越久）+ 实时电平 → 画面与界面
+          const lin = (A.p[2] + 1) / 2, k = Math.exp(-dt / (0.35 + 1.5 * lin))
+          for (let i = 0; i < 12; i++) pcE[i] *= k
+          const lv = A.on && A.active && A.piano ? A.piano.levels() : null
+          U.uLevel.value += ((lv ? lv.rms : 0) - U.uLevel.value) * Math.min(1, dt * 10)
+          const bars = barRefs.current, L = U.uLevel.value
+          if (lv) [lv.low, lv.mid, lv.high].forEach((b, i) => { if (bars[i]) bars[i].style.height = `${Math.round(25 + Math.min(1, b * 1.6) * 75)}%` })
+          if (panelRef.current) panelRef.current.style.boxShadow = L > 0.01 ? `0 0 0 1px rgba(238,175,28,${(0.08 + L * 0.5).toFixed(3)}), 0 0 ${Math.round(18 + L * 70)}px rgba(238,175,28,${(L * 0.32).toFixed(3)})` : ''
+        }
+        if (A.on && A.piano) {
+          const act = m > 0.6
+          if (act !== A.active) { A.active = act; A.piano.fade(act ? 0.62 : 0, act ? 2.5 : 1.2); A.moved = 0 }
+          if (act && A.scores) {
+            // 1) 选曲：只由三根感受量表决定（未拖动时为默认曲）；停 0.35 秒才换，拖动途中不乱切
+            const target = yt ? nearestPiece(y3) : DEFAULT_PIECE
+            if (target !== A.want) { A.want = target; A.wantT = t }
+            if (A.want !== A.cur && t - A.wantT > 0.35) { A.cur = A.want; setPieceId(A.cur) }
+            // 2) 演奏方式：感性向量
+            const P = yt ? y3 : SOUND_DEFAULT
+            for (let i = 0; i < 3; i++) A.p[i] += (P[i] - A.p[i]) * Math.min(1, dt * 2)
+            const g = (A.p[1] + 1) / 2
+            if (t - A.toneT > 0.25) { A.toneT = t; A.piano.setTone((A.p[0] + 1) / 2, (A.p[2] + 1) / 2) }
+            // 3) 推进：自主低时按原速自己走，自主高时靠访客移动；每首曲子各自记住进度
+            const sc = A.scores[A.cur], st = (A.pos[A.cur] ??= { beat: 0, idx: 0 }), bps = sc.bpm / 60
+            const adv = Math.min(dt * bps * 1.8, dt * bps * Math.pow(1 - g, 0.7) + A.moved / 110 * g * 1.3 * sc.gb); A.moved = 0
+            st.beat += adv
+            let amp = 0
+            for (let guard = 0; guard < 64; guard++) {
+              if (st.idx >= sc.ev.length) { if (st.beat >= sc.len) { st.beat -= sc.len; st.idx = 0; continue } break }
+              const [tb, notes] = sc.ev[st.idx]
+              if (tb > st.beat) break
+              st.idx++
+              for (const [mi, du, ro, ve] of notes) { A.piano.play(mi, Math.max(0.15, du / bps * 0.95), VEL[ro] * ve / 90); const k = FIFTHS.indexOf(mi % 12); pcE[k] = Math.min(1.4, pcE[k] + (ro === 0 ? 0.9 : ro === 2 ? 0.6 : 0.45) * ve / 90); amp = Math.max(amp, ro === 0 ? 1 : ro === 2 ? 0.6 : 0.4) }
+            }
+            if (amp > 0 && !reduce && t - A.ripT > 0.14) { A.ripT = t; const o = uC[7]; U.uRip.value[rr].set(o.x, o.y, t, amp); rr = (rr + 1) % 4 }
+          } else A.moved = 0
+        }
         renderer.render(scene, camera)
       }
       raf = requestAnimationFrame(loop)
-      cleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerdown', onDown); window.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave); geo.dispose(); mat.dispose(); renderer.dispose() }
+      const onVis = () => { const A = audioRef.current; if (!A.on || !A.piano) return; if (document.hidden) A.piano.suspend(); else void A.piano.resume() }
+      document.addEventListener('visibilitychange', onVis)
+      cleanup = () => { document.removeEventListener('visibilitychange', onVis); cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerdown', onDown); window.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave); geo.dispose(); mat.dispose(); renderer.dispose() }
     })()
-    return () => { disposed = true; cancelAnimationFrame(raf); cleanup() }
+    return () => { disposed = true; cancelAnimationFrame(raf); cleanup(); const A = audioRef.current; A.piano?.close(); A.piano = null; A.on = false }
   }, [])
+
+  // 声音：从不自动播放。点击后先给 10 秒预备（期间加载钢琴），可取消或立即开始
+  const stopArm = () => { if (armRef.current) { clearInterval(armRef.current); armRef.current = null } }
+  const startSound = async () => {
+    stopArm()
+    const A = audioRef.current
+    try {
+      if (!A.piano) A.piano = new FieldPiano()
+      setSound('loading')
+      await A.piano.resume()
+      const [scores] = await Promise.all([loadScores(), A.piano.ready]); A.scores = scores
+      if (!armedRef.current) return
+      A.on = true; A.active = false; setSound('on')
+    } catch { setSound('off') }
+  }
+  const armedRef = useRef(false)
+  const cancelSound = () => {
+    stopArm(); armedRef.current = false
+    const A = audioRef.current; A.on = false; A.active = false; A.piano?.fade(0, 0.8); setSound('off')
+  }
+  const toggleSound = () => {
+    if (sound !== 'off') { cancelSound(); return }
+    const A = audioRef.current
+    try { if (!A.piano) A.piano = new FieldPiano(); void A.piano.resume() } catch { return }   // 在点击里创建音频，预备期间就开始加载
+    armedRef.current = true; setCount(10); setSound('arming')
+    let n = 10
+    armRef.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) void startSound() }, 1000)
+  }
+  useEffect(() => () => stopArm(), [])
 
   const onSlide = (i: number, val: number) => {
     const next: [number, number, number] = [...youRef.current] as [number, number, number]; next[i] = val
@@ -214,6 +310,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
   const yv = you ?? [0, 0, 0]
   const encs = [`${Math.round(((yv[0] + 1) / 2 * 0.85 + 0.06) * 100)}%`, `${2 + Math.floor((yv[1] + 1) * 1.5 + 0.5)}×`, (0.018 + 0.152 * (yv[2] + 1) / 2).toFixed(3)]
   const hw = hovered >= 0 ? works[hovered] : null
+  const piece = PIECES.find((p) => p.id === pieceId) ?? PIECES[0]
   const cap = stage === 2 ? c.s2 : c.s1
 
   return (
@@ -276,10 +373,25 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         ))}
 
         {/* SD 面板 */}
-        <aside className={`glass absolute bottom-16 left-3 right-3 rounded-[22px] p-4 transition-opacity duration-500 md:bottom-auto md:left-auto md:right-[max(20px,calc(50%-36rem))] md:top-1/2 md:w-[280px] md:-translate-y-1/2 md:p-5 ${morph > 0.45 ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <aside ref={panelRef} className={`glass absolute bottom-16 left-3 right-3 rounded-[22px] p-4 transition-opacity duration-500 md:bottom-auto md:left-auto md:right-[max(20px,calc(50%-36rem))] md:top-1/2 md:w-[280px] md:-translate-y-1/2 md:p-5 ${morph > 0.45 ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
           <p className="font-mono text-[10px] tracking-[0.2em] text-[#74777F]">{c.panelEyebrow}</p>
           <h3 className="mt-1.5 hidden text-[15px] font-semibold md:block">{c.panelTitle}</h3>
           <p className="mt-1 hidden text-[11.5px] leading-5 text-[#74777F] md:block">{c.panelSub}</p>
+          <button type="button" onClick={toggleSound} aria-pressed={sound !== 'off'} aria-label={sound === 'off' ? c.snd.listen : sound === 'arming' ? c.snd.cancel : c.snd.off}
+            title={sound === 'off' ? c.snd.listen : sound === 'arming' ? c.snd.cancel : c.snd.off} className={`absolute right-16 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-[11px] font-semibold transition-colors md:static md:mt-3 md:px-3 md:py-1.5 ${sound === 'on' ? 'bg-[#EEAF1C]/15 text-[#8A6405] dark:text-[#EEAF1C]' : 'bg-black/[0.05] dark:bg-white/10'}`}>
+            <span className="flex h-3 items-end gap-[2px]" aria-hidden>
+              {[0.55, 1, 0.75].map((h, i) => (
+                <i key={i} ref={(el) => { barRefs.current[i] = el }} className={`w-[2px] rounded-full transition-[height] duration-75 ${sound === 'on' ? 'bg-[#EEAF1C]' : 'bg-[#14161B] dark:bg-white'}`} style={{ height: `${h * 100}%` }} />
+              ))}
+            </span>
+            <span className="hidden md:inline">{sound === 'on' ? c.snd.off : sound === 'loading' ? c.snd.loading : sound === 'arming' ? c.snd.cancel : c.snd.listen}</span>
+          </button>
+          {sound === 'on' && (
+            <p className={`mt-2 text-[11px] leading-5 text-[#74777F] ${panelOpen ? 'block' : 'hidden md:block'}`}>
+              <b className="font-semibold text-[#14161B] dark:text-white">{piece.name[language]}</b> <span className="text-[#A87A07] dark:text-[#EEAF1C]">{piece.mood[language]}</span><br />
+              <span className="text-[9.5px] leading-4 opacity-60">{c.snd.credit}</span>
+            </p>
+          )}
           <button type="button" onClick={() => setPanelOpen((o) => !o)} className="absolute right-4 top-3.5 rounded-full bg-black/[0.05] px-3 py-1 text-[11px] font-medium dark:bg-white/10 md:hidden">{panelOpen ? '−' : '+'}</button>
           {c.poles.map(([l, r], i) => (
             <label key={l} className={`mt-3 md:mt-4 ${panelOpen ? 'block' : 'hidden md:block'}`}>
@@ -303,6 +415,26 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         <div className={`pointer-events-none absolute bottom-7 right-[max(20px,calc(50%-36rem))] hidden text-right text-[10.5px] leading-5 text-[#74777F] transition-opacity duration-500 md:block ${morph > 0.6 ? 'opacity-100' : 'opacity-0'}`}>
           <b className="font-semibold text-[#14161B] dark:text-white">{c.legendTitle}</b><br />{c.legend}<br />{c.legend2}
         </div>
+
+        {/* 声音预备提示：10 秒倒数 */}
+        {(sound === 'arming' || sound === 'loading') && (
+          <div role="status" aria-live="polite" className="glass absolute left-1/2 top-[8.5rem] z-20 flex w-[min(360px,calc(100vw-24px))] -translate-x-1/2 items-center gap-4 rounded-[20px] p-4 md:bottom-16 md:top-auto">
+            <div className="relative grid size-12 shrink-0 place-items-center">
+              <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
+                <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="2.5" />
+                <circle cx="24" cy="24" r="21" fill="none" stroke="#EEAF1C" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={131.9} strokeDashoffset={131.9 * (1 - (sound === 'loading' ? 0 : count) / 10)} style={{ transition: 'stroke-dashoffset 1s linear' }} />
+              </svg>
+              <span className="text-[17px] font-semibold tabular-nums">{sound === 'loading' ? '…' : count}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-medium tracking-[0.01em]">{sound === 'loading' ? c.snd.loading : c.snd.prep.replace('{n}', String(count))}</p>
+              <div className="mt-2.5 flex gap-2">
+                <button type="button" onClick={() => void startSound()} disabled={sound === 'loading'} className="rounded-full bg-[#14161B] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-[#14161B]">{c.snd.now}</button>
+                <button type="button" onClick={cancelSound} className="rounded-full bg-black/[0.06] px-3 py-1 text-[11px] font-semibold dark:bg-white/10">{c.snd.cancel}</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 进度 */}
         <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-3 text-[11px] text-[#74777F]">

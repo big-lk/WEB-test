@@ -8,6 +8,7 @@ def rd(kind):
 meta = json.load(open(sorted(glob.glob(f'{d}/{pid}_*_meta.json'))[-1], encoding='utf-8'))
 ev, cues = rd('events'), rd('cues')
 cfg = meta['config']; C = cfg['cue']; cond = meta['cond']
+C_voice_ack = bool((cfg.get('voice') or {}).get('ack'))
 ok = True
 def check(name, cond_, detail=''):
     global ok
@@ -40,8 +41,9 @@ if stage >= 2:
     for f in fr:
         if f['phase'] == 'drive' and f['cue_id']: by[f['cue_id']].append(f)
     clean = [c for c in cues if c['hazard_overlap'] == '0']
-    slow = [c for c in clean if c['action'] == 'slow']
-    lat = [c for c in clean if c['action'] in ('left', 'right')]
+    mit = {k for k, fs in by.items() if any(f['driver_state'] == 'mitigate' for f in fs)}   # 驾驶员监测正在减速（三个方案共同的部分）的线索不算
+    slow = [c for c in clean if c['action'] == 'slow' and c['cue_id'] not in mit]
+    lat = [c for c in clean if c['action'] in ('left', 'right') and c['cue_id'] not in mit]
     drops = [50 - min(float(f['speed_kmh']) for f in by[c['cue_id']]) for c in slow if by[c['cue_id']]]
     check('减速约 8 km/h', drops and min(drops) > 7 and max(drops) < 9, f'{min(drops):.1f}–{max(drops):.1f}' if drops else '')
     offs = []
@@ -60,14 +62,14 @@ if stage >= 3:
     shown = [c for c in cues if c['hint_shown'] == '1' or c['check_shown'] == '1' or c['faded'] == '1']
     check('第一、三段没有任何提示', not [c for c in other if c in shown])
     hints = {e['hazard_id']: e for e in ev if e['type'] == 'cue_hint'}
-    if cond in ('B', 'C'):
+    if cond in ('A', 'B', 'C'):
         check(f'{cond}：第二段出现了提示（图形 / 对勾 / 已撤）', any(c in shown for c in seg2), f"图形 {sum(c['hint_shown']=='1' for c in seg2)} 对勾 {sum(c['check_shown']=='1' for c in seg2)} 已撤 {sum(c['faded']=='1' for c in seg2)}")
         hl = [arr[k] - float(hints[k]['t_sim']) for k in arr if k in hints and k in clean_ids]
         check('提示判定在动作前 1 秒（到达前约 4 秒）', hl and min(hl) > 3.9 and max(hl) < 4.6, f'{min(hl):.2f}–{max(hl):.2f}s' if hl else '')
-    if cond == 'B':                                   # B 解释说明：每条有效线索都解释，从不对勾、从不退场
+    if cond in ('A', 'B'):                            # A 系统解释、B 注意引导：每条有效线索都提示，从不对勾、从不退场
         miss = [c['cue_id'] for c in seg2 if c['hazard_overlap'] == '0' and c['hint_shown'] != '1']
-        check('B：每条有效线索都给解释（包括已先看到的）', not miss, ','.join(miss))
-        check('B：没有对勾、没有退场', not [c for c in seg2 if c['check_shown'] == '1' or c['faded'] == '1'])
+        check(f'{cond}：每条有效线索都提示（包括已先看到的）', not miss, ','.join(miss))
+        check(f'{cond}：没有对勾、没有退场', not [c for c in seg2 if c['check_shown'] == '1' or c['faded'] == '1'])
     if cond == 'C':
         bad = [c for c in seg2 if c['hazard_overlap'] == '0' and c['faded'] == '0' and ((c['anticipated'] == '1') != (c['check_shown'] == '1') or (c['anticipated'] == '0') != (c['hint_shown'] == '1'))]
         check('先看到 → 只给对勾；没先看到 → 图形', not bad, ','.join(c['cue_id'] for c in bad))
@@ -81,7 +83,12 @@ if stage >= 3:
             streak[t] = streak[t] + 1 if c['anticipated'] == '1' else 0
             if streak[t] >= C['fadeAfter']: faded.add(t)
         check('连续 3 次先看到后该类型不再提示', not wrong, f"已撤类型 {sorted(faded)} 不符 {wrong}")
-    if cond not in ('B', 'C'):
+    nh = sum(c['hint_shown'] == '1' for c in seg2); nc = sum(c['check_shown'] == '1' for c in seg2)
+    nv = sum(e['type'] == 'cue_voice' for e in ev); ns = sum(e['type'] == 'cue_sound' for e in ev)
+    if cond == 'A': check('A：每次解释都响提示音、没有语音', ns == nh and nv == 0, f'提示音 {ns} / 解释 {nh}')
+    if cond == 'B': check('B：没有声音', ns == 0 and nv == 0)
+    if cond == 'C': check('C：每次图形都有语音，先看到时说确认', nv == nh + (nc if C_voice_ack else 0) and ns == 0, f'语音 {nv} / 图形 {nh} + 对勾 {nc}')
+    if cond not in ('A', 'B', 'C'):
         check(f'{cond}：全程没有线索提示', not shown)
     check('anticipated 的线索首次看向都早于提示时刻', all(float(c['first_look_rel_s']) < -(C['actionLeadSec'] + C['hintLeadSec']) + 0.6 for c in cues if c['anticipated'] == '1' and c['first_look_rel_s']))
     check('driver_state、on_phone 有记录', all(c['driver_state'] for c in cues) and {c['on_phone'] for c in cues} <= {'0', '1'}, str(collections.Counter(c['driver_state'] for c in cues)))

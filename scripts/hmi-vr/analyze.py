@@ -6,6 +6,7 @@
   summary_events.csv   危险事件（请接管）：按被试 × 段，提前发现率、按键反应
   summary_load.csv     注意力分配：按被试 × 段，各视线区域的时间占比、驾驶员监测触发次数
   summary_risk.csv     按被试 × 段 × 风险高低：看路比例、看手机比例
+  summary_survey.csv 每人一行：开车意愿前测 / 后测 / 变化，这次乘车的兴趣，下次想自己开，注意价值（后测 6 题、一般看法前后变化），两道选择题
   summary_learning.csv 每人一行：三段各自「看向线索比例」、第三段减第一段的差值、按线索类型的分项
 只依赖 Python 标准库。
 """
@@ -121,6 +122,7 @@ def summarize_frames(ses, frames, events):
             acc[seg]['cw_total'] += dt
             acc[seg]['cw_offroad'] += dt if aoi not in ROAD else 0
             acc[seg]['cw_center'] += dt if aoi == 'center_screen' else 0
+            acc[seg]['cw_cluster'] += dt if aoi == 'cluster' else 0
     tl = segment_timeline(events)
     dms = defaultdict(lambda: defaultdict(int))
     for e in events:
@@ -139,6 +141,7 @@ def summarize_frames(ses, frames, events):
         row['cuewin_sec'] = round(a['cw_total'], 1)
         row['cuewin_offroad_share'] = ratio(a['cw_offroad'], a['cw_total'])
         row['cuewin_center_share'] = ratio(a['cw_center'], a['cw_total'])
+        row['cuewin_cluster_share'] = ratio(a['cw_cluster'], a['cw_total'])
         load.append(row)
         for lvl in ('high', 'low'):
             r = racc.get((seg, lvl))
@@ -206,6 +209,36 @@ def write(path, rows):
     print(f'  {os.path.basename(path)}: {len(rows)} 行')
 
 
+def summarize_survey(data):
+    """问卷汇总，每人一行：开车意愿前测、后测和变化，兴趣、下次想自己开的平均分（int_05 反向）。"""
+    pre = {r['pid']: r for r in read_csv(os.path.join(data, 'survey_pre.csv'))} if os.path.exists(os.path.join(data, 'survey_pre.csv')) else {}
+    post = {r['pid']: r for r in read_csv(os.path.join(data, 'survey_post.csv'))} if os.path.exists(os.path.join(data, 'survey_post.csv')) else {}
+
+    def mean(r, keys, rev=()):
+        v = [8 - float(r[k]) if k in rev else float(r[k]) for k in keys if r and r.get(k) not in (None, '')]
+        return round(sum(v) / len(v), 3) if v else ''
+    rows = []
+    for pid in sorted(set(pre) | set(post)):
+        a, b = pre.get(pid), post.get(pid)
+        d0 = mean(a, [f'drv_pre_0{i}' for i in range(1, 5)]); d1 = mean(b, [f'drv_post_0{i}' for i in range(1, 5)])
+        rows.append({'pid': pid, 'cond': (b or a or {}).get('cond', ''), 'drive_pre': d0, 'drive_post': d1,
+                     'drive_change': round(d1 - d0, 3) if d0 != '' and d1 != '' else '',
+                     'interest': mean(b, [f'int_0{i}' for i in range(1, 6)], rev=('int_05',)),
+                     'next_drive': mean(b, [f'nxt_0{i}' for i in range(1, 5)])})
+        # 注意价值：后测 6 题（av_06 反向）；一般看法 3 题前后测相同（第 3 题反向），算变化量
+        g0 = mean(a, [f'avg_pre_0{i}' for i in range(1, 4)], rev=('avg_pre_03',)); g1 = mean(b, [f'avg_post_0{i}' for i in range(1, 4)], rev=('avg_post_03',))
+        w0 = mean(a, ['drv_pre_01']); w1 = mean(b, ['drv_post_01'])   # 单看「我想自己开车」这一题
+        rows[-1].update({'attn_value': mean(b, [f'av_0{i}' for i in range(1, 7)], rev=('av_06',)),
+                         'attn_gen_pre': g0, 'attn_gen_post': g1, 'attn_gen_change': round(g1 - g0, 3) if g0 != '' and g1 != '' else '',
+                         'want_drive_pre': w0, 'want_drive_post': w1, 'want_drive_change': round(w1 - w0, 3) if w0 != '' and w1 != '' else '',
+                         'choice_next': (b or {}).get('fc_01', ''), 'choice_look': (b or {}).get('fc_02', '')})
+        # 精简版的护栏题：信任、明白、负担各一题；und_01 同意 = 误解（反向），und_04 同意 = 理解正确；身体不适 0–10
+        rows[-1].update({'trust': mean(b, ['sys_01']), 'clear_why': mean(b, ['sys_02']), 'burden': mean(b, ['sys_03']),
+                         'understand': mean(b, ['und_01', 'und_04'], rev=('und_01',)),
+                         'sick_pre': mean(a, ['sick_pre_01']), 'sick_post': mean(b, ['sick_post_01'])})
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('data', nargs='?', default=os.path.join(HERE, '..', '..', 'output', 'hmi-vr-data'))
@@ -231,6 +264,9 @@ def main():
     write(os.path.join(out, 'summary_load.csv'), load_rows)
     write(os.path.join(out, 'summary_risk.csv'), risk_rows)
     write(os.path.join(out, 'summary_learning.csv'), learn_rows)
+    sv = summarize_survey(a.data)
+    if sv:
+        write(os.path.join(out, 'summary_survey.csv'), sv)   # 兴趣、下次想自己开、开车意愿前后变化
 
 
 if __name__ == '__main__':
