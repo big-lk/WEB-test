@@ -127,7 +127,9 @@ class Explain(unittest.TestCase):
         uf = ex._flat("案Aがいいです。初日は北海道らしいお店で迎えて、二日目に自宅で母の料理を作ってみたいです。")
         w = "北海道らしい店か自炊か、その順番はあなたの入力から読み取れる範囲を超えるので、AI は確かめられないことを先に決めずにいます。"
         self.assertTrue(ex.claims_unwritten(w, "初日のお店と二日目の自宅", uf))
-        self.assertFalse(ex.claims_unwritten(w, "妹さんの様子", uf))
+        self.assertTrue(ex.claims_unwritten(w + "妹さんの様子や食後の過ごし方も、まだ書かれていません。", "まだ決めていないこと",
+                                            ex._flat("北海道らしい食事をするか、自宅で…自炊…順番をどうしようか悩んでいます。")))   # M242 の実物（見出しは「まだ決めていないこと」）
+        self.assertFalse(ex.claims_unwritten("妹さんの様子は、まだ書かれていません。", "まだ決めていないこと", uf))
         self.assertFalse(ex.claims_unwritten("初日は北海道らしいお店にすると受け取りました。", "初日のお店と二日目の自宅", uf))
 
     def test_izure_not_banned(self):   # M230
