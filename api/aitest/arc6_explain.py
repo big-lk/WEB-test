@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18h"
+REVISION = "ex18i"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -283,6 +283,28 @@ def claims_unwritten(why: str, title: str, users_flat: str) -> bool:
     t = re.sub(r"[^一-龥ァ-ヶー]", "", title or "")
     grams = {t[k:k + 2] for k in range(len(t) - 1)}
     return any(w in users_flat for w in terms) or sum(1 for g in grams if g in users_flat) >= 2   # ex18h：「食後に何をして過ごすかも書かれていない」（食後は第3回に書いてある）
+
+
+_NOUN = re.compile(r"[一-龥ァ-ヶー]+(?:(?:(?![のかとやもはがをにで])[ぁ-ん]){1,2}[一-龥ァ-ヶー]+)?")   # 送り仮名（飲み物・過ごし方）は含め、助詞（の・か・と…）では切る
+_GENERIC_HEADS = {"過ごし方", "流れ", "進め方", "様子", "希望", "内容", "形", "段取り", "予定", "時間"}
+
+
+def strong_unwritten(why: str, users_flat: str) -> bool:
+    """M244：消してよいほど確かな誤り。「〈主題〉は…書かれていない」の主題の名詞（過ごし方・流れのような一般語なら、その前の語）が入力にある。
+    「食後は妹と話したい」に対して「食後の飲み物は書かれていない」は正しい未記載（飲み物は入力に無い）なので消さない。"""
+    for sent in re.split(r"(?<=[。])", re.sub(r"「[^「」]*」", "", why or "")):
+        if not _UNWRITTEN.search(sent):
+            continue
+        topic = re.split(r"[はもが]", sent, maxsplit=1)[0]
+        nouns = [n for n in _NOUN.findall(topic) if len(n) >= 2]
+        if not nouns:
+            continue
+        key = nouns[-1]
+        if key in _GENERIC_HEADS and len(nouns) >= 2:
+            key = nouns[-2]
+        if key not in _GENERIC_TERMS and key in users_flat:
+            return True
+    return False
 
 
 _LABEL_PREFIX = re.compile("(" + "|".join(sorted(map(re.escape, INTERVIEW_LABELS), key=len, reverse=True)) + ")[：:]")

@@ -134,6 +134,13 @@ class Explain(unittest.TestCase):
         self.assertFalse(ex.claims_unwritten("妹さんの体調や気分は、どの入力にも書かれていません。", "まだ決めていないこと", ex._flat("離れて暮らす妹と久しぶりに再会します")))
         self.assertFalse(ex.claims_unwritten("初日は北海道らしいお店にすると受け取りました。", "初日のお店と二日目の自宅", uf))
 
+    def test_strong_unwritten(self):   # M244
+        uf = ex._flat("食後は妹と話したい。")
+        self.assertFalse(ex.strong_unwritten("食後の飲み物は入力に書かれていません。確認前に決めると合わないため、飲み物を先に選ばずにいます。", uf))
+        self.assertTrue(ex.strong_unwritten("食後の過ごし方はまだ書かれていません。", uf))
+        self.assertFalse(ex.strong_unwritten("妹さんの体調は入力に書かれていません。", ex._flat("妹と夕食")))
+        self.assertTrue(ex.strong_unwritten("北海道らしい店か自炊か、その順番はあなたの入力から読み取れる範囲を超えるので、決めずにいます。", ex._flat("順番をどうしようか悩んでいます")))
+
     def test_izure_not_banned(self):   # M230
         why = "いずれの案でも、会話を急がせないことが大切だと考えました。人数や食後の予定がまだ分からないため、どの形にするかは先に決めず、あなたが選べる余地を残しています。"
         self.assertIsNone(ex._BAN.search(why))
