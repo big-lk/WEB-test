@@ -1,16 +1,16 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'FrameTrace｜MR 跨时间摄影案例',
-  description: '把“这张经典照片怎么拍的”变成可行走、可对齐、可共同完成的跨时间摄影体验。',
+  title: 'FrameTrace｜手势取景 MR 摄影',
+  description: '双手比出取景框，对照手机镜头给出焦距与绿灯；拍下后机位留在原地，后来的人对齐复拍。',
   openGraph: {
-    title: 'FrameTrace｜MR 跨时间摄影案例',
-    description: '和另一个时间的人，在同一个机位完成一次共拍。',
-    images: ['/works/frametrace/hero.jpg'],
+    title: 'FrameTrace｜手势取景 MR 摄影',
+    description: '双手比框，框对上手机的镜头就亮绿灯。',
+    images: ['/works/frametrace/v2/lens-native.zh.jpg'],
   },
   twitter: {
     card: 'summary_large_image',
-    images: ['/works/frametrace/hero.jpg'],
+    images: ['/works/frametrace/v2/lens-native.zh.jpg'],
   },
 }
 

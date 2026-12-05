@@ -36,12 +36,12 @@ export const CONFIG = {
   // 看回道路连续 recoverSec 秒后解除。「请接管」只由危险事件触发，规则不变。
   dms: {
     remindAfterSec: 5,     // 提醒：仪表与光带出现琥珀色图标
-    warnAfterSec: 9,       // 警告：红色图标
+    warnAfterSec: 8,       // 警告：红色图标（UN R171：视线离开 5 秒内提醒，提醒后 3 秒内升级）
     mitigateAfterSec: 13,  // 风险减缓：车速逐步降到 mitigateKmh，直到看回道路
     mitigateKmh: 30,
     recoverSec: 1.0,
     warnSound: false,
-    offRoadAoi: ['phone', 'center_screen', 'down', 'rear', 'up'],
+    offRoadAoi: ['phone', 'center_screen', 'cluster', 'down', 'rear', 'up'],   // UN R171：仪表板不算与驾驶相关的视线区域
   },
 
   // —— 眼动（可选）——
@@ -61,6 +61,14 @@ export const CONFIG = {
     calibPoints: [[0, 0], [-15, 0], [15, 0], [0, 8], [0, -10]],   // 校准点（度：左右, 上下），相对正前方
     calibHoldSec: 1.6,       // 每个点看多久
     calibMaxRmsDeg: 3,       // 校准残差超过此值则本次会话不用眼动
+  },
+
+  // —— 中控屏 ——
+  center: {
+    view: 'chase',        // 'chase' = 第三人称视角（本车后上方的相机，仿量产车的辅助驾驶可视化）；'media' = 原来的音乐界面
+    chaseFor: 'all',      // 第三人称视角给谁：'all' = 三个方案都有（中控屏内容一致，只有 A 在上面加标记和说明）；'A' = 只有方案 A
+    everyNFrames: 2,      // 每几帧更新一次（多渲染一遍场景，头显上卡顿时调大）
+    camera: { height: 5.2, back: 9.5, pitchDeg: -20, fov: 50 },
   },
 
   // —— 次任务：手机 ——
@@ -88,6 +96,46 @@ export const CONFIG = {
     // 方位中心（度，右为正）。头部朝向误差约 ±25°，所以只用偏离正前方 20° 以上的方位。
     bearings: { 'left': -70, 'front-left': -35, 'front-right': 35, 'right': 70 },
     spawnAheadM: 260,      // 线索物体提前多少米出现在路上
+    ambient: true,         // B、C：灯带上线索方位那一段亮起（方位氛围灯）
+    worldAR: false,        // 车外 AR 体（看不见的区域、可能出来的东西、本车轨迹）：只作概念演示。量产 AR-HUD 视场约 10°×4°、只在前方，做不到
+    sillBadges: false,     // 窗台灯带上的方位小牌（旧版 C）；新版 B、C 改用车外 AR：看不见的区域、可能出来的东西、本车轨迹
+  },
+
+  // —— 三个方案的文字与语音：按「类型|方位」写死，保证说的东西和车外实际摆的东西、车实际做的动作对得上 ——
+  // 方案 A（系统解释）：中控屏上的周围环境示意图里标出线索，旁边两行说明（where = 'cluster' 时改为仪表两行）。第一行是车的动作（由 cue.action 决定），第二行是原因（系统看到了什么），每行不超过 10 个字。
+  explain: {
+    where: 'center',   // 解释显示在哪：'center' = 中控屏（center.view = 'chase' 时叠在第三人称画面上，否则是俯视示意图）+ 两行说明；'cluster' = 仪表上两行字（旧做法）
+    action: { slow: '车辆提前减速', left: '车辆向左让出', right: '车辆向右让出' },
+    reason: {
+      'parked_front|front-right': '右前厢式车挡住视线',
+      'parked_front|front-left': '左前停车挡住斑马线',
+      'bus_stop|front-right': '右前公交车挡住视线',
+      'bus_stop|left': '左侧车站有人等车',
+      'blind_junction|left': '左侧路口视线受阻',
+      'blind_junction|right': '右侧路口视线受阻',
+      'door_zone|front-right': '右前停车可能开门',
+      'cyclist|front-right': '右前方有自行车',
+      'lead_brake|front-left': '左前车辆正在刹车',
+    },
+  },
+  // 方案 C（老司机陪练）的语音：只说「哪里、可能出什么事」——这是老司机的经验；不说「车要怎么做」（车的动作在仪表上，人也不是在开车）。
+  // 每句不超过 13 个字（约 2.5 秒），在提示时刻开始说，到达线索前说完。
+  // 录好的真人语音放在 files 文件夹，文件名 <类型>_<方位>.mp3，确认语音为 ack.mp3；没有录音文件时用浏览器的语音合成。
+  voice: {
+    files: 'audio/',
+    rate: 1.1,
+    lines: {
+      'parked_front|front-right': '右前车头前，可能钻出人',
+      'parked_front|front-left': '左前停的车，挡着斑马线',
+      'bus_stop|front-right': '右前公交车前，可能有人穿出',
+      'bus_stop|left': '左边车站的人，可能跑过马路',
+      'blind_junction|left': '左边路口看不见，可能来车',
+      'blind_junction|right': '右边路口看不见，可能来车',
+      'door_zone|front-right': '右前刚停的车，可能开车门',
+      'cyclist|front-right': '右前骑车的，可能往外拐',
+      'lead_brake|front-left': '左前那车急刹，后车可能并线',
+    },
+    ack: '嗯，看到了',       // 人先看到时（只给对勾的那一次）说的话；留空则不说
   },
 
   // 线索：id、类型、里程位置 s（米）、方位、预防动作（slow 减速 / left 向左让 / right 向右让）
@@ -168,8 +216,9 @@ export const CONFIG = {
   // —— 模拟被试（URL 参数 sim=1，只用于检查流程和分析脚本）——
   sim: {
     look: [0.15, 0.15, 0.15],  // 三段各自「主动看向线索方位」的概率；URL 参数 simLook=0.1,0.5,0.8 覆盖
-    hintFollow: 0.85,          // 看到方案 C 的提示后转头去看的概率
-    hintFollowB: 0.5,          // 方案 B：读完中控屏的说明后再去看路边的概率（要先低头读，所以更低）
+    hintFollow: 0.85,          // 方案 B、C：看到车外 AR 标注后转头去看的概率（正在看手机时看不到标注，概率乘 0.3）
+    hintFollowVoice: 0.9,      // 方案 C：听到语音后转头去看的概率（看手机时也听得到）
+    hintFollowA: 0.5,          // 方案 A：听到提示音、读完中控屏说明后再去看路边的概率（要先低头读，所以更低）
     phoneShare: 0.35,          // 低风险时看手机的时间占比（大致）
     takeoverRtSec: [0.8, 2.0], // 「请接管」后按键的反应时间范围
   },
@@ -192,7 +241,7 @@ export const CONFIG = {
     ['rear_mirror',   20,  42,   8,  26],
     ['center_screen', 30,  56, -35, -13],
     ['cluster',      -12,  12, -33, -20],
-    ['hud',          -11,  11, -9.6, -2.4],
+    ['hud',           -7,   7, -7.6, -2.4],
     ['road_ahead',   -20,  20, -11,  12],
     ['mirror_left',  -58, -30, -24,   2],
     ['mirror_right',  52,  74, -20,   4],
@@ -202,5 +251,5 @@ export const CONFIG = {
 export const CUE_TYPES = ['parked_front', 'bus_stop', 'blind_junction', 'door_zone', 'cyclist', 'lead_brake'];
 export const CUE_NAMES = {
   parked_front: '停着的车头前', bus_stop: '公交站', blind_junction: '视线被挡的路口',
-  door_zone: '路边车的开门范围', cyclist: '骑车的人', lead_brake: '前车的前车在刹车',
+  door_zone: '路边车的开门范围', cyclist: '骑车的人', lead_brake: '旁车道前车在刹车',
 };
