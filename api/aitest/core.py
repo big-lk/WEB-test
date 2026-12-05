@@ -4414,7 +4414,10 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
-            if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 90:
+            # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
+            if re.match(r"^「[^」]{2,30}」は、", sent):
+                continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
+            if ("決めました" in sent or "ことにします" in sent) and sent not in seen and len(sent) <= 160:
                 seen.add(sent)
                 cands.append((sent, later))
                 heads.append(a.split("\n\n")[0])
