@@ -6278,7 +6278,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             if _again:   # ex5：だめだったカードだけ、理由を添えてもう一度
                 _raw2, _r2, _lat2 = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _again, _fb,
                                                              initial=_initial, states=_states, facts=_facts, decision=_decision))
-                cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision)
+                cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision, strict=False)
                 analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
             if _fresh is not None and _reading and f"explain:{_fresh}" not in (cx_explain.get("log", []) + cx_explain.get("retry", [])):
                 _rc = _ex.rule_card(rt, _src_ex if isinstance(_src_ex, dict) else {})   # ex12：二度ともだめなら、規則で組む説明

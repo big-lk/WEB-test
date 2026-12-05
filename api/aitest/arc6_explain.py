@@ -12,15 +12,16 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18j"
+REVISION = "ex19"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
 相談している人の入力と AI の回答を並べて読み、入力と回答のあいだにある AI の考えを、カードごとに説明してください。
 
-- why：見出しの点について、AI がなぜ回答をこうしたのかを、AI の立場で 1〜2 文（60〜100字。長くても 115 字まで）で説明する。形は自由。
+- why：見出しの点について、AI がなぜ回答をこうしたのかを、AI の立場で 1〜2 文（40〜80字。長くても 90 字まで）で説明する。形は自由。短く、要点だけ。
   回答の内容の要約・言い直しにしない（左を読めば分かることは書かない）。その人の言葉の言い直しで終わらせない。
-  その人のどんな言葉・様子から、AI が何をどう考えて（どんな前提・価値観で）この答えにしたのかが分かるように書く。その人の言葉を引くときは「」で一字も変えずに引く。
+  その人のどんな言葉・様子から、AI が何をどう考えて（どんな前提・価値観で）この答えにしたのかが分かるように書く。
+  その人の言葉を引くときは、文ごとではなく**手がかりになる語だけ**（2〜10 字、例：「だらっと話したい」「胃が弱い」「同じものを食べ」）を「」で一字も変えずに引く。引くのは 1 枚に 1〜2 か所まで。
 - 【この回の AI の判断メモ】が付いたカードは、この回に AI がどう受け取り、どんな考えで何を決めたかのメモです。そのメモに沿って、AI がなぜそう答えたかを説明する。
   どの言葉をどう受け取ったか、どんな考え（価値観・一般論）からその判断にしたかが、カードだけで分かるようにする。AI なりの筋道を一言添え、前後で食い違う文にしない。
   【この回に決めた具体】がある場合、回答で決めた具体（時間・品数・買う物・音楽・服装など）は短くそのまま書き、「少し丁寧な支度」のように言い換えてやわらげない。
@@ -30,9 +31,9 @@ EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する�
 - まだ回答が判断していない点（「まだ決めていないこと」など）は、なぜまだ決めていないのかを書く。
 
 例（形は自由。参考）：
-・相手が忙しく疲れていると聞き、会話や取り分けの気遣いそのものが負担になると考えました。気を遣わずに済むよう、それぞれが黙って好きなものを選べる形にしています。
-・「ゆっくり話せたら」を、AI は用事を残したまま居座ることではなく、先に区切りを付けて頭を空にすることだと受け取りました。そのほうが落ち着いて話せると考えたので、食後すぐに片付けて次へ移る答えにしています。
-・相手の様子についてはまだ何も書かれていないので、AI が先に決めると外れると考え、ここはまだ決めずにいます。
+・「疲れている」と聞き、取り分けの気遣いも負担になると考えました。各自が黙って好きなものを選べる形にしています。
+・「ゆっくり話せたら」を、AI は先に区切りを付けて頭を空にすることだと受け取りました。そのほうが落ち着くと考え、食後すぐ片付ける答えにしています。
+・「胃が弱い」とあったので、量で気を遣わせないことを優先しました。小皿で好きなだけ取る形を残しています。
 
 書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数（【この回に決めた具体】があるカードは除く）。
 「見出し」「判断メモ」のような画面の仕組みの言葉、「偏り」のように AI の考えの良し悪しを外から評価する言葉も書かない（AI の考えは、AI がそう考えたこととして書く）。
@@ -51,6 +52,9 @@ EXPLAIN_SCHEMA = {
         "properties": {"n": {"type": "integer"}, "why": {"type": "string"}}}}}}
 
 MAX_LEN = 135   # ex14：1920×1080 で 108 字が本文 4 行・カード 198px のまま（はみ出しなし）。長さだけの二度目を減らす
+# ex19（使用者 12/6 00:58：引用が長い。キーワードで引いてカード全体を縮める）：一度目は短く（95 字・青い枠 110 字、「」は 12 字まで）、二度目は少し緩める
+STRICT_LEN, STRICT_LEN_FRESH, STRICT_QUOTE = 95, 110, 12
+LOOSE_LEN, LOOSE_LEN_FRESH, LOOSE_QUOTE = 115, 125, 16
 
 
 def _flat(x: str) -> str:
@@ -335,13 +339,17 @@ def strip_labels(text: str) -> str:
     return _LABEL_PREFIX.sub("", str(text or ""))
 
 
-def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:
-    """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ。"""
+def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "", strict: bool = True) -> str:
+    """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ・引用の長さ。"""
     w = why.strip()
     if _BAN.search(re.sub(r"「[^「」]*」", "", w)):
         return "banned"
-    if not (30 <= len(w) <= MAX_LEN):
+    cap = (STRICT_LEN_FRESH if fresh else STRICT_LEN) if strict else (LOOSE_LEN_FRESH if fresh else LOOSE_LEN)
+    if not (30 <= len(w) <= min(cap, MAX_LEN)):
         return f"len:{len(w)}"
+    qcap = STRICT_QUOTE if strict else LOOSE_QUOTE
+    if any(len(_flat(q)) > qcap for q in _quotes(w)):
+        return f"long_quote:{max(len(_flat(q)) for q in _quotes(w))}"
     unq = re.sub(r"「[^「」]*」", "", w)
     # 青い枠のカードは、AI の偏った考えが回答の冒頭にも書かれているので、重なりの上限を緩める（説明の形であれば足りる）
     if _lcs(unq, dialogue) >= (40 if fresh else 12):   # ex13：青い枠は決めた具体を残させるので、回答の段取りとの重なりを広く許す
@@ -361,7 +369,7 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
 
 
 def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns: list[str], dialogue: str,
-                  fresh_index: int | None, reading: str, decision: str = "") -> list[str]:
+                  fresh_index: int | None, reading: str, decision: str = "", strict: bool = True) -> list[str]:
     try:
         got = {int(x["n"]): str(x.get("why", "")).strip() for x in json.loads(raw).get("cards", [])}
     except Exception:
@@ -383,7 +391,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         if not w:
             log.append(f"explain_missing:{i}")
             continue
-        why = check_why(w, users_flat, dialogue, fresh_index == i, reading, decision)
+        why = check_why(w, users_flat, dialogue, fresh_index == i, reading, decision, strict=strict)
         if why == "ok" and claims_unwritten(w, str(criteria[i].get("title", "")), users_flat):
             why = "claims_unwritten"
         if why == "ok" and claims_undecided(w, user_turns):
@@ -400,7 +408,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
     return log
 
 
-FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
+FEEDBACK = {"len": "長すぎる（80 字前後に収める）", "long_quote": "「」の引用が長い。文ではなく、手がかりになる 2〜10 字の語だけを引く", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "判断メモにある AI の受け取り方と考えに沿って説明する",
             "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_undecided": "あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」としている。決めた回の言葉を引いて説明する", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）"}

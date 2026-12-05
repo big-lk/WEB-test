@@ -159,7 +159,7 @@ class OfflineHandler(core.Handler):
                         retry = []
                         if again:
                             raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial, facts=facts))
-                            retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading)
+                            retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading, strict=False)
                     finally:
                         if _old_fast is None:
                             os.environ.pop("EXPERIMENT_FAST_AUX", None)
