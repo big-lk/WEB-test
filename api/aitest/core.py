@@ -5959,6 +5959,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 if _p:
                     req_tail.append(_p)
     if req_plan and not req_tail and not (arc6 and rt == 6 and arc6_info.get("summary")):
+        for _r in req_plan:   # 決まった一文を「」で囲んで写した回答（12/6 の通し：「「希望の生かし方」は、…出しません。」）は、囲みを外す
+            _fx = REQUEST_FIXED.get(_r["state"])
+            if _fx and not _r["skip"]:
+                _sent = _fx.format(t=_r["title"])
+                dialogue = dialogue.replace(f"「{_sent}」", _sent).replace(f"『{_sent}』", _sent)
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
         if _missing:
             dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
