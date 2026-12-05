@@ -149,7 +149,7 @@ class CxTests(unittest.TestCase):
         summary = arc6_cx.render_summary([st], ['夕食', '案A'])
         self.assertIn(full, summary)
         self.assertIn('大学のころの思い出を話したい', summary)
-        self.assertIn('引用部分「'+q+'」', summary)
+        self.assertIn('一度外した「'+q+'」', summary)   # G050：言い方を変えた
         self.assertNotIn(q+'。', summary)
 
     def test_own_wish_does_not_acquire_ai_priority_wording(self):

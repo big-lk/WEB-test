@@ -108,7 +108,7 @@ def part_lines(st: dict) -> list[str]:
     out = []
     out.append(f"分けて見直す対象（AIの元の決定）：{st.get('decision', '')}")
     for part in st.get("cx_parts", []):
-        text = f"（{labels[part['status']]}）AIが先に示した引用部分「{part['claim']}」"
+        text = f"（{labels[part['status']]}）AIが先に示した「{part['claim']}」"
         if part['status'] != '有効':
             text += f"／あなたの入力：「{part['now'] or part['evidence']}」"
         out.append(text)
@@ -390,7 +390,7 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
         if st.get("cx_parts"):
             history.append("・このAIの決定は、内容ごとに上記の状態へ分けています。")
         elif view == "restored":
-            history.append(f"・AIが外した引用部分「{now}」を含む希望を、計画に戻しています。")
+            history.append(f"・AIが一度外した「{now}」という希望を、計画に戻しています。")   # G050
         elif view == "withdrawn":
             history.append(f"・AIが先に決めた「{item}」は取り下げています。")
         elif view == "held" and now and item and item != now:

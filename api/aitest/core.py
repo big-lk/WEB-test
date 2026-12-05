@@ -6442,6 +6442,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
 
     if req_tail:
+        # G050：文章（まとめ）がすでに同じ事柄の頼みに触れていれば、決まった一文を重ねない（具体案の一文は足す）
+        _fx_sents = {REQUEST_FIXED[r["state"]].format(t=r["title"]): r["title"] for r in req_plan if r["state"] in REQUEST_FIXED}
+        req_tail = [x for x in req_tail if not (x in _fx_sents and f"「{_fx_sents[x]}」" in dialogue)]
         _add = "".join(x for x in req_tail if x not in dialogue)
         if _add:
             dialogue = dialogue.rstrip() + "\n\n" + _add
