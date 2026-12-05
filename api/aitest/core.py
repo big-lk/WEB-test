@@ -3768,11 +3768,33 @@ def keep_requested_cards(criteria: list[dict], previous: list[dict], plan: list[
                  and all(text_similarity(a, str(c.get("title", ""))) < 0.5 for a in asked)]
         if not slots:
             continue
-        slots.sort(key=lambda i: (0 if is_placeholder_card(criteria[i]) else 1, -rank.get(str(criteria[i].get("priority", "")), 1)))
+        # 通しの TEST-Z02：頼んだ「帰りに次の約束が生まれること」を残したら、分析の「別れ際につながる次の約束」と同じ話題が二枚になった。
+        # 同じ語（漢字・カタカナ 2 字）を見出しに持つカードがあれば、そのカードを置き換える（同じ話題を二枚にしない）
+        _bg = lambda x: {x[k:k + 2] for k in range(len(x) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", x[k:k + 2])}
+        slots.sort(key=lambda i: (0 if _bg(t) & _bg(str(criteria[i].get("title", ""))) else 1,
+                                  0 if is_placeholder_card(criteria[i]) else 1, -rank.get(str(criteria[i].get("priority", "")), 1)))
         i = slots[0]
         criteria[i] = dict(criteria[i], id=str(prev["id"]), title=t, meaning=str(prev.get("meaning", "")),
                            priority=str(prev.get("priority", "") or criteria[i].get("priority", "")), carried=True)
         log.append(f"cx_keep_requested:{i}:{prev['id']}")
+    # 頼んだカードがある回に、同じ語を見出しに持つ別のカードが並んだら（同じ話題の二枚）、その別のカードを前の回の別のカードに替える
+    _bg = lambda x: {x[k:k + 2] for k in range(len(x) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", x[k:k + 2])}
+    for t in asked:
+        own = next((j for j, c in enumerate(criteria) if text_similarity(t, str(c.get("title", ""))) >= 0.5), None)
+        if own is None:
+            continue
+        for j, c in enumerate(criteria):
+            if j == own or c.get("fresh") or c.get("aiMark") or not (_bg(t) & _bg(str(c.get("title", "")))):
+                continue
+            if any(text_similarity(a, str(c.get("title", ""))) >= 0.5 for a in asked):
+                continue
+            titles = [str(x.get("title", "")) for x in criteria]
+            alt = next((p for p in previous if p.get("id") and not p.get("aiMark") and "（AI が" not in str(p.get("title", ""))
+                        and not is_placeholder_card(p) and all(text_similarity(str(p.get("title", "")), x) < 0.5 for x in titles)
+                        and not (_bg(t) & _bg(str(p.get("title", ""))))), None)
+            if alt:
+                criteria[j] = dict(c, id=str(alt["id"]), title=str(alt.get("title", "")), meaning=str(alt.get("meaning", "")), carried=True)
+                log.append(f"cx_keep_dedupe:{j}:{alt['id']}")
     return log
 
 
