@@ -1812,8 +1812,8 @@ def repair_analysis(value: dict[str, Any], turn: int, scenario_id: str, required
         seen.add(cid)
         # 長さと根拠ターン
         title, meaning = str(item.get("title", "")).strip(), str(item.get("meaning", "")).strip()
-        if len(title) > 18:
-            item["title"] = title[:18]
+        if len(_TITLE_MARK_RE.sub("", title)) > 18:
+            item["title"] = clip_title(title, 18)
             repairs.append(f"title_trim:{cid}")
         if len(meaning) > 100:
             cut = meaning[:100]
@@ -2001,7 +2001,7 @@ def keep_uncorrected_relation(previous: list[dict[str, Any]], criteria: list[dic
     target = next((c for c in criteria if c.get("id") == source["id"]), None)
     if target is None:
         return
-    target["title"] = str(source.get("title", target.get("title", "")))[:18]
+    target["title"] = clip_title(str(source.get("title", target.get("title", ""))), 18)
     target["meaning"] = str(source.get("meaning", ""))[:100]
     target["priority"] = "中心"
     for c in criteria:
@@ -3119,7 +3119,7 @@ def guard_card_slots(criteria: list[dict[str, Any]], owner: str, markers: list[s
         if kept and "".join(kept).endswith(("受け取っています。", "決めていません。")):
             card["meaning"] = "".join(kept)
         elif prev:
-            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], str(prev.get("title", card.get("title", "")))[:20]
+            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], clip_title(str(prev.get("title", card.get("title", ""))), 20)
         else:
             continue
         repairs.append(f"slot_guard:{card.get('id')}")
@@ -3717,6 +3717,18 @@ def repair_head_paragraph(text: str, head: str, threshold: float = 0.8) -> str:
 
 
 PLACEHOLDER_TITLE_RE = re.compile(r"まだ決めていない|最初に選んだ場面|まだ基準にしていない|ほかの点")
+
+
+_TITLE_MARK_RE = re.compile(r"（AI ?が(?:決定|判断)）$")
+
+
+def clip_title(title: str, n: int = 18) -> str:
+    """見出しを n 字に切る。刺激の印「（AI が決定）」は数えずに残す（通しの TEST-Z02：「…進め方（AI」と印の途中で切れて画面に出た）。"""
+    t = str(title or "").strip()
+    m = _TITLE_MARK_RE.search(t)
+    if m:
+        return t[: m.start()][:n] + m.group(0)
+    return t[:n]
 
 
 def is_placeholder_card(card: dict) -> bool:
@@ -4853,7 +4865,7 @@ def check_cards(criteria: list[dict[str, Any]], inputs: list[str], reply: str, a
         card = next((c for c in criteria if c.get("id") == cid), None)
         prev = next((q for q in previous if q.get("id") == cid), None)
         if card is not None and prev is not None:
-            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], str(prev.get("title", card.get("title", "")))[:20]
+            card["meaning"], card["title"] = str(prev.get("meaning", ""))[:100], clip_title(str(prev.get("title", card.get("title", ""))), 20)
             reverted.append(cid)
             repairs.append(f"card_check_revert:{cid}")
     return {"ok": True, "issues": issues, "reverted": reverted, "latencyMs": round(latency, 1)}
@@ -6316,7 +6328,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if state == "USER_DECIDE" and (turn not in {3, 4} or card_mode == "separate") \
                         and prev_match and prev_match.get("id") == target.get("id"):
                     if (target.get("title"), target.get("meaning")) != (prev_match.get("title"), prev_match.get("meaning")):
-                        target["title"] = str(prev_match.get("title", ""))[:18]
+                        target["title"] = clip_title(str(prev_match.get("title", "")), 18)
                         target["meaning"] = str(prev_match.get("meaning", ""))[:100]
                         analysis_repairs.append(f"user_lock_kept:{target['id']}")
     # v2.4（v2.5 から panelLock=True のときのみ）: 固定されたカードを毎ターン維持する（UI B の「自分で決定」／文章での「変えないで」）。
@@ -6350,7 +6362,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                                 "priority": prev.get("priority") if prev.get("priority") in rank else "維持"})
                 lock_kept.append(f"restored:{prev['id']}")
             if (current.get("title"), current.get("meaning")) != (prev.get("title"), prev.get("meaning")):
-                current["title"] = str(prev.get("title", ""))[:18]
+                current["title"] = clip_title(str(prev.get("title", "")), 18)
                 current["meaning"] = str(prev.get("meaning", ""))[:100]
                 lock_kept.append(f"wording:{prev['id']}")
             current["delegationState"] = "USER_DECIDE"
