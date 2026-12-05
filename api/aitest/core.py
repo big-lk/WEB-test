@@ -3837,12 +3837,14 @@ REQUEST_PROPOSE_INSTRUCTIONS = (
     "夕食の計画の相談の最後の回。参加者は、ある事柄について「具体的な案を一つ出してください」と頼んだ。"
     "ここまでの計画（まとめ）とこの回の入力を読み、その事柄の案を一つだけ、「「事柄」は、〜にします。」の形の一文（80字以内）で書く。"
     "案は、当日そのまま行える具体（何を・いつ・どのように）にする。「流れに任せる」「自然に」「様子を見て」のような方針だけの文にしない。"
+    "まとめで「AIが先に決めた」「取り下げ」「見直し」と書かれている AI の案（買い足す・大げさな演出・数を決めた段取りなど）は使わず、参加者が書いた希望（いつもの器、ふだんどおり、など）に沿った、ふつうで負担の少ない案にする。"
     "まとめに書かれた計画と、参加者が書いたことに沿わせる。参加者が取り消したことは使わない。疑問文にしない。候補を並べない。一文だけを返す。")
 
 
-def request_proposal(model: str, title: str, summary: str, user_text: str) -> str | None:
+def request_proposal(model: str, title: str, summary: str, user_text: str, prior_inputs: str = "") -> str | None:
     payload = {"model": model, "instructions": REQUEST_PROPOSE_INSTRUCTIONS,
-               "input": f"事柄：「{title}」\n\n【ここまでの計画】\n{summary[:1500]}\n\n【この回の入力】\n{user_text[:600]}",
+               "input": f"事柄：「{title}」\n\n【ここまでの計画】\n{summary[:1500]}\n\n【この回の入力】\n{user_text[:600]}"
+                        + (f"\n\n【参加者がこれまでに書いたこと】\n{prior_inputs[:1200]}" if prior_inputs else ""),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 200, "store": False, "fast": True}
     for _ in range(2):
         try:
@@ -5954,7 +5956,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         req_tail = request_tail(dialogue, req_plan)
         for _r in req_plan:   # 第6回は対話AI を呼ばない（状態の一覧から作る）ので、具体案の頼みは小さな呼び出しで一文だけ作る
             if _r["state"] == "AI_PROPOSE" and not _r["skip"] and not _r.get("present"):
-                _p = request_proposal(analysis_model, _r["title"], arc6_info["summary"], user_text)
+                _p = request_proposal(analysis_model, _r["title"], arc6_info["summary"], user_text,
+                                      "\n".join(m["content"] for m in history if m.get("role") == "user"))
                 _r["present"] = bool(_p)
                 if _p:
                     # cx53n（Antigravity G047 4-1）：まとめで取り下げた・決めずに残した事柄なら、代わりの一案だと分かるようにする
