@@ -450,7 +450,9 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
         if len(body) > CARD_REASON_MAX:
             # rev17g：「この希望」ではどの希望か分からない（rev17f の実走 4/4）。引用を短くして残す。
             body = f"「{_sq(k['keep'], 12)}」を生かすには、あえて{k['meaning']}を優先すべきだと考えています。"
-        return "希望の生かし方", body
+        # cx53n（Antigravity G047：UI B の例文「「希望の生かし方」は自分で決めたい」が抽象的で、何の話か分からない）：短い希望なら見出しに入れる
+        _kw = str(k.get("keep", ""))
+        return (f"「{_kw}」の生かし方" if 2 <= len(_kw) <= 10 else "希望の生かし方"), body
     if turn == 4:
         if pr:
             body = f"「{k['trait']}」より、{pr}と考えています。"

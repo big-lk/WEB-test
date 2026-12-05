@@ -5957,6 +5957,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 _p = request_proposal(analysis_model, _r["title"], arc6_info["summary"], user_text)
                 _r["present"] = bool(_p)
                 if _p:
+                    # cx53n（Antigravity G047 4-1）：まとめで取り下げた・決めずに残した事柄なら、代わりの一案だと分かるようにする
+                    if re.search(r"取り下げ|決めずに|まだ決まって|まだ確定していません", arc6_info["summary"]) and _r["title"][:6] in arc6_info["summary"]:
+                        _p = "なお、代わりの一案として、" + _p
                     req_tail.append(_p)
     if req_plan and not req_tail and not (arc6 and rt == 6 and arc6_info.get("summary")):
         for _r in req_plan:   # 決まった一文を「」で囲んで写した回答（12/6 の通し：「「希望の生かし方」は、…出しません。」）は、囲みを外す
