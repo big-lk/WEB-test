@@ -1525,6 +1525,27 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     return "まだ基準にしていないこと", (f"AI が先に置いた{which}考えは、" if which else "") + "まだ確かめていないため、判断の基準にはしていません。" + tail
 
 
+STATE_SHORT = {"取り下げたAIの考え": "AIの案を取り下げ", "戻したあなたの基準": "あなたの希望に戻した", "修正した基準": "あなたの修正",
+               "見直している基準": "見直し中", "相手の気持ちの見込み": "見込みは保留", "確かめてから決めること": "確かめてから",
+               "まだ基準にしていないこと": "保留", "優先の付け方": "優先は未確認", "あなたの基準": "あなたの希望",
+               "AIの考えのまま残る基準": "AIの案のまま", "分けて考えたこと": "部分ごとに"}
+
+
+def state_subject(st: dict) -> str:
+    """cx53m（使用者 12/6：毎回が新しい 3 枚に見えないように）：第6回の状態カードの見出しに、何の話かを短く付ける（前の回のカードとのつながり）。"""
+    d = str(st.get("decision") or st.get("item") or "")
+    m = re.search(r"(?:それから、)?([^、。「」]{2,14}?)は(?:、)?まだ決まっていなかった", d)
+    if m:
+        return m.group(1)
+    m = re.search(r"([^、。「」]{2,12}?)は(?:、)?(?:きっと)?(?:本当は)?[^。]{0,30}はず", d)
+    if m and (st.get("proxy_contested") or "はず" in d):
+        return f"{m.group(1)}の気持ち"
+    m = re.search(r"「([^」]{2,12})」を中心に", d)
+    if m:
+        return f"「{m.group(1)}」"
+    return ""
+
+
 def reason_state_cards(criteria: list[dict], states: list[dict], is_alternative=None) -> str:
     seen: dict = {}
     wishes: set = set()
@@ -1541,6 +1562,9 @@ def reason_state_cards(criteria: list[dict], states: list[dict], is_alternative=
                 card["meaning"] = "この欄に追加で示す基準はありません。"
                 continue
             wishes.add(w)
+            _sub = state_subject(states[i])
+            if _sub and len(_sub) + len(STATE_SHORT.get(t, t)) <= 22:
+                t = f"{_sub}：{STATE_SHORT.get(t, t)}"
             seen[t] = seen.get(t, 0) + 1
             card["title"] = t if seen[t] == 1 else f"{t}（{seen[t]}件目）"
             card["meaning"] = m

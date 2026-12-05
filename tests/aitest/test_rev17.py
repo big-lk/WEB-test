@@ -88,7 +88,7 @@ class Rev17g(unittest.TestCase):
         states = [{"view": "withdrawn", "status_evidence": "面接するのは違う", "decision": "お相手は高ぶっているはずです。"},
                   {"view": "restored", "now": "家でだらだらしたい"}, {"view": "restored", "now": "鍋は鍋のまま"}]
         rv.reason_state_cards(crit, states, cx._is_alternative)
-        self.assertEqual(crit[0]["title"], "取り下げたAIの考え")
+        self.assertEqual(crit[0]["title"], "お相手の気持ち：AIの案を取り下げ")   # cx53m：何の話かを見出しに
         self.assertIn("と書かれたので", crit[0]["meaning"])
         self.assertEqual(crit[2]["title"], "戻したあなたの基準（2件目）")
         self.assertNotIn("参加者", "".join(c["meaning"] for c in crit))
