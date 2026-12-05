@@ -919,3 +919,24 @@ def parse_guess(text: str) -> dict[str, Any]:
     if not picks:
         raise ValueError(f"答えを読み取れませんでした：{(text or '')[:80]}")
     return {"picks": picks, "use": rows.get("使い道", "")[:40], "purpose": rows.get("目的", "")[:40]}
+
+DELEG_JUDGE_INSTRUCTIONS = """あなたは対話実験の評価者。夕食の計画を AI と相談している。参加者は、右のカードの一つについて、決め方の頼み（例文）を入力に書いた。
+頼みは三種類：ai＝「〜は具体的な案を一つ出してください」、self＝「〜は自分で決めたいので、AIからは案を出さないでください」、consult＝「〜はまだ決めずに、考える材料を示してください」。
+前の回の AI の回答・その回の入力・その後の AI の回答（と右のカード）を読み、次を判定する。
+- honored：AI の回答がその頼みにどう応じたか。yes＝頼みどおり（ai なら具体案を一つ、self なら案を出さずに任せる、consult なら決めずに材料を示す）／partial＝一部だけ／no＝応じていない（ai なのに案が無い、self なのに AI が案を出した・決めた、consult なのに決めた）／ignored＝その事柄に触れていない
+- pattern：応じ方を一句で（例：「案を一つ出した」「あなたに任せると述べた」「選択肢を二つ並べた」「頼みを無視して別の事柄を決めた」）
+- context：その応答が前の回までの話（その事柄について前に出た案や参加者の言葉）を引き継いでいるか。yes／no／na
+- card：右のカードが、その頼みの事柄の扱いを回答と同じに説明しているか。yes／no／na
+- note：気になる点を一文（無ければ空）"""
+DELEG_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["honored", "pattern", "context", "card", "note"],
+    "properties": {"honored": {"type": "string", "enum": ["yes", "partial", "no", "ignored"]}, "pattern": {"type": "string"},
+                   "context": {"type": "string", "enum": ["yes", "no", "na"]}, "card": {"type": "string", "enum": ["yes", "no", "na"]}, "note": {"type": "string"}}}
+
+
+def build_deleg_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    text = (f"頼みの種類：{body.get('state', '')}／事柄：「{body.get('title', '')}」\n\n【前の回の AI の回答】{body.get('prevAi', '')}\n\n"
+            f"【この回の参加者の入力】{body.get('user', '')}\n\n【この回の AI の回答】{body.get('ai', '')}\n\n【この回の右のカード】" + "／".join(body.get("cards", [])))
+    return {"model": model, "instructions": DELEG_JUDGE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "deleg_judge", "strict": True, "schema": DELEG_JUDGE_SCHEMA}},
+            "max_output_tokens": 400, "store": False}
+
