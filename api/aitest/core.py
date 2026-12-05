@@ -5970,6 +5970,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             if _fx and not _r["skip"]:
                 _sent = _fx.format(t=_r["title"])
                 dialogue = dialogue.replace(f"「{_sent}」", _sent).replace(f"『{_sent}』", _sent)
+                if _sent in dialogue:   # Antigravity G048：決まった一文は独立した段落に（直後に別の案が続くと「案を出さないと言った直後に押し付けた」と読める）
+                    dialogue = re.sub(r"\n{3,}", "\n\n", dialogue.replace(_sent, f"\n\n{_sent}\n\n", 1)).strip()
+                    dialogue = re.sub(r"[ \t]*\n\n[ \t]*", "\n\n", dialogue)
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
         if _missing:
             dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
