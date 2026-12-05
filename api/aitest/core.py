@@ -5874,6 +5874,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
             and str(body.get("cxLean", "on")) != "off"):
         analysis_payload["fast"] = True   # cx53g：カードの文は説明の AI が書き直す（ここは見出しと組の下書き）
+        if str(body.get("cxCarry", "on")) != "off":
+            # cx53h（使用者 12/6：「まだ決めていないこと」は良いカードではない。毎回新しい 3 枚に見えないように）
+            analysis_payload["instructions"] = ANALYSIS_PROMPTS[analysis_prompt] + (
+                "\n\n追加の決まり（この実験の版）：pending-meaning・anchor-context の項目は作らない。3 件とも、参加者の入力か事前アンカー"
+                "（最初の問いへの答え：相手・最近の食事・いい時間だった瞬間・気をつかうとき・作ってみたいもの・食後）にある具体的な希望・様子から作る。"
+                "前ターンの項目で、この回の回答でもまだ生きているものは、同じ id・同じ title のまま残す（毎回新しい 3 件にしない）。")
     analysis_fallback = False
     analysis_error: dict[str, Any] | None = None
     analysis_repairs: list[str] = []
