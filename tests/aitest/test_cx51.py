@@ -216,7 +216,7 @@ class Cx51(unittest.TestCase):
         persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
         info, log = rv.generate(3, call, "m", SRC, [], persona)
         self.assertTrue(log["passed"])
-        self.assertIn(len(log["attempts"]), (2, 3))   # rev17p15：通った案が出たら残りを待たない
+        self.assertIn(len(log["attempts"]), (1, 2, 3))   # rev17p15：通った案が出たら残りを待たない（どれが先に終わるかは順不同）
         self.assertLessEqual(len(judged), 3)
         self.assertEqual(log["rounds"], [3, 2])
 
