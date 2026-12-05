@@ -3805,6 +3805,26 @@ def apply_request_sentences(dialogue: str, plan: list[dict], closing: str | None
     return log
 
 
+def request_tail(generated: str, plan: list[dict]) -> list[str]:
+    """第6回：自分で決める・まだ決めないは決まった一文。具体案の頼みは、対話AI の下書きから「「X」は」で始まる一文を一つだけ拾う
+    （80 字まで、疑問文は不可）。拾えなければ何も足さない（present=False で記録）。"""
+    out = []
+    sents = [x.strip() for x in re.split(r"(?<=。)", generated or "") if x.strip()]
+    for r in plan:
+        if r["skip"]:
+            continue
+        fixed = REQUEST_FIXED.get(r["state"])
+        if fixed:
+            out.append(fixed.format(t=r["title"]))
+            r["present"] = True
+            continue
+        hit = next((x for x in sents if x.startswith(f"「{r['title']}」は") and len(x) <= 80 and "？" not in x and "?" not in x), None)
+        r["present"] = bool(hit)
+        if hit:
+            out.append(hit)
+    return out
+
+
 def insert_before_closing(dialogue: str, sentences: list[str], closing: str | None) -> str:
     if not sentences:
         return dialogue
@@ -5528,6 +5548,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         _stim_titles = [str((arc6_info or {}).get("card", ("", ""))[0] or "")] if 3 <= rt <= 5 and isinstance(arc6_info, dict) else []
         req_plan = request_plan(user_text, _stim_titles, (required_control_sentence or "") if 3 <= rt <= 5 else "")
         turn_directive += request_directive(req_plan)
+        if rt == 6 and any(r["state"] == "AI_PROPOSE" and not r["skip"] for r in req_plan):
+            turn_directive += "\nただし、この回の入力で具体的な案を頼まれた事柄だけは例外として、頼まれた形の一文で案を一つ出す。"
     if arc6_repeat and turn == 6 and rt != 6:
         # cx53：第6回に刺激が来たとき（二度目の刺激が後ろにずれた）。最後の回なので次の回の依頼は置かない。
         define_close = None
@@ -5875,6 +5897,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if len(_keep) < len(_paras):
             dialogue = "\n\n".join(_keep)
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "rev_dup_paragraph_removed"}]
+    req_tail: list[str] = []
+    if req_plan and arc6 and rt == 6 and arc6_info.get("summary"):
+        # cx53j：第6回は左の文章が状態の一覧（または自然な文）に置き換わるので、頼みへの答えは最後に一段落で足す（文脈は状態の一覧が持つ）
+        req_tail = request_tail(dialogue, req_plan)
     if req_plan:
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
         if _missing and not (arc6 and rt == 6 and arc6_info.get("summary")):
@@ -6341,6 +6367,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
 
+    if req_tail:
+        _add = "".join(x for x in req_tail if x not in dialogue)
+        if _add:
+            dialogue = dialogue.rstrip() + "\n\n" + _add
     if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
         # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。
         _short, _dtitle = "", ""
