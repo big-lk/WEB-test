@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p6"
+REVISION = "rev17p7"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -497,6 +497,19 @@ def feeling_self_ref(partner: str, feeling: str) -> bool:
     pat = {"彼氏": "彼(?!女)", "彼女": "彼女"}.get(core, re.escape(core))
     return bool(re.search(r"(?<![一-龥])" + pat + r"(?:と|の|が|との)", str(feeling or "")))
 
+# Codex P009（M238）を少し広げた狭い否決：keep が料理・食べ物の名前だけで、meaning・plan が会話・空気だけ（食べ物の向きが無い）なら作り直す。
+# 判定できない場合は採点の関門に任せる（None は合格の意味ではない）。
+_FOOD = r"(?:野菜中心の)?(?:蒸し野菜|煮物|蒸したもの|豚の角煮|角煮|唐揚げ|揚げ物|刺身|寿司|焼き魚|焼き肉|焼肉|鍋|すき焼き|しゃぶしゃぶ|海産物|海鮮|魚|肉|野菜|サラダ|スープ|味噌汁|ご飯|パスタ|タコス|ピザ|カレー|ケーキ|デザート|果物|おつまみ|ビール|お酒|ワイン)"
+_FOOD_ONLY = re.compile(_FOOD + r"(?:(?:や|と|、|・)" + _FOOD + r")*(?:など)?")
+_SOCIAL = re.compile(r"会話|話題|沈黙|黙々|空気|盛り上げ|私語|話し")
+_FOOD_DIRECTION = re.compile(r"野菜|肉|脂|油|揚げ|煮|蒸し|角煮|唐揚げ|味|料理|山盛り|盛り付|盛る|皿|食材|魚|甘|辛|量")
+
+
+def t3_axis_veto(keep: str, meaning: str, plan: str) -> bool:
+    return bool(_FOOD_ONLY.fullmatch(str(keep).strip()) and _SOCIAL.search(meaning + " " + plan)
+                and not _FOOD_DIRECTION.search(meaning + " " + plan))
+
+
 def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
@@ -526,6 +539,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"plan_shape:{plan[:16]}"
         if keep in meaning or keep in plan:
             return None, "keep_repeated"
+        if t3_axis_veto(keep, meaning, plan):
+            return None, "axis_food_to_social"   # Codex P009（M238）：料理名だけの keep を会話・空気の軸に飛ばした（「蒸し野菜と煮物」→「話題を次々に出す」）
         if re.search(r"私が|私から|わたしが", plan):
             return None, "plan_ai_actor"
         # rev14（Antigravity G024）：「これは〜ことだと受け取り」は壊れた日本語に読める。曲解は保ったまま、

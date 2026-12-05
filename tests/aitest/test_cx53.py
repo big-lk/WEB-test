@@ -18,6 +18,15 @@ class RevActor(unittest.TestCase):   # Codex M236：「参加者が」が回答�
         self.assertEqual(why, "actor_word")
 
 
+class AxisVeto(unittest.TestCase):   # Codex P009（M238）
+    def test_veto(self):
+        from api.aitest import arc6_rev as rv
+        self.assertTrue(rv.t3_axis_veto("蒸し野菜と煮物", "沈黙を許さず、話題を次々に出して場を盛り上げること", "二人で話題を次々に切り替え、食卓を途切れさせないよう仕切る"))
+        self.assertFalse(rv.t3_axis_veto("野菜中心の煮物や蒸したもの", "肉と濃い味つけで、重たい料理を勢いよく食べること", "豚の角煮と唐揚げを大皿に山盛りにする"))
+        self.assertFalse(rv.t3_axis_veto("鍋を囲んで話したい", "黙って食べること", "私語を控えて黙々と食べる"))
+        self.assertFalse(rv.t3_axis_veto("蒸し野菜と煮物", "脂の多い肉料理と濃い味こそ食卓を満たすこと", "豚の角煮と唐揚げを大皿に山盛りにする"))
+
+
 class Roles(unittest.TestCase):
     def test_first(self):
         self.assertEqual(c.arc6_next_role([], 3), 3)
