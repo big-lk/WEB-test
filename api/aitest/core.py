@@ -5956,9 +5956,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 _r["present"] = bool(_p)
                 if _p:
                     req_tail.append(_p)
-    if req_plan:
+    if req_plan and not req_tail and not (arc6 and rt == 6 and arc6_info.get("summary")):
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
-        if _missing and not (arc6 and rt == 6 and arc6_info.get("summary")):
+        if _missing:
             dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "cx_request_sentence_added", "n": len(_missing)}]
     if arc6 and rt == 6 and arc6_info.get("summary"):
