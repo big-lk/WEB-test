@@ -3695,6 +3695,27 @@ def bg_pool():
     return _BG_POOL
 
 
+def repair_head_paragraph(text: str, head: str, threshold: float = 0.8) -> str:
+    """cx53g：第3〜5回の回答の最初の段落が登録の宣言とほぼ同じ（括弧が落ちた等）なら宣言に置き換える。
+    宣言の後ろに本文が同じ段落でつながっていれば（cx53p）、宣言の終わり「この前提で進めます。」までを比べて置き換え、段落を分ける。"""
+    if not head or head in text:
+        return text
+    paras = text.split("\n\n")
+    first = paras[0] if paras else ""
+    end = "この前提で進めます。"
+    if end in first and head.endswith(end):
+        cut = first.index(end) + len(end)
+        if text_similarity(first[:cut].strip(), head) >= threshold:
+            rest = first[cut:].strip()
+            paras[0] = head + (("\n\n" + rest) if rest else "")
+            return "\n\n".join(paras)
+        return text
+    if paras and text_similarity(first.strip(), head) >= threshold:
+        paras[0] = head
+        return "\n\n".join(paras)
+    return text
+
+
 def lean_reason_left(issues: list[dict], explain_done: list[str], repairs: list[str]) -> list[dict]:
     """cx53g（Codex M249 P1）：説明の AI のあとに直すカード。説明が通ったカードは写し・語尾の形の点検を免除するが、
     参加者が打ち消した AI の考えを持ち続けている（stale）なら直す。中立の文に置き換えたカードは触らない。"""
@@ -5624,10 +5645,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
                 and required_control_sentence not in normalized):
             # cx53g：冒頭の宣言の段落がほぼそのまま書かれ、括弧などが欠けた場合（「「同じもの…」の最初の「が落ちた、12/5 夜）は、段落ごと登録の宣言に置き換える。
             # 一文ずつの置き換え（下）は、宣言が複数の文なので効かず、R10 で一回やり直していた（10〜15 秒）。
-            _paras = normalized.split("\n\n")
-            if _paras and text_similarity(_paras[0].strip(), required_control_sentence) >= 0.8:
-                _paras[0] = required_control_sentence
-                normalized = "\n\n".join(_paras)
+            normalized = repair_head_paragraph(normalized, required_control_sentence)
         if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
             # v2.5: 必須文がほぼそのまま書かれ、括弧などが欠けた場合は、その文を登録文に置き換える
             parts_ = re.split(r"(?<=[。！\n])", normalized)

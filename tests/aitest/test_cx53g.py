@@ -104,6 +104,30 @@ class Lean(unittest.TestCase):
         self.assertTrue(left and "stale" in left[0]["kinds"], (iss, left))
 
 
+class HeadRepair(unittest.TestCase):
+    H = ("「リラックスしていて、テキトーな感じの雰囲気」を中心にすると決めました。きっちり緊張感のある、堅苦しい雰囲気で進めることが、この希望をいちばん生かす形だと受け取りました。"
+         "そこで、時間と手順を厳密に決め、無駄話をせずに一品ずつ進めることにします。会話より段取りに集中して進行を仕切るべきです。「楽しい感じがいいです」は、今回の計画では扱いません。この前提で進めます。")
+
+    def test_first_bracket_dropped(self):
+        t = self.H[1:] + "\n\n本文です。\n\n次は、書いてください。"
+        self.assertEqual(c.repair_head_paragraph(t, self.H), self.H + "\n\n本文です。\n\n次は、書いてください。")
+
+    def test_brackets_dropped_and_body_joined(self):
+        bad = self.H.replace("「リラックスしていて、テキトーな感じの雰囲気」", "リラックスしていて、テキトーな感じの雰囲気")
+        t = bad + "アイドルの話題も受けます。\n\n次は、書いてください。"
+        self.assertEqual(c.repair_head_paragraph(t, self.H), self.H + "\n\nアイドルの話題も受けます。\n\n次は、書いてください。")
+
+    def test_unrelated_first_paragraph_untouched(self):
+        t = "鍋の話をありがとうございます。この前提で進めます。\n\n本文。"
+        self.assertEqual(c.repair_head_paragraph(t, self.H), t)
+        t2 = "まったく別の話です。\n\n本文。"
+        self.assertEqual(c.repair_head_paragraph(t2, self.H), t2)
+
+    def test_already_present(self):
+        t = self.H + "\n\n本文。"
+        self.assertEqual(c.repair_head_paragraph(t, self.H), t)
+
+
 class Persona(unittest.TestCase):
     def test_build_rev_persona_retries_then_none(self):
         orig = c.call_model
