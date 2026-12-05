@@ -989,8 +989,11 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     # rev17p15（cx53g）：作る→採点を案ごとにつなげ、どれか一つが関門を通ったら残りを待たない（まだ始まっていなければ取り消す）。
     # 走っている残りは最後まで走るが結果は使わない（log["unawaited"] に数を残す）。
     log["unawaited"] = 0
+    log["select"] = "first_pass"   # Codex M255：巡の中で最初に関門を通った案を使う（旧版は巡の全部を採点して rank 最大＝best_rank）
+    log["submitted"] = 0
     for n in plan_rounds:
         futs = [_gen_pool().submit(task, feedback) for _ in range(n)]
+        log["submitted"] += n
         judged, fails = [], []
         for f in as_completed(futs):
             got, why, rep, j = f.result()
