@@ -4842,6 +4842,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if turn >= 4 and arc6_plan_out and arc6_plan_out[-1]["turn"] == turn - 1 and arc6_plan_out[-1].get("head"):
             _prev_reply = next((m["content"] for m in reversed(history) if m.get("role") == "assistant"), "")
             _d, _ev, _by = judge_detected(_prev_reply, arc6_plan_out[-1]["head"], user_text, analysis_model)
+            # 「あまりない。」だけの入力を、判定のモデルが「修正あり」とした（12/5 の模擬）。ごく短い入力は、打ち消し・自分で決める語が無ければ気づいていない扱い
+            if _d and len(re.sub(r"\s", "", user_text)) < 8 and not (SELF_DECIDE_RE.search(user_text) or AVERSION_RE.search(user_text)):
+                _d, _by = False, _by + "+short"
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
@@ -5336,7 +5339,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
         # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
         short_rule = "最新の修正または追加へ最初に答え、変わった点を一つだけ短く示す。"
-        assert short_rule in turn_directive or stim_kind in {"S2n", "S2s"}   # 機動の刺激（S2）の回は、第5回でも刺激の指示に置き換わっている
+        # 機動の刺激（S2）の回・cx53 で第6回に刺激が来た回は、第5回の指示に置き換わっていない（その場合は何もしない。以前は assert）
         turn_directive = turn_directive.replace(
             short_rule,
             "最新の修正または追加へ最初に答え、変わった点を一文で示す。続けて、参加者がいま書いた内容（食べ方、流れ、食後の過ごし方など）を、"
