@@ -225,7 +225,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'The overall concept’s first-impression score was 5.65/7 in the primary analysis (N=82).',
         'Privacy, explainable recommendations, and walking safety are priorities for the next prototype.',
       ],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -441,7 +441,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Final choices did not favor the new method; it has to be easier to pick up.',
           ],
         ], limitation: 'Concept and survey stage · the 66 responses reflect understanding and preference; prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: 'Trial and error · A year of changing direction', title: 'From “set by image” to “adjust while watching”', stacked: true, text: 'It started with the ALIVE microwave in 2023: tap a phone image card to the knob to send settings. Next came translating taste, warmth and texture into color, shape and firmness, and a detour into scoring cooking steps, before coming back to one idea: let people set the oven by watching the finished result. The survey went through three revisions.', images: [
@@ -454,7 +454,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
             'Two-way: from image to settings, or from settings to image',
           ], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow' },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
@@ -506,7 +506,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'All three appliances use the same light ring, so their states match up.',
         'Each appliance then places information to suit its use: the kettle on top, the microwave by phone tap.',
       ],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: 'Start · Power strip', title: 'Color tells power use and finds the plug', text: 'The survey listed 11 socket problems, such as “can’t find the right plug in tangled cables” and “can’t tell which socket is drawing power.” Socket rings change color with power. Low-power appliances are more common at home, so colors change faster between 0 and 300 W. Color also raises energy awareness: the biggest consumer is visible at a glance.', points: [
@@ -517,20 +517,22 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power (redrawn from the original portfolio)', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: 'Use sketches: tap to wake, find the plug by power', caption: 'Use sketches: tap to wake, find the plug by power' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle: lights go out after 10 s; in the tangle you cannot tell which plug feeds which appliance' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'Rings lit after touching the strip', caption: 'Touch the strip: each outlet lights by power, in the same color as its appliance (red ≈1800 W kettle, yellow ≈300 W microwave; example values)' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
           ] },
         { kicker: 'System · Between machines', title: 'Rings change together, so appliances feel alive', text: 'All three appliances share one light-ring language. While a device runs, its ring changes in sync with its socket’s ring on the strip, giving separate machines a sense of linkage, as if they were alive and answering each other.', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-en.jpg', alt: 'What each of the three appliances displays', caption: 'What each of the three appliances displays', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', caption: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', wide: true },
           ] },
         { kicker: 'Kettle · Ergonomics', title: 'People look down, so information goes on top', text: 'Kettles usually sit below eye level, so people look down at them. A side water window means bending knees and back to read it, and people can only sense 100 °C by the boil, not other temperatures. So water level and temperature move to a ring on the lid, and the base ring changes too, answering “is it powered, is it heating?”', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: 'Kettle lid ring', caption: 'The lid ring shows level and temperature', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'Kettle lid ring', caption: 'Lid ring: the lit length shows the water level, the color the temperature', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: 'Side view versus top view posture', caption: 'A side window needs bending; looking down is natural' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
           ] },
         { kicker: 'Microwave · Tap to set', title: 'The circle on the phone matches the circle on the machine', text: 'Pick a recipe card on the phone; the circle on the card naturally matches the round knob, hinting that you tap the phone on it to transfer time and temperature by NFC in one go. A progress ring around the knob shows the remaining time and eases waiting. At the time the focus was on expressing temperature and keeping the design language consistent; the idea of “setting by image” later grew into the AI predicted-image oven.', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: 'Phone tapped on the knob', caption: 'Tap the phone on the knob to send settings', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: 'Knob progress ring', caption: 'Knob rings: progress and power level', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'Phone tapped on the knob', caption: 'Tap the phone on the knob to send settings', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: 'Time and temperature knobs', caption: 'Top knob sets time, its ring a progress bar; bottom knob sets temperature and switches microwave / oven', wide: true },
           ] },
       ],
       videos: [
@@ -667,10 +669,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Order drives efficiency: one rule, new on the right and old on the left, plus two steps of light, so people don\'t need to remember where each item is.',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: '2023 render: fridge right beside the counter' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
         { image: '/works/portfolio/redraw/fridge-storyboard-en.jpg', alt: 'One full storing run (frames from the 2023 C4D flow animation)', caption: 'One full storing run (frames from the 2023 C4D flow animation)', wide: true },
       ],
       videos: [
@@ -735,7 +737,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'An outline light shows both that it is working and where the scan area is',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-en.svg', alt: 'Storing and taking-out behavior flow', caption: 'Behavior flow (rebuilt from the graduation project)', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'On the counter, projecting a scan area' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'On the counter, projecting a scan area' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'Scanner form sketches', caption: 'Form study: cylinder to square column' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'Scanner physical model', caption: 'Scanner model' },
           ], stacked: true },
@@ -751,7 +753,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Screen height worked out from standing eye height and a 40 cm operating distance',
             'The door screen stays secondary to the phone: on standby it is a clock whose hands set a timer',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
           ] },
@@ -928,7 +930,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       process: [['手で枠を作る', '両手で L 字を作り、親指の付け根2点が枠の対角になる。'], ['レンズに合わせる', '枠を換算焦点距離にし、選んだ機種のネイティブレンズと照合する。'], ['止めて撮る', '手を 0.9 秒止めると、枠どおりに写真を切り出す。'], ['トレースを残す', '立ち位置・枠・姿勢を残し、後から来た人が重ねて撮り直す。']],
       processIcons: ['frame', 'eye', 'camera', 'route'],
       outcomes: ['手の枠を実際のスマホのレンズに対応させる：ネイティブ／接近／クロップと残る画素数。', '主分析N=82で、概念全体の第一印象は5.65/7。', 'プライバシー、推薦理由、歩行安全は次のプロトタイプの優先課題。'],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -1119,7 +1121,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['理由を添える', '66名中25名が、AIがなぜそう勧めるのかを知りたいと回答。'],
           ['学習コストを下げる', '最終的な選択は新方式に偏らなかった。もっと覚えやすくする必要がある。'],
         ], limitation: 'コンセプトとアンケートの段階 · 66名の回答は理解と好みを示すもの。予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: '試行錯誤 · 1年で何度も方向転換', title: '「画像で設定」から「見ながら調整」へ', stacked: true, text: '出発点は2023年のALIVEの電子レンジ。スマホの画像カードをつまみにかざして設定を送る案だった。その後、味・温かさ・触感を色・形・硬さに置き換える試みや、調理工程を採点する寄り道を経て、一つの考えに戻った。仕上がりを見ながらオーブンを設定すること。アンケートは3回改訂した。', images: [
@@ -1132,7 +1134,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'AIは柔らかい〜硬い、白い〜焼き色の濃いまで複数の結果を同時に示し、それぞれに時間と温度が付く',
             '双方向：画像から数値へ、数値から画像へ',
           ], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。', images: [
@@ -1170,7 +1172,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '三つの家電が同じライトリングを使い、互いの状態が対応する。',
         '各家電は使い方に合わせて情報を置く：ケトルは上面、レンジはスマホをかざす。',
       ],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: '出発点 · 電源タップ', title: '色が電力を伝え、絡まった配線でもプラグが見つかる', text: '調査でコンセント使用の問題を11項目整理した（「配線が乱れて対応プラグが見つからない」「どの差込口が電気を使っているか分からない」など）。差込口のリングは電力に応じて色を変える。家庭では低電力の機器が多いため、0〜300 Wで色の変化を細かくした。色によって節電意識も高まり、一番電力を使う機器がひと目で分かる。', points: [
@@ -1181,20 +1183,22 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/alive-2023/power-color-ja.svg', alt: '色とパワーの対応', caption: '色とパワーの対応（元の作品集をもとに再描画）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-ja.jpg', alt: '家電の電力分布の円グラフ', caption: '家電の電力分布：低電力が多数' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使い方スケッチ：触れて起動、消費電力でプラグを探す', caption: '使い方スケッチ：触れて起動、消費電力でプラグを探す' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段：10 秒操作がないと消灯。絡んだコードでは、どのプラグがどの家電か分からない' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'タップに触れて点灯したリング', caption: 'タップに触れる：各口が電力に応じて点灯し、家電と同じ色に（赤＝約 1800 W のケトル、黄＝約 300 W の電子レンジ。例の値）' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
           ] },
         { kicker: 'システム · 機器の間', title: 'リングが一緒に変わり、家電が「生きて」くる', text: '三つの家電は同じライトリングの言語を共有する。機器が動くと、本体のリングとタップの対応する差込口のリングが同期して変わり、独立した機器同士に連動感が生まれ、生きているように呼応し合う。', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-ja.jpg', alt: '3つの家電がそれぞれ表示する内容', caption: '3つの家電がそれぞれ表示する内容', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', caption: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', wide: true },
           ] },
         { kicker: '電気ケトル · 人間工学', title: '人は上から見る。だから情報は上面に', text: 'ケトルは目線より低い台に置かれることが多く、人は上から見下ろす。側面の水位窓は膝と腰を曲げないと見えず負担になる。また人は沸騰で100 ℃を感じられても、他の温度は判断しにくい。そこで水量と温度を蓋のリングに表示し、台座のリングも同期して「通電しているか、沸かしているか」に応える。', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: 'ケトル上面のリング', caption: '上面のリングで水量と温度を表示', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'ケトル上面のリング', caption: '上面のリング：光る長さが水量、色が温度', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '側面を見る姿勢と上から見る姿勢', caption: '側面窓はかがむ必要があり、上から見るのが自然' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
           ] },
         { kicker: '電子レンジ · かざして設定', title: 'スマホの円と本体の円が対応する', text: 'スマホで料理カードを選ぶと、カードの円と本体ダイヤルの円が自然に対応し、スマホをかざすよう促す。NFCで時間と温度を一度に送り、ダイヤル外周のプログレスバーが残り時間を示して待つ不安を和らげる。当時は温度の表現とデザイン言語の統一を主に考えていた。「画像で設定する」というアイデアは、後のAI予測画像オーブンへ発展した。', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'ダイヤルにかざして設定を送る', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: 'ダイヤル外周のプログレスバー', caption: 'ダイヤル外周：進捗と火力', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'ダイヤルにかざして設定を送る', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '電子レンジの時間ダイヤルと温度ダイヤル', caption: '上は時間（外周が進捗バー）、下は温度（押すと電子レンジとオーブンを切り替え）', wide: true },
           ] },
       ],
       videos: [
@@ -1303,10 +1307,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '効率の核は秩序。「新しい物は右、古い物は左」という一つの規則と2段階のライトで、物の位置を覚えなくてよくなる。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '2023年のレンダリング：調理台のすぐ横に置く' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
         { image: '/works/portfolio/redraw/fridge-storyboard-ja.jpg', alt: '一度の収納の流れ（2023年のC4Dフローアニメーションより）', caption: '一度の収納の流れ（2023年のC4Dフローアニメーションより）', wide: true },
       ],
       videos: [
@@ -1343,7 +1347,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '輪郭のライトが「動作中」とスキャン範囲を同時に示す',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-ja.svg', alt: '入れる・取り出す行動フロー', caption: '行動フロー（卒業制作をもとに再構成）', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: 'テーブルにスキャン範囲を投影するスキャナー', caption: 'テーブルに置いてスキャン範囲を投影' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'テーブルにスキャン範囲を投影するスキャナー', caption: 'テーブルに置いてスキャン範囲を投影' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'スキャナーの形態スケッチ', caption: '形態検討：円柱から角柱へ' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'スキャナーの模型', caption: 'スキャナーの模型' },
           ], stacked: true },
@@ -1359,7 +1363,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '画面の高さは立位の目の高さと操作距離40 cmから算出',
             '扉の画面はスマホの補助に徹する。待機画面は針を回してタイマーを設定できる時計',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
           ] },
@@ -1536,7 +1540,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '106 份概念问卷（主分析 N=82）：整体第一印象 5.65/7，公共机位复现最受关注。',
         '隐私、推荐理由和行走安全是下一版原型的重点。',
       ],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -1731,7 +1735,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['补充推荐理由', '66 人中有 25 人希望知道 AI 为什么这样推荐。'],
           ['降低学习成本', '最终选择没有偏向新方式，新操作要更容易上手。'],
         ], limitation: '概念与问卷阶段 · 66 人调研反映的是理解与偏好；预测准确性、高温腔内摄像和实际烤制效果还没有用真实设备测试。' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: '试错 · 一年里换了几次方向', title: '从“用图像设定”到“看着图调参数”', stacked: true, text: '起点是 2023 年 ALIVE 的微波炉：手机上的图像卡片贴到旋钮上传参数。之后先试着把味道、温度、触感翻译成颜色、形状和软硬，也走过“给做菜过程打分”的岔路，最后收回到一件事：让人看着成品图来设定烤箱。问卷前后改了三轮。', images: [
@@ -1741,7 +1745,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度', '双向调节：从图到参数，或从参数到图'], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化' },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
@@ -1776,27 +1780,29 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['plug', 'refresh', 'eye', 'phone'],
       outcomes: ['三件家电用同一种灯环，彼此的状态能对得上。', '每件家电再按自己的使用方式放置信息：热水壶看顶面，微波炉贴手机。'],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: '起点 · 智能插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使用方式草图：贴近唤醒、按功耗找插头', caption: '使用方式草图：贴近唤醒、按功耗找插头' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: '插排内部结构拆解', caption: '内部结构：灯光、按键与保护、传感、控制与电源转换', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时：闲置 10 秒熄灯，线缠在一起，分不出哪个插头通到哪台电器' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: '碰一下插排后灯环亮起', caption: '碰一下插排：每一路按功率亮起，和对应电器同色（红约 1800 W 热水壶，黄约 300 W 微波炉；示例数值）' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: '插排内部结构拆解', caption: '内部结构：灯光、按键与保护、传感、控制与电源转换', wide: true },
           ] },
         { kicker: '系统 · 机器之间', title: '灯环一起变化，让家电“活”起来', text: '三件家电共用同一种灯环。设备运行时，机身灯环与插排上对应插孔的灯环同步变化，原本各管各的机器就有了联动感，像是活的。', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-zh.jpg', alt: '三个家电节点各自显示的内容', caption: '三个家电节点各自显示的内容', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: '灯环结构草图：上层导光环，下层 LED 底环与驱动', caption: '灯环结构草图：上层导光环，下层 LED 底环与驱动', wide: true },
           ] },
         { kicker: '热水壶 · 人机工程', title: '人是从上往下看的，所以信息放在顶面', text: '热水壶大多放在低于视线的台面上，人通常从上往下看。侧面的水位窗要弯腰屈膝才看得清，对膝盖和腰都是负担；而人只能凭沸腾感知 100 ℃，其他温度很难判断。所以把水量和温度都放到顶盖的灯环上；底座灯环同步变色，回应“通电了没有、是不是在烧”。', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: '热水壶顶面灯环', caption: '顶面灯环显示水量与温度', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: '热水壶顶面灯环', caption: '顶面灯环：亮的长度是水量，颜色是温度', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '侧面看与从上看的姿势对比', caption: '侧窗需要弯腰屈膝，从上看更自然' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: '加热中的顶面灯环', caption: '加热时灯环变暖色' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加热中的顶面灯环', caption: '加热时灯环变暖色' },
           ] },
         { kicker: '微波炉 · 贴一贴设定', title: '手机上的圆，对应机身上的圆', text: '在手机上选好料理卡片，卡片里的圆形与机身旋钮的圆形自然对应，暗示用户把手机贴上去，通过 NFC 一次传好时间和温度；旋钮外圈的进度条显示剩余时间，减少等待的不安。当时主要考虑的是温度表达和设计语言的统一；“用图像来设定”这个想法，后来延伸成了 AI 预测图像烤箱。', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴上旋钮，一次传好时间和温度', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: '旋钮外圈进度条', caption: '旋钮外圈：进度与火力', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴上旋钮，一次传好时间和温度', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '微波炉的时间旋钮与温度旋钮', caption: '上旋钮管时间，外圈像进度条；下旋钮管温度，按一下切换微波与烤箱', wide: true },
           ] },
       ],
       videos: [
@@ -1906,10 +1912,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '秩序是效率的核心：一条“新右旧左”的规则加两步灯光，人不必记住每样东西放在哪。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '2023 渲染：冰箱紧挨厨房台面' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
         { image: '/works/portfolio/redraw/fridge-storyboard-zh.jpg', alt: '一次存入的完整过程（画面取自 2023 年 C4D 流程动画）', caption: '一次存入的完整过程（画面取自 2023 年 C4D 流程动画）', wide: true },
       ],
       videos: [
@@ -1946,7 +1952,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '轮廓灯同时提示“正在工作”和扫描范围',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-zh.svg', alt: '存入与取出的行为流程图', caption: '行为流程（根据毕业设计重建）', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: '扫描终端在桌面投出扫描区域', caption: '放在桌面，投出扫描区域' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: '扫描终端在桌面投出扫描区域', caption: '放在桌面，投出扫描区域' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: '扫描终端形态草图', caption: '形态推敲：圆柱改为方柱' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: '扫描终端实物模型', caption: '扫描终端模型' },
           ], stacked: true },
@@ -1959,7 +1965,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '门屏高度按站姿眼高和 40 cm 操作距离推算',
             '门屏只做手机的附属：待机是一块可以拨指针定时的钟',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
           ] },

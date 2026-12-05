@@ -8,8 +8,8 @@ const resumeProjectIds = ['fridge-timeline', 'alive-energy-link', 'smart-oven-ti
 const resumeProjectVisuals: Record<string, string> = {
   'transparent-driving-hud': '/works/portfolio/hmi/hero.jpg',
   'fridge-timeline': '/works/portfolio/fridge-system/exterior.jpg',
-  'alive-energy-link': '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
-  'smart-oven-timing': '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+  'alive-energy-link': '/works/portfolio/2026/alive-family.jpg',
+  'smart-oven-timing': '/works/portfolio/2026/oven-hero.jpg',
   'factory-planning': '/works/portfolio/factory-safety-vi/factory-first-floor.jpg',
   'corporate-vi': '/works/portfolio/redraw/vi-cover.jpg',
 }

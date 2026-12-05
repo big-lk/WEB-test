@@ -81,9 +81,9 @@ const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   },
 
   'fridge-timeline': {
-    en: 'This board is a 2026 AI-assisted reinterpretation of the concept, not the original 2023 design. In the original, the door cue was an angled light strip beside the handle (see the 2023 renders and animation below).',
-    ja: 'この図は2026年にAIで再構成した方案図で、2023年の元の設計ではない。元の設計では、ドアの提示は取っ手横の斜めのライトだった（下の2023年のレンダリングと動画を参照）。',
-    zh: '此图为 2026 年借助 AI 二次创作的方案图，并非 2023 年原设计。原设计中门外提示是门把手旁呈角形的灯带，见下方 2023 年原始渲染与动画。',
+    en: 'This board is a 2026 AI-assisted reinterpretation of the concept, not the original 2023 design. In the original, the door cue was an angled light strip beside the handle (see the renders below and the 2023 animation).',
+    ja: 'この図は2026年にAIで再構成した方案図で、2023年の元の設計ではない。元の設計では、ドアの提示は取っ手横の斜めのライトだった（下のレンダリングと2023年の動画を参照）。',
+    zh: '此图为 2026 年借助 AI 二次创作的方案图，并非 2023 年原设计。原设计中门外提示是门把手旁呈角形的灯带，见下方渲染与 2023 年原始动画。',
   },
   'alive-energy-link': {
     en: 'The smart power strip, kettle, and microwave/oven are three appliance nodes. Outlet lighting identifies connections, and each device communicates its own power or operating state.',
@@ -101,9 +101,9 @@ const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
     zh: 'VI 手册从文字型 Logo 发展出几何 K 标志，并规范网格、色彩和应用组合。',
   },
   'smart-oven-timing': {
-    en: 'AI-generated concept: the screen beside the oven shows the predicted result (left); AI predictions of the same bread at different finishes (right).',
-    ja: 'AI生成のコンセプト図：オーブン横の画面に焼き上がりの予測を表示（左）、同じパンの焼き加減ごとのAI予測（右）。',
-    zh: 'AI 生成的概念图：烤箱侧边的屏幕显示烤制预想（左）；同一面包不同烤制程度的 AI 预测（右）。',
+    en: 'Concept render: the screen beside the door shows how the bread is predicted to look at the current time and temperature (the bread image on the screen is AI-generated).',
+    ja: 'コンセプトのレンダリング：扉の横の画面に、いまの時間と温度で焼いたときの予測を表示（画面のパンの画像は AI 生成）。',
+    zh: '概念渲染：门旁的屏幕显示按当前时间和温度烤出来的预想（屏幕里的面包图为 AI 生成）。',
   },
 }
 
