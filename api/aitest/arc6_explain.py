@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18g"
+REVISION = "ex18h"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -269,7 +269,7 @@ INTERVIEW_LABELS = {"相手", "最近の食事", "いい時間だった瞬間", 
 _UNWRITTEN = re.compile(r"まだ書かれていな|書かれていません|書かれていない|読み取れる範囲を超え|入力から(は)?分からない|入力に(は)?ない")
 
 
-_GENERIC_TERMS = {"入力", "範囲", "回答", "今回", "前回", "計画", "希望", "判断", "段取", "確認", "様子", "内容", "部分", "最初", "答え", "言葉"}
+_GENERIC_TERMS = {"入力", "範囲", "回答", "今回", "前回", "計画", "希望", "判断", "段取", "確認", "様子", "内容", "部分", "最初", "答え", "言葉", "推測", "保留", "当日", "相手", "体調", "気分", "好み"}
 
 
 def claims_unwritten(why: str, title: str, users_flat: str) -> bool:
@@ -282,7 +282,7 @@ def claims_unwritten(why: str, title: str, users_flat: str) -> bool:
     terms = {w for x in sents for w in re.findall(r"[一-龥ァ-ヶー]{2,}", x) if w not in _GENERIC_TERMS}
     t = re.sub(r"[^一-龥ァ-ヶー]", "", title or "")
     grams = {t[k:k + 2] for k in range(len(t) - 1)}
-    return sum(1 for w in terms if w in users_flat) >= 2 or sum(1 for g in grams if g in users_flat) >= 2
+    return any(w in users_flat for w in terms) or sum(1 for g in grams if g in users_flat) >= 2   # ex18h：「食後に何をして過ごすかも書かれていない」（食後は第3回に書いてある）
 
 
 _LABEL_PREFIX = re.compile("(" + "|".join(sorted(map(re.escape, INTERVIEW_LABELS), key=len, reverse=True)) + ")[：:]")

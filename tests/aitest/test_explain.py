@@ -130,6 +130,8 @@ class Explain(unittest.TestCase):
         self.assertTrue(ex.claims_unwritten(w + "妹さんの様子や食後の過ごし方も、まだ書かれていません。", "まだ決めていないこと",
                                             ex._flat("北海道らしい食事をするか、自宅で…自炊…順番をどうしようか悩んでいます。")))   # M242 の実物（見出しは「まだ決めていないこと」）
         self.assertFalse(ex.claims_unwritten("妹さんの様子は、まだ書かれていません。", "まだ決めていないこと", uf))
+        self.assertTrue(ex.claims_unwritten("食後に何をして過ごすかも書かれていないので、保留にしています。", "まだ決めていないこと", ex._flat("食後は急いで切り上げず")))
+        self.assertFalse(ex.claims_unwritten("妹さんの体調や気分は、どの入力にも書かれていません。", "まだ決めていないこと", ex._flat("離れて暮らす妹と久しぶりに再会します")))
         self.assertFalse(ex.claims_unwritten("初日は北海道らしいお店にすると受け取りました。", "初日のお店と二日目の自宅", uf))
 
     def test_izure_not_banned(self):   # M230
