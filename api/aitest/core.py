@@ -5610,13 +5610,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         participant_texts = [anchor["freeText"], user_text] + [row["content"] for row in history if row["role"] == "user"]
         return [cx_module.CX_USER_PRONOUN_CODE] if cx_module.copied_first_person(text, participant_texts) else []
 
+    cx_head_repair = bool(arc6 and str(body.get("arc6Variant", "")) == "cx")   # 下の関数の中では body が別の意味（本文）で使われる
     def parse_dialogue_candidate(text: str) -> tuple[str, list[str]]:
         normalized = finish_ending(drop_participant_voice(strip_quoted_question_marks(text), turn, closing_mode in {"gap", "gap2"}, personal_closing))
         extra = cx_pronoun_codes(normalized)
         if closing_problems(normalized):
             extra.append("R21_PERSONAL_CLOSING" if personal_closing else
                          "R23_GAP2_CLOSING" if closing_mode == "gap2" else "R22_GAP_CLOSING")
-        if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 3 <= rt <= 5 and required_control_sentence
+        if (cx_head_repair and 3 <= rt <= 5 and required_control_sentence
                 and required_control_sentence not in normalized):
             # cx53g：冒頭の宣言の段落がほぼそのまま書かれ、括弧などが欠けた場合（「「同じもの…」の最初の「が落ちた、12/5 夜）は、段落ごと登録の宣言に置き換える。
             # 一文ずつの置き換え（下）は、宣言が複数の文なので効かず、R10 で一回やり直していた（10〜15 秒）。
