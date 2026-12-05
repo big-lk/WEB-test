@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { WheelEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLanguage, type Language } from '../../components/language-context'
 import { portfolioWorks } from '../../lib/portfolio-data'
 
@@ -295,17 +295,24 @@ export default function TimelinePage() {
   const t = copy[language]
   const works = portfolioWorks[language]
 
-  const handleWheel = (event: WheelEvent<HTMLOListElement>) => {
-    const element = event.currentTarget
-    if (element.scrollWidth <= element.clientWidth) return
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-    const canLeft = element.scrollLeft > 0
-    const canRight = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
-    if ((event.deltaY < 0 && canLeft) || (event.deltaY > 0 && canRight)) {
-      event.preventDefault()
-      element.scrollLeft += event.deltaY
+  const railRef = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const element = railRef.current
+    if (!element) return
+    // React 的 onWheel 是被动监听，里面不能 preventDefault；这里用原生监听并声明 passive: false
+    const onWheel = (event: globalThis.WheelEvent) => {
+      if (element.scrollWidth <= element.clientWidth) return
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      const canLeft = element.scrollLeft > 0
+      const canRight = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      if ((event.deltaY < 0 && canLeft) || (event.deltaY > 0 && canRight)) {
+        event.preventDefault()
+        element.scrollLeft += event.deltaY
+      }
     }
-  }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
 
   return (
     <main className="bg-transparent dark:bg-[#0F1013]">
@@ -317,7 +324,7 @@ export default function TimelinePage() {
       </section>
 
       <ol
-        onWheel={handleWheel}
+        ref={railRef}
         className="mx-auto flex max-w-6xl flex-col px-5 pb-16 pt-8 md:flex-row md:snap-x md:scroll-px-8 md:overflow-x-auto md:px-8 md:pb-20 md:pt-6"
       >
         {t.nodes.map((node, index) => {

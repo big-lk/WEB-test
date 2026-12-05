@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './language-context'
 import { portfolioWorks } from '../lib/portfolio-data'
@@ -8,6 +9,12 @@ import KanseiSignature from './kansei-signature'
 import { kansei } from '../lib/kansei'
 
 type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing' | 'iiyodomi'
+
+/** 条数写成文字：两条 / 二つ / two */
+function countWord(language: 'zh' | 'ja' | 'en', n: number) {
+  const words = { zh: ['零', '一', '两', '三', '四', '五', '六'], ja: ['〇', '一', '二', '三', '四', '五', '六'], en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six'] }
+  return words[language][n] ?? String(n)
+}
 
 const labels = {
   en: {
@@ -187,9 +194,9 @@ function BarChart({ chart }: { chart: Chart }) {
 const isSketch = (src: string) => /sketch|ergonomics/.test(src)
 
 const chapterLabels = {
-  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案分成以下几部分，后文逐一展开：', findings: '调研让方案多了三条要求：', meta: ['角色', '方法', '时间'], contents: '目录' },
-  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案は次の要素からなり、以下で順に説明する：', findings: '調査から、提案に次の三つの条件が加わった：', meta: ['担当', '方法', '期間'], contents: '目次' },
-  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution has the following parts, each covered below:', findings: 'The research added three requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
+  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案分成以下几部分，后文逐一展开：', findings: '调研让方案多了{n}条要求：', meta: ['角色', '方法', '时间'], contents: '目录' },
+  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案は次の要素からなり、以下で順に説明する：', findings: '調査から、提案に次の{n}つの条件が加わった：', meta: ['担当', '方法', '期間'], contents: '目次' },
+  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution has the following parts, each covered below:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
 }
 
 type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean }
@@ -202,7 +209,7 @@ function FigItem({ f }: { f: Fig }) {
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
     <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
-      <a href={f.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+      <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
         <img
           src={f.src}
           alt={f.alt}
@@ -340,7 +347,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               ) : null}
               {work.research.decisions.length ? (
                 <>
-                  <div className="mt-10"><P>{c.findings}</P></div>
+                  <div className="mt-10"><P>{c.findings.replace('{n}', countWord(language, work.research.decisions.length))}</P></div>
                   <ol className="mt-4 grid max-w-[680px] gap-4">
                     {work.research.decisions.map(([title, description], i) => (
                       <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
@@ -356,7 +363,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           <Chapter id="solution" no={no('solution')} title={c.solution}>
             <figure>
-              <a href={work.image} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] bg-[#14161B] no-underline">
+              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#14161B] no-underline">
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
               </a>
               <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
