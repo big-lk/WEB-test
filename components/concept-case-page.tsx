@@ -405,6 +405,17 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   ))}
                 </ul>
               ) : null}
+              {m.layers?.length ? (
+                <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+                  {m.layers.map((l, li) => (
+                    <li key={l.no} className={`rounded-[14px] border p-5 ${li === 0 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/[0.08]' : 'border-dashed border-black/15 dark:border-white/15'}`}>
+                      <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#A87A07] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#9A9CA3]">{l.status}</span></p>
+                      <p className="mt-2 text-[17px] font-semibold">{l.title}</p>
+                      <p className="mt-2 text-[14px] leading-7 text-[#3B3E46] dark:text-neutral-300">{l.flow}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
               <Figures items={m.images} video={m.video} />
             </Chapter>
           ))}

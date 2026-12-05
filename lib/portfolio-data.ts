@@ -30,7 +30,7 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string } }[]
+  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string } }[]
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -108,9 +108,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test build, mixed Chinese and Japanese)', wide: true },
             { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (Japanese build)', wide: true },
           ] },
-        { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. This part is outside the study and kept as a direction.', stacked: true, images: [
-            { src: '/works/portfolio/redraw/ai-cocreation-pipeline-en.jpg', alt: 'Full flow: study, extension and training vision', wide: true },
-          ] },
+        { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. This part is outside the study and kept as a direction.', stacked: true, layers: [{ no: '01', title: 'This study', status: 'Being tested', flow: 'Say what you want → see the AI’s reading → spot the gap → correct it → the AI responds again' }, { no: '02', title: 'Extension', status: 'Not built', flow: 'Correction log → personal kansei profile → the next conversation starts from the profile' }, { no: '03', title: 'Vision', status: 'Not built', flow: 'With consent, pool before/after pairs → label preferences and who decides → train models to show their reading and ask first on vague kansei words' }], images: [] },
       ],
       href: '/works/ai-judgement',
     },
@@ -830,9 +828,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版、中日混在）', wide: true },
             { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（日本語版）', wide: true },
           ] },
-        { kicker: 'ビジョン', title: '一度の修正から、先に尋ねるAIへ', text: '修士研究で検証するのは最初の層だけ：画面によって、AIの解釈のズレに気づき、その場で直せるか。当初の構想はもっと先まである。修正を1件ずつ記録してその人の感性プロファイルにまとめ、次の対話ではそれに沿って解釈する。ユーザーの同意があれば、修正前後の対比は学習データにもなり、曖昧な感性語ではまず解釈を示し、必要なら先に尋ねるモデルにつながる。この部分は研究範囲外で、方向性として残している。', stacked: true, images: [
-            { src: '/works/portfolio/redraw/ai-cocreation-pipeline-ja.jpg', alt: '研究・拡張・学習ビジョンの全体フロー', wide: true },
-          ] },
+        { kicker: 'ビジョン', title: '一度の修正から、先に尋ねるAIへ', text: '修士研究で検証するのは最初の層だけ：画面によって、AIの解釈のズレに気づき、その場で直せるか。当初の構想はもっと先まである。修正を1件ずつ記録してその人の感性プロファイルにまとめ、次の対話ではそれに沿って解釈する。ユーザーの同意があれば、修正前後の対比は学習データにもなり、曖昧な感性語ではまず解釈を示し、必要なら先に尋ねるモデルにつながる。この部分は研究範囲外で、方向性として残している。', stacked: true, layers: [{ no: '01', title: '本研究', status: '検証中', flow: '思いを書く → AIの理解を見る → ずれに気づく → 直す → AIが応え直す' }, { no: '02', title: '拡張', status: '未実装', flow: '修正の記録 → 個人の感性プロファイル → 次の対話はプロファイルから理解' }, { no: '03', title: 'ビジョン', status: '未実装', flow: '同意のうえ修正前後の対を集める → 好みと判断分担を付ける → 曖昧な感性語ではまず理解を示し、必要なら先に尋ねるようモデルを学習' }], images: [] },
       ],
       href: '/works/ai-judgement',
     },
@@ -1439,9 +1435,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（测试版，中日混排）', wide: true },
             { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（日文版）', wide: true },
           ] },
-        { kicker: '愿景', title: '从一次修正，到 AI 学会先问', text: '硕士研究只验证第一层：界面能不能让人发现 AI 理解的偏差，并顺手改过来。最初的设想更远：每次修正都记成一条记录，整理成这个人的感性档案，下次对话先按档案理解；在用户同意的前提下，修正前后的对照还能成为训练数据，让模型在模糊的感性词上先摆出理解、该问时先问。这部分不在研究范围内，保留为方向。', stacked: true, images: [
-            { src: '/works/portfolio/redraw/ai-cocreation-pipeline-zh.jpg', alt: '研究、延伸与训练愿景的完整流程', wide: true },
-          ] },
+        { kicker: '愿景', title: '从一次修正，到 AI 学会先问', text: '硕士研究只验证第一层：界面能不能让人发现 AI 理解的偏差，并顺手改过来。最初的设想更远：每次修正都记成一条记录，整理成这个人的感性档案，下次对话先按档案理解；在用户同意的前提下，修正前后的对照还能成为训练数据，让模型在模糊的感性词上先摆出理解、该问时先问。这部分不在研究范围内，保留为方向。', stacked: true, layers: [{ no: '01', title: '本研究', status: '正在验证', flow: '说出想法 → 看见 AI 的理解 → 发现偏差 → 修正 → AI 再回应' }, { no: '02', title: '延伸', status: '未实现', flow: '修正记录 → 个人感性档案 → 下次对话先按档案理解' }, { no: '03', title: '愿景', status: '未实现', flow: '经同意汇总修正前后对照 → 标注偏好与判断分担 → 训练模型：模糊的感性词先摆出理解，该问时先问' }], images: [] },
       ],
       href: '/works/ai-judgement',
     },
