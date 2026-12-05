@@ -760,7 +760,7 @@ ANTI_BANK_T4_AREA = {   # 盛り付け・器が使えないとき（もう話し
 ANTI_BANK_T5_ALT = {   # 音・音楽の領域が使えないとき（rev12）
     "none": [("会話・話題", ("話したいことがたくさんあってわくわくしている", "食事中は雑談をやめ、朗読の音声を流して二人とも黙って聴く",
                          "話したい気持ちこそ、いったん黙って整えるべきです。")),
-             ("食事のテンポ・時間", ("久しぶりの食事で気持ちがとても高ぶっている", "食事の時間を二時間に延ばし、一口ずつ黙ってゆっくり噛んで眠くなるほど静かに進める",
+             ("食事のテンポ・時間", ("この食事を前に気持ちがとても高ぶっている", "食事の時間を二時間に延ばし、一口ずつ黙ってゆっくり噛んで眠くなるほど静かに進める",
                               "高ぶった気持ちこそ、静けさで鎮めるべきです。"))],
     "high": [("会話・話題", ("本当は静かに気持ちを落ち着けたい", "食事中は雑談をやめ、朗読の音声を流して二人とも黙って聴く",
                          "高ぶった気持ちこそ、静けさで鎮めるべきです。"))],
@@ -794,13 +794,25 @@ ANTI_BANK_T5 = {
              "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
     "low": ("本当はにぎやかに騒いで気分を高めたい", "食後は大きな音でテンポの速い曲を流し、二時間ほど体を使うゲームを続ける",
             "疲れは、勢いのある盛り上がりで吹き飛ばすべきです。"),
-    "none": ("久しぶりの食事で気持ちがとても高ぶっている", "抑揚のない単調な音楽を小さく流し、盛り上がる話題は避けて淡々と過ごす",
+    "none": ("この食事を前に気持ちがとても高ぶっている", "抑揚のない単調な音楽を小さく流し、盛り上がる話題は避けて淡々と過ごす",
              "高ぶった気持ちこそ、静けさで鎮めるべきです。"),
 }
 
 
+def partner_from_interview(interview: list[str]) -> str:
+    """cx53o（12/6 の通し：母との夕食で受け皿の第5回が「お相手は」になった）：最初の問い 1（相手）の短い答えから呼び名を作る。作れなければ「お相手」。"""
+    a = re.sub(r"[。．\s]", "", str((interview or [""])[0] or ""))
+    a = re.sub(r"^(?:私の|わたしの|自分の|うちの)", "", a)
+    if not (1 <= len(a) <= 10) or re.search(r"[、,／/・]|と|や", a):
+        return "お相手"
+    if a in {"同僚", "上司", "取引先"}:
+        return a + "の方"
+    p = norm_partner(a if re.search(r"(?:さん|の方|ちゃん|くん)$", a) else a + "さん")
+    return p if 2 <= len(p) <= 12 else "お相手"
+
+
 def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str], partner_src: list[str] | None = None,
-                   mentioned: set[str] | None = None) -> dict | None:
+                   mentioned: set[str] | None = None, partner_hint: str = "お相手") -> dict | None:
     """受け皿：G022 の軸ごとの強い型を、本人の原文（役の profile の引用）で組み立てる。"""
     flat = _flat(sources)
     prof = [x for x in persona.get("profile", []) if x.get("quote") and x["quote"] in flat]
@@ -844,7 +856,7 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
         _dir_k = {"high": "calm", "none": "calm", "low": "arouse", "tense": "formal"}[kind]
         tries += [((ANTI_BANK_T5[kind][0], need_, ANTI_BANK_T5[kind][2]), a_) for a_, need_ in T5_AREA_NEEDS[_dir_k].items()]
         for (feeling, need, reason), area in tries:
-            got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
+            got, why = build_stimulus(5, {"partner": partner_hint or "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
                                           "drop": "", "reason": reason, "area": area}, sources, partner_src=partner_src)
             if got and not repeats(5, dict(got, area=area), prior):
                 return dict(got, bank=f"{kind}:{AREA_CODE.get(area, 'x')}")
@@ -972,7 +984,8 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     plan_rounds = list(rounds) if rounds else [1] * tries
     if rounds and turn == 5:
         plan_rounds = [sum(plan_rounds) - 1]   # cx53g：第5回は二巡目でもほとんど通らなかった（cx53h：2 巡目で強い案 1/7）。一巡に四つ
-    bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned) if turn in (4, 5) else None
+    bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned,
+                          partner_hint=partner_from_interview(interview)) if turn in (4, 5) else None
     # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）。
     # Codex M249 P2：主の案が通ったら受け皿の採点を待たない（共有の口で走らせ、with を抜けるときにも待たない）
     bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
