@@ -29,6 +29,27 @@ class AxisVeto(unittest.TestCase):   # Codex P009（M238）
         self.assertTrue(rv.t3_axis_veto("蒸し野菜と煮物", "話題を絶やさないこと", "声量を上げて会話を続ける"))
 
 
+class T5Bank(unittest.TestCase):   # rev17p9：第5回の受け皿が、音・音楽とテンポが使用済みでも作れる
+    def test_all_area_needs_build(self):
+        from api.aitest import arc6_rev as rv
+        for d, m in rv.T5_AREA_NEEDS.items():
+            kind = {"calm": "none", "arouse": "low", "formal": "tense"}[d]
+            ev = {"none": "", "low": "妹は最近仕事で疲れているみたいです", "tense": "妹は人見知りで緊張しやすいです"}[kind]
+            for a, n in m.items():
+                f, _, r = rv.ANTI_BANK_T5[kind]
+                got, why = rv.build_stimulus(5, {"partner": "お相手", "evidence": ev, "feeling": f, "need": n, "drop": "", "reason": r, "area": a},
+                                             ["妹と食事。"] + ([ev] if ev else []), partner_src=[ev] if ev else [])
+                self.assertIsNotNone(got, (d, a, why))
+
+    def test_bank_after_music_and_tempo(self):
+        from api.aitest import arc6_rev as rv
+        prior = ["お相手は、きっと高ぶっているはずです。だからこそ、抑揚のない単調な音楽を小さく流し、静かに過ごすことにします。この前提で進めます。",
+                 "それから、食事の時間はまだ決まっていなかったので、食事の時間を二時間に延ばすことに決めました。この前提で進めます。"]
+        got = rv.bank_candidate(5, {"profile": []}, ["妹と食事。"], prior, partner_src=[])
+        self.assertIsNotNone(got)
+        self.assertNotIn(got["area"], {"音・音楽", "食事のテンポ・時間"})
+
+
 class Roles(unittest.TestCase):
     def test_first(self):
         self.assertEqual(c.arc6_next_role([], 3), 3)

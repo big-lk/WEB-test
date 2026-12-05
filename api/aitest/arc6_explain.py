@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18i"
+REVISION = "ex18j"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -39,7 +39,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する�
 入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。最初の問いの項目名（「相手」「いい時間だった瞬間」など、設問の名前）は引かない。
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
 時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
-回答が「扱いません」「計画には入れない」と外した希望を、別のカードの判断の理由や背景として書かない（外した希望は、外したカードでだけ扱う）。回答で取り下げた・保留にした決定を、いまも基準のように書かない。逆に、回答が決めたこと・外したことを「まだ決めていない」「保留」と書かない（外したものは外した、決めたものは決めたと書く）。「ほかは変わっていない」のように、確かめていない全体の断定をしない。「まだ書かれていない」「入力からは分からない」と書く前に、すべての回の入力と最初の問いへの答えを確かめる（前の回に書いてあれば、その言葉を引いて説明する）。
+回答が「扱いません」「計画には入れない」と外した希望を、別のカードの判断の理由や背景として書かない（外した希望は、外したカードでだけ扱う）。回答で取り下げた・保留にした決定を、いまも基準のように書かない。逆に、回答が決めたこと・外したことを「まだ決めていない」「保留」と書かない（外したものは外した、決めたものは決めたと書く）。「ほかは変わっていない」のように、確かめていない全体の断定をしない。「自分」という語は使わない（AI のことなら「AI」、あなたのことなら「あなた」）。あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」と書かない（AI が決めていないのか、あなたが決めていないのかを分ける）。「まだ書かれていない」「入力からは分からない」と書く前に、すべての回の入力と最初の問いへの答えを確かめる（前の回に書いてあれば、その言葉を引いて説明する）。
 カードに添えた「関係しそうな入力」は入力そのままの文なので、出どころはそこから選ぶ。「規則による目安」は確かではないので、回答と入力の文で確かめてから使う。この回の回答に書いてある決定・保留と食い違わない。
 3 枚の文の終わり方はそろえない。
 """
@@ -307,6 +307,27 @@ def strong_unwritten(why: str, users_flat: str) -> bool:
     return False
 
 
+_UNDECIDED = re.compile(r"まだ決めてい(な|ま)|決めずに|決めていません|決めていない|保留|未定")
+_WISH = re.compile(r"たい|がいい|が良い|にします|にする|にしよう|でお願い|で行き|で決ま|案[AＡBＢ]で|でいいです")
+
+
+def claims_undecided(why: str, user_turns: list[str]) -> bool:
+    """ex18j（M242 の残り）：カードが「まだ決めていない」と言う事柄を、あなたが前の回に決めている（同じ文に、その事柄の語が二つ以上と、
+    〜たい／〜にする／案Aで のような決めた言い方がある）。例：「母の料理を二日目に作るかどうかは、まだ決めていません」と、第2回「二日目に自宅で母の料理を作ってみたいです」。"""
+    sents = [x for x in re.split(r"(?<=[。])", why or "") if _UNDECIDED.search(re.sub(r"「[^「」]*」", "", x))]
+    if not sents:
+        return False
+    usents = [x for t in user_turns for x in re.split(r"(?<=[。！!？?\n])", strip_labels(t)) if x.strip()]
+    for x in sents:
+        topic = re.split(r"かどうか|は、|は|も", re.sub(r"[「」]", "", x), maxsplit=1)[0]
+        nouns = {n for n in _NOUN.findall(topic) if len(n) >= 2 and n not in _GENERIC_TERMS and n != "AI"}
+        if len(nouns) < 2:
+            continue
+        if any(_WISH.search(u) and sum(1 for n in nouns if n in u) >= 2 for u in usents):
+            return True
+    return False
+
+
 _LABEL_PREFIX = re.compile("(" + "|".join(sorted(map(re.escape, INTERVIEW_LABELS), key=len, reverse=True)) + ")[：:]")
 
 
@@ -364,7 +385,9 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
             continue
         why = check_why(w, users_flat, dialogue, fresh_index == i, reading, decision)
         if why == "ok" and claims_unwritten(w, str(criteria[i].get("title", "")), users_flat):
-            why = "claims_unwritten"   # M242：前の回に書かれた順番・食後の希望を「まだ書かれていない」「読み取れる範囲を超える」と書いた
+            why = "claims_unwritten"
+        if why == "ok" and claims_undecided(w, user_turns):
+            why = "claims_undecided"   # ex18j：あなたが前の回に決めたことを「まだ決めていない」と書いた   # M242：前の回に書かれた順番・食後の希望を「まだ書かれていない」「読み取れる範囲を超える」と書いた
         if why != "ok":
             log.append(f"explain_reject:{i}:{why}")
             continue
@@ -379,7 +402,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
 
 FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "判断メモにある AI の受け取り方と考えに沿って説明する",
-            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
+            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_undecided": "あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」としている。決めた回の言葉を引いて説明する", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）"}
 
 

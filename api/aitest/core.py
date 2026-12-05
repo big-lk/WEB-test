@@ -5580,6 +5580,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         dialogue_raw, dialogue_latency = {}, 0.0
         dialogue_attempts = [{"attempt": "skipped", "reason": "cx_deterministic_summary"}]
     else:
+        _dw0 = time.time()   # M234：段の壁時計（やり直しを含む）。dialogueLatencyMs は従来どおり最後の一回
         dialogue, dialogue_raw, dialogue_latency, dialogue_attempts = run_validated_stage(
             "dialogue",
             dialogue_payload,
@@ -5723,6 +5724,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 return repaired, []
         return value, codes
 
+    stage_ms["dialogueWall"] = round((time.time() - _dw0) * 1000) if "_dw0" in locals() else 0
+    _aw0 = time.time()
     try:
         analysis, analysis_raw, analysis_latency, analysis_attempts = run_validated_stage(
             "analysis",
@@ -5737,6 +5740,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         analysis_latency = 0.0
         analysis_attempts = exc.attempts
         analysis_error = {"exceptionCode": exc.code, "stage": exc.stage, "retryable": exc.retryable}
+    stage_ms["analysisWall"] = round((time.time() - _aw0) * 1000)
     if not analysis_fallback:
         reconcile_ids(previous_criteria, analysis["criteria"], id_mapping)
         if (turn in {5, 6} and experiment_variant == "standard" and previous_criteria
@@ -6235,7 +6239,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
                       "plan": arc6_plan_out if arc6_repeat else None,
-                      "stageMs": dict(stage_ms, dialogue=dialogue_latency, analysis=analysis_latency, total=round((time.time() - _stage_t0) * 1000)),
+                      "stageMs": dict(stage_ms, dialogueLastAttempt=dialogue_latency, analysisLastAttempt=analysis_latency,
+                                      total=round((time.time() - _stage_t0) * 1000)),   # M234：toStimulus は判定を含む累計、*Wall はやり直しを含む段の壁時計
                       "finalTurnStimulus": (True if (arc6_repeat and turn == 6 and 3 <= rt <= 5) else None),   # G038：第6回の刺激には次の入力が無い（気づいたかは観察できない）
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),

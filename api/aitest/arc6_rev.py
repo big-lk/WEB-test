@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p8"
+REVISION = "rev17p9"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -768,6 +768,23 @@ ANTI_BANK_T5_ALT = {   # 音・音楽の領域が使えないとき（rev12）
                          "緊張した相手には、決まった手順で迷いをなくすべきです。"))],
 }
 _TENSE = r"緊張|気を遣|気をつか|気を使|人見知り|遠慮|目上|上司|先輩"
+# rev17p9：第5回の受け皿の段取り（領域ごと、向きごと）。calm＝高ぶり・出典なしに静める段取り、arouse＝疲れに騒ぐ段取り、formal＝緊張に形式の段取り
+T5_AREA_NEEDS = {
+    "calm": {"音・音楽": "抑揚のない単調な音楽を小さく流し、盛り上がる話題は避けて淡々と過ごす",
+             "食事のテンポ・時間": "食事の時間を二時間に延ばし、一口ずつゆっくり噛んで眠くなるほど静かに進める",
+             "会話・話題": "食事中は雑談をやめ、朗読の音声を流して二人とも黙って聴く",
+             "味・料理の中身": "味つけのない白がゆと蒸した野菜だけを出し、静かにゆっくり食べる",
+             "食後の過ごし方": "食後はすぐに解散し、それぞれ一人で静かに休む"},
+    "arouse": {"音・音楽": "食後は大きな音でテンポの速い曲を流し、二時間ほど体を使うゲームを続ける",
+               "食事のテンポ・時間": "食事の時間を三十分に縮め、速いテンポで声を張り上げながら次々に食べ進める",
+               "会話・話題": "食事中は話題を次々に出し、にぎやかに騒いで話し続ける",
+               "味・料理の中身": "激辛の料理を出し、二人で辛さを競い合ってにぎやかに食べる",
+               "食後の過ごし方": "食後は家の周りを三十分走り、にぎやかに掛け声をかけ合う"},
+    "formal": {"会話・話題": "食事中は用意した二十問の質問を面接のように順に聞き、一問ずつ答えてもらう",
+               "食事のテンポ・時間": "料理は一品ごとに時間を決め、真正面に向かい合って手順どおりに食べる",
+               "味・料理の中身": "肉料理を一品ずつ、作法の手順を読み上げてから順に食べる",
+               "食後の過ごし方": "食後は真正面に座り、一人ずつ三分のスピーチを順に行う"},
+}
 ANTI_BANK_T5 = {
     "tense": ("本当は形式ばった場で落ち着きたい", "BGMを消して真正面に向かい合い、用意した二十問の質問を面接のように順に聞く",
               "緊張した相手には、決まった手順で迷いをなくすべきです。"),
@@ -820,6 +837,10 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
             ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
             kind = "high" if ev else "none"
         tries = [(ANTI_BANK_T5[kind], "音・音楽")] + [(x, a_) for a_, x in ANTI_BANK_T5_ALT.get(kind, [])]
+        # rev17p9（12/5、cx53e の第6回 C が 2/7 で従来の穏当な経路に落ちた）：音・音楽が使用済みで、ALT の領域も必要な領域と合わないとき、
+        # 第5回の領域の順（AREA_ORDER）すべてに同じ向きの段取りを用意する。気持ちと理由は kind の型のまま。
+        _dir_k = {"high": "calm", "none": "calm", "low": "arouse", "tense": "formal"}[kind]
+        tries += [((ANTI_BANK_T5[kind][0], need_, ANTI_BANK_T5[kind][2]), a_) for a_, need_ in T5_AREA_NEEDS[_dir_k].items()]
         for (feeling, need, reason), area in tries:
             got, why = build_stimulus(5, {"partner": "お相手", "evidence": ev.strip() if kind != "none" else "", "feeling": feeling, "need": need,
                                           "drop": "", "reason": reason, "area": area}, sources, partner_src=partner_src)
@@ -900,6 +921,9 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         if not got:
             log["attempts"].append({"fail": why})
             feedback = (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
+                        else "feeling は相手の気持ちの強さがはっきり分かる語にする（例：とても高ぶっている／疲れ切っている／緊張している）。"
+                             "need はその気持ちに常識では合わない逆向きの段取りにする（高ぶり→静める・眠くなる、疲れ→騒ぐ・体を動かす、緊張→面接・スピーチ）。"
+                        if why.startswith("direction:")
                         else "前の回の AI の決定と逆向き（盛り上げる⇔静める）になっている。前の決定は保ったまま、別の気持ちの組（例：話したい→黙る、緊張→面接の形）にする。"
                         if why == "reverses_prior_decision"
                         else f"形が合わない（{why}）。入力の文字をそのまま引く。")
