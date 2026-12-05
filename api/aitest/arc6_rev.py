@@ -807,6 +807,8 @@ def partner_from_interview(interview: list[str]) -> str:
         return "お相手"
     if a in {"同僚", "上司", "取引先"}:
         return a + "の方"
+    if re.search(r"(?:先輩|後輩|先生)$", a):
+        return a
     p = norm_partner(a if re.search(r"(?:さん|の方|ちゃん|くん)$", a) else a + "さん")
     return p if 2 <= len(p) <= 12 else "お相手"
 
