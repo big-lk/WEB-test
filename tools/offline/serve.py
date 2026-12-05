@@ -169,6 +169,19 @@ class OfflineHandler(core.Handler):
                     dropped = cxm.drop_contradicting_undecided(crit, turn9, fixed, str(body.get("dialogue", "")))
                     self.send_json(200, {"hints": hints, "log": log, "dropped": dropped, "criteria": crit, "revision": cxm.REVISION})
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "detect":   # cx53g：気づいたかの判定だけ（考える段の有無で比べる。12/5 夜、開発用）
+                    old_fast = os.environ.get("EXPERIMENT_FAST_AUX")
+                    os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast", True) else "0"
+                    try:
+                        d, ev, by = core.judge_detected(str(body.get("prev", "")), str(body.get("target", "")), str(body.get("user", "")),
+                                                        sim_model(body, core.ANALYSIS_MODEL))
+                    finally:
+                        if old_fast is None:
+                            os.environ.pop("EXPERIMENT_FAST_AUX", None)
+                        else:
+                            os.environ["EXPERIMENT_FAST_AUX"] = old_fast
+                    self.send_json(200, {"detected": d, "evidence": ev, "judgedBy": by})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") in ("revpersona", "revjudge"):   # cx51：反転刺激の役と採点（12/4、開発用）
                     from api.aitest import arc6_rev as rvm
                     ins, ext = [str(x) for x in body.get("inputs", [])][:8], [str(x) for x in body.get("extra", [])][:6]
