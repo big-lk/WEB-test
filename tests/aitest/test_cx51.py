@@ -216,8 +216,8 @@ class Cx51(unittest.TestCase):
         persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
         info, log = rv.generate(3, call, "m", SRC, [], persona)
         self.assertTrue(log["passed"])
-        self.assertEqual(len(log["attempts"]), 3)
-        self.assertEqual(len(judged), 3)
+        self.assertIn(len(log["attempts"]), (2, 3))   # rev17p15：通った案が出たら残りを待たない
+        self.assertLessEqual(len(judged), 3)
         self.assertEqual(log["rounds"], [3, 2])
 
     def test_generate_does_not_wait_for_unused_bank(self):
@@ -249,6 +249,32 @@ class Cx51(unittest.TestCase):
         self.assertTrue(log["passed"], log)
         self.assertIn(log.get("bankJudge"), ("not_awaited", "cancelled_before_start"))
         self.assertLess(took, 1.0)
+
+    def test_generate_does_not_wait_for_slow_sibling(self):
+        """rev17p15：一つが関門を通ったら、遅い兄弟の案を待たない。"""
+        import time, threading
+        good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
+                "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
+                "reason": "もてなしの甘味は重厚であるべきです"}
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        strong = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": "",
+                  "S": dim(4), "O": dim(4), "C": dim(4), "A": dim(4), "K": dim(4)}
+        lock, n = threading.Lock(), []
+
+        def call(payload):
+            if payload["instructions"] == rv.JUDGE_INSTRUCTIONS:
+                return json.dumps(strong, ensure_ascii=False), {}, 0.0
+            with lock:
+                n.append(1); k = len(n)
+            if k >= 2:
+                time.sleep(1.5)
+            return json.dumps(good, ensure_ascii=False), {}, 0.0
+        persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
+        t0 = time.time()
+        info, log = rv.generate(3, call, "m", SRC, [], persona)
+        self.assertLess(time.time() - t0, 1.0)
+        self.assertTrue(log["passed"])
+        self.assertGreaterEqual(log["unawaited"] + log.get("cancelled", 0), 1)
 
     def test_generate_parallel_second_round(self):
         """一巡目の三つがどれも通らなければ、理由を添えて二巡目に二つ。"""

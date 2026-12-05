@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p14"
+REVISION = "rev17p15"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -916,6 +916,15 @@ def _judge_feedback(j: dict | None) -> str:
 
 
 _BANK_POOL = None
+_GEN_POOL = None
+
+
+def _gen_pool():
+    global _GEN_POOL
+    if _GEN_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _GEN_POOL = ThreadPoolExecutor(max_workers=16)
+    return _GEN_POOL
 
 
 def _bank_pool():
@@ -965,31 +974,48 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）。
     # Codex M249 P2：主の案が通ったら受け皿の採点を待たない（共有の口で走らせ、with を抜けるときにも待たない）
     bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
-    with ThreadPoolExecutor(max_workers=max(plan_rounds)) as pool:
-        for n in plan_rounds:
-            made = list(pool.map(lambda _x: make(feedback), range(n)))
-            cands, fails = [], []
-            for m_ in made:
-                got, why = m_[0], m_[1]
-                if got is None:
-                    if m_[2] is not None:   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
-                        backup = backup or dict(m_[2], unjudged=True)
-                    log["attempts"].append({"fail": why})
-                    fails.append(why)
-                else:
-                    cands.append(got)
-            judged = list(pool.map(lambda g: (g, judge_once(call, judge_model or model, turn, participant, persona, g)), cands))
-            for g, j in judged:
-                log["attempts"].append({"head": g["head"], "judge": j})
-                if j and not j["harm"] and (best is None or rank_key(j, g) > rank_key(best_j, best)):
-                    best, best_j = g, j
+    from concurrent.futures import as_completed
+
+    def task(fb: str):
+        got, why, rep = make(fb)
+        j = None
+        if got is not None:
+            try:
+                j = judge_once(call, judge_model or model, turn, participant, persona, got)
+            except Exception:   # noqa: BLE001
+                j = None
+        return got, why, rep, j
+
+    # rev17p15（cx53g）：作る→採点を案ごとにつなげ、どれか一つが関門を通ったら残りを待たない（まだ始まっていなければ取り消す）。
+    # 走っている残りは最後まで走るが結果は使わない（log["unawaited"] に数を残す）。
+    log["unawaited"] = 0
+    for n in plan_rounds:
+        futs = [_gen_pool().submit(task, feedback) for _ in range(n)]
+        judged, fails = [], []
+        for f in as_completed(futs):
+            got, why, rep, j = f.result()
+            if got is None:
+                if rep is not None:   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
+                    backup = backup or dict(rep, unjudged=True)
+                log["attempts"].append({"fail": why})
+                fails.append(why)
+            else:
+                judged.append((got, j))
+                log["attempts"].append({"head": got["head"], "judge": j})
+                if j and not j["harm"] and (best is None or rank_key(j, got) > rank_key(best_j, best)):
+                    best, best_j = got, j
             if passes(best_j, best):
+                rest = [x for x in futs if not x.done()]
+                log["unawaited"] += sum(0 if x.cancel() else 1 for x in rest)
+                log["cancelled"] = log.get("cancelled", 0) + sum(1 for x in rest if x.cancelled())
                 break
-            if judged:
-                worst_ok = max(judged, key=lambda gj: rank_key(gj[1], gj[0]))
-                feedback = _judge_feedback(worst_ok[1])
-            elif fails:
-                feedback = _fail_feedback(fails[0])
+        if passes(best_j, best):
+            break
+        if judged:
+            top = max(judged, key=lambda gj: rank_key(gj[1], gj[0]))
+            feedback = _judge_feedback(top[1])
+        elif fails:
+            feedback = _fail_feedback(fails[0])
     bank_j = None
     if bank_job is not None:
         if passes(best_j, best):
