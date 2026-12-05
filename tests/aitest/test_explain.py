@@ -123,6 +123,13 @@ class Explain(unittest.TestCase):
         ok = "あなたが「食べ終わったあと」と書いたので、会話を急がせることは負担になると考え、どの形にするかは決めずに選ぶ余地を残しています。"
         self.assertEqual(ex.check_why(ok, ex._flat("食べ終わったあとも話していたい。相手との距離を大切にしたい。"), "d", False, ""), "ok")
 
+    def test_claims_unwritten(self):   # M242
+        uf = ex._flat("案Aがいいです。初日は北海道らしいお店で迎えて、二日目に自宅で母の料理を作ってみたいです。")
+        w = "北海道らしい店か自炊か、その順番はあなたの入力から読み取れる範囲を超えるので、AI は確かめられないことを先に決めずにいます。"
+        self.assertTrue(ex.claims_unwritten(w, "初日のお店と二日目の自宅", uf))
+        self.assertFalse(ex.claims_unwritten(w, "妹さんの様子", uf))
+        self.assertFalse(ex.claims_unwritten("初日は北海道らしいお店にすると受け取りました。", "初日のお店と二日目の自宅", uf))
+
     def test_izure_not_banned(self):   # M230
         why = "いずれの案でも、会話を急がせないことが大切だと考えました。人数や食後の予定がまだ分からないため、どの形にするかは先に決めず、あなたが選べる余地を残しています。"
         self.assertIsNone(ex._BAN.search(why))
