@@ -1174,9 +1174,22 @@ def usage_summary(raw: dict[str, Any]) -> dict[str, int] | None:
 
 def call_model(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
     """モデル名で送り先を決める。payload は OpenAI Responses API の形のまま受け取る。"""
+    if "fast" in payload:
+        payload = dict(payload)
+        fast = bool(payload.pop("fast"))
+        if fast and fast_aux_on() and provider_of(payload.get("model", "")) == "anthropic":
+            payload["_thinking_off"] = True
     if provider_of(payload.get("model", "")) == "anthropic":
         return call_anthropic(payload)
+    payload.pop("_thinking_off", None)
     return call_openai(payload)
+
+
+def fast_aux_on() -> bool:
+    """cx53g（使用者 12/5 20:57）：補助の呼び出し（分析の下書き・説明・気づきの判定・役・理由の書き直し）は、
+    Claude Haiku 5.5 では考える段を省く（thinking disabled、effort low。文書：Haiku 5.5 は high 以下で disabled を受け付ける）。
+    出力はどれも規則で点検してから使う。EXPERIMENT_FAST_AUX=0 で従来。刺激の生成・採点と対話の回答は考えるまま。"""
+    return os.environ.get("EXPERIMENT_FAST_AUX", "1") != "0"
 
 
 # Claude API の構造化出力が受け付けない制約。検証は従来どおりこちら側（parser）で行うので、
@@ -1217,6 +1230,8 @@ def anthropic_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "system": payload.get("instructions", ""),
         "messages": [{"role": "user", "content": payload.get("input", "")}],
     }
+    if payload.get("_thinking_off") and str(payload.get("model", "")).startswith("claude-haiku-5"):
+        out["thinking"] = {"type": "disabled"}
     config: dict[str, Any] = {}
     effort = (payload.get("reasoning") or {}).get("effort")
     if effort in {"low", "medium", "high"}:
@@ -4514,7 +4529,7 @@ def arc6_next_role(plan: list[dict], turn: int) -> int:
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
-               "reasoning": {"effort": "low"}, "max_output_tokens": 1200, "store": False,   # 12/1：300 では推論で切れて規則に落ちうる
+               "reasoning": {"effort": "low"}, "max_output_tokens": 1200, "fast": True, "store": False,   # 12/1：300 では推論で切れて規則に落ちうる
                "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "stim_judge", "strict": True, "schema": STIM_JUDGE_SCHEMA}}}
     try:
         text, _raw, _lat = call_model(payload)
@@ -5767,6 +5782,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         "store": False,
         "safety_identifier": safety_id,
     }
+    if (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
+            and str(body.get("cxLean", "on")) != "off"):
+        analysis_payload["fast"] = True   # cx53g：カードの文は説明の AI が書き直す（ここは見出しと組の下書き）
     analysis_fallback = False
     analysis_error: dict[str, Any] | None = None
     analysis_repairs: list[str] = []

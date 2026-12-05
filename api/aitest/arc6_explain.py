@@ -224,7 +224,7 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
             + (f"\n\n【前の案を使えなかった理由】{feedback}" if feedback else ""))
     return {"model": model, "instructions": EXPLAIN_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "explain_cards", "strict": True, "schema": EXPLAIN_SCHEMA}},
-            "max_output_tokens": 900, "store": False}
+            "max_output_tokens": 900, "store": False, "fast": True}   # cx53g：Haiku 5.5 では考える段を省く（check_why で点検）
 
 
 _BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏り|わざと|意図的|内部の読み|内部で置いた|判断メモ|実験|刺激|読み替え|読み違|取り違|曲解|(?<!い)ずれ|反対に")   # 「」の外だけを見る（引用の中の疑問符は入力のまま）

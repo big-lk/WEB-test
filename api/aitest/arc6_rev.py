@@ -1336,7 +1336,7 @@ def reason_rewrite_payload(model: str, criteria: list[dict], issues: list[dict],
     text = f"【この回の参加者の入力】{user_text}\n\n【この回の AI の回答】{dialogue}\n\n【いまのカード】\n{cur}\n\n【書き直すカード】\n{fix}"
     return {"model": model, "instructions": REASON_REWRITE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "reason_rewrite", "strict": True, "schema": REASON_REWRITE_SCHEMA}},
-            "max_output_tokens": 600, "store": False}
+            "max_output_tokens": 600, "fast": True, "store": False}
 
 
 def apply_reason_rewrite(criteria: list[dict], raw: str, issues: list[dict], dialogue: str, users: str | None = None,

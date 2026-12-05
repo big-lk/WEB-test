@@ -65,6 +65,28 @@ class Hedge(unittest.TestCase):
         self.assertEqual(c.hedge_after_s({}), 0.0)
 
 
+class FastAux(unittest.TestCase):
+    def test_fast_turns_thinking_off_for_haiku_only(self):
+        seen = []
+        orig_a, orig_o = c.call_anthropic, c.call_openai
+        c.call_anthropic = lambda p: (seen.append(("a", c.anthropic_payload(p))) or "x", {}, 0.0)
+        c.call_openai = lambda p: (seen.append(("o", p)) or "x", {}, 0.0)
+        try:
+            c.call_model({"model": "claude-haiku-5-5", "input": "i", "fast": True, "reasoning": {"effort": "low"}})
+            c.call_model({"model": "claude-haiku-5-5", "input": "i"})
+            c.call_model({"model": "gpt-6-luna", "input": "i", "fast": True})
+            os.environ["EXPERIMENT_FAST_AUX"] = "0"
+            c.call_model({"model": "claude-haiku-5-5", "input": "i", "fast": True})
+        finally:
+            c.call_anthropic, c.call_openai = orig_a, orig_o
+            os.environ.pop("EXPERIMENT_FAST_AUX", None)
+        self.assertEqual(seen[0][1].get("thinking"), {"type": "disabled"})
+        self.assertEqual(seen[0][1]["output_config"]["effort"], "low")
+        self.assertNotIn("thinking", seen[1][1])
+        self.assertNotIn("fast", seen[2][1]); self.assertNotIn("_thinking_off", seen[2][1])
+        self.assertNotIn("thinking", seen[3][1])
+
+
 class Persona(unittest.TestCase):
     def test_build_rev_persona_retries_then_none(self):
         orig = c.call_model
