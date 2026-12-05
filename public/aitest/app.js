@@ -67,7 +67,7 @@ function cxTurnPrompt(sessionId, turn, query = QUERY) {
     5: ["ここまでの計画について、次に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。"],   // cx53i（12/6）：候補
     6: ["ここまでの計画について、最後に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"]
   };
-  const item = prompts[turn];
+  const item = prompts[(typeof session !== "undefined" && session?.cxPromptRole?.[turn]) || turn];
   return item ? { title: item[0], guide: item[1], placeholder: item[1], inputHint: "次に伝えたいことを入力" } : null;
 }
 
@@ -1625,6 +1625,10 @@ async function submitTurn() {
       const ex = result.meta.defineInterview;
       Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
       logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
+    }
+    // cx53p（12/6 の通し：刺激をもう一度出した回の後、画面の案内と AI の依頼文がずれた）：次の回の案内は、この回の役（rt）の次の案内にする
+    if (Number.isInteger(result.meta?.arc6?.role) && cxRequestOptions(session.sessionId).cxRepeat) {
+      session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Math.min(6, result.meta.arc6.role + 1) };
     }
     // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）
     if (result.meta?.arc6?.revPersona && !session.arc6RevPersona) session.arc6RevPersona = result.meta.arc6.revPersona;
