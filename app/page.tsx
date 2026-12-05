@@ -118,14 +118,14 @@ const copy = {
 const homeTeasers: Record<string, Record<string, string>> = {
   zh: {
     'taste-again': '记下每种食物上次吃的日期和自己的周期，找回好久没吃的味道。',
-    iiyodomi: '为在日华人设计：卡住时按停顿逐级提示，会议里的卡点会后转成练习稿。',
-    'co-creative-ai-training': '先把 AI 对感性词的理解摆出来，让用户逐项修正，或决定由谁判断。',
-    'smart-oven-timing': '侧屏实时显示烤好后的预想图，用户看图调整，机器换算温度和时间。',
+    iiyodomi: '为在日华人设计：卡住时按停顿逐级提示，会议卡点会后转成练习稿。',
+    'co-creative-ai-training': '先摆出 AI 对感性词的理解，用户逐项修正或决定由谁判断。',
+    'smart-oven-timing': '侧屏实时显示烤好后的预想图，看图调整，机器换算温度和时间。',
     'fridge-timeline': '在桌面整理时顺手扫码登记，冰箱再用灯光指引放在哪、去哪拿。',
-    frametrace: '双手比框换算等效焦距、对照手机镜头；机位留在原地，后来的人对齐复拍。',
+    frametrace: '双手比框换算焦距并对照手机镜头，机位留给后来的人复拍。',
     'transparent-driving-hud': '法规范围内用 VR 比较三种告知方案，看哪种让人学会自己看路。',
     'alive-energy-link': '一圈灯环连起插排、热水壶和微波炉，颜色同步显示功耗与状态。',
-    'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计公司 Logo 与精简 VI。',
+    'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计 Logo 与精简 VI。',
     'corporate-vi': '本科企业形象课程作业：图形标志与 43 页 VI 手册。',
   },
   ja: {
