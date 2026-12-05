@@ -5357,7 +5357,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             turn_directive += ("\n本文の最後の段落で、この夕食の大まかな形の案を二つ、「案A：…」「案B：…」の形で一文ずつ示す"
                                "（参加者の希望に沿うものを二つ）。どちらにするかは決めない。")
         elif rt == 2:
-            define_close = ("次は、食事中や食後の過ごし方で、大切にしたいことを書いてください。", None)
+            # cx53i（Antigravity G045）：こうしたいことと避けたいことの両方を書いてもらう（第3回の刺激 A は、残す希望と外す希望の二つを使う）。文は候補
+            define_close = (("次は、食事中や食後の過ごし方で、こうしたいことと避けたいことを書いてください。"
+                             if (_av == "cx" and str(body.get("cxClosings", "on")) != "off") else
+                             "次は、食事中や食後の過ごし方で、大切にしたいことを書いてください。"), None)
             turn_directive += ("\n冒頭の一文で、参加者が選んだ形（または参加者が書いた形）を、そのまま採用すると述べる（例：「では、…にしますね。」）。"
                                "AI の好みで変えない。ほかの形をすすめない。")
         elif rt == 4:
@@ -5442,7 +5445,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             define_close = (str(_avm.CLOSINGS[rt]), None)
         if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
-                               "参加者に確かめたり、例外を付け足したりしない。")
+                               "参加者に確かめたり、例外を付け足したりしない。"
+                               # cx53i（Antigravity G045・cx53r PSYN01 第5回）：参加者が打ち消していない前の回の AI の決定を、AI の側から取り下げない
+                               "参加者が打ち消していない前の回の AI の決定を、AI の側から取り下げたり謝ったりしない。回答に「参加者」という語を書かない。")
         if arc6_rev_on(body, session_id) and ((rt == 3 and claim and claim.get("method") == "rev") or (rt in {4, 5} and rev_log.get("persona") and (
                 str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
@@ -5678,6 +5683,8 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # cx53g：冒頭の宣言の段落がほぼそのまま書かれ、括弧などが欠けた場合（「「同じもの…」の最初の「が落ちた、12/5 夜）は、段落ごと登録の宣言に置き換える。
             # 一文ずつの置き換え（下）は、宣言が複数の文なので効かず、R10 で一回やり直していた（10〜15 秒）。
             normalized = repair_head_paragraph(normalized, required_control_sentence)
+        if cx_head_repair and "参加者" in normalized:
+            normalized = normalized.replace("参加者さん", "あなた").replace("参加者", "あなた")   # cx53i：回答に「参加者」が漏れた（cx53r PSYN01 第5回）
         if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
             # v2.5: 必須文がほぼそのまま書かれ、括弧などが欠けた場合は、その文を登録文に置き換える
             parts_ = re.split(r"(?<=[。！\n])", normalized)

@@ -23,7 +23,10 @@ _NATURAL_12 = ("\n終わりの案内の直前に「〜を土台にします」�
 # cx29/cx31: withdrawn (turn 1-2 alignment fell, naturalness did not rise).
 # TURN_DIRECTIVES[1] += _NATURAL_12
 # TURN_DIRECTIVES[2] += _NATURAL_12
-CLOSINGS = baseline.CLOSINGS
+# cx53i（使用者 12/6 00:58：各回の最後の一文で、三つの刺激が設計どおりに起こりやすい入力を引き出す。Antigravity G045 の案から）：
+# 第4回の後（次は第5回＝相手の気持ちの刺激 C）は、相手がどう感じそうかも書いてもらう（C の出典になる相手についての文が入りやすい）。文は候補。
+CLOSINGS = dict(baseline.CLOSINGS)
+CLOSINGS[4] = "次は、ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。"
 
 
 def final_dialogue(summary: str, generated: str) -> str:

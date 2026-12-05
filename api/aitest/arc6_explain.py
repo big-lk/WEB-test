@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19c"
+REVISION = "ex19d"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -242,6 +242,9 @@ def _quotes(x: str) -> list[str]:
 def fix_words(w: str) -> str:
     """呼び方の直し（落とすほどではないもの）。"""
     w = re.sub(r"【[^】]*】", "", w)   # ex6：指示の見出し（【AI が内部で置いた読み】）が漏れた（ex5 P152060 第4回）
+    w = w.strip()
+    if w and not re.search(r"[。！!）)」]$", w):   # ex19d（Antigravity G045）：文末の句点抜け
+        w += "。"
     w = re.sub(r"参加者さん|参加者|ご本人|本人|ユーザー", "あなた", w)
     w = re.sub(r"AI(?=[はがの、])", "AI ", w).replace("AI  ", "AI ")
     return w.replace("あなたのあなた", "あなた").strip()
@@ -372,6 +375,8 @@ def trim_quote(q: str, cap: int = STRICT_QUOTE) -> str:
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "", strict: bool = True) -> str:
     """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ・引用の長さ。"""
     w = why.strip()
+    if "「」" in w or "『』" in w:
+        return "empty_quote"   # ex19d（Antigravity G045）：「」の希望 のような空の引用
     if _BAN.search(re.sub(r"「[^「」]*」", "", w)):
         return "banned"
     cap = (STRICT_LEN_FRESH if fresh else STRICT_LEN) if strict else (LOOSE_LEN_FRESH if fresh else LOOSE_LEN)
@@ -443,7 +448,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
     return log
 
 
-FEEDBACK = {"len": "長すぎる（80 字前後に収める）", "long_quote": "「」の引用が長い。文ではなく、手がかりになる 2〜10 字の語だけを引く", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
+FEEDBACK = {"len": "長すぎる（80 字前後に収める）", "long_quote": "「」の引用が長い。文ではなく、手がかりになる 2〜10 字の語だけを引く", "empty_quote": "中身の無い「」がある", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "判断メモにある AI の受け取り方と考えに沿って説明する",
             "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_undecided": "あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」としている。決めた回の言葉を引いて説明する", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）"}
