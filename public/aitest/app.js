@@ -51,7 +51,9 @@ const QUERY = new URLSearchParams(location.search);
 // Explicit cx developer preview only; formal/default sessions keep their payload.
 function cxRequestOptions(sessionId, query = QUERY) {
   if (query.get("arc6Variant") !== "cx" || !/^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || ""))) return {};
-  return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off" };
+  return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
+    // cx53（使用者 12/5）：気づかれなかった刺激を次の回にもう一度（二度まで）。?repeat=on のときだけ
+    ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}) };
 }
 
 
@@ -1590,6 +1592,7 @@ async function submitTurn() {
         ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
         ...cxRequestOptions(session.sessionId),
         ...(session.arc6RevPersona && cxRequestOptions(session.sessionId).arc6Variant ? { arc6RevPersona: session.arc6RevPersona } : {}),
+        ...(cxRequestOptions(session.sessionId).cxRepeat ? { arc6Plan: session.arc6Plan || [] } : {}),
         turn: session.currentTurn,
         userText: text,
         history,
@@ -1618,6 +1621,8 @@ async function submitTurn() {
     }
     // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）
     if (result.meta?.arc6?.revPersona && !session.arc6RevPersona) session.arc6RevPersona = result.meta.arc6.revPersona;
+    // cx53：出した刺激と、次の入力で気づいたかの記録（サーバーが次の回の刺激を決める）
+    if (Array.isArray(result.meta?.arc6?.plan)) session.arc6Plan = result.meta.arc6.plan;
     if (INTERVIEW && !PILOT && result.meta?.stim) {
       const st = result.meta.stim;
       const hist = session.stimHistory || [];

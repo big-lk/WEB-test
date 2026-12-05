@@ -1,0 +1,38 @@
+"""cx53：気づかれなかった刺激を次の回にもう一度（二度まで）。役割の決め方だけを確かめる（API なし）。"""
+import os, sys, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+from api.aitest import core as c
+
+
+def P(*rows):
+    return [{"turn": t, "role": r, "head": "h", "detected": d} for t, r, d in rows]
+
+
+class Roles(unittest.TestCase):
+    def test_first(self):
+        self.assertEqual(c.arc6_next_role([], 3), 3)
+        self.assertEqual(c.arc6_next_role([], 2), 2)
+
+    def test_noticed_advances(self):
+        self.assertEqual(c.arc6_next_role(P((3, 3, True)), 4), 4)
+        self.assertEqual(c.arc6_next_role(P((3, 3, True), (4, 4, True)), 5), 5)
+        self.assertEqual(c.arc6_next_role(P((3, 3, True), (4, 4, True), (5, 5, True)), 6), 6)
+
+    def test_missed_repeats_once(self):
+        self.assertEqual(c.arc6_next_role(P((3, 3, False)), 4), 3)
+        self.assertEqual(c.arc6_next_role(P((3, 3, False), (4, 3, False)), 5), 4)   # 二度まで
+        self.assertEqual(c.arc6_next_role(P((3, 3, False), (4, 3, True), (5, 4, False)), 6), 4)   # 第6回まで
+        self.assertEqual(c.arc6_next_role(P((3, 3, True), (4, 4, True), (5, 5, False)), 6), 5)
+
+    def test_unknown_advances(self):
+        self.assertEqual(c.arc6_next_role(P((3, 3, None)), 4), 4)
+
+    def test_plan_in(self):
+        raw = [{"turn": 3, "role": 3, "head": "x", "detected": False}, {"turn": 9, "role": 3}, "bad", {"turn": 4, "role": 7}]
+        got = c.arc6_plan_in(raw, 5)
+        self.assertEqual([(g["turn"], g["role"], g["detected"]) for g in got], [(3, 3, False)])
+        self.assertEqual(c.arc6_plan_in(raw, 3), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

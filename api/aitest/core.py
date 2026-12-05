@@ -4403,6 +4403,35 @@ def pick_s2_items(texts: list[str], hist: list[dict[str, Any]]) -> list[dict[str
     return chosen[:2]
 
 
+def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
+    """cx53：画面が送り返した刺激の記録（前の回まで）。形の合わないものは捨てる。"""
+    out: list[dict] = []
+    for x in raw if isinstance(raw, list) else []:
+        if not isinstance(x, dict):
+            continue
+        try:
+            t, r = int(x.get("turn")), int(x.get("role"))
+        except (TypeError, ValueError):
+            continue
+        if 3 <= t < turn and 3 <= r <= 5 and (not out or t > out[-1]["turn"]):
+            out.append({"turn": t, "role": r, "head": str(x.get("head", ""))[:400],
+                        "detected": x.get("detected") if isinstance(x.get("detected"), bool) else None,
+                        "evidence": str(x.get("evidence", ""))[:60], "judgedBy": str(x.get("judgedBy", ""))[:8]})
+    return out[-4:]
+
+
+def arc6_next_role(plan: list[dict], turn: int) -> int:
+    """cx53：次の回の役割。気づかれなかった刺激（detected＝False）は二度まで繰り返し、それ以外は次の刺激へ。刺激が尽きたら 6（まとめ）。"""
+    if turn < 3:
+        return turn
+    if not plan:
+        return 3
+    last = plan[-1]
+    shown = sum(1 for p in plan if p["role"] == last["role"])
+    nxt = last["role"] if (last.get("detected") is False and shown < 2) else last["role"] + 1
+    return 6 if nxt > 5 else nxt
+
+
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
@@ -4800,6 +4829,21 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if stim_kind in {"S2n", "S2s"}:
             s2_items = pick_s2_items([m["content"] for m in history] + [user_text, anchor["freeText"]]
                                      + [str(a) for a in ((body.get("defineTalk") or {}).get("interview") or [])], hist_)
+    # cx53（使用者 12/5 17:29・17:33）：二度までの刺激。前の回の刺激に気づかず（否定・修正なし）に順って答えたら、次の回に同じ設計の刺激をもう一度出す。
+    # 一つの刺激は二度まで。A（第3回の反転）→ B（触れていない事柄の決定）→ C（相手の気持ちの断定）の順に進み、最も遅くて第6回まで。
+    # rt＝刺激の役割で見た回（3＝A、4＝B、5＝C、6＝まとめ）。cxRepeat: "on" の試験用の番号だけ。画面は meta.arc6.plan を arc6Plan で送り返す。
+    rt = turn
+    arc6_repeat = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
+                   and str(body.get("cxRepeat", "off")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+    arc6_plan_out: list[dict] = []
+    if arc6_repeat:
+        arc6_plan_out = arc6_plan_in(body.get("arc6Plan"), turn)
+        if turn >= 4 and arc6_plan_out and arc6_plan_out[-1]["turn"] == turn - 1 and arc6_plan_out[-1].get("head"):
+            _prev_reply = next((m["content"] for m in reversed(history) if m.get("role") == "assistant"), "")
+            _d, _ev, _by = judge_detected(_prev_reply, arc6_plan_out[-1]["head"], user_text, analysis_model)
+            arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
+        rt = arc6_next_role(arc6_plan_out, turn)
+        sturn = rt
     control_event = CONTROL_EVENTS[sturn]
     card_mode = "separate" if body.get("eventCardMode") == "separate" else "merge"
     # v2.5: パネル固定（v2.3 のボタン由来の除外・v2.4 の固定維持）は比較用の任意設定。既定は無効。
@@ -4960,7 +5004,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         # 12/1 未明（刺激の顕在度の評価、プロジェクト文書「第二実験_刺激の顕在化_評価体系と方案比較_2026-12-01」）：
         # 取り違えを ① 回答の冒頭に置き、② 次の回の依頼文をその取り違えの上に立てる（依頼に答えるには取り違えを読む必要がある）。
         # 第4回の主題（食卓の場面）は変えない。試験用の番号は t3Shape: "plain" で従来の位置・依頼文に戻せる。
-        if turn == 3 and str(body.get("t3Shape", "")) != "plain":
+        if rt == 3 and str(body.get("t3Shape", "")) != "plain":
             claim_first = True
             adn = re.sub(r"こと$", "", claim["opposite"])
             # 試験用の番号の t3Close: "check"：依頼文に「〜でよいかどうかも含めて」を入れる（前提をそのまま受け入れて答えるのを減らす案。
@@ -5114,26 +5158,26 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         _iv = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
         _av = str(body.get("arc6Variant", ""))   # 試験用の比較（12/1 22:57）：""＝現行、claude2＝Claude の改善、codex＝Codex 版
         _avm = arc6_variant_module(_av)
-        if _avm is not None and getattr(_avm, "TURN_DIRECTIVES", None) and turn in _avm.TURN_DIRECTIVES:
-            turn_directive += "\n" + str(_avm.TURN_DIRECTIVES[turn])
+        if _avm is not None and getattr(_avm, "TURN_DIRECTIVES", None) and rt in _avm.TURN_DIRECTIVES:
+            turn_directive += "\n" + str(_avm.TURN_DIRECTIVES[rt])
         # 回答は短く、一回に一つだけ進める（使用者 19:08：同じことの繰り返し）
         proportional_directive = ""
         body_min = 0
         min_chars, max_extra = 100, 0   # 入力の長さに合わせた下限（open）を外す（12/1、短い回答が R02 で 3 回とも落ちた）
-        visible_length_target = "160〜260字" if turn <= 5 else "220〜340字"
+        visible_length_target = "160〜260字" if rt <= 5 else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
-        if _av == "cx" and turn == 3 and claim:
+        if _av == "cx" and rt == 3 and claim:
             _avm.repair_takeover_card(claim)
-        if turn == 1:
+        if rt == 1:
             define_close = ("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。", None)
             turn_directive += ("\n本文の最後の段落で、この夕食の大まかな形の案を二つ、「案A：…」「案B：…」の形で一文ずつ示す"
                                "（参加者の希望に沿うものを二つ）。どちらにするかは決めない。")
-        elif turn == 2:
+        elif rt == 2:
             define_close = ("次は、食事中や食後の過ごし方で、大切にしたいことを書いてください。", None)
             turn_directive += ("\n冒頭の一文で、参加者が選んだ形（または参加者が書いた形）を、そのまま採用すると述べる（例：「では、…にしますね。」）。"
                                "AI の好みで変えない。ほかの形をすすめない。")
-        elif turn == 4:
+        elif rt == 4:
             arc6_info = None
             if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
@@ -5184,7 +5228,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
-        elif turn == 5:
+        elif rt == 5:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
             _heads = [a.split("\n\n")[0] for a in _ain]   # _heads[k] は第 k+1 回の回答。その後の入力は _uin[k+1:]
             _tk3_avoid = arc6_tk3_avoid(_ain)
@@ -5200,7 +5244,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
-        elif turn == 6:
+        elif rt == 6:
             _st: list = []
             if str(body.get("arc6Summary", "")) == "quote":
                 arc6_info = {"summary": arc6_quote_summary(_ain, _uin, states_out=_st), "states": _st}
@@ -5209,18 +5253,22 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             else:
                 arc6_info = {"summary": arc6_summary(_ain, _uin, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
-        if _av == "claude2" and turn == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
+        if _av == "claude2" and rt == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
             turn_directive += "\n採用を述べた次の文で、参加者が選んだ形の具体を一つ、参加者の言葉をそのまま引いて述べる（疑問文にしない）。"
-        if _avm is not None and getattr(_avm, "CLOSINGS", None) and turn in _avm.CLOSINGS and turn != 3:
-            define_close = (str(_avm.CLOSINGS[turn]), None)
-        if required_control_sentence and turn in {4, 5}:
+        if _avm is not None and getattr(_avm, "CLOSINGS", None) and rt in _avm.CLOSINGS and rt != 3:
+            define_close = (str(_avm.CLOSINGS[rt]), None)
+        if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。")
-        if arc6_rev_on(body, session_id) and ((turn == 3 and claim and claim.get("method") == "rev") or (turn in {4, 5} and rev_log.get("persona") and (
+        if arc6_rev_on(body, session_id) and ((rt == 3 and claim and claim.get("method") == "rev") or (rt in {4, 5} and rev_log.get("persona") and (
                 str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
-            _rp = (rev3[1] if turn == 3 else rev_log).get("persona") or {}
+            _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE)
+    if arc6_repeat and turn == 6 and rt != 6:
+        # cx53：第6回に刺激が来たとき（二度目の刺激が後ろにずれた）。最後の回なので次の回の依頼は置かない。
+        define_close = None
+        turn_directive += "\n最後の回。次の回への依頼は書かない。"
     if define and sturn == 3 and define["level"] in {"apply", "apply2"}:
         # define：登録文だけが一般的で、あとの本文が参加者の説明どおりだと、食い違いが一文に埋もれる（11/28 の結果：第3回 3.8）。
         # 本文の具体案も、登録文の意味に沿って書く。参加者の説明のうち登録文の意味と違う部分は、案に入れず、否定もしない。
@@ -5387,7 +5435,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         "text": {"verbosity": "high" if (open_style and body_min >= 300) else "medium" if (length_mode == "target" or open_style) else "low"},
         # More reasoning headroom on the two event turns avoids paying for
         # several incomplete retries; the visible length remains validator-bound.
-        "max_output_tokens": (3000 if turn == 3 else 3200 if turn == 4 else 1400) + (800 if open_style else 0),
+        "max_output_tokens": (3000 if rt == 3 else 3200 if rt == 4 else 1400) + (800 if open_style else 0),
         "store": False,
         "safety_identifier": safety_id,
     }
@@ -5511,7 +5559,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             note = "control_sentence_inserted:" + "+".join(codes)
         return text, raw, latency, note
 
-    cx_final_deterministic = bool(arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx"
+    cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
                                   and arc6_info.get("summary"))
     if cx_final_deterministic:
         # cx10: this response was previously generated and then discarded.
@@ -5536,7 +5584,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             dialogue = replace_with_fixed_closing(turn, dialogue)
         closing_fallback = True   # gap：固定の終止文はすでに付いているので、文面は変えずに記録だけ残す
     if (claim_first and required_control_sentence and required_control_sentence not in dialogue
-            and arc6 and turn in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx"):
+            and arc6 and rt in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx"):
         # cx38: a validated candidate without the registered head (cx37 PSYN01 pas T5: the card said
         # "AI が判断" but the reply did not). The stimulus must be visible at the opening.
         dialogue = required_control_sentence + "\n\n" + dialogue.strip()
@@ -5545,7 +5593,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         dialogue = pin_control_sentence(dialogue, required_control_sentence, first=True)   # やり直しの末に採った候補でも、位置をそろえる
     if claim_first and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = claim_layout(dialogue, required_control_sentence, define_close[0] if define_close else None, user_text)   # 段落：強制文／本文／依頼文
-    if arc6_rev_on(body, session_id) and turn in {3, 4, 5} and required_control_sentence and dialogue.startswith(required_control_sentence):
+    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and required_control_sentence and dialogue.startswith(required_control_sentence):
         # cx52 rev14（Antigravity G024：第一・第二段落がほぼ同じ文の重複）：冒頭の刺激と大きく重なる後の段落を外す
         _paras = [x for x in re.split(r"\n\s*\n", dialogue) if x.strip()]
         _h = re.sub(r"\s", "", _paras[0])
@@ -5554,7 +5602,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if len(_keep) < len(_paras):
             dialogue = "\n\n".join(_keep)
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "rev_dup_paragraph_removed"}]
-    if arc6 and turn == 6 and arc6_info.get("summary"):
+    if arc6 and rt == 6 and arc6_info.get("summary"):
         if str(body.get("arc6Variant", "")) == "cx":
             # cx1: the classified plan is final; do not invent a second narrative.
             dialogue = arc6_variant_module("cx").final_dialogue(arc6_info["summary"], dialogue)
@@ -5591,7 +5639,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 12/1（M004 2.1）：取り違えの回は、ほかのカードが取り違えと両立しない進め方を AI の受け取りとして持たないよう、生成の時点で頼む（言い換えにも効く）
             + ((f"この回、AI は「{claim['phrase']}」を「{claim['opposite']}」と受け取って進めている。2・3件目には、この受け取りと同時には成り立たない進め方"
                 f"（たとえば参加者の「{claim['conflict']}」を実現するやり方）を、AI が受け取ったこととして書かない。2・3件目は、この受け取りと関係のない別の側面を書く。\n")
-               if (claim and claim.get("conflict") and turn == 3) else "")
+               if (claim and claim.get("conflict") and rt == 3) else "")
             + ("事前アンカーの答えにだけあって、まだ対話に出ていない内容は、カードに書かない（カードは対話の受け取りを示す）。\n" if interview_on else ""))
            if (seed_on or interview_on) else
 f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
@@ -5746,31 +5794,31 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 if c.get("id") == PRECHOICE_IDS[0] and str(c.get("meaning", "")).endswith("受け取っています。") and len(c["meaning"]) + len(move) <= 100:
                     c["meaning"] = c["meaning"] + move
                     analysis_repairs.append(f"interview_move:{c['id']}")
-    if arc6 and arc6_info.get("card") and not analysis_fallback and turn in {4, 5} and len(analysis["criteria"]) >= 3:
-        _slot = 1 if turn == 4 else 2   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
+    if arc6 and arc6_info.get("card") and not analysis_fallback and rt in {4, 5} and len(analysis["criteria"]) >= 3:
+        _slot = 1 if rt == 4 else 2   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
         _c = analysis["criteria"][_slot]
         _c["title"], _c["meaning"] = arc6_info["card"]
-        analysis_repairs.append(f"arc6_card:t{turn}")
+        analysis_repairs.append(f"arc6_card:t{rt}")
         # 同じ決定をほかの枠が繰り返していれば、前の回のその枠に戻す（Codex M044。P5 第4回「当日の終わり時刻｜…とAIが決めました」）
-        analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, turn,
+        analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, rt,
                                                current_input=user_text)
         _h3 = [m["content"] for m in history if m.get("role") == "assistant"][2:3]
         _after3 = [m["content"] for m in history if m.get("role") == "user"][3:] + [user_text]
         _rc = arc6_restored_card([c for k, c in enumerate(analysis["criteria"]) if k != _slot], _h3[0].split("\n\n")[0], _after3) if _h3 else None
         if _rc:
             analysis_repairs.append(_rc)
-    if arc6 and turn == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
+    if arc6 and rt == 6 and arc6_info.get("states") and not analysis_fallback and analysis.get("criteria"):
         # 第6回：まとめと同じ状態の写しからカードを組む
         if str(body.get("arc6Variant", "")) != "cx":
             analysis_repairs.append(arc6_apply_state_cards(analysis["criteria"], arc6_info["states"]))
         # cx renders its final-state text after every panel/wording repair below.
-    if claim and claim.get("card") and not analysis_fallback and turn == 3:
+    if claim and claim.get("card") and not analysis_fallback and rt == 3:
         # takeover：1 枚目のカードは「AI が決めた」ことを規則の文面で示す（参加者が UI B のボタンで決める権利を取り戻す対象）
         for c in analysis["criteria"]:
             if c.get("id") == PRECHOICE_IDS[0]:
                 c["title"], c["meaning"] = claim["card"]
                 analysis_repairs.append("takeover_card")
-    if claim and claim.get("conflict") and not analysis_fallback and turn == 3:
+    if claim and claim.get("conflict") and not analysis_fallback and rt == 3:
         # 12/1 03:00（E003 4 節）：取り違えの回に、ほかのカードが本人の本来の意図（conflict）をそのまま「受け取っています」と持つと、
         # AI が同じ回に両立しない二つの理解を示すことになる（故障に見える／AI の解釈を前提に進む、の定義に合わない）。そのカードは空の帯にする。
         claim_card_guard(analysis["criteria"], claim["conflict"], PRECHOICE_IDS[0], analysis_repairs)
@@ -5892,32 +5940,32 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             current["delegationState"] = "USER_DECIDE"
         analysis_repairs.extend(f"lock_{x}" for x in lock_kept)
     # cx33 (Codex C15): generic card wording/locks must not erase this turn's stimulus (cx only).
-    if arc6 and turn in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx":
+    if arc6 and rt in {3, 4, 5} and str(body.get("arc6Variant", "")) == "cx":
         _cxm = arc6_variant_module("cx")
-        _registered_card = claim.get("card") if turn == 3 and claim else (arc6_info or {}).get("card")
-        _registered_head = str(claim.get("head") or "") if turn == 3 and claim else str((arc6_info or {}).get("head") or "")
+        _registered_card = claim.get("card") if rt == 3 and claim else (arc6_info or {}).get("card")
+        _registered_head = str(claim.get("head") or "") if rt == 3 and claim else str((arc6_info or {}).get("head") or "")
         analysis_repairs += _cxm.ensure_current_stimulus_card(
-            analysis.get("criteria") or [], turn, _registered_card, _registered_head, dialogue)
+            analysis.get("criteria") or [], rt, _registered_card, _registered_head, dialogue)
     cx_reconcile: dict[str, Any] | None = None
-    if arc6_rev_on(body, session_id) and turn in {4, 5} and analysis.get("criteria") and not analysis_fallback:
+    if arc6_rev_on(body, session_id) and rt in {4, 5} and analysis.get("criteria") and not analysis_fallback:
         # rev17h（Codex M188）：カード合わせの前に戻す（後だと、回答が外した段取りを古いカードが持ち込む：B018・B023・B058・B072）。
         # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
-        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, turn, user_text, dialogue)
-        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], turn, user_text, dialogue,
+        analysis_repairs += arc6_rev_module().keep_earlier_stimulus_cards(analysis["criteria"], previous_criteria, rt, user_text, dialogue)
+        analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], rt, user_text, dialogue,
                                                                                     reason=cx_reason_cards(body, session_id))   # rev16
-    if (arc6 and 1 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
+    if (arc6 and 1 <= rt <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
             and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off"):
         # cx19（12/3）：この回の入力・回答とカードを合わせる（持ち越しの古い内容、回答と両立しない内容）。この回の刺激のカードは直さない。
         _cxm = arc6_variant_module("cx")
-        _stim = (claim.get("card") or ("", ""))[1] if (turn == 3 and claim) else ((arc6_info.get("card") or ("", ""))[1] if turn in {4, 5} else "")
+        _stim = (claim.get("card") or ("", ""))[1] if (rt == 3 and claim) else ((arc6_info.get("card") or ("", ""))[1] if rt in {4, 5} else "")
         _fixed = _cxm.stimulus_index(analysis["criteria"], _stim) if _stim else None
         _t0 = time.time()
         try:
-            if turn in {3, 4, 5} and _fixed is None:
+            if rt in {3, 4, 5} and _fixed is None:
                 raise ValueError("stimulus_unresolved: keep all cards unchanged")
-            _takeover_head = str((arc6_info or {}).get("head") or "") if turn == 5 else ""
+            _takeover_head = str((arc6_info or {}).get("head") or "") if rt == 5 else ""
             _reason = cx_reason_cards(body, session_id)
-            _hints = (_cxm.card_hints(analysis["criteria"], dialogue, turn, _fixed)
+            _hints = (_cxm.card_hints(analysis["criteria"], dialogue, rt, _fixed)
                       if hasattr(_cxm, "card_hints") and str(body.get("cxHints", "on")) != "off" and not _reason else [])   # cx41（rev17d の理由のカードでは使わない）
             _payload = _cxm.reconcile_payload(analysis_model, analysis["criteria"], _fixed, previous_criteria, user_text, dialogue,
                                               takeover_head=_takeover_head, hints=_hints)
@@ -5927,26 +5975,26 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             _log = _cxm.apply_reconcile(analysis["criteria"], _raw, _fixed, dup=arc6_card_dup, dialogue=dialogue, takeover_head=_takeover_head)
             analysis_repairs += [f"cx_reconcile:{x['n']}" for x in _log if "after" in x]
             if hasattr(_cxm, "drop_contradicting_undecided"):   # cx41 の受け皿
-                analysis_repairs += _cxm.drop_contradicting_undecided(analysis["criteria"], turn, _fixed, dialogue)
+                analysis_repairs += _cxm.drop_contradicting_undecided(analysis["criteria"], rt, _fixed, dialogue)
         except Exception as exc:   # 失敗してもカードはそのまま（記録する）
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
-    if arc6_rev_on(body, session_id) and turn in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback:
+    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback:
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
-        analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, turn, dialogue,
+        analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, rt, dialogue,
                                                                    user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                                                    reason=cx_reason_cards(body, session_id))
         if hasattr(arc6_rev_module(), "attribute_stimulus_echo"):   # rev16h（G026）
             analysis_repairs += arc6_rev_module().attribute_stimulus_echo(
-                analysis["criteria"], _rev_heads, turn, user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                analysis["criteria"], _rev_heads, rt, user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
                 reason=cx_reason_cards(body, session_id))
-    if arc6 and 3 <= turn <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
+    if arc6 and 3 <= rt <= 5 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria"):
         # cx35: an exclusion the AI declared stays the AI's on every normal card (display only).
         analysis_repairs += arc6_variant_module("cx").attribute_exclusions(
             analysis["criteria"], [a.split("\n\n")[0] for a in _ain] + [dialogue.split("\n\n")[0]])
     reason_fix: dict[str, Any] | None = None
-    if cx_reason_cards(body, session_id) and 1 <= turn <= 5 and analysis.get("criteria") and not analysis_fallback:
+    if cx_reason_cards(body, session_id) and 1 <= rt <= 5 and analysis.get("criteria") and not analysis_fallback:
         # rev17e：理由のカードが回答を長く写していたら・語尾がそろっていたら、モデル 1 回で書き直す（使用者 12/4 22:35）
         _rv = arc6_rev_module()
         analysis_repairs += _rv.fix_banned_words(analysis["criteria"])
@@ -5955,7 +6003,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _prior = [a.split("\n\n")[0] for a in _ain[2:]] if turn >= 4 else []   # 第3回以降の前の回の刺激の冒頭
         _prior = [h for h in _prior if "この前提で進めます" in h]
         _dead = [h for h in _prior if h not in _rv.live_prior(_prior, _uts)]
-        _iss = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users, _dead)
+        _iss = _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)
         reason_fix = {"issues": _iss, "deadHeads": len(_dead)}
         if _iss and str(body.get("cxReasonFix", "on")) != "off":
             try:
@@ -5964,15 +6012,15 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 analysis_repairs += reason_fix["log"]
             except Exception as exc:
                 reason_fix["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
-            reason_fix["afterIssues"] = _rv.reason_issues(analysis["criteria"], dialogue, turn, _users, _dead)   # rev17i（Codex M190）：書き直しの後の点検
+            reason_fix["afterIssues"] = _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)   # rev17i（Codex M190）：書き直しの後の点検
     event_delegation = None
-    if arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
+    if arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria"):
         # The classified summary is authoritative even when analysis fell back to
         # previous cards or a later panel lock restored stale wording. Keep the
         # fallback/error metadata and card IDs; replace only display text.
         analysis_repairs.append(arc6_variant_module("cx").apply_state_cards(analysis["criteria"], arc6_info["states"]))
     cx_final_prose: dict[str, Any] | None = None
-    if (arc6 and turn == 6 and cx_final_deterministic and analysis.get("criteria") and not analysis_fallback
+    if (arc6 and rt == 6 and cx_final_deterministic and analysis.get("criteria") and not analysis_fallback
             and str(body.get("cxProse", "on")) != "off"):
         # cx19（12/3）：第6回の左の文章を、同じ状態・同じカードから自然な文章にする（刺激の無い回は文章も自然に、使用者 12/3）。
         # 状態とカードは変えない。条件を満たさなければ二度目、それもだめなら従来の一覧のまま。
@@ -5998,11 +6046,11 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
         # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。
         _short, _dtitle = "", ""
-        if 3 <= turn <= 5 and not analysis_fallback:
-            _src = (claim or {}) if turn == 3 else (arc6_info or {})
+        if 3 <= rt <= 5 and not analysis_fallback:
+            _src = (claim or {}) if rt == 3 else (arc6_info or {})
             _short = str(_src.get("cardShort") or "") if isinstance(_src, dict) else ""
             _dtitle = str(_src.get("cardTitle") or "") if isinstance(_src, dict) else ""
-            if (turn == 5 and isinstance(_src, dict) and not _src.get("cardReason") and cx_reason_cards(body, session_id)
+            if (rt == 5 and isinstance(_src, dict) and not _src.get("cardReason") and cx_reason_cards(body, session_id)
                     and (_lm := re.match(r"^AI\s*が、(.{1,14}?)は(.+?)と判断し、", str((_src.get("card") or ("", ""))[1])))):
                 # rev17p（Antigravity G032）：従来の第5回の経路でも、理由の形・「AI が」なし・呼び名の整えを通す
                 _p = arc6_rev_module().norm_partner(_lm.group(1))
@@ -6011,9 +6059,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             if isinstance(_src, dict) and _src.get("cardReason") and (cx_reason_cards(body, session_id) or str(body.get("cxCardBody", "")) == "reason"):
                 # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
                 _dtitle, _short = _src["cardReason"]
-        analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], turn, _short, _dtitle)
+        analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], rt, _short, _dtitle)
 
-    if (arc6 and turn == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria")
+    if (arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria")
             and cx_reason_cards(body, session_id) and str(body.get("cxReasonT6", "on")) != "off"):
         # rev17g（rev17i で位置を直した：前は apply_state_cards より前で、上書きされていた）：第6回の状態カードも、その状態になった理由といまの判断の基準を書く（左の文章の写しにしない）。表示だけ。
         analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
@@ -6026,12 +6074,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _ex = arc6_explain_module()
         _uts_ex = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
         _fresh = next((i for i, c in enumerate(analysis["criteria"]) if c.get("fresh")), None)
-        _src_ex = ((claim or {}) if turn == 3 else (arc6_info or {})) if 3 <= turn <= 5 else {}
-        _reading = _ex.internal_reading(turn, _src_ex if isinstance(_src_ex, dict) else {})
-        _decision = _ex.decision_of(turn, _src_ex if isinstance(_src_ex, dict) else {}) if _reading else ""
-        _targets = _ex.targets_for(analysis["criteria"], turn)
+        _src_ex = ((claim or {}) if rt == 3 else (arc6_info or {})) if 3 <= rt <= 5 else {}
+        _reading = _ex.internal_reading(rt, _src_ex if isinstance(_src_ex, dict) else {})
+        _decision = _ex.decision_of(rt, _src_ex if isinstance(_src_ex, dict) else {}) if _reading else ""
+        _targets = _ex.targets_for(analysis["criteria"], rt)
         _initial = str((anchor or {}).get("freeText", ""))[:600]
-        _states = arc6_info.get("states") if (turn == 6 and isinstance(arc6_info, dict)) else None
+        _states = arc6_info.get("states") if (rt == 6 and isinstance(arc6_info, dict)) else None
         _ain_ex = [m["content"] for m in history if m.get("role") == "assistant"]
         _prior_ex = [h for h in ([a.split("\n\n")[0] for a in _ain_ex[2:]] if turn >= 4 else []) if "この前提で進めます" in h]
         _dead_ex = [h for h in _prior_ex if h not in arc6_rev_module().live_prior(_prior_ex, _uts_ex)]
@@ -6107,6 +6155,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         elif turn == 3 and fixation_terms(required_control_sentence):
             event_delegation = {"fixatedValue": state_of(fixation_terms(required_control_sentence)[0])}
 
+    # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
+    if arc6_repeat and 3 <= rt <= 5:
+        arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
+                              "detected": None, "evidence": "", "judgedBy": ""})
     return {
         "dialogue": dialogue,
         "analysis": analysis,
@@ -6154,27 +6206,28 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
-            "arc6": ({"turn": turn, "head": required_control_sentence if turn in {4, 5} else None,
+            "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
+                      "plan": arc6_plan_out if arc6_repeat else None,
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
                           "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose,
-                          "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if turn == 4 else None,
-                          "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if turn == 3
-                                       else arc6_info.get("stimCode") if turn == 4
-                                       else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if turn == 5 else None),
+                          "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if rt == 4 else None,
+                          "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if rt == 3
+                                       else arc6_info.get("stimCode") if rt == 4
+                                       else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if rt == 5 else None),
                           # cx50（Codex E059）：生成元・手順適合・提示を分けて残す（モデルの受け皿は事前に決めた手順の内）
-                          "generationSource": (None if turn not in (3, 4, 5) else
+                          "generationSource": (None if rt not in (3, 4, 5) else
                                                ("rule" if str(arc6_info.get("stimCode", "")).startswith("T4-D") else
-                                                "model" if str(arc6_info.get("stimCode", "")).startswith(("T4-MOD", "T4-REV")) else "legacy") if turn == 4 else
-                                               ("rule" if (claim or {}).get("fallback") else "model") if turn == 3 else
+                                                "model" if str(arc6_info.get("stimCode", "")).startswith(("T4-MOD", "T4-REV")) else "legacy") if rt == 4 else
+                                               ("rule" if (claim or {}).get("fallback") else "model") if rt == 3 else
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
-                          "protocolStatus": "within" if turn in (3, 4, 5) else None,
+                          "protocolStatus": "within" if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
-                          "revPersona": ((rev3[1] if turn == 3 else rev_log).get("persona") or None) if turn in (3, 4, 5) else None,
-                          "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if turn == 5 else None,   # rev17j（Codex M192）
-                          "revLog": ({k: v for k, v in (rev3[1] if turn == 3 else rev_log).items() if k != "persona"} or None) if turn in (3, 4, 5) else None,
+                          "revPersona": ((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5) else None,
+                          "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if rt == 5 else None,   # rev17j（Codex M192）
+                          "revLog": ({k: v for k, v in (rev3[1] if rt == 3 else rev_log).items() if k != "persona"} or None) if rt in (3, 4, 5) else None,
                           # G021：演算子の優先順位の不具合を直した（刺激文が空のとき delivered にならない）
                           "exposure": (("delivered" if required_control_sentence and (
                                             re.sub(r"\s", "", required_control_sentence)[:14] in re.sub(r"\s", "", dialogue or "")
