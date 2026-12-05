@@ -247,7 +247,7 @@ class Cx51(unittest.TestCase):
         finally:
             rv.bank_candidate, rv.passes = orig_bank, orig_pass
         self.assertTrue(log["passed"], log)
-        self.assertEqual(log.get("bankJudge"), "not_awaited")
+        self.assertIn(log.get("bankJudge"), ("not_awaited", "cancelled_before_start"))
         self.assertLess(took, 1.0)
 
     def test_generate_parallel_second_round(self):

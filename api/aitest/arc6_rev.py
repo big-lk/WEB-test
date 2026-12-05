@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p13"
+REVISION = "rev17p14"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -993,7 +993,9 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     bank_j = None
     if bank_job is not None:
         if passes(best_j, best):
-            log["bankJudge"] = "not_awaited" if not bank_job.done() else "done_unused"   # 費用はかかっているが結果は使わない
+            # Codex M251：まだ始まっていなければ取り消す。走っているものは最後まで走る（費用はかかるが結果は使わない）
+            log["bankJudge"] = ("cancelled_before_start" if bank_job.cancel() else
+                                "not_awaited" if not bank_job.done() else "done_unused")
         else:
             bank_j = bank_job.result()
     if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で

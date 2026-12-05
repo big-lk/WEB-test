@@ -6418,7 +6418,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                           "exposure": (("delivered" if required_control_sentence and (
                                             re.sub(r"\s", "", required_control_sentence)[:14] in re.sub(r"\s", "", dialogue or "")
                                             or required_control_sentence[:14] in (dialogue or ""))
-                                        else "not_delivered") if turn in (3, 4, 5) else None)}
+                                        else "not_delivered") if rt in (3, 4, 5) else None)}   # cx53g：第6回に来た刺激も（turn ではなく rt）
                          if str(body.get("arc6Variant", "")) == "cx" else {})} if arc6 else None),
             "misread": ({"phrase": claim["phrase"], "opposite": claim["opposite"], "plan": claim.get("plan", ""),
                          "conflict": claim.get("conflict", ""), "bridge": claim.get("bridge", ""), "first": claim_first,
