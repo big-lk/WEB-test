@@ -276,7 +276,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       question: 'Reading and writing are fine, but speaking stalls. At a lab meeting it’s your turn; halfway through, the next word won’t come. Afterwards you only remember it went badly, not where you got stuck. Typical speaking apps drill textbook sentences and pronunciation scores, not the few lines you need tomorrow.',
       process: [
         ['Start from your own words', 'Just say it, mixing languages if needed; AI turns it into three versions for different settings, then you shadow and speak without looking.'],
-        ['Help only as much as needed', 'Reading at 2.5 s, key phrase at 5 s, whole sentence at 8 s: you try first.'],
+        ['Help only as much as needed', 'Reading at 2.5 s, key phrase at 5 s, whole sentence at 8 s (Stage 3; earlier stages wait longer): you try first.'],
         ['Record real stalls in meetings', 'Tap on your turn; afterwards add what you meant and turn it into a script.'],
         ['Stage set by how you speak', 'No exam levels: a 2-minute speaking check sets the stage; smoother speech accumulates faster.'],
       ],
@@ -309,7 +309,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: 'Daily practice', title: 'Say it your way first, then practice a better version', text: 'Pick a topic each day and just say it. AI shapes it into three versions by setting, and you rely on the script less each round. Sentences you stalled on in meetings take the same path: the material is always what you need to say.', images: [
             { src: '/works/iiyodomi/flow-en.jpg', alt: 'Daily practice and meeting paths', caption: 'Daily practice and meetings: two paths into the same practice', wide: true },
           ] },
-        { kicker: 'The stuck moment', title: 'Only the help needed: wait, then hint step by step', text: 'The longer the pause, the more help: reading → key phrase → sentence → model. Slow speech that keeps adding words is not a stall; fillers like “ētto” don’t count as content. While shadowing, the cursor follows the voice and predicts ahead from the speaking rate to cover recognition delay.', images: [
+        { kicker: 'The stuck moment', title: 'Only the help needed: wait, then hint step by step', text: 'The longer the pause, the more help: reading → key phrase → sentence → model; early stages wait longer, later stages hint sooner. Slow speech that keeps adding words is not a stall; fillers like “ētto” don’t count as content. While shadowing, the cursor follows the voice and predicts ahead from the speaking rate to cover recognition delay.', images: [
             { src: '/works/iiyodomi/hint-en.jpg', alt: 'Step-by-step hints and the shadowing cursor', caption: 'Left: hints by pause length. Right: shadowing cursor (said, predicted, next)', wide: true },
           ] },
         { kicker: 'Meetings', title: 'Record your own stalls in real meetings', text: 'Installed as a desktop app, it floats above the meeting app. Tap on your turn and mark stalls with a shortcut. Afterwards, see what came before and after each stall, add what you meant, and turn it into a practice script.', images: [
@@ -980,7 +980,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       question: '読み書きはできるのに、話すと詰まる。ゼミで自分の番になり、半分話したところで次の言葉が出てこない。終わってからは「うまく話せなかった」とだけ覚えていて、どこで詰まったかは思い出せない。よくある会話アプリは教材の文と発音の点数で、明日話す数文の練習にはならない。',
       process: [
         ['自分の言葉から始める', 'まず話してみる。中国語まじりでよい。AI が場面別の三通りに整え、シャドーイングと見ないで話す練習へ。'],
-        ['詰まったら必要な分だけ助ける', '2.5 秒で読み、5 秒でキーワード、8 秒で文全体。まず自分で考えてもらう。'],
+        ['詰まったら必要な分だけ助ける', '2.5 秒で読み、5 秒でキーワード、8 秒で文全体（第3段の場合。初めの段ほど長く待つ）。まず自分で考えてもらう。'],
         ['会議で本当の詰まりを記録', '自分の番で押す。後で言いたかったことを補い、練習原稿にする。'],
         ['話した様子で段を決める', '試験の級は見ない。2 分の発話評価で段を決め、なめらかなほど早く積み上がる。'],
       ],
@@ -1013,7 +1013,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: '毎日の練習', title: 'まず自分の言葉で話し、それをよりよい言い方に', text: '毎日一つ話題を選び、まず話してみる。AI が場面ごとに三通りに整え、原稿を見る量を少しずつ減らす。会議で詰まった文も同じ道を通る：材料はどれも本人が話したいこと。', images: [
             { src: '/works/iiyodomi/flow-ja.jpg', alt: '毎日の練習と会議の二つの道', caption: '毎日の練習と会議の二つの道が、同じ練習に合流する', wide: true },
           ] },
-        { kicker: '詰まった瞬間', title: '必要な分だけ助ける：少し待ってから段階的にヒント', text: '間が長いほどヒントが増える：読み → キーワード → 文全体 → お手本。遅くても文字が増えていれば詰まりではなく、「えーと」などのフィラーは内容に数えない。シャドーイング中はカーソルが声についていき、話す速さで予測して認識の遅れを補う。', images: [
+        { kicker: '詰まった瞬間', title: '必要な分だけ助ける：少し待ってから段階的にヒント', text: '間が長いほどヒントが増える：読み → キーワード → 文全体 → お手本。初めの段ほど長く待ち、上の段ほど早く出す。遅くても文字が増えていれば詰まりではなく、「えーと」などのフィラーは内容に数えない。シャドーイング中はカーソルが声についていき、話す速さで予測して認識の遅れを補う。', images: [
             { src: '/works/iiyodomi/hint-ja.jpg', alt: '段階的なヒントとシャドーイングのカーソル', caption: '左：間の長さに応じたヒント。右：シャドーイングのカーソル（話した、予測、次）', wide: true },
           ] },
         { kicker: '会議', title: '実際の会議で自分の詰まりを記録する', text: 'PC アプリとして入れると会議アプリの上に浮かべられる。自分の番で押し、詰まったらショートカットで記録。会議の後、詰まりの前後を見て、言いたかったことを補い、そのまま練習原稿にする。', images: [
@@ -1597,7 +1597,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       question: '读写不差，开口却常卡住：组会轮到自己，说到一半，下一个词出不来。会后只记得“没说好”，想不起卡在哪。常见的口语 App 练教材句子、打发音分数，练的不是自己明天要说的那几句。',
       process: [
         ['从自己的话开始', '随口说一段，可以中日混杂；AI 整理成三种场合的说法，再跟读、对着说。'],
-        ['卡住时只给必要的帮助', '停 2.5 秒给读音，5 秒给关键词，8 秒给整句：先让人自己想。'],
+        ['卡住时只给必要的帮助', '停 2.5 秒给读音，5 秒给关键词，8 秒给整句（以第3段为例，初段等得更久）：先让人自己想。'],
         ['在会议里记下真实卡点', '轮到自己时点一下；会后补上当时想说的话，一键做成练习稿。'],
         ['按开口表现定段位', '不看考试等级：2 分钟开口评测定段，越顺积累越快。'],
       ],
@@ -1630,7 +1630,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: '每日练习', title: '先说自己的话，再练成更好的说法', text: '每天选一个话题，先随口说一段，AI 按场合整理成三种说法，再逐级减少看稿。会议里卡过的句子也走同一条路：材料都来自用户自己要说的话。', images: [
             { src: '/works/iiyodomi/flow-zh.jpg', alt: '每日练习与会议两条路径', caption: '每日练习和会议两条路径，汇到同一个练习', wide: true },
           ] },
-        { kicker: '卡住的那一刻', title: '只给必要的帮助：先等一等，再逐级提示', text: '停顿越久，提示越多：读音 → 关键词 → 整句 → 示范。语速慢但字在增加不算卡顿，「えーと」这类填充词不算内容。跟读时光标跟着声音走，并按语速预测，补上识别的延迟。', images: [
+        { kicker: '卡住的那一刻', title: '只给必要的帮助：先等一等，再逐级提示', text: '停顿越久，提示越多：读音 → 关键词 → 整句 → 示范；初段等得更久，高段更快给出。语速慢但字在增加不算卡顿，「えーと」这类填充词不算内容。跟读时光标跟着声音走，并按语速预测，补上识别的延迟。', images: [
             { src: '/works/iiyodomi/hint-zh.jpg', alt: '分级提示与跟读光标', caption: '左：按停顿时长逐级给提示；右：跟读光标（已说、预测、下一个）', wide: true },
           ] },
         { kicker: '会议', title: '在真实会议里记下自己的卡点', text: '装成电脑应用后可以浮在会议软件上；轮到自己时点一下，卡了用快捷键标记。会后看每处卡点前后说了什么，补一句当时想说的，直接做成练习稿。', images: [
