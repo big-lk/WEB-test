@@ -435,7 +435,8 @@ def _is_alternative(text: str) -> bool:
     # A reason can contain concern while its final clause explicitly states an
     # alternative. Do not erase that alternative merely for containing '心配'.
     final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
-    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい", final_clause))
+    # cx53n：「普通の器がいいです」「ざっくり盛れば十分です」「一緒に巻きたいです」のような、代わりの形を述べる結びも代案として扱う
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です)?$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$", final_clause))
 
 
 
