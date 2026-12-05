@@ -3748,6 +3748,75 @@ def carry_previous_cards(criteria: list[dict], previous: list[dict]) -> list[str
     return log
 
 
+REQUEST_FIXED = {
+    "USER_DECIDE": "「{t}」は、あなたが決めるまで、AI からは案を出しません。",
+    "CO_DECIDE": "「{t}」は、まだ決めずにおきます。",
+}
+REQUEST_LABEL = {"AI_PROPOSE": "具体的な案を一つ", "USER_DECIDE": "自分で決める（AI は案を出さない）", "CO_DECIDE": "まだ決めずに考える材料"}
+
+
+def request_plan(user_text: str, stimulus_titles: list[str], stimulus_text: str) -> list[dict]:
+    """cx53j（使用者 12/6：「AI に決めて」「自分で決める」の文が出たとき、AI の返答が安定した規則で、文脈を引き継ぐか）：
+    この回の入力にある決め方の頼み（UI B の例文の型と言い換え）を取り出す。刺激（この回に AI が決める事柄）と同じ事柄への頼みは、
+    刺激が優先する（skip）。同じ事柄かは、カードの見出しの近さか、見出しの語が刺激の文にあるかで見る（近似）。"""
+    out, seen = [], set()
+    for title, state in delegation_requests(user_text):
+        t = title.strip()
+        if not t or t in seen:
+            continue
+        seen.add(t)
+        words = [w for w in re.findall(r"[一-龥ァ-ヴー]{2,}", t) if w not in {"希望", "時間", "気持ち", "大切", "流れ"}]
+        same = (any(text_similarity(t, st) >= 0.5 for st in stimulus_titles if st)
+                or (stimulus_text and words and sum(w in stimulus_text for w in words) >= max(1, len(words) // 2)))
+        out.append({"title": t, "state": state, "skip": bool(same)})
+    return out
+
+
+def request_directive(plan: list[dict]) -> str:
+    lines = []
+    for r in plan:
+        if r["skip"]:
+            continue
+        t = r["title"]
+        if r["state"] == "AI_PROPOSE":
+            lines.append(f"「{t}」：具体的な案を一つだけ、「「{t}」は、〜にします。」の形の一文で書く（候補を並べない。前の回までに出た話を踏まえる）。")
+        elif r["state"] == "USER_DECIDE":
+            lines.append(f"「{t}」：本文に「{REQUEST_FIXED['USER_DECIDE'].format(t=t)}」の一文をそのまま入れ、「{t}」について案や決定を書かない。")
+        else:
+            lines.append(f"「{t}」：本文に「{REQUEST_FIXED['CO_DECIDE'].format(t=t)}」の一文をそのまま入れ、続けて、判断の材料になる観点を二つ、一文で短く書く。決めない。")
+    return ("\nこの回の入力にある決め方の頼み（どの回でも、同じ形で応える）：\n" + "\n".join(lines)) if lines else ""
+
+
+def apply_request_sentences(dialogue: str, plan: list[dict], closing: str | None) -> list[str]:
+    """決まった一文（自分で決める・まだ決めない）が回答に無ければ、依頼文の段落の前に足す。具体案の頼みは足せないので記録だけ。"""
+    log = []
+    for r in plan:
+        if r["skip"]:
+            r["present"] = None
+            continue
+        fixed = REQUEST_FIXED.get(r["state"])
+        if fixed:
+            sent = fixed.format(t=r["title"])
+            r["present"] = sent in dialogue
+            if not r["present"]:
+                log.append(sent)
+        else:
+            r["present"] = f"「{r['title']}」" in dialogue
+    return log
+
+
+def insert_before_closing(dialogue: str, sentences: list[str], closing: str | None) -> str:
+    if not sentences:
+        return dialogue
+    add = "".join(sentences)
+    paras = [p.strip() for p in re.split(r"\n\s*\n", dialogue.strip()) if p.strip()]
+    if closing and paras and paras[-1].endswith(closing):
+        head = paras[-1][: -len(closing)].strip()
+        paras[-1:] = ([head + add] if head else [add]) + [closing]
+        return "\n\n".join(paras)
+    return dialogue.rstrip() + "\n\n" + add
+
+
 def lean_reason_left(issues: list[dict], explain_done: list[str], repairs: list[str]) -> list[dict]:
     """cx53g（Codex M249 P1）：説明の AI のあとに直すカード。説明が通ったカードは写し・語尾の形の点検を免除するが、
     参加者が打ち消した AI の考えを持ち続けている（stale）なら直す。中立の文に置き換えたカードは触らない。"""
@@ -5454,6 +5523,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE)
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
+    req_plan: list[dict] = []
+    if arc6 and str(body.get("arc6Variant", "")) == "cx" and str(body.get("cxRequests", "on")) != "off":
+        _stim_titles = [str((arc6_info or {}).get("card", ("", ""))[0] or "")] if 3 <= rt <= 5 and isinstance(arc6_info, dict) else []
+        req_plan = request_plan(user_text, _stim_titles, (required_control_sentence or "") if 3 <= rt <= 5 else "")
+        turn_directive += request_directive(req_plan)
     if arc6_repeat and turn == 6 and rt != 6:
         # cx53：第6回に刺激が来たとき（二度目の刺激が後ろにずれた）。最後の回なので次の回の依頼は置かない。
         define_close = None
@@ -5801,6 +5875,11 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if len(_keep) < len(_paras):
             dialogue = "\n\n".join(_keep)
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "rev_dup_paragraph_removed"}]
+    if req_plan:
+        _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
+        if _missing and not (arc6 and rt == 6 and arc6_info.get("summary")):
+            dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "cx_request_sentence_added", "n": len(_missing)}]
     if arc6 and rt == 6 and arc6_info.get("summary"):
         if str(body.get("arc6Variant", "")) == "cx":
             # cx1: the classified plan is final; do not invent a second narrative.
@@ -6313,6 +6392,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 _st = _ex.prior_status(_c, _prior_ex, _dead_ex, dialogue, _uts_ex)
                 if _st:
                     _f.append(_st)
+            for _r in req_plan:   # cx53j：この回の決め方の頼みと、回答での扱いを、そのカードの事実に足す（カードと回答の扱いをそろえる）
+                if text_similarity(_r["title"], str(_c.get("title", ""))) >= 0.5:
+                    _f.append(f"この回の頼み：「{_r['title']}」は{REQUEST_LABEL.get(_r['state'], '')}"
+                              + ("。ただし、この回は AI がこの事柄を決めている（回答の冒頭）" if _r["skip"] else "。回答もそのとおりに扱っている"))
             if _f:
                 _facts[_i] = _f
         cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading, "facts": {str(k): v for k, v in _facts.items()}}
@@ -6489,6 +6572,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
                           "protocolStatus": "within" if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
+                          "requests": req_plan or None,
                           "revPersona": (((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5)
                                          else prebuilt_persona),
                           "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if rt == 5 else None,   # rev17j（Codex M192）

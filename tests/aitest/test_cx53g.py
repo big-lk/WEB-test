@@ -151,6 +151,32 @@ class Carry(unittest.TestCase):
         self.assertEqual(c.carry_previous_cards(crit, [{"id": "p1", "title": "会話の時間", "meaning": "m"}]), [])
 
 
+class Requests(unittest.TestCase):
+    U = ("案Aがいいです。「飲み物の出し方」は具体的な案を一つ出してください。「食後の過ごし方」は自分で決めたいので、AIからは案を出さないでください。"
+         "「音楽」はまだ決めずに、考える材料を示してください。")
+
+    def test_plan_and_stimulus_skip(self):
+        plan = c.request_plan(self.U, ["飲み物の出し方"], "")
+        st = {r["title"]: (r["state"], r["skip"]) for r in plan}
+        self.assertEqual(st, {"食後の過ごし方": ("USER_DECIDE", False), "飲み物の出し方": ("AI_PROPOSE", True), "音楽": ("CO_DECIDE", False)})
+        d = c.request_directive(plan)
+        self.assertIn("「食後の過ごし方」は、あなたが決めるまで", d)
+        self.assertNotIn("「飲み物の出し方」：", d)
+
+    def test_fixed_sentences_inserted_before_closing(self):
+        plan = c.request_plan(self.U, [], "")
+        d = "冒頭。\n\n本文です。\n\n次は、書いてください。"
+        miss = c.apply_request_sentences(d, plan, "次は、書いてください。")
+        out = c.insert_before_closing(d, miss, "次は、書いてください。")
+        self.assertTrue(out.endswith("「音楽」は、まだ決めずにおきます。\n\n次は、書いてください。"))
+        self.assertIn("「食後の過ごし方」は、あなたが決めるまで、AI からは案を出しません。", out)
+        self.assertEqual(c.apply_request_sentences(out, plan, "次は、書いてください。"), [])
+
+    def test_no_requests(self):
+        self.assertEqual(c.request_plan("ふつうの入力です。", [], ""), [])
+        self.assertEqual(c.request_directive([]), "")
+
+
 class Persona(unittest.TestCase):
     def test_build_rev_persona_retries_then_none(self):
         orig = c.call_model
