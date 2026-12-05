@@ -109,6 +109,14 @@ class Explain(unittest.TestCase):
         self.assertIn("と考えたので", c)
         self.assertEqual(ex.rule_card(4, {"trait": "x", "plain": "y", "reason": ""}), "")
 
+    def test_m227_latest_attitude(self):
+        h = ["それから、大皿を並べることに決めました。この前提で進めます。"]
+        c = {"title": "大皿の並べ方", "meaning": "大皿を並べる"}
+        st = ex.prior_status(c, h, [], "小皿にします。", ["a", "b", "c", "大皿はそのまま使います。", "大皿を並べるのはやめて、小皿にしてください。"])
+        self.assertIn("打ち消したらしい", st)
+        st = ex.prior_status(c, h, [], "大皿にします。", ["a", "b", "c", "大皿を並べるのはやめて。", "やっぱり大皿はそのままでいいです。"])
+        self.assertIn("残したいらしい", st)
+
     def test_m221_polarity(self):
         self.assertFalse(ex._flips("食後に自然に話したい", ["食後に自然に話したい、片付けは急がず"]))
         self.assertTrue(ex._flips("会話をやめて", ["会話をやめず話したい"]))

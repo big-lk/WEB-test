@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex16"
+REVISION = "ex17"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、対話実験の画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、参加者の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -178,8 +178,10 @@ def prior_status(card: dict, prior_heads: list[str], dead_heads: list[str], dial
     keys += [b for b in re.findall(r"(?=([一-龥ァ-ヴー]{2}))", core) if b not in _COMMON2]
     # ex16（Codex M225）：読点でも区切り、案の語がある節の中だけで打ち消し・残す語を見る（「会話禁止はやめて、大皿はそのまま」を混ぜない）。残す語を優先する
     clauses = [x for u in (user_turns or [])[3:] for x in re.split(r"[。！!\n、，]", u) if x.strip() and any(k in x for k in keys)]
-    keep_s = next((x for x in reversed(clauses) if _KEEP.search(x) and not _REJECT.search(x)), "")
-    rej_s = next((x for x in reversed(clauses) if _REJECT.search(x)), "")
+    # ex17（Codex M227）：いちばん新しい、はっきりした態度の節だけを使う（古い「残す」が新しい「やめて」を覆わない）
+    last = next((x for x in reversed(clauses) if _REJECT.search(x) or _KEEP.search(x)), "")
+    keep_s = last if (last and _KEEP.search(last) and not _REJECT.search(last)) else ""
+    rej_s = last if (last and _REJECT.search(last)) else ""
     if keep_s:
         out.append(f"あなたはこの案を残したいらしい（目安）：根拠「{keep_s.strip()[:40]}」")
     elif h in (dead_heads or []) or rej_s:
