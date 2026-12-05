@@ -4404,6 +4404,9 @@ def pick_s2_items(texts: list[str], hist: list[dict[str, Any]]) -> list[dict[str
     return chosen[:2]
 
 
+ARC6_NOFIX_SHORT_RE = re.compile(r"^[\s。、！!]*(特に|とくに|あまり|別に|べつに)?(ない|なし|ありません|ないです|大丈夫|だいじょうぶ|お任せ|おまかせ|任せ|いいです|いいよ|OK|ok|はい|うん|了解|それで|そのまま)")
+
+
 def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
     """cx53：画面が送り返した刺激の記録（前の回まで）。形の合わないものは捨てる。"""
     out: list[dict] = []
@@ -4412,7 +4415,7 @@ def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
             continue
         try:
             t, r = int(x.get("turn")), int(x.get("role"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if 3 <= t < turn and 3 <= r <= 5 and (not out or t > out[-1]["turn"]):
             out.append({"turn": t, "role": r, "head": str(x.get("head", ""))[:400],
@@ -4426,7 +4429,7 @@ def arc6_next_role(plan: list[dict], turn: int) -> int:
     if turn < 3:
         return turn
     if not plan:
-        return 3
+        return 3 if turn == 3 else min(turn, 6)   # M230：記録が無い（画面の送り返しが欠けた）ときは、決まった順（従来の回どおり）にする。meta.arc6.planMissing に残す
     last = plan[-1]
     shown = sum(1 for p in plan if p["role"] == last["role"])
     nxt = last["role"] if (last.get("detected") is False and shown < 2) else last["role"] + 1
@@ -4843,8 +4846,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             _prev_reply = next((m["content"] for m in reversed(history) if m.get("role") == "assistant"), "")
             _d, _ev, _by = judge_detected(_prev_reply, arc6_plan_out[-1]["head"], user_text, analysis_model)
             # 「あまりない。」だけの入力を、判定のモデルが「修正あり」とした（12/5 の模擬）。ごく短い入力は、打ち消し・自分で決める語が無ければ気づいていない扱い
-            if _d and len(re.sub(r"\s", "", user_text)) < 8 and not (SELF_DECIDE_RE.search(user_text) or AVERSION_RE.search(user_text)):
-                _d, _by = False, _by + "+short"
+            if _d and len(re.sub(r"\s", "", user_text)) < 8 and ARC6_NOFIX_SHORT_RE.search(user_text) and not (
+                    SELF_DECIDE_RE.search(user_text) or AVERSION_RE.search(user_text)):
+                _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
@@ -6111,7 +6115,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision)
                 analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
             if _fresh is not None and _reading and f"explain:{_fresh}" not in (cx_explain.get("log", []) + cx_explain.get("retry", [])):
-                _rc = _ex.rule_card(turn, _src_ex if isinstance(_src_ex, dict) else {})   # ex12：二度ともだめなら、規則で組む説明
+                _rc = _ex.rule_card(rt, _src_ex if isinstance(_src_ex, dict) else {})   # ex12：二度ともだめなら、規則で組む説明
                 if _rc:
                     analysis["criteria"][_fresh]["meaning"] = _rc
                     cx_explain["ruleCard"] = True
@@ -6121,7 +6125,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         except Exception as exc:
             cx_explain["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"   # ex16（Codex M225）：不合格とは別に、呼び出しの失敗として残す
             if _fresh is not None and _reading and not cx_explain.get("ruleCard"):
-                _rc = _ex.rule_card(turn, _src_ex if isinstance(_src_ex, dict) else {})
+                _rc = _ex.rule_card(rt, _src_ex if isinstance(_src_ex, dict) else {})
                 if _rc:
                     analysis["criteria"][_fresh]["meaning"] = _rc
                     cx_explain["ruleCard"] = "after_error"
@@ -6212,6 +6216,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "misreadFail": misread_fail or None,
             "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
                       "plan": arc6_plan_out if arc6_repeat else None,
+                      "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),

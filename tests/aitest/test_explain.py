@@ -117,6 +117,11 @@ class Explain(unittest.TestCase):
         st = ex.prior_status(c, h, [], "大皿にします。", ["a", "b", "c", "大皿を並べるのはやめて。", "やっぱり大皿はそのままでいいです。"])
         self.assertIn("残したいらしい", st)
 
+    def test_izure_not_banned(self):   # M230
+        why = "いずれの案でも、会話を急がせないことが大切だと考えました。人数や食後の予定がまだ分からないため、どの形にするかは先に決めず、あなたが選べる余地を残しています。"
+        self.assertIsNone(ex._BAN.search(why))
+        self.assertIsNotNone(ex._BAN.search("希望とのずれがあります"))
+
     def test_ex18_neutral(self):
         self.assertNotIn("読み替え", READING)
         self.assertIn("受け取った", READING)

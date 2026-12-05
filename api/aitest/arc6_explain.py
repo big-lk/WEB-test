@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18"
+REVISION = "ex18b"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -227,7 +227,7 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
             "max_output_tokens": 900, "store": False}
 
 
-_BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏り|わざと|意図的|内部の読み|内部で置いた|判断メモ|実験|刺激|読み替え|読み違|取り違|曲解|ずれ|反対に")   # 「」の外だけを見る（引用の中の疑問符は入力のまま）
+_BAN = re.compile(r"参加者|本人|ユーザー|[？?]|つもり|見出し|偏り|わざと|意図的|内部の読み|内部で置いた|判断メモ|実験|刺激|読み替え|読み違|取り違|曲解|(?<!い)ずれ|反対に")   # 「」の外だけを見る（引用の中の疑問符は入力のまま）
 
 
 def _quotes(x: str) -> list[str]:

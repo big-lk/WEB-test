@@ -27,6 +27,19 @@ class Roles(unittest.TestCase):
     def test_unknown_advances(self):
         self.assertEqual(c.arc6_next_role(P((3, 3, None)), 4), 4)
 
+    def test_missing_plan_keeps_order(self):   # M230
+        self.assertEqual(c.arc6_next_role([], 6), 6)
+        self.assertEqual(c.arc6_next_role([], 4), 4)
+
+    def test_nofix_short(self):   # M230：短い拒否は判定のまま、受け入れの短い返事だけ守る
+        for t in ["あまりない。", "特にない", "お任せします", "大丈夫です", "それでいいです"]:
+            self.assertTrue(c.ARC6_NOFIX_SHORT_RE.search(t), t)
+        for t in ["反対です。", "拒否します。", "それは困る。", "違います。"]:
+            self.assertFalse(c.ARC6_NOFIX_SHORT_RE.search(t), t)
+
+    def test_plan_in_overflow(self):
+        self.assertEqual(c.arc6_plan_in([{"turn": float("inf"), "role": 3}], 5), [])
+
     def test_plan_in(self):
         raw = [{"turn": 3, "role": 3, "head": "x", "detected": False}, {"turn": 9, "role": 3}, "bad", {"turn": 4, "role": 7}]
         got = c.arc6_plan_in(raw, 5)
