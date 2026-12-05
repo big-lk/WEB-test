@@ -70,7 +70,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['message', 'eye', 'refresh', 'check'],
       outcomes: [
-        'Users add their own reading, narrowing the gap between their understanding and the AI’s common one.',
+        'The goal: users add their own reading, narrowing the gap between their understanding and the AI’s common one. Stages 2 and 3 test whether this happens.',
         'Each value item can have its own decider, so users neither hand over the whole conversation nor decide everything alone.',
         'Next, an eye-tracking study checks whether people look back at the panel and edit after noticing a gap.',
       ],
@@ -262,7 +262,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
-      title: 'Iiyodomi — Speaking Practice That Starts Where You Get Stuck',
+      title: 'Iiyodomi: Speaking Practice That Starts Where You Get Stuck',
       type: 'Web app / Speaking practice · AI',
       category: 'Web app / Speaking practice · AI',
       year: '2026',
@@ -478,7 +478,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
-      title: 'ALIVE — Smart Appliances Linked by a Light Ring',
+      title: 'ALIVE: Smart Appliances Linked by a Light Ring',
       type: 'Industrial design / Appliance system',
       category: 'Industrial design / Smart home energy',
       year: '2023-2024',
@@ -549,7 +549,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'factory-planning',
-      title: 'Xinfeng Technology Internship | B2B Plant Planning and Brand VI',
+      title: 'Xinfeng Technology Internship: B2B Plant Planning and Brand VI',
       type: 'Internship / Spatial planning',
       category: 'Internship / B2B plant planning & brand',
       year: '2023',
@@ -612,7 +612,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'corporate-vi',
-      title: 'Linkeen Corporate VI — Course Project',
+      title: 'Linkeen VI: Corporate Identity Course Project',
       type: 'Course project / Corporate identity',
       category: 'Course project / Logo & VI standards',
       year: '2022',
@@ -643,7 +643,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
-      title: 'Fridge Timeline System',
+      title: 'Fridge Timeline: Tracking Dates and Places in the Fridge',
       type: 'Product system / Food management',
       category: 'Product system / Food management',
       year: '2022-2023',
@@ -801,7 +801,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['message', 'eye', 'refresh', 'check'],
       outcomes: [
-        'ユーザーが独自の理解を補い、AIの一般的な理解との隔たりが縮まる。',
+        '目標は、ユーザーが独自の理解を補い、AIの一般的な理解との隔たりを縮めること。そうなるかは第2・第3段階で検証している。',
         '価値項目ごとに誰が判断するかを選べ、対話全体をAIに任せることも、すべて自分で決めることもしなくてよい。',
         '今後、視線計測で、ずれに気づいた後にパネルを見返して修正するかを確かめる。',
       ],
@@ -972,7 +972,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
-      title: '言い淀み｜詰まった瞬間から始める話す練習',
+      title: '言い淀み：詰まった瞬間から始める話す練習',
       type: 'Web アプリ / スピーキング練習 · AI',
       category: 'Web アプリ / スピーキング練習 · AI',
       year: '2026',
@@ -1165,7 +1165,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
-      title: 'ALIVE｜ライトリングでつながるスマート家電',
+      title: 'ALIVE：ライトリングでつながるスマート家電',
       type: 'インダストリアルデザイン / 家電システム',
       category: 'インダストリアルデザイン / スマート家電',
       year: '2023-2024',
@@ -1224,7 +1224,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'factory-planning',
-      title: '鑫豊科技インターン｜BtoBの工場計画とブランドVI',
+      title: '鑫豊科技インターン：BtoBの工場計画とブランドVI',
       type: 'インターン / 空間計画',
       category: 'インターン / BtoB工場計画とブランド',
       year: '2023',
@@ -1271,7 +1271,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'corporate-vi',
-      title: '力肯高科 企業VI｜企業イメージデザイン課題',
+      title: '力肯高科 VI：企業イメージデザイン課題',
       type: '授業課題 / 企業識別',
       category: '授業課題 / ロゴ・VI規定',
       year: '2022',
@@ -1302,7 +1302,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
-      title: 'Fridge Timeline System',
+      title: 'Fridge Timeline：冷蔵庫の中身の日付と場所を管理する',
       type: 'プロダクトシステム / 食材管理',
       category: 'プロダクトシステム / 食材管理',
       year: '2022-2023',
@@ -1417,7 +1417,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['message', 'eye', 'refresh', 'check'],
       outcomes: [
-        '用户把自己独特的理解补进来，个人理解和 AI 通用理解之间的隔阂变小。',
+        '目标是让用户把自己独特的理解补进来，缩小个人理解和 AI 通用理解之间的隔阂；能否做到，正由第 2、3 阶段验证。',
         '每个价值项目都能选由谁来判断，不必整段对话都交给 AI，也不必样样自己定。',
         '接下来用眼动实验看：用户发现偏差后，会不会回看理解面板再修改。',
       ],
@@ -1457,8 +1457,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: '三方案定稿 · VR 实验程序已跑通',
       role: '独立完成：概念与价值层级分析、三方案设计（图形、灯光、语音台词）、VR 测试场景与实验程序、法规与量产约束梳理、实验与问卷设计',
       methods: '价值层级分析、法规与量产约束梳理、VR 驾驶测试场景（Quest 3）、头部朝向与眼动记录、三段式对照实验、前后测问卷',
-      next: '三个方案已在实验程序里实现，用模拟被试加速跑通，每条线索的文字、语音与车的动作由脚本逐条核对；尚未招募参与者，HUD 小字的可读性和语音录音待头显实测。',
-      description: '辅助驾驶越可靠，人越容易走神。法规已经要求系统把自己的动作告诉驾驶员；这个项目追问：同样合规的告知，能不能不只解释车在做什么，而是让人自己学会看。三个方案——系统解释、注意引导、老司机陪练——在 VR 驾驶场景里比较，看哪一种让人更有兴趣、下次更想自己开。',
+      next: '三个方案已在 VR 实验程序里实现，并用模拟被试跑通；尚未招募参与者，HUD 小字的可读性和语音待头显实测。',
+      description: '辅助驾驶越可靠，人越容易走神。在法规要求的告知之上，用 VR 驾驶场景比较三种方案（系统解释、注意引导、老司机陪练），看哪一种能让人自己学会看路、下次更想自己开。',
       question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。还没有一种告知让人自己想去看路。',
       process: [
         ['分清告知的层级', '同一条“车要减速”的信息，可以只告知状态、解释原因、指出该看哪里，或者让注意本身有回报；越往上，受益的越是人自己的能力。'],
@@ -1595,7 +1595,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
-      title: '言い淀み｜从卡住的那一刻开始练口语',
+      title: '言い淀み：从卡住的那一刻开始练口语',
       type: 'Web 应用 / 口语练习 · AI',
       category: 'Web 应用 / 口语练习 · AI',
       year: '2026',
@@ -1785,7 +1785,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
-      title: 'ALIVE｜以灯环串联的智能家电系统',
+      title: 'ALIVE：以灯环串联的智能家电系统',
       type: '工业设计 / 智能家电系统',
       category: '工业设计 / 产品系统',
       year: '2023-2024',
@@ -1837,7 +1837,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'factory-planning',
-      title: '鑫丰科技实习｜B 端厂区规划与品牌 VI',
+      title: '鑫丰科技实习：B 端厂区规划与品牌 VI',
       type: '企业实习 / 空间规划',
       category: '企业实习 / B 端厂区规划与品牌',
       year: '2023',
@@ -1884,7 +1884,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'corporate-vi',
-      title: '力肯高科企业 VI｜企业形象设计课程作业',
+      title: '力肯高科 VI：企业形象设计课程作业',
       type: '课程设计 / 企业识别',
       category: '课程设计 / Logo 与 VI 规范',
       year: '2022',
@@ -1893,7 +1893,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：标志设计、标准制图、VI 手册编排',
       methods: 'Illustrator 标准制图、色彩与字体规范',
       next: '本科课程作业 · 完成 43 页 VI 手册。',
-      description: '企业形象设计课程作业：为「力肯高科」设计图形标志，并整理成 43 页 VI 手册。',
+      description: '为「力肯高科」设计图形标志，并整理成 43 页 VI 手册。',
       question: '以文字为主的标志难以单独识别，也不易在名片、标识、文件等不同载体上保持一致；企业需要一个能传达稳重、可靠的图形符号。',
       process: [
         ['提炼图形', '以 K 字母为骨架，用留白和底部向上的三角构成图形标志，表达稳重与向上。'],
@@ -1916,7 +1916,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
-      title: 'FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理',
+      title: 'Fridge Timeline：冰箱物品的日期与位置管理',
       type: '大学毕业设计 / 概念设计',
       category: '大学毕业设计 / 概念设计',
       year: '2022-2023',
