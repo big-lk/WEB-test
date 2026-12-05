@@ -5540,7 +5540,10 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         "model": dialogue_model,
         "instructions": DIALOGUE_INSTRUCTIONS_OPEN if open_style else DIALOGUE_INSTRUCTIONS,
         "input": dialogue_input,
-        "reasoning": {"effort": "medium" if turn in {3, 4} else "low"},
+        # cx53g：cx（説明の AI あり）では刺激の文を規則で冒頭に置くので、第3・4回も low（cxDialogueEffort: "medium" で従来）
+        "reasoning": {"effort": "medium" if (turn in {3, 4} and not (
+            str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id) and str(body.get("cxLean", "on")) != "off"
+            and str(body.get("cxDialogueEffort", "low")) != "medium")) else "low"},
         "text": {"verbosity": "high" if (open_style and body_min >= 300) else "medium" if (length_mode == "target" or open_style) else "low"},
         # More reasoning headroom on the two event turns avoids paying for
         # several incomplete retries; the visible length remains validator-bound.
