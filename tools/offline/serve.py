@@ -154,17 +154,17 @@ class OfflineHandler(core.Handler):
                         os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast") else "0"
                     try:
                         raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial, facts=facts))
+                        log = exm.apply_explain(crit, raw, targets, uts + [initial], dlg, fresh, reading)
+                        again, fb = exm.retry_targets(log)
+                        retry = []
+                        if again:
+                            raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial, facts=facts))
+                            retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading)
                     finally:
                         if _old_fast is None:
                             os.environ.pop("EXPERIMENT_FAST_AUX", None)
                         else:
                             os.environ["EXPERIMENT_FAST_AUX"] = _old_fast
-                    log = exm.apply_explain(crit, raw, targets, uts + [initial], dlg, fresh, reading)
-                    again, fb = exm.retry_targets(log)
-                    retry = []
-                    if again:
-                        raw2, _r2, _l2 = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, again, fb, initial=initial, facts=facts))
-                        retry = exm.apply_explain(crit, raw2, again, uts + [initial], dlg, fresh, reading)
                     self.send_json(200, {"log": log, "retry": retry, "criteria": crit, "facts": facts, "raw": raw[:2000], "revision": exm.REVISION})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "reconcile":   # cx41 の確かめ：記録済みの回のカードに目印を付けてカード合わせだけ行う（12/3 夜、開発用）
