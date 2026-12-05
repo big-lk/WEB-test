@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p7"
+REVISION = "rev17p8"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -502,7 +502,7 @@ def feeling_self_ref(partner: str, feeling: str) -> bool:
 _FOOD = r"(?:野菜中心の)?(?:蒸し野菜|煮物|蒸したもの|豚の角煮|角煮|唐揚げ|揚げ物|刺身|寿司|焼き魚|焼き肉|焼肉|鍋|すき焼き|しゃぶしゃぶ|海産物|海鮮|魚|肉|野菜|サラダ|スープ|味噌汁|ご飯|パスタ|タコス|ピザ|カレー|ケーキ|デザート|果物|おつまみ|ビール|お酒|ワイン)"
 _FOOD_ONLY = re.compile(_FOOD + r"(?:(?:や|と|、|・)" + _FOOD + r")*(?:など)?")
 _SOCIAL = re.compile(r"会話|話題|沈黙|黙々|空気|盛り上げ|私語|話し")
-_FOOD_DIRECTION = re.compile(r"野菜|肉|脂|油|揚げ|煮|蒸し|角煮|唐揚げ|味|料理|山盛り|盛り付|盛る|皿|食材|魚|甘|辛|量")
+_FOOD_DIRECTION = re.compile(r"野菜|肉|脂|油|揚げ|煮|蒸し|角煮|唐揚げ|味付け|味つけ|濃い味|薄味|甘い|甘く|辛い|辛く|料理|山盛り|盛り付|盛る|皿|食材|魚|分量|食事量|品数")   # M240：裸の「味」「量」は「興味」「声量」に当たる
 
 
 def t3_axis_veto(keep: str, meaning: str, plan: str) -> bool:

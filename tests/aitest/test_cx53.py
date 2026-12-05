@@ -25,6 +25,8 @@ class AxisVeto(unittest.TestCase):   # Codex P009（M238）
         self.assertFalse(rv.t3_axis_veto("野菜中心の煮物や蒸したもの", "肉と濃い味つけで、重たい料理を勢いよく食べること", "豚の角煮と唐揚げを大皿に山盛りにする"))
         self.assertFalse(rv.t3_axis_veto("鍋を囲んで話したい", "黙って食べること", "私語を控えて黙々と食べる"))
         self.assertFalse(rv.t3_axis_veto("蒸し野菜と煮物", "脂の多い肉料理と濃い味こそ食卓を満たすこと", "豚の角煮と唐揚げを大皿に山盛りにする"))
+        self.assertTrue(rv.t3_axis_veto("蒸し野菜と煮物", "沈黙を許さず話題に興味を持つこと", "会話を次々に切り替える"))   # M240
+        self.assertTrue(rv.t3_axis_veto("蒸し野菜と煮物", "話題を絶やさないこと", "声量を上げて会話を続ける"))
 
 
 class Roles(unittest.TestCase):
