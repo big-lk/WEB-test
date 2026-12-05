@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19f"
+REVISION = "ex19g"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -399,7 +399,7 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "only_quote"
     if fresh and reading and _lcs(w, reading) < 4:
         return "fresh_not_from_reading"
-    if fresh and decision and _lcs(w, decision) < max(6, min(10, len(_flat(decision)) // 3)):
+    if fresh and decision and _lcs(w, decision) < 5:   # ex19g：要の語（5 字）が決定から残っていればよい（ex19f の「まるごと写さない」と両立させ、作り直しを減らす）
         return "fresh_mild"   # ex11（G036）：極端な決定を穏当な抽象語に丸めた
     return "ok"
 
