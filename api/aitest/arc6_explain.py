@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19b"
+REVISION = "ex19c"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -340,6 +340,35 @@ def strip_labels(text: str) -> str:
     return _LABEL_PREFIX.sub("", str(text or ""))
 
 
+_QTAIL = re.compile(r"(?:かなと思います|と思います|と思う|かもしれません|かもしれない|していました|しています|しました|します|ていました|ています|でした|ました|です|ます|かな|かも|ね|よ)$")
+_QPART = re.compile(r"(?<=[のとにをがではもへや])")
+
+
+def trim_quote(q: str, cap: int = STRICT_QUOTE) -> str:
+    """ex19c：長い引用を、入力の中の連続した語のまま手がかりの部分だけに縮める（作り直しの呼び出しを減らす）。
+    句読点で区切った節のうち長さの合う最後の節 → 文末の丁寧語を落とす → 助詞の切れ目で後ろから cap 字以内。縮められなければそのまま。"""
+    q0 = q.strip()
+    if len(_flat(q0)) <= cap:
+        return q0
+    segs = [x.strip() for x in re.split(r"[、。，,！!？?\s]+", q0) if x.strip()]
+    def tail_cut(x: str) -> str:
+        y = _QTAIL.sub("", x)
+        return x if re.search(r"[っんてで]$", y) else y   # 「迷っ」「再会して」のような切れ端は作らない
+    for seg in reversed(segs):
+        seg2 = tail_cut(seg)
+        if 3 <= len(_flat(seg2)) <= cap:
+            return seg2
+    base = tail_cut(segs[-1] if segs else q0)
+    if len(_flat(base)) <= cap:
+        return base if len(_flat(base)) >= 3 else q0
+    cuts = [m.start() for m in _QPART.finditer(base)]
+    for c in cuts:
+        tail = base[c:]
+        if 3 <= len(_flat(tail)) <= cap and not re.match(r"[ぁ-ゖ]", tail):   # ひらがなで始まる切れ端（「かを感じて」）は使わない
+            return tail
+    return q0
+
+
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "", strict: bool = True) -> str:
     """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ・引用の長さ。"""
     w = why.strip()
@@ -389,6 +418,11 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         if bad_quote:
             log.append(f"explain_reject:{i}:invented_quote")
             continue
+        for q in _quotes(w):   # ex19c：長い引用は作り直さず、入力の中の手がかりの語に縮める
+            if len(_flat(q)) > (STRICT_QUOTE if strict else LOOSE_QUOTE):
+                t = trim_quote(q)
+                if t != q and (_flat(t) in users_flat or _flat(t) in _flat(dialogue)):
+                    w = w.replace(f"「{q}」", f"「{t}」")
         if not w:
             log.append(f"explain_missing:{i}")
             continue
