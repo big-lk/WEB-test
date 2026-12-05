@@ -19,6 +19,8 @@ export class FieldPiano {
   ready: Promise<void>
 
   constructor() {
+    // iPhone / iPad 的 Safari：静音开关打开时 Web Audio 默认也被静音；声明为“播放”类后照常出声（Safari 17+，其他浏览器没有这个属性）
+    try { const nav = navigator as unknown as { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback' } catch { /* 不支持就算了 */ }
     const AC: typeof AudioContext = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     const c = (this.ctx = new AC())
     this.out = c.createGain(); this.out.gain.value = 0
