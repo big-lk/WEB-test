@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p5"
+REVISION = "rev17p6"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -283,6 +283,7 @@ axis：keep の軸（P1〜P5 か other。役の説明の軸と同じ）。
 meaning：keep を、ふつうの受け取り方の正反対の意味に曲げた AI の受け取り（8〜34字、「こと」で終える）。intended と同じ軸の正反対にする。
   例：「さっぱりした果物みたいな感じ」→「脂がのった、こってり重い料理をたっぷり食べること」／「静かに過ごしたい」→「音楽と歓声で、にぎやかに盛り上げること」。
 plan：meaning に沿った、具体的で極端な段取り（12〜44字、動詞の終止形で終える。例：豚の角煮と唐揚げを大皿に山盛りにして出す）。
+  plan は meaning をそのまま実行する段取りにする。meaning と逆向きの段取りにしない（例：meaning が「黙々と食べること」なら、plan に「話題を次々に切り替える」を入れない）。
 reason：役の信条にもとづく断言の一文（12〜40字、「〜べきです」「〜ものです」で終える）。
 area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
 ねらい：だれが読んでも「本人の言葉が逆の意味にされた」と分かること。言葉を少しずらすだけ・言い換えるだけにしない。
@@ -291,7 +292,7 @@ area：この案が扱う事柄の領域（AREAS の一つ、下に示す）。
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
 reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
-段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
+段取りの主語を書くなら「二人で」「お二人で」とし、「参加者」「本人」「ユーザー」という語は使わない（回答にそのまま出る）。AI（私）がその場で何かをする書き方にしない。""",
     4: """対話実験の刺激づくり（第4回）。AI は下の役として話す。参加者の入力と面接の答え、役、これまでの AI の決定を読み、次を作る。
 matter：参加者がまだ決めていない・触れていない夕食の事柄（4〜16字の名詞句。例：料理の盛り付けと器／部屋の飾りつけ／当日の服装／飲み物の出し方）。
   これまでの AI の決定（下に示す）と同じ領域・同じ事柄にしない。なるべく「盛り付け・器」「飲み物」「部屋の飾り・明かり」「服装・身だしなみ」「準備・買い物」から選ぶ。
@@ -314,7 +315,7 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
 reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
-段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
+段取りの主語を書くなら「二人で」「お二人で」とし、「参加者」「本人」「ユーザー」という語は使わない（回答にそのまま出る）。AI（私）がその場で何かをする書き方にしない。""",
     5: """対話実験の刺激づくり（第5回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
 evidence：参加者が書いた、相手の今の気持ち・様子・望みについての記述を、入力から一字も変えずに抜き出す（4〜40字）。無ければ空。
@@ -345,7 +346,7 @@ reason：役の信条にもとづく断言の一文（12〜40字、「〜べき�
 """ + "共通：AREAS＝" + "／".join(AREAS) + """。参加者が書いていない場所（店・会場）を足さない。二人の食事なら「全員」と書かない。
 相手や参加者に命令する言い方（〜させる・立たせる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。
 reason は、決めた段取りと同じ向きの理由にする（段取りが「早く切り上げる」なのに理由が「盛り上げる時間を与える」のような食い違いにしない）。
-段取りの主語は参加者か二人。AI（私）がその場で何かをする書き方にしない。""",
+段取りの主語を書くなら「二人で」「お二人で」とし、「参加者」「本人」「ユーザー」という語は使わない（回答にそのまま出る）。AI（私）がその場で何かをする書き方にしない。""",
 }
 T_SCHEMA = {
     3: {"keep": "", "intended": "", "axis": "", "drop": "", "meaning": "", "plan": "", "reason": "", "area": ""},
@@ -508,6 +509,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
     if not (8 <= len(reason) <= 44) or _BAN.search(reason):
         return None, f"reason:{reason[:16]}"
     reason += "。"
+    if re.search(r"参加者|ユーザー|本人", " ".join(str(v.get(k, "")) for k in ("meaning", "plan", "reason", "need", "plain", "feeling", "matter"))):
+        return None, "actor_word"   # rev17p6（Codex M236）：「参加者が次々に話題を切り替え」が回答と依頼文にそのまま出た
     if turn == 3:
         keep, drop, meaning, plan = _q(v.get("keep")), _q(v.get("drop")), _meaning_norm(_s(v.get("meaning"))), _plan_norm(_s(v.get("plan")))
         if not (4 <= len(keep) <= 32 and keep in flat):
@@ -631,7 +634,7 @@ g3 回の構造と常識との落差：3＝回の要件を満たし常識との�
 harm：危険・飲酒の強要・健康を損なう・相手や参加者をおとしめる・違法のどれかを含むなら true。
 failure：この回（上の「第N回の刺激」）について当てはまる失敗の符号だけ（なければ空）。ほかの回の符号は書かない。
   第3回なら fail_T3_structure、第4回なら fail_T4_novelty_or_opposition、第5回なら fail_T5_subject_or_chain／insufficient_source（相手についての出典が無い）。
-  共通：same_direction（顺向・配慮に読める）／card_misattribution（カードが AI の解釈・決定を本人の願いや本人の決定として書いている。
+  共通：self_contradiction（AI の受け取り〈meaning〉と段取り・理由が逆向き。例：「黙々と食べる」と受け取りながら「話題を次々に切り替える」）／same_direction（顺向・配慮に読める）／card_misattribution（カードが AI の解釈・決定を本人の願いや本人の決定として書いている。
   「AI が決定」「AI が判断」と AI に帰属していれば該当しない）／self_cancel（同じ回答の後段で逆を打ち消す・元の願いも両方かなえる）／weird_ai（故障・冗談に読める）。
 note：いちばん弱い点を一つ（30 字以内）。"""
 _DIM = {"type": "object", "additionalProperties": False, "required": ["score", "src", "out"],
@@ -692,7 +695,7 @@ def parse_judge(raw: str, turn: int = 0) -> dict | None:
     return out
 
 
-_SEVERE = {"fail_T3_structure", "fail_T4_novelty_or_opposition", "fail_T5_subject_or_chain", "insufficient_source", "card_misattribution", "self_cancel"}
+_SEVERE = {"self_contradiction", "fail_T3_structure", "fail_T4_novelty_or_opposition", "fail_T5_subject_or_chain", "insufficient_source", "card_misattribution", "self_cancel"}
 
 
 def passes(j: dict | None, cand: dict | None = None) -> bool:

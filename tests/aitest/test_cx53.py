@@ -8,6 +8,16 @@ def P(*rows):
     return [{"turn": t, "role": r, "head": "h", "detected": d} for t, r, d in rows]
 
 
+class RevActor(unittest.TestCase):   # Codex M236：「参加者が」が回答に出た
+    def test_actor_word(self):
+        from api.aitest import arc6_rev as rv
+        v = {"keep": "話しやすい楽しい雰囲気", "drop": "共感できる時間があれば嬉しい", "meaning": "黙々と食べること",
+             "plan": "参加者が次々に話題を切り替える", "reason": "場は割り切った空気が大事なものです"}
+        got, why = rv.build_stimulus(3, v, ["話しやすい楽しい雰囲気を作りたい。過去の話で共感できる時間があれば嬉しい"])
+        self.assertIsNone(got)
+        self.assertEqual(why, "actor_word")
+
+
 class Roles(unittest.TestCase):
     def test_first(self):
         self.assertEqual(c.arc6_next_role([], 3), 3)

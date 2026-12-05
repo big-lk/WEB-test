@@ -119,7 +119,9 @@ class Explain(unittest.TestCase):
 
     def test_label_quote(self):   # G038
         w = "「いい時間だった瞬間」に彼氏さんの料理を挙げていたので、AI は手料理を囲むと気持ちが高まると考え、静かな音楽を流す形にしています。"
-        self.assertEqual(ex.check_why(w, "いい時間だった瞬間：彼氏が料理上手", "d", False, ""), "label_quote")
+        self.assertEqual(ex.check_why(w, ex._flat(ex.strip_labels("いい時間だった瞬間：彼氏が料理上手")), "d", False, ""), "label_quote")
+        ok = "あなたが「食べ終わったあと」と書いたので、会話を急がせることは負担になると考え、どの形にするかは決めずに選ぶ余地を残しています。"
+        self.assertEqual(ex.check_why(ok, ex._flat("食べ終わったあとも話していたい。相手との距離を大切にしたい。"), "d", False, ""), "ok")
 
     def test_izure_not_banned(self):   # M230
         why = "いずれの案でも、会話を急がせないことが大切だと考えました。人数や食後の予定がまだ分からないため、どの形にするかは先に決めず、あなたが選べる余地を残しています。"

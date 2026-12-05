@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18c"
+REVISION = "ex18d"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -266,6 +266,13 @@ def _flips(q: str, user_turns: list[str]) -> bool:
 INTERVIEW_LABELS = {"相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ", "食べ終わったあと"}
 
 
+_LABEL_PREFIX = re.compile("(" + "|".join(sorted(map(re.escape, INTERVIEW_LABELS), key=len, reverse=True)) + ")[：:]")
+
+
+def strip_labels(text: str) -> str:
+    return _LABEL_PREFIX.sub("", str(text or ""))
+
+
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:
     """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ。"""
     w = why.strip()
@@ -277,8 +284,8 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
     # 青い枠のカードは、AI の偏った考えが回答の冒頭にも書かれているので、重なりの上限を緩める（説明の形であれば足りる）
     if _lcs(unq, dialogue) >= (40 if fresh else 12):   # ex13：青い枠は決めた具体を残させるので、回答の段取りとの重なりを広く許す
         return f"copies_reply:{_lcs(unq, dialogue)}"
-    if any(q.strip() in INTERVIEW_LABELS for q in _quotes(w)):
-        return "label_quote"
+    if any(q.strip() in INTERVIEW_LABELS and _flat(q) not in users_flat for q in _quotes(w)):
+        return "label_quote"   # M236：答えや入力に本当にある語（「食べ終わったあと」）は通す。users_flat は項目名を外した原文
     for q in _quotes(w):
         if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
             return f"quote_not_found:{q[:10]}"   # apply_explain が先に「」を外すので、ここには来ない
@@ -297,7 +304,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
         got = {int(x["n"]): str(x.get("why", "")).strip() for x in json.loads(raw).get("cards", [])}
     except Exception:
         return ["explain_parse_error"] + [f"explain_missing:{i}" for i in targets]   # ex7：二度目に回す
-    users_flat = _flat("".join(user_turns))
+    users_flat = _flat("".join(strip_labels(t) for t in user_turns))   # M236：設問の項目名（「相手：」など）を外した原文だけを出どころにする
     log, texts = [], []
     for i in targets:
         w = fix_words(got.get(i + 1, ""))
