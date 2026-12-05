@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p9"
+REVISION = "rev17p10"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -926,7 +926,9 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                         if why.startswith("direction:")
                         else "前の回の AI の決定と逆向き（盛り上げる⇔静める）になっている。前の決定は保ったまま、別の気持ちの組（例：話したい→黙る、緊張→面接の形）にする。"
                         if why == "reverses_prior_decision"
-                        else f"形が合わない（{why}）。入力の文字をそのまま引く。")
+                        else (f"形が合わない（{why}）。plan は 12〜44 字の一つの段取りにし、動詞の終止形（〜する／〜出す）で終える。meaning は 8〜34 字で「こと」で終える。"
+                              if why.startswith(("plan_shape", "meaning_shape", "need:", "feeling:"))
+                              else f"形が合わない（{why}）。keep・drop・trait・evidence は入力の文字を一字も変えずにそのまま引く（言い換えない・つなげない）。"))
             continue
         j = judge_once(call, judge_model or model, turn, participant, persona, got)
         log["attempts"].append({"head": got["head"], "judge": j})
