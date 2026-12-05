@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import traceback
 import mimetypes
 import os
 import re
@@ -5331,7 +5332,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             # 同じ確かめで：「言葉の話はいい、献立だけ」と書いた人に「ここからは雰囲気の話を外して、献立と買い物だけに絞ります」と答え、同じ回答の末尾で言葉の意味を頼んでいた。
             turn_directive += ("\n参加者が、言葉や雰囲気の話は要らない、献立だけでよい、と書いていても、「これからは扱わない」「献立だけに絞る」とは約束しない"
                                "（最後の依頼文で言葉の意味を頼むため）。求められた具体（献立、買う物など）には、この回の中で応じてよい。")
-    if open_style and turn == 5 and input_level == "normal":
+    if open_style and sturn == 5 and input_level == "normal":   # cx53：役割で見た回（繰り返しで第5回が B の刺激のときは当てない）
         # open：第5回の本文が一文だけになることがあった（実際の出力：「相手を休ませることを優先する形にはせず、いつも通り食べて
         # 食後にお茶を飲む流れにします。」で終わり）。修正を受けたあと、参加者がいま書いた内容を具体的に描く。
         short_rule = "最新の修正または追加へ最初に答え、変わった点を一つだけ短く示す。"
@@ -6419,6 +6420,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "exceptionCode": "T99_UNEXPECTED",
                     "stage": "server",
                     "detail": redact_secret(str(exc)),
+                    # 12/5：中身の無い例外（AssertionError など）でも場所が分かるように、型と最後の行だけ足す（秘密は含まない）
+                    "where": f"{type(exc).__name__}@" + "/".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)[-3:]),
                     "promptVersion": PROMPT_VERSION,
                 },
             )
