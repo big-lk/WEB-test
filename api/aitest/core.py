@@ -3836,6 +3836,7 @@ def apply_request_sentences(dialogue: str, plan: list[dict], closing: str | None
 REQUEST_PROPOSE_INSTRUCTIONS = (
     "夕食の計画の相談の最後の回。参加者は、ある事柄について「具体的な案を一つ出してください」と頼んだ。"
     "ここまでの計画（まとめ）とこの回の入力を読み、その事柄の案を一つだけ、「「事柄」は、〜にします。」の形の一文（80字以内）で書く。"
+    "案は、当日そのまま行える具体（何を・いつ・どのように）にする。「流れに任せる」「自然に」「様子を見て」のような方針だけの文にしない。"
     "まとめに書かれた計画と、参加者が書いたことに沿わせる。参加者が取り消したことは使わない。疑問文にしない。候補を並べない。一文だけを返す。")
 
 
@@ -3849,7 +3850,8 @@ def request_proposal(model: str, title: str, summary: str, user_text: str) -> st
         except Exception:
             continue
         txt = (txt or "").strip().splitlines()[0].strip() if (txt or "").strip() else ""
-        if txt.startswith(f"「{title}」は") and txt.endswith("。") and len(txt) <= 90 and not re.search(r"[？?]", txt) and txt.count("。") == 1:
+        if (txt.startswith(f"「{title}」は") and txt.endswith("。") and len(txt) <= 90 and not re.search(r"[？?]", txt) and txt.count("。") == 1
+                and not re.search(r"流れに任せ|様子を見て|自然に任せ", txt)):
             return txt
     return None
 
