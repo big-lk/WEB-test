@@ -1204,6 +1204,7 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
             card["title"] = "あなたの判断"
             card["meaning"] = f"「{rq}」と書かれたので、AI が先に決めた案は外し、あなたの判断を軸にしています。"
         card["delegationState"] = "USER_DECIDE"
+        card.pop("aiMark", None)   # Antigravity G049：取り下げたカードに「決定」の印を残さない
         out.append(f"rev_retracted:{i}")
     return out
 
