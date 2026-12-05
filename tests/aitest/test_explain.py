@@ -90,7 +90,7 @@ class Explain(unittest.TestCase):
         self.assertIn("fresh_mild", ex.apply_explain(crit, mild, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec)[0])
         sharp = json.dumps({"cards": [{"n": 1, "why": "「居酒屋みたいに気軽な感じがいいです」を、AI は会食は手間を惜しまないものだと考えたので、高級食材店を回り前日から三時間仕込む形にしています。"}]}, ensure_ascii=False)
         self.assertEqual(ex.apply_explain(crit, sharp, [0], ["居酒屋みたいに気軽な感じがいいです"], "回答", 0, rd, dec), ["explain:0"])
-        self.assertIn("AI が決めたこと", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
+        self.assertIn("この回に決めた具体", ex.explain_payload("m", crit, ["x"], "d", 0, rd, [0], decision=dec)["input"])
 
     def test_ex15_z049(self):
         h = ["それから、食事中は会話を禁じて静かに食べきることに決めました。この前提で進めます。"]
@@ -117,6 +117,18 @@ class Explain(unittest.TestCase):
         st = ex.prior_status(c, h, [], "大皿にします。", ["a", "b", "c", "大皿を並べるのはやめて。", "やっぱり大皿はそのままでいいです。"])
         self.assertIn("残したいらしい", st)
 
+    def test_ex18_neutral(self):
+        self.assertNotIn("読み替え", READING)
+        self.assertIn("受け取った", READING)
+        r5 = ex.internal_reading(5, {"partner": "妹さん", "feeling": "高ぶっている", "need": "子守歌を流す", "reason": "静めるべきです", "evidence": "疲れている"})
+        self.assertNotRegex(r5, "反対|決めつけ")
+        p = ex.explain_payload("m", [{"title": "a", "meaning": "b"}], ["x"], "d", 0, READING, [0])
+        self.assertNotIn("わざと", p["instructions"])
+        self.assertNotIn("偏った考え方", p["instructions"])
+        self.assertIn("判断メモ", p["input"])
+        log, _ = run(["「もう少しゆっくり話せたら」を、AI は区切りのことだと読み替えました。食べ終えたらすぐ片付けるものだと考えて、片付けを急ぐ答えにしています。", "x", "x"], targets=(0,))
+        self.assertIn("banned", log[0])
+
     def test_m221_polarity(self):
         self.assertFalse(ex._flips("食後に自然に話したい", ["食後に自然に話したい、片付けは急がず"]))
         self.assertTrue(ex._flips("会話をやめて", ["会話をやめず話したい"]))
@@ -137,7 +149,7 @@ class Explain(unittest.TestCase):
         self.assertEqual(ex.rule_card(4, {}), "")
 
     def test_fresh_must_use_reading(self):
-        log, _ = run(["相手のことを考えて、食後はゆったり過ごせるようにしたいと考え、音楽を流したままにする答えにしています。", "x", "x"], targets=(0,))
+        log, _ = run(["相手の様子を見て、のんびりしてもらいたいと思ったので、音楽を流したままの形にしました。", "x", "x"], targets=(0,))
         self.assertIn("fresh_not_from_reading", log[0])
 
     def test_retry_targets(self):
