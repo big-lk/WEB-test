@@ -131,7 +131,7 @@ export default function ResumePage() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
               <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] text-neutral-950 dark:text-white md:text-6xl">{t.name}</h1>
-              <p className="mt-3 text-base font-semibold text-neutral-950 dark:text-white">{t.graduation}</p>
+              <p className="mt-3 text-balance text-base font-semibold text-neutral-950 dark:text-white">{t.graduation}</p>
               <p className="mt-4 text-lg font-medium text-neutral-800 dark:text-neutral-200">{t.headline}</p>
               <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.download}</p>
               <div className="mt-3 flex flex-wrap gap-2">
