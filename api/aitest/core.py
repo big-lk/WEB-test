@@ -5291,6 +5291,9 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         proportional_directive = ""
         body_min = 0
         min_chars, max_extra = 100, 0   # 入力の長さに合わせた下限（open）を外す（12/1、短い回答が R02 で 3 回とも落ちた）
+        if _av == "cx" and 3 <= rt <= 5 and str(body.get("cxLenSlack", "on")) != "off":
+            # cx53g：刺激の回は冒頭の宣言が長く、第5回（上限 280 字）で R03 のやり直し（約 10 秒）が出ていた（cx53o 2/24）。上限だけ 60 字ゆるめる（目安の字数は変えない）
+            max_extra = 60
         visible_length_target = "160〜260字" if rt <= 5 else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
