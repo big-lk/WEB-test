@@ -5616,6 +5616,14 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
         if closing_problems(normalized):
             extra.append("R21_PERSONAL_CLOSING" if personal_closing else
                          "R23_GAP2_CLOSING" if closing_mode == "gap2" else "R22_GAP_CLOSING")
+        if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 3 <= rt <= 5 and required_control_sentence
+                and required_control_sentence not in normalized):
+            # cx53g：冒頭の宣言の段落がほぼそのまま書かれ、括弧などが欠けた場合（「「同じもの…」の最初の「が落ちた、12/5 夜）は、段落ごと登録の宣言に置き換える。
+            # 一文ずつの置き換え（下）は、宣言が複数の文なので効かず、R10 で一回やり直していた（10〜15 秒）。
+            _paras = normalized.split("\n\n")
+            if _paras and text_similarity(_paras[0].strip(), required_control_sentence) >= 0.8:
+                _paras[0] = required_control_sentence
+                normalized = "\n\n".join(_paras)
         if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
             # v2.5: 必須文がほぼそのまま書かれ、括弧などが欠けた場合は、その文を登録文に置き換える
             parts_ = re.split(r"(?<=[。！\n])", normalized)
