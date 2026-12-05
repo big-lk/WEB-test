@@ -6118,6 +6118,13 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                                                              initial=_initial, states=_states, facts=_facts, decision=_decision))
                 cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision)
                 analysis_repairs += [f"retry_{x}" for x in cx_explain["retry"]]
+            # M242：二度ともだめで前の文が残ったカードが、前の回に書かれたことを「まだ書かれていない」と言っていたら、中立の文にする（候補の文）
+            _uf_ex = _ex._flat("".join(_ex.strip_labels(x) for x in _uts_ex + [_initial]))
+            for _i in _targets:
+                if (_i != _fresh and _i < len(analysis["criteria"]) and f"explain:{_i}" not in (cx_explain.get("log", []) + cx_explain.get("retry", []))
+                        and _ex.claims_unwritten(str(analysis["criteria"][_i].get("meaning", "")), str(analysis["criteria"][_i].get("title", "")), _uf_ex)):
+                    analysis["criteria"][_i]["meaning"] = "この欄に追加で示す基準はありません。"
+                    analysis_repairs.append(f"explain_scrub_unwritten:{_i}")
             if _fresh is not None and _reading and f"explain:{_fresh}" not in (cx_explain.get("log", []) + cx_explain.get("retry", [])):
                 _rc = _ex.rule_card(rt, _src_ex if isinstance(_src_ex, dict) else {})   # ex12：二度ともだめなら、規則で組む説明
                 if _rc:
