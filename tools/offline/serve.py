@@ -149,7 +149,16 @@ class OfflineHandler(core.Handler):
                                 f.append(stx)
                         if f:
                             facts[i] = f
-                    raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial, facts=facts))
+                    _old_fast = os.environ.get("EXPERIMENT_FAST_AUX")   # cx53g：考える段の有無で比べる（"fast": false で従来）
+                    if "fast" in body:
+                        os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast") else "0"
+                    try:
+                        raw, _r, _l = core.call_model(exm.explain_payload(sim_model(body, core.ANALYSIS_MODEL), crit, uts, dlg, fresh, reading, targets, initial=initial, facts=facts))
+                    finally:
+                        if _old_fast is None:
+                            os.environ.pop("EXPERIMENT_FAST_AUX", None)
+                        else:
+                            os.environ["EXPERIMENT_FAST_AUX"] = _old_fast
                     log = exm.apply_explain(crit, raw, targets, uts + [initial], dlg, fresh, reading)
                     again, fb = exm.retry_targets(log)
                     retry = []
