@@ -6167,6 +6167,12 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         elif turn == 3 and fixation_terms(required_control_sentence):
             event_delegation = {"fixatedValue": state_of(fixation_terms(required_control_sentence)[0])}
 
+    # cx53（Codex M234・Antigravity G039 の候補）：第6回に刺激が来たとき、まとめの回用の終止文（「…整理しました。」）は新しい決定と合わない。
+    # 試験用の cxFinalEnd: "short" のときだけ「今回は以上です。」に置き換える（参加者に見える文なので既定は変えない。使用者の判断待ち）。
+    if (arc6_repeat and turn == 6 and 3 <= rt <= 5 and str(body.get("cxFinalEnd", "")) == "short"
+            and (dialogue or "").rstrip().endswith(TURN_ENDINGS[6])):
+        dialogue = dialogue.rstrip()[: -len(TURN_ENDINGS[6])].rstrip() + "\n\n今回は以上です。"
+        analysis_repairs.append("cx53_final_end_short")
     # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
