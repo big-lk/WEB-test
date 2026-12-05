@@ -249,7 +249,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
             if (t - A.toneT > 0.25) { A.toneT = t; A.piano.setTone((A.p[0] + 1) / 2, (A.p[2] + 1) / 2) }
             // 3) 推进：自主低时按原速自己走，自主高时靠访客移动；每首曲子各自记住进度
             const sc = A.scores[A.cur], st = (A.pos[A.cur] ??= { beat: 0, idx: 0 }), bps = sc.bpm / 60
-            const adv = Math.min(dt * bps * 1.8, dt * bps * Math.pow(1 - g, 0.7) + A.moved / 110 * g * 1.3 * sc.gb); A.moved = 0
+            const adv = Math.min(dt * bps * 1.8, dt * bps * Math.max(0.45, Math.pow(1 - g, 0.7)) + A.moved / 110 * g * 1.3 * sc.gb); A.moved = 0   // 自主越高越靠访客推动，但不会停住
             st.beat += adv
             let amp = 0
             for (let guard = 0; guard < 64; guard++) {
@@ -303,6 +303,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
 
   const onSlide = (i: number, val: number) => {
     const next: [number, number, number] = [...youRef.current] as [number, number, number]; next[i] = val
+    audioRef.current.moved += Math.min(80, Math.abs(val - youRef.current[i]) * 400)
     youRef.current = next; youOnRef.current = true; setYou(next)
     const wrap = wrapRef.current
     if (wrap && morph < 0.6) window.scrollTo({ top: wrap.offsetTop + (wrap.offsetHeight - window.innerHeight) * 0.45, behavior: 'smooth' })
@@ -322,7 +323,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         {/* 第一屏：定位 */}
         <div className={`pointer-events-none absolute inset-0 transition-all duration-700 ${morph > 0.12 ? '-translate-y-6 opacity-0' : 'opacity-100'}`}>
           <div className="mx-auto flex h-full max-w-6xl items-center px-5 md:px-8">
-            <div className="pointer-events-auto mt-[-30vh] max-w-[540px] md:mt-0">
+            <div className={`${morph > 0.12 ? 'pointer-events-none' : 'pointer-events-auto'} mt-[-30vh] max-w-[540px] md:mt-0`}>
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#74777F]">{hero.eyebrow}</p>
               <h1 className="mt-4 text-5xl font-semibold leading-none tracking-[-0.02em] md:mt-5 md:text-7xl">{hero.title}</h1>
               <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#A4A6AD]">KONG WEIPENG</p>
