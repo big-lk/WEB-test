@@ -1231,7 +1231,59 @@ def anthropic_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def hedge_after_s(payload: dict[str, Any]) -> float:
+    """cx53g（使用者 12/5 20:57）：ふだん 3〜19 秒で返る呼び出しが、まれに 90 秒近く止まっていた（cx53f：対話 106・115 秒、分析 93 秒、説明 90 秒）。
+    この秒数を過ぎても返らなければ、同じ依頼をもう一つ送り、先に返った方を使う。EXPERIMENT_HEDGE_S=0 で送らない（従来）。"""
+    try:
+        base = float(os.environ.get("EXPERIMENT_HEDGE_S", "20"))
+    except ValueError:
+        base = 20.0
+    if base <= 0:
+        return 0.0
+    return base if int(payload.get("max_output_tokens") or 0) >= 1600 else max(min(8.0, base), base * 0.7)
+
+
 def call_anthropic(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
+    wait = hedge_after_s(payload)
+    if wait <= 0:
+        return call_anthropic_once(payload)
+    import queue
+    import threading
+    box: "queue.Queue[tuple[str, Any]]" = queue.Queue()
+
+    def run() -> None:
+        try:
+            box.put(("ok", call_anthropic_once(payload)))
+        except Exception as exc:   # noqa: BLE001
+            box.put(("err", exc))
+
+    started = time.perf_counter()
+    threading.Thread(target=run, daemon=True).start()
+    sent, errors = 1, []
+    try:
+        kind, value = box.get(timeout=wait)
+    except queue.Empty:
+        threading.Thread(target=run, daemon=True).start()   # 遅い一本を待ちながら、もう一本
+        sent += 1
+        try:
+            kind, value = box.get(timeout=95)
+        except queue.Empty as exc:
+            raise ExperimentError("T04_NETWORK_FAILURE", "Claude API request timed out.", stage="api", retryable=True) from exc
+    while kind == "err":
+        errors.append(value)
+        if len(errors) >= sent:
+            raise value
+        try:
+            kind, value = box.get(timeout=95)
+        except queue.Empty as exc:
+            raise ExperimentError("T04_NETWORK_FAILURE", "Claude API request timed out.", stage="api", retryable=True) from exc
+    text, data, _lat = value
+    if sent > 1 and isinstance(data, dict):
+        data = dict(data, hedged=True)
+    return text, data, round((time.perf_counter() - started) * 1000, 1)
+
+
+def call_anthropic_once(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
     api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not api_key:
         raise ExperimentError("T01_API_KEY_MISSING", "ANTHROPIC_API_KEY is not configured.", stage="api", status=503)
@@ -3612,6 +3664,33 @@ def arc6_rev_on(body: dict, session_id: str) -> bool:
             and str(body.get("cxRev", "on")) != "off" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
 
 
+# cx53g（使用者 12/5 20:57：刺激の回の待ち時間は 30 秒以下が望ましい）：時間のかかる補助の呼び出しを、ほかと同時に走らせるための共有の口。
+_BG_POOL = None
+
+
+def bg_pool():
+    global _BG_POOL
+    if _BG_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _BG_POOL = ThreadPoolExecutor(max_workers=8)
+    return _BG_POOL
+
+
+def build_rev_persona(user_turns: list[str], interview: list[str], model: str) -> tuple[dict | None, list[str]]:
+    rv = arc6_rev_module()
+    fails: list[str] = []
+    for _ in range(2):
+        try:
+            raw, _r, _l = call_model(rv.persona_payload(model, user_turns, interview))
+            persona = rv.build_persona(json.loads(raw), list(user_turns) + list(interview))
+            if persona:
+                return persona, fails
+            fails.append("invalid")
+        except Exception as exc:   # noqa: BLE001
+            fails.append(type(exc).__name__)
+    return None, fails
+
+
 def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: list[str], model: str,
                       decided: list[str] | None = None) -> tuple[dict | None, dict]:
     """反対の役（送り返されたものか、ここで作る）→ その回の反転刺激。結果と記録を返す。"""
@@ -3619,15 +3698,11 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     log: dict = {}
     persona = rv.valid_persona(body.get("arc6RevPersona"))
     if persona is None:
-        for _ in range(2):
-            try:
-                raw, _r, _l = call_model(rv.persona_payload(model, user_turns, interview))
-                persona = rv.build_persona(json.loads(raw), list(user_turns) + list(interview))
-            except Exception as exc:   # noqa: BLE001
-                log.setdefault("personaFail", []).append(type(exc).__name__)
-            if persona:
-                log["personaMade"] = turn
-                break
+        persona, _fails = build_rev_persona(user_turns, interview, model)
+        if _fails:
+            log["personaFail"] = _fails
+        if persona:
+            log["personaMade"] = turn
     if persona is None:
         log["fail"] = "persona"
         return None, log
@@ -4855,6 +4930,13 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
+    # cx53g：第3回の反対の役を、第2回のあいだに（第2回の回答と同時に）作っておく。第3回でその分（5〜10 秒）待たずに済む。cxPrePersona: "off" で従来。
+    persona_future = None
+    if (turn == 2 and arc6_rev_on(body, session_id) and not body.get("arc6RevPersona")
+            and str(body.get("cxPrePersona", "on")) != "off"):
+        persona_future = bg_pool().submit(
+            build_rev_persona, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
+            [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6], analysis_model)
     control_event = CONTROL_EVENTS[sturn]
     card_mode = "separate" if body.get("eventCardMode") == "separate" else "merge"
     # v2.5: パネル固定（v2.3 のボタン由来の除外・v2.4 の固定維持）は比較用の任意設定。既定は無効。
@@ -5963,6 +6045,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         analysis_repairs += _cxm.ensure_current_stimulus_card(
             analysis.get("criteria") or [], rt, _registered_card, _registered_head, dialogue)
     cx_reconcile: dict[str, Any] | None = None
+    # cx53g（使用者 12/5 20:57）：説明の AI がすべてのカードを書き直すので、その前のカード合わせ（cx19）と理由の書き直し（rev17e）の
+    # モデルの呼び出しは省く。説明が通らなかったカードだけ、あとで理由の書き直しを試す。cxLean: "off" で従来。
+    cx_lean = (arc6 and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
+               and str(body.get("cxLean", "on")) != "off")
     if arc6_rev_on(body, session_id) and rt in {4, 5} and analysis.get("criteria") and not analysis_fallback:
         # rev17h（Codex M188）：カード合わせの前に戻す（後だと、回答が外した段取りを古いカードが持ち込む：B018・B023・B058・B072）。
         # cx52：前の回の刺激のカードは、参加者が触れていなければ残す（右側で第3回の決定が消えていた）
@@ -5970,7 +6056,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         analysis_repairs += arc6_rev_module().retract_rejected_stimulus_cards(analysis["criteria"], rt, user_text, dialogue,
                                                                                     reason=cx_reason_cards(body, session_id))   # rev16
     if (arc6 and 1 <= rt <= 5 and str(body.get("arc6Variant", "")) == "cx" and not analysis_fallback
-            and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off"):
+            and len(analysis.get("criteria") or []) >= 2 and str(body.get("cxReconcile", "on")) != "off" and not cx_lean):
         # cx19（12/3）：この回の入力・回答とカードを合わせる（持ち越しの古い内容、回答と両立しない内容）。この回の刺激のカードは直さない。
         _cxm = arc6_variant_module("cx")
         _stim = (claim.get("card") or ("", ""))[1] if (rt == 3 and claim) else ((arc6_info.get("card") or ("", ""))[1] if rt in {4, 5} else "")
@@ -6021,7 +6107,9 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _dead = [h for h in _prior if h not in _rv.live_prior(_prior, _uts)]
         _iss = _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)
         reason_fix = {"issues": _iss, "deadHeads": len(_dead)}
-        if _iss and str(body.get("cxReasonFix", "on")) != "off":
+        if _iss and cx_lean:
+            reason_fix["deferred"] = True   # cx53g：説明の AI のあとに、通らなかったカードだけ
+        elif _iss and str(body.get("cxReasonFix", "on")) != "off":
             try:
                 _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _iss, dialogue, user_text))
                 reason_fix["log"] = _rv.apply_reason_rewrite(analysis["criteria"], _raw, _iss, dialogue, _users, _dead)
@@ -6148,6 +6236,20 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                 analysis["criteria"][_i]["meaning"] = "この欄に追加で示す基準はありません。"
                 analysis_repairs.append(f"explain_scrub_unwritten:{_i}")
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
+        if reason_fix and reason_fix.get("deferred") and str(body.get("cxReasonFix", "on")) != "off":
+            _rv = arc6_rev_module()
+            _left = [x for x in _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)
+                     if f"explain:{x['n'] - 1}" not in _done and f"explain_scrub_unwritten:{x['n'] - 1}" not in analysis_repairs]
+            reason_fix["deferredIssues"] = _left
+            if _left:
+                _t1 = time.time()
+                try:
+                    _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _left, dialogue, user_text))
+                    reason_fix["log"] = _rv.apply_reason_rewrite(analysis["criteria"], _raw, _left, dialogue, _users, _dead)
+                    analysis_repairs += reason_fix["log"]
+                except Exception as exc:
+                    reason_fix["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+                reason_fix["ms"] = int((time.time() - _t1) * 1000)
 
     # v2.5: 事象（E1/E2）が右側のどのカードに出たかを、両UIで同じ方法で記録する（UI B はその時点のボタン状態も）
     event_target = None
@@ -6186,6 +6288,14 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             and (dialogue or "").rstrip().endswith(TURN_ENDINGS[6])):
         dialogue = dialogue.rstrip()[: -len(TURN_ENDINGS[6])].rstrip() + "\n\n今回は以上です。"
         analysis_repairs.append("cx53_final_end_short")
+    prebuilt_persona = None
+    if persona_future is not None:
+        try:
+            prebuilt_persona, _pf = persona_future.result(timeout=max(1.0, 25 - (time.time() - _stage_t0)))
+            if not prebuilt_persona:
+                analysis_repairs.append("cx53g_persona_prebuild_failed:" + ",".join(_pf))
+        except Exception as exc:   # noqa: BLE001  第3回で作り直すので、ここでは待ち過ぎない
+            analysis_repairs.append(f"cx53g_persona_prebuild:{type(exc).__name__}")
     # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
@@ -6261,7 +6371,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
                           "protocolStatus": "within" if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
-                          "revPersona": ((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5) else None,
+                          "revPersona": (((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5)
+                                         else prebuilt_persona),
                           "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if rt == 5 else None,   # rev17j（Codex M192）
                           "revLog": ({k: v for k, v in (rev3[1] if rt == 3 else rev_log).items() if k != "persona"} or None) if rt in (3, 4, 5) else None,
                           # G021：演算子の優先順位の不具合を直した（刺激文が空のとき delivered にならない）

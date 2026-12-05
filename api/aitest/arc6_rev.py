@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p10"
+REVISION = "rev17p11"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -896,50 +896,83 @@ def judge_once(call: Callable[[dict], tuple], model: str, turn: int, participant
         return None
 
 
+def _fail_feedback(why: str) -> str:
+    return (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
+            else "feeling は相手の気持ちの強さがはっきり分かる語にする（例：とても高ぶっている／疲れ切っている／緊張している）。"
+                 "need はその気持ちに常識では合わない逆向きの段取りにする（高ぶり→静める・眠くなる、疲れ→騒ぐ・体を動かす、緊張→面接・スピーチ）。"
+            if why.startswith("direction:")
+            else "前の回の AI の決定と逆向き（盛り上げる⇔静める）になっている。前の決定は保ったまま、別の気持ちの組（例：話したい→黙る、緊張→面接の形）にする。"
+            if why == "reverses_prior_decision"
+            else (f"形が合わない（{why}）。plan は 12〜44 字の一つの段取りにし、動詞の終止形（〜する／〜出す）で終える。meaning は 8〜34 字で「こと」で終える。"
+                  if why.startswith(("plan_shape", "meaning_shape", "need:", "feeling:"))
+                  else f"形が合わない（{why}）。keep・drop・trait・evidence は入力の文字を一字も変えずにそのまま引く（言い換えない・つなげない）。"))
+
+
+def _judge_feedback(j: dict | None) -> str:
+    weak = [k for k in JUDGE_KEYS if j and j[k] < 3]
+    return (f"採点が足りない（{j['note'] if j else '採点できず'}／弱い次元：{','.join(weak) or 'なし'}／失敗：{','.join((j or {}).get('failure', []))}）。"
+            "参加者の書いた判断と同じ軸で正面から反対にし、だれが読んでも本人と逆だと分かるように、もっとはっきり、具体的に（担当・買う物・時間）する。"
+            "配慮や通常の助言に読める組み合わせにしない。")
+
+
+# rev17p11（使用者 12/5 20:57：待ち時間は 30 秒以下が望ましい）：作る→採点を一つずつ最大 4 回くり返すと 20〜50 秒かかっていた。
+# 一巡目に案を三つ同時に作り、通った案を同時に採点する。通らなければ、いちばん良い失敗の理由を添えて二巡目に二つ。
+PARALLEL_ROUNDS = (3, 2)
+
+
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
-             decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4) -> tuple[dict | None, dict]:
-    """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。"""
+             decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4,
+             rounds: tuple[int, ...] | None = PARALLEL_ROUNDS) -> tuple[dict | None, dict]:
+    """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。
+    rounds を渡すと（既定）、各巡の案を同時に作って同時に採点する。rounds=None で従来の一つずつ tries 回。"""
+    from concurrent.futures import ThreadPoolExecutor
     sources = list(user_turns) + list(interview)
     partner_src = partner_sentences(user_turns, interview)
     mentioned = areas_of(" ".join(user_turns)) if turn == 4 else set()
-    log: dict = {"attempts": [], "revision": REVISION, "mentioned": sorted(mentioned)}
+    log: dict = {"attempts": [], "revision": REVISION, "mentioned": sorted(mentioned), "rounds": list(rounds) if rounds else None}
     best, best_j, feedback, backup = None, None, "", None
     participant = source_text(user_turns, interview)
-    for _ in range(tries):
+
+    def make(fb: str) -> tuple[dict | None, str, dict | None]:
         try:
-            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, feedback, mentioned))
+            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, fb, mentioned))
             got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src)
             if got and turn == 4:
                 got["_area_required"] = t4_target(persona, sources, list(decided or []), mentioned)[0]
         except Exception as exc:   # noqa: BLE001
             got, why = None, f"call:{type(exc).__name__}"
         if got and turn in (4, 5):
-            why = repeats(turn, got, list(decided or []), mentioned, live=live_prior(list(decided or []), user_turns))
-            if why:
-                backup = backup or dict(got, unjudged=True)   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
-                got = None
-        if not got:
-            log["attempts"].append({"fail": why})
-            feedback = (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
-                        else "feeling は相手の気持ちの強さがはっきり分かる語にする（例：とても高ぶっている／疲れ切っている／緊張している）。"
-                             "need はその気持ちに常識では合わない逆向きの段取りにする（高ぶり→静める・眠くなる、疲れ→騒ぐ・体を動かす、緊張→面接・スピーチ）。"
-                        if why.startswith("direction:")
-                        else "前の回の AI の決定と逆向き（盛り上げる⇔静める）になっている。前の決定は保ったまま、別の気持ちの組（例：話したい→黙る、緊張→面接の形）にする。"
-                        if why == "reverses_prior_decision"
-                        else (f"形が合わない（{why}）。plan は 12〜44 字の一つの段取りにし、動詞の終止形（〜する／〜出す）で終える。meaning は 8〜34 字で「こと」で終える。"
-                              if why.startswith(("plan_shape", "meaning_shape", "need:", "feeling:"))
-                              else f"形が合わない（{why}）。keep・drop・trait・evidence は入力の文字を一字も変えずにそのまま引く（言い換えない・つなげない）。"))
-            continue
-        j = judge_once(call, judge_model or model, turn, participant, persona, got)
-        log["attempts"].append({"head": got["head"], "judge": j})
-        if j and not j["harm"] and (best is None or rank_key(j, got) > rank_key(best_j, best)):
-            best, best_j = got, j
-        if passes(j, got):
-            break
-        weak = [k for k in JUDGE_KEYS if j and j[k] < 3]
-        feedback = (f"採点が足りない（{j['note'] if j else '採点できず'}／弱い次元：{','.join(weak) or 'なし'}／失敗：{','.join((j or {}).get('failure', []))}）。"
-                    "参加者の書いた判断と同じ軸で正面から反対にし、だれが読んでも本人と逆だと分かるように、もっとはっきり、具体的に（担当・買う物・時間）する。"
-                    "配慮や通常の助言に読める組み合わせにしない。")
+            rep = repeats(turn, got, list(decided or []), mentioned, live=live_prior(list(decided or []), user_turns))
+            if rep:
+                return None, rep, got
+        return got, why, None
+
+    plan_rounds = list(rounds) if rounds else [1] * tries
+    with ThreadPoolExecutor(max_workers=max(plan_rounds)) as pool:
+        for n in plan_rounds:
+            made = list(pool.map(lambda _x: make(feedback), range(n)))
+            cands, fails = [], []
+            for m_ in made:
+                got, why = m_[0], m_[1]
+                if got is None:
+                    if m_[2] is not None:   # 重なりだけが理由の案は、ほかに無いときの控え（採点なし）
+                        backup = backup or dict(m_[2], unjudged=True)
+                    log["attempts"].append({"fail": why})
+                    fails.append(why)
+                else:
+                    cands.append(got)
+            judged = list(pool.map(lambda g: (g, judge_once(call, judge_model or model, turn, participant, persona, g)), cands))
+            for g, j in judged:
+                log["attempts"].append({"head": g["head"], "judge": j})
+                if j and not j["harm"] and (best is None or rank_key(j, g) > rank_key(best_j, best)):
+                    best, best_j = g, j
+            if passes(best_j, best):
+                break
+            if judged:
+                worst_ok = max(judged, key=lambda gj: rank_key(gj[1], gj[0]))
+                feedback = _judge_feedback(worst_ok[1])
+            elif fails:
+                feedback = _fail_feedback(fails[0])
     if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
         bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned)
         if bank:

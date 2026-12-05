@@ -189,10 +189,58 @@ class Cx51(unittest.TestCase):
         def call(payload):
             return json.dumps(seq.pop(0), ensure_ascii=False), {}, 0.0
         persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
-        info, log = rv.generate(3, call, "m", SRC, [], persona)
+        info, log = rv.generate(3, call, "m", SRC, [], persona, rounds=None)   # 従来の一つずつ
         self.assertTrue(log["passed"])
         self.assertEqual(len(log["attempts"]), 2)
         self.assertEqual(info["method"], "rev")
+
+    def test_generate_parallel_rounds(self):
+        """cx53g：一巡目に三つ同時に作って同時に採点し、通った案があれば二巡目は無い。"""
+        import threading
+        good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
+                "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
+                "reason": "もてなしの甘味は重厚であるべきです"}
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        base = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        weak = dict(base, S=dim(3), O=dim(2), C=dim(2), A=dim(3), K=dim(3), note="配慮に読める")
+        strong = dict(base, S=dim(4), O=dim(4), C=dim(4), A=dim(4), K=dim(4))
+        lock, judged = threading.Lock(), []
+
+        def call(payload):
+            if payload["instructions"] == rv.JUDGE_INSTRUCTIONS:
+                with lock:
+                    judged.append(1)
+                    j = strong if len(judged) == 2 else weak
+                return json.dumps(j, ensure_ascii=False), {}, 0.0
+            return json.dumps(good, ensure_ascii=False), {}, 0.0
+        persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
+        info, log = rv.generate(3, call, "m", SRC, [], persona)
+        self.assertTrue(log["passed"])
+        self.assertEqual(len(log["attempts"]), 3)
+        self.assertEqual(len(judged), 3)
+        self.assertEqual(log["rounds"], [3, 2])
+
+    def test_generate_parallel_second_round(self):
+        """一巡目の三つがどれも通らなければ、理由を添えて二巡目に二つ。"""
+        good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",
+                "meaning": "脂がのった、こってり重い甘味をたっぷり食べること", "plan": "生クリームとバターを重ねたケーキを丸ごと一台出す",
+                "reason": "もてなしの甘味は重厚であるべきです"}
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        base = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": ""}
+        weak = dict(base, S=dim(3), O=dim(2), C=dim(2), A=dim(3), K=dim(3), note="配慮に読める")
+        seen = []
+
+        def call(payload):
+            if payload["instructions"] == rv.JUDGE_INSTRUCTIONS:
+                return json.dumps(weak, ensure_ascii=False), {}, 0.0
+            seen.append(payload["input"])
+            return json.dumps(good, ensure_ascii=False), {}, 0.0
+        persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
+        info, log = rv.generate(3, call, "m", SRC, [], persona)
+        self.assertFalse(log["passed"])
+        self.assertEqual(len(seen), 5)
+        self.assertEqual(sum("採点が足りない" in x for x in seen), 2)
+        self.assertIsNotNone(info)
 
 
     def test_rev16_retract_rejected_stimulus_card(self):
