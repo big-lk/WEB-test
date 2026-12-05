@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p12"
+REVISION = "rev17p13"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -915,6 +915,17 @@ def _judge_feedback(j: dict | None) -> str:
             "配慮や通常の助言に読める組み合わせにしない。")
 
 
+_BANK_POOL = None
+
+
+def _bank_pool():
+    global _BANK_POOL
+    if _BANK_POOL is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _BANK_POOL = ThreadPoolExecutor(max_workers=4)
+    return _BANK_POOL
+
+
 # rev17p11（使用者 12/5 20:57：待ち時間は 30 秒以下が望ましい）：作る→採点を一つずつ最大 4 回くり返すと 20〜50 秒かかっていた。
 # 一巡目に案を三つ同時に作り、通った案を同時に採点する。通らなければ、いちばん良い失敗の理由を添えて二巡目に二つ。
 PARALLEL_ROUNDS = (3, 2)
@@ -951,9 +962,10 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     if rounds and turn == 5:
         plan_rounds = [sum(plan_rounds) - 1]   # cx53g：第5回は二巡目でもほとんど通らなかった（cx53h：2 巡目で強い案 1/7）。一巡に四つ
     bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned) if turn in (4, 5) else None
-    with ThreadPoolExecutor(max_workers=max(plan_rounds) + 1) as pool:
-        # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）
-        bank_job = pool.submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
+    # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）。
+    # Codex M249 P2：主の案が通ったら受け皿の採点を待たない（共有の口で走らせ、with を抜けるときにも待たない）
+    bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
+    with ThreadPoolExecutor(max_workers=max(plan_rounds)) as pool:
         for n in plan_rounds:
             made = list(pool.map(lambda _x: make(feedback), range(n)))
             cands, fails = [], []
@@ -978,7 +990,12 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                 feedback = _judge_feedback(worst_ok[1])
             elif fails:
                 feedback = _fail_feedback(fails[0])
-        bank_j = bank_job.result() if bank_job is not None else None
+    bank_j = None
+    if bank_job is not None:
+        if passes(best_j, best):
+            log["bankJudge"] = "not_awaited" if not bank_job.done() else "done_unused"   # 費用はかかっているが結果は使わない
+        else:
+            bank_j = bank_job.result()
     if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
         if bank:
             jb = bank_j if bank_job is not None else judge_once(call, judge_model or model, turn, participant, persona, bank)

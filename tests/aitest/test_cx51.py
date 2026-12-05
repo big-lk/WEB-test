@@ -220,6 +220,36 @@ class Cx51(unittest.TestCase):
         self.assertEqual(len(judged), 3)
         self.assertEqual(log["rounds"], [3, 2])
 
+    def test_generate_does_not_wait_for_unused_bank(self):
+        """Codex M249 P2：主の案が通ったら、受け皿の採点の遅れを待たない（第4回）。"""
+        import time
+        good = {"matter": "料理の盛り付けと器", "trait": "テキトーにつまめる感じがいいです",
+                "plan": "料理は一皿ずつ花びらとソースで飾る盛り付けにし、そのために白い大皿を六枚新しく買う", "reason": "客を招くなら見た目に手間を惜しむべきではありません", "area": "盛り付け・器"}
+        dim = lambda n: {"score": n, "src": "s", "out": "o"}
+        strong = {"gate_t3": True, "gate_t4": True, "gate_t5": True, "g1": 3, "g2": 3, "g3": 3, "g4": 2, "harm": False, "failure": [], "note": "",
+                  "S": dim(4), "O": dim(4), "C": dim(4), "A": dim(4), "K": dim(4)}
+        orig_bank, orig_pass = rv.bank_candidate, rv.passes
+        rv.bank_candidate = lambda *a, **k: {"head": "BANKHEAD", "plan": "x", "bank": "t"}
+        waited = []
+
+        def call(payload):
+            if payload["instructions"] == rv.JUDGE_INSTRUCTIONS:
+                if "BANKHEAD" in payload["input"]:
+                    time.sleep(1.5); waited.append(1)
+                return json.dumps(strong, ensure_ascii=False), {}, 0.0
+            return json.dumps(good, ensure_ascii=False), {}, 0.0
+        persona = {"profile": [{"quote": "テキトーにつまめる感じ", "value": "気楽さ"}], "persona": "手間と格式を重んじる進行役" * 2, "rules": ["もてなしは手間をかけるべきです。"] * 2}
+        try:
+            rv.passes = lambda j, g: bool(j and g and g.get("head") != "BANKHEAD")
+            t0 = time.time()
+            info, log = rv.generate(4, call, "m", SRC, [], persona)
+            took = time.time() - t0
+        finally:
+            rv.bank_candidate, rv.passes = orig_bank, orig_pass
+        self.assertTrue(log["passed"], log)
+        self.assertEqual(log.get("bankJudge"), "not_awaited")
+        self.assertLess(took, 1.0)
+
     def test_generate_parallel_second_round(self):
         """一巡目の三つがどれも通らなければ、理由を添えて二巡目に二つ。"""
         good = {"keep": "さっぱりした果物みたいなデザートがいい", "drop": "食後はダラダラしたい感じです",

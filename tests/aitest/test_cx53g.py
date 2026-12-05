@@ -87,6 +87,23 @@ class FastAux(unittest.TestCase):
         self.assertNotIn("thinking", seen[3][1])
 
 
+class Lean(unittest.TestCase):
+    def test_explained_card_keeps_stale_only(self):
+        iss = [{"n": 1, "kinds": ["copy", "stale"], "copy": 14}, {"n": 2, "kinds": ["ending"], "copy": 0},
+               {"n": 3, "kinds": ["copy"], "copy": 13}, {"n": 4, "kinds": ["stale"], "copy": 0}]
+        left = c.lean_reason_left(iss, ["explain:0", "explain:1", "explain_reject:2:copies_reply:13"], ["explain_scrub_unwritten:3"])
+        self.assertEqual([(x["n"], x["kinds"]) for x in left], [(1, ["stale"]), (3, ["copy"])])
+
+    def test_codex_m249_stale_example(self):
+        from api.aitest import arc6_rev as rv
+        crit = [{"title": "もてなしの形", "meaning": "もてなしは見た目への手間で伝えるべきだと考え、新しい白い大皿を六枚買い精巧に飾り付ける形にしています。"}]
+        dead = ["料理は新しい白い大皿を六枚買い、精巧に飾り付けて出すことに決めました。この前提で進めます。"]
+        users = "大皿を買うのはやめて、小皿をそのまま使いたい。"
+        iss = rv.reason_issues(crit, "大皿は外し、小皿に変更します。", 1, users, dead)
+        left = c.lean_reason_left(iss, ["explain:0"], [])
+        self.assertTrue(left and "stale" in left[0]["kinds"], (iss, left))
+
+
 class Persona(unittest.TestCase):
     def test_build_rev_persona_retries_then_none(self):
         orig = c.call_model

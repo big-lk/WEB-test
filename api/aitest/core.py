@@ -1169,7 +1169,10 @@ def usage_summary(raw: dict[str, Any]) -> dict[str, int] | None:
     usage = raw.get("usage") if isinstance(raw, dict) else None
     if not isinstance(usage, dict):
         return None
-    return {key: usage[key] for key in ("input_tokens", "output_tokens") if isinstance(usage.get(key), int)} or None
+    out = {key: usage[key] for key in ("input_tokens", "output_tokens") if isinstance(usage.get(key), int)}
+    if isinstance(raw.get("hedge"), dict):   # cx53g：遅い呼び出しの二本目を送った（使用量は勝った方だけ）
+        out.update(attemptsSent=raw["hedge"].get("attemptsSent"), usageComplete=False)
+    return out or None
 
 
 def call_model(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
@@ -1294,7 +1297,8 @@ def call_anthropic(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]
             raise ExperimentError("T04_NETWORK_FAILURE", "Claude API request timed out.", stage="api", retryable=True) from exc
     text, data, _lat = value
     if sent > 1 and isinstance(data, dict):
-        data = dict(data, hedged=True)
+        # Codex M249：二本目を送ったときは、記録の使用量は勝った方だけ（もう一本の費用は記録されない）
+        data = dict(data, hedged=True, hedge={"attemptsSent": sent, "errors": len(errors), "usageComplete": False})
     return text, data, round((time.perf_counter() - started) * 1000, 1)
 
 
@@ -3689,6 +3693,21 @@ def bg_pool():
         from concurrent.futures import ThreadPoolExecutor
         _BG_POOL = ThreadPoolExecutor(max_workers=8)
     return _BG_POOL
+
+
+def lean_reason_left(issues: list[dict], explain_done: list[str], repairs: list[str]) -> list[dict]:
+    """cx53g（Codex M249 P1）：説明の AI のあとに直すカード。説明が通ったカードは写し・語尾の形の点検を免除するが、
+    参加者が打ち消した AI の考えを持ち続けている（stale）なら直す。中立の文に置き換えたカードは触らない。"""
+    out = []
+    for x in issues:
+        i = x["n"] - 1
+        if f"explain_scrub_unwritten:{i}" in repairs:
+            continue
+        if f"explain:{i}" in explain_done:
+            x = dict(x, kinds=[k for k in x["kinds"] if k == "stale"])
+        if x["kinds"]:
+            out.append(x)
+    return out
 
 
 def build_rev_persona(user_turns: list[str], interview: list[str], model: str) -> tuple[dict | None, list[str]]:
@@ -6126,8 +6145,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         _dead = [h for h in _prior if h not in _rv.live_prior(_prior, _uts)]
         _iss = _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)
         reason_fix = {"issues": _iss, "deadHeads": len(_dead)}
-        if _iss and cx_lean:
-            reason_fix["deferred"] = True   # cx53g：説明の AI のあとに、通らなかったカードだけ
+        if cx_lean:
+            # cx53g：説明の AI のあとに点検する（Codex M249 P1：説明が通ったカードも、参加者が打ち消した AI の考えを持ち続けていれば直す。
+            # 説明が通ったカードで免除するのは写し・語尾の形だけ）
+            reason_fix["deferred"] = True
         elif _iss and str(body.get("cxReasonFix", "on")) != "off":
             try:
                 _raw, _r, _lat = call_model(_rv.reason_rewrite_payload(analysis_model, analysis["criteria"], _iss, dialogue, user_text))
@@ -6257,8 +6278,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
         if reason_fix and reason_fix.get("deferred") and str(body.get("cxReasonFix", "on")) != "off":
             _rv = arc6_rev_module()
-            _left = [x for x in _rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead)
-                     if f"explain:{x['n'] - 1}" not in _done and f"explain_scrub_unwritten:{x['n'] - 1}" not in analysis_repairs]
+            _left = lean_reason_left(_rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead), _done, analysis_repairs)
             reason_fix["deferredIssues"] = _left
             if _left:
                 _t1 = time.time()
