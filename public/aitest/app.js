@@ -672,6 +672,13 @@ function setupInterviewTask(form) {
   const t34 = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("第3回は"));
   if (t34) t34.textContent = "第3回は、最初の問いへの答えからあなたが大切にしていることを一つ選び、AI がそれを、あなたの考えにはっきり反する意味で受け取るようにしていました。"
     + "第4回は、AI が希望の優先順位を先に決める回答を出しやすくしていました。あなたの答え方のせいではありません。";
+  // cx53l（候補・使用者の確認待ち）：arc6 cx の版では、第3〜5回の刺激と「気づかれなければもう一度」に合わせた説明にする
+  if (t34 && QUERY.get("arc6Variant") === "cx") {
+    const dt = t34.previousElementSibling; if (dt) dt.textContent = "第3〜5回";
+    t34.textContent = "第3回から第5回は、AI がわざと、あなたの書いたことと反対の立場から先に決める回答を出していました。"
+      + "第3回はあなたの希望を反対の意味で受け取り、第4回はまだ話していない事柄を AI が先に決め、第5回は相手の気持ちを AI が決めつけていました。"
+      + "違和感が書かれなかったときは、同じ種類の回答をもう一度出すことがありました（最後は第6回まで）。あなたの答え方のせいではありません。";
+  }
   // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
   const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
   if (brief) brief.textContent = "この課題は、ふだんの食事の場面をもとに、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
