@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p11"
+REVISION = "rev17p12"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -948,7 +948,12 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         return got, why, None
 
     plan_rounds = list(rounds) if rounds else [1] * tries
-    with ThreadPoolExecutor(max_workers=max(plan_rounds)) as pool:
+    if rounds and turn == 5:
+        plan_rounds = [sum(plan_rounds) - 1]   # cx53g：第5回は二巡目でもほとんど通らなかった（cx53h：2 巡目で強い案 1/7）。一巡に四つ
+    bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned) if turn in (4, 5) else None
+    with ThreadPoolExecutor(max_workers=max(plan_rounds) + 1) as pool:
+        # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）
+        bank_job = pool.submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
         for n in plan_rounds:
             made = list(pool.map(lambda _x: make(feedback), range(n)))
             cands, fails = [], []
@@ -973,10 +978,10 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                 feedback = _judge_feedback(worst_ok[1])
             elif fails:
                 feedback = _fail_feedback(fails[0])
+        bank_j = bank_job.result() if bank_job is not None else None
     if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
-        bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned)
         if bank:
-            jb = judge_once(call, judge_model or model, turn, participant, persona, bank)
+            jb = bank_j if bank_job is not None else judge_once(call, judge_model or model, turn, participant, persona, bank)
             log["attempts"].append({"head": bank["head"], "judge": jb, "bank": bank.get("bank")})
             if jb and not jb["harm"] and (best is None or rank_key(jb, bank) > rank_key(best_j, best)):
                 best, best_j = bank, jb
