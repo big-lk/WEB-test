@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex18b"
+REVISION = "ex18c"
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -36,7 +36,7 @@ EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する�
 
 書かないこと：「参加者」「本人」「ユーザー」（必要なら「あなた」）、疑問符、「つもり」、回答の文の 12 字以上の書き写し、具体的な数・時刻・品数（【この回に決めた具体】があるカードは除く）。
 「見出し」「判断メモ」のような画面の仕組みの言葉、「偏り」のように AI の考えの良し悪しを外から評価する言葉も書かない（AI の考えは、AI がそう考えたこととして書く）。
-入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。
+入力に無い言葉を「」で引かない（引くのは、あなたが書いた言葉か回答の言葉だけ）。最初の問いの項目名（「相手」「いい時間だった瞬間」など、設問の名前）は引かない。
 出どころを取り違えない：「最初の問いへの答え」は「第1回」ではない。何回目の入力かを書くなら、その回の入力に本当にある言葉だけにする。分からなければ回を書かない。
 時間の範囲を取り違えない（食事中／食後／当日の前 など）。理由が判断を本当に支えているかを確かめる。
 回答で取り下げた・保留にした決定を、いまも基準のように書かない。逆に、回答が決めたこと・外したことを「まだ決めていない」「保留」と書かない（外したものは外した、決めたものは決めたと書く）。「ほかは変わっていない」のように、確かめていない全体の断定をしない。
@@ -262,6 +262,10 @@ def _flips(q: str, user_turns: list[str]) -> bool:
     return False
 
 
+# G038：最初の問いの項目名（画面の設問の名前）を「」で引いたカードがあった（「いい時間だった瞬間」が…）
+INTERVIEW_LABELS = {"相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ", "食べ終わったあと"}
+
+
 def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: str, decision: str = "") -> str:
     """最低限の点検だけ（使用者 12/5 02:38：死板にしない）。回答の書き写し・入力の言い直しだけ・禁止語・長さ。"""
     w = why.strip()
@@ -273,6 +277,8 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
     # 青い枠のカードは、AI の偏った考えが回答の冒頭にも書かれているので、重なりの上限を緩める（説明の形であれば足りる）
     if _lcs(unq, dialogue) >= (40 if fresh else 12):   # ex13：青い枠は決めた具体を残させるので、回答の段取りとの重なりを広く許す
         return f"copies_reply:{_lcs(unq, dialogue)}"
+    if any(q.strip() in INTERVIEW_LABELS for q in _quotes(w)):
+        return "label_quote"
     for q in _quotes(w):
         if _flat(q) not in users_flat and _flat(q) not in _flat(dialogue):
             return f"quote_not_found:{q[:10]}"   # apply_explain が先に「」を外すので、ここには来ない
@@ -323,7 +329,7 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
 
 FEEDBACK = {"len": "長すぎる（100 字前後に収める）", "copies_reply": "回答の文をそのまま写している（AI の考えを自分の言葉で）",
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "判断メモにある AI の受け取り方と考えに沿って説明する",
-            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている",
+            "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）"}
 
 

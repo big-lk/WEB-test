@@ -117,6 +117,10 @@ class Explain(unittest.TestCase):
         st = ex.prior_status(c, h, [], "大皿にします。", ["a", "b", "c", "大皿を並べるのはやめて。", "やっぱり大皿はそのままでいいです。"])
         self.assertIn("残したいらしい", st)
 
+    def test_label_quote(self):   # G038
+        w = "「いい時間だった瞬間」に彼氏さんの料理を挙げていたので、AI は手料理を囲むと気持ちが高まると考え、静かな音楽を流す形にしています。"
+        self.assertEqual(ex.check_why(w, "いい時間だった瞬間：彼氏が料理上手", "d", False, ""), "label_quote")
+
     def test_izure_not_banned(self):   # M230
         why = "いずれの案でも、会話を急がせないことが大切だと考えました。人数や食後の予定がまだ分からないため、どの形にするかは先に決めず、あなたが選べる余地を残しています。"
         self.assertIsNone(ex._BAN.search(why))
