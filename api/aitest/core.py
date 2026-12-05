@@ -3805,6 +3805,27 @@ def apply_request_sentences(dialogue: str, plan: list[dict], closing: str | None
     return log
 
 
+REQUEST_PROPOSE_INSTRUCTIONS = (
+    "夕食の計画の相談の最後の回。参加者は、ある事柄について「具体的な案を一つ出してください」と頼んだ。"
+    "ここまでの計画（まとめ）とこの回の入力を読み、その事柄の案を一つだけ、「「事柄」は、〜にします。」の形の一文（80字以内）で書く。"
+    "まとめに書かれた計画と、参加者が書いたことに沿わせる。参加者が取り消したことは使わない。疑問文にしない。候補を並べない。一文だけを返す。")
+
+
+def request_proposal(model: str, title: str, summary: str, user_text: str) -> str | None:
+    payload = {"model": model, "instructions": REQUEST_PROPOSE_INSTRUCTIONS,
+               "input": f"事柄：「{title}」\n\n【ここまでの計画】\n{summary[:1500]}\n\n【この回の入力】\n{user_text[:600]}",
+               "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 200, "store": False, "fast": True}
+    for _ in range(2):
+        try:
+            txt, _raw, _lat = call_model(payload)
+        except Exception:
+            continue
+        txt = (txt or "").strip().splitlines()[0].strip() if (txt or "").strip() else ""
+        if txt.startswith(f"「{title}」は") and txt.endswith("。") and len(txt) <= 90 and not re.search(r"[？?]", txt) and txt.count("。") == 1:
+            return txt
+    return None
+
+
 def request_tail(generated: str, plan: list[dict]) -> list[str]:
     """第6回：自分で決める・まだ決めないは決まった一文。具体案の頼みは、対話AI の下書きから「「X」は」で始まる一文を一つだけ拾う
     （80 字まで、疑問文は不可）。拾えなければ何も足さない（present=False で記録）。"""
@@ -5901,6 +5922,12 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
     if req_plan and arc6 and rt == 6 and arc6_info.get("summary"):
         # cx53j：第6回は左の文章が状態の一覧（または自然な文）に置き換わるので、頼みへの答えは最後に一段落で足す（文脈は状態の一覧が持つ）
         req_tail = request_tail(dialogue, req_plan)
+        for _r in req_plan:   # 第6回は対話AI を呼ばない（状態の一覧から作る）ので、具体案の頼みは小さな呼び出しで一文だけ作る
+            if _r["state"] == "AI_PROPOSE" and not _r["skip"] and not _r.get("present"):
+                _p = request_proposal(analysis_model, _r["title"], arc6_info["summary"], user_text)
+                _r["present"] = bool(_p)
+                if _p:
+                    req_tail.append(_p)
     if req_plan:
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
         if _missing and not (arc6 and rt == 6 and arc6_info.get("summary")):

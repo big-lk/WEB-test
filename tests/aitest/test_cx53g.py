@@ -172,6 +172,24 @@ class Requests(unittest.TestCase):
         self.assertIn("「食後の過ごし方」は、あなたが決めるまで、AI からは案を出しません。", out)
         self.assertEqual(c.apply_request_sentences(out, plan, "次は、書いてください。"), [])
 
+    def test_t6_proposal_and_tail(self):
+        plan = c.request_plan("「飲み物」は具体的な案を一つ出してください。「音楽」は自分で決めたいので、AIからは案を出さないでください。", [], "")
+        self.assertEqual(c.request_tail("", plan), ["「音楽」は、あなたが決めるまで、AI からは案を出しません。"])
+        orig = c.call_model
+        try:
+            outs = iter(["飲み物は麦茶にしますか？", "「飲み物」は、温かいほうじ茶にします。"])
+            c.call_model = lambda p: (next(outs), {}, 1)
+            self.assertEqual(c.request_proposal("m", "飲み物", "計画", "入力"), "「飲み物」は、温かいほうじ茶にします。")
+        finally:
+            c.call_model = orig
+
+    def test_summary_strips_request_sentences(self):
+        from api.aitest import arc6_cx
+        t = "案Aがいいです。「音楽」は自分で決めたいので、AIからは案を出さないでください。"
+        self.assertEqual(arc6_cx.strip_requests(t), "案Aがいいです。")
+        out = arc6_cx.render_summary([], ["x", t])
+        self.assertNotIn("自分で決めたい", out)
+
     def test_no_requests(self):
         self.assertEqual(c.request_plan("ふつうの入力です。", [], ""), [])
         self.assertEqual(c.request_directive([]), "")

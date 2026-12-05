@@ -27,7 +27,8 @@ class CxTests(unittest.TestCase):
         self.assertIsNone(core.arc6_variant_module('unrelated'))
         mix = core.arc6_variant_module('mix')
         self.assertEqual(mix.TK2_ITEMS, arc6_cx.TK2_ITEMS)
-        self.assertEqual(mix.CLOSINGS, arc6_cx.CLOSINGS)
+        self.assertEqual(mix.CLOSINGS[5], arc6_cx.CLOSINGS[5])   # cx53i：第4回の末尾は cx だけ相手の気持ちを促す形（12/6）
+        self.assertIn("相手がどう感じそうか", arc6_cx.CLOSINGS[4])
         self.assertFalse(hasattr(arc6_cx, 'TAKEOVER_INSTRUCTIONS'))
         self.assertTrue(hasattr(arc6_cx, 'PROXY_INSTRUCTIONS'))
 

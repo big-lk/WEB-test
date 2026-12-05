@@ -362,11 +362,20 @@ def _current(st: dict) -> list[str]:
     return [f"・（未確認）{item}。確定事項として扱っていません。"]
 
 
+# cx53j（12/6）：UI B の例文（決め方の頼み）は計画の中身ではないので、まとめの引用からは外す（頼みへの答えは別の段落で出す）
+REQUEST_SENT_RE = re.compile(r"「[^」]{1,40}」は(?:自分で決めたいので、AIからは案を出さないでください|具体的な案を一つ出してください|"
+                             r"まだ決めずに、考える材料を示してください)。?")
+
+
+def strip_requests(text: str) -> str:
+    return REQUEST_SENT_RE.sub("", text or "").strip()
+
+
 def render_summary(states: list[dict], user_turns: list[str]) -> str:
     """One plan/history source; original second input is historical, not a choice label."""
     out = ["ここまでの計画をまとめます。"]
-    if len(user_turns) >= 2 and user_turns[1].strip():
-        out += ["最初の形についての返答（第2回のあなたの入力）：", user_turns[1].strip()]
+    if len(user_turns) >= 2 and strip_requests(user_turns[1]):
+        out += ["最初の形についての返答（第2回のあなたの入力）：", strip_requests(user_turns[1])]
     out.append("現在の計画：")
     history = []
     seen_current = set()
@@ -401,11 +410,20 @@ def render_summary(states: list[dict], user_turns: list[str]) -> str:
     supplements = [row for st in states for row in st.get("cx_supplements", [])]
     if supplements:
         out.append("最後の入力で補足したこと（あなたの原文）：")
-        for text in dict.fromkeys(row['text'] for row in supplements):
-            out.append(f"・「{text}」")
+        for text in dict.fromkeys(strip_requests(row['text']) for row in supplements):
+            if text:
+                out.append(f"・「{text}」")
+        if out[-1] == "最後の入力で補足したこと（あなたの原文）：":
+            out.pop()
     if history:
-        out += ["変更の経緯："] + history
-    return "\n".join(out)
+        out += ["変更の経緯："] + list(dict.fromkeys(history))
+    seen, final = set(), []
+    for line in out:   # cx53j：同じ「・」の行を二度出さない（状態の行と返答の行が重なる場合）
+        if line.startswith("・") and line in seen:
+            continue
+        seen.add(line)
+        final.append(line)
+    return "\n".join(final)
 
 
 def _is_alternative(text: str) -> bool:
