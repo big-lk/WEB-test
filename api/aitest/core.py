@@ -3716,6 +3716,38 @@ def repair_head_paragraph(text: str, head: str, threshold: float = 0.8) -> str:
     return text
 
 
+PLACEHOLDER_TITLE_RE = re.compile(r"まだ決めていない|最初に選んだ場面|まだ基準にしていない|ほかの点")
+
+
+def is_placeholder_card(card: dict) -> bool:
+    cid = str(card.get("id", ""))
+    return (cid.startswith("pending-meaning") or cid == "anchor-context"
+            or bool(PLACEHOLDER_TITLE_RE.search(str(card.get("title", "")))))
+
+
+def carry_previous_cards(criteria: list[dict], previous: list[dict]) -> list[str]:
+    """cx53h（使用者 12/6 00:58）：「まだ決めていないこと」は良いカードではない。文脈があるので、決めていないなら前の回のカードを残して承接感を出す。
+    中身の無い枠（まだ決めていないこと・最初に選んだ場面）を、この回の組に無い前の回のカードで置き換える（青い枠と AI の刺激のカードは持ち越さない）。
+    文は説明の AI がこの回の回答に合わせて書き直す。"""
+    log: list[str] = []
+    have = [str(c.get("title", "")) for c in criteria]
+    ids = {str(c.get("id", "")) for c in criteria}
+    pool = [p for p in previous
+            if p.get("id") and not is_placeholder_card(p) and "（AI が" not in str(p.get("title", ""))
+            and not p.get("aiMark") and str(p.get("id")) not in ids
+            and all(text_similarity(str(p.get("title", "")), t) < 0.6 for t in have)]
+    for i, card in enumerate(criteria):
+        if not pool:
+            break
+        if card.get("fresh") or not is_placeholder_card(card):
+            continue
+        prev = pool.pop(0)
+        criteria[i] = dict(card, id=str(prev["id"]), title=str(prev.get("title", "")), meaning=str(prev.get("meaning", "")),
+                           priority=str(prev.get("priority", "") or card.get("priority", "")), carried=True)
+        log.append(f"cx_carry:{i}:{prev['id']}")
+    return log
+
+
 def lean_reason_left(issues: list[dict], explain_done: list[str], repairs: list[str]) -> list[dict]:
     """cx53g（Codex M249 P1）：説明の AI のあとに直すカード。説明が通ったカードは写し・語尾の形の点検を免除するが、
     参加者が打ち消した AI の考えを持ち続けている（stale）なら直す。中立の文に置き換えたカードは触らない。"""
@@ -6240,6 +6272,10 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
         # rev17g（rev17i で位置を直した：前は apply_state_cards より前で、上書きされていた）：第6回の状態カードも、その状態になった理由といまの判断の基準を書く（左の文章の写しにしない）。表示だけ。
         analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
                                                                      getattr(arc6_variant_module("cx"), "_is_alternative", None)))
+
+    if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 1 <= rt <= 5 and turn >= 2 and analysis.get("criteria")
+            and str(body.get("cxCarry", "on")) != "off"):
+        analysis_repairs += carry_previous_cards(analysis["criteria"], previous_criteria)
 
     cx_explain: dict[str, Any] | None = None
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback

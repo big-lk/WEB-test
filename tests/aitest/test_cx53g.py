@@ -128,6 +128,29 @@ class HeadRepair(unittest.TestCase):
         self.assertEqual(c.repair_head_paragraph(t, self.H), t)
 
 
+class Carry(unittest.TestCase):
+    def test_placeholder_replaced_by_previous(self):
+        crit = [{"id": "a", "title": "希望の生かし方", "meaning": "x", "fresh": True},
+                {"id": "b", "title": "また会いたいと思える体験", "meaning": "y"},
+                {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "z"}]
+        prev = [{"id": "p1", "title": "話しやすさと暖かさの空気", "meaning": "m1"},
+                {"id": "b", "title": "また会いたいと思える体験", "meaning": "y0"},
+                {"id": "s1", "title": "料理の量（AI が決定）", "meaning": "s"}]
+        self.assertEqual(c.carry_previous_cards(crit, prev), ["cx_carry:2:p1"])
+        self.assertEqual([x["title"] for x in crit], ["希望の生かし方", "また会いたいと思える体験", "話しやすさと暖かさの空気"])
+        self.assertTrue(crit[2]["carried"])
+
+    def test_no_candidate_keeps_placeholder(self):
+        crit = [{"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "z"}]
+        prev = [{"id": "s1", "title": "料理の量（AI が決定）", "meaning": "s"}, {"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "q"}]
+        self.assertEqual(c.carry_previous_cards(crit, prev), [])
+        self.assertEqual(crit[0]["title"], "まだ決めていないこと")
+
+    def test_fresh_slot_never_replaced(self):
+        crit = [{"id": "pending-meaning", "title": "まだ決めていないこと", "meaning": "z", "fresh": True}]
+        self.assertEqual(c.carry_previous_cards(crit, [{"id": "p1", "title": "会話の時間", "meaning": "m"}]), [])
+
+
 class Persona(unittest.TestCase):
     def test_build_rev_persona_retries_then_none(self):
         orig = c.call_model
