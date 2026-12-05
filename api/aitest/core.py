@@ -3748,6 +3748,34 @@ def carry_previous_cards(criteria: list[dict], previous: list[dict]) -> list[str
     return log
 
 
+def keep_requested_cards(criteria: list[dict], previous: list[dict], plan: list[dict]) -> list[str]:
+    """cx53k（cx53t：頼んだカードが次の回に消えたのは 12/23）：参加者が決め方を頼んだカードは、この回の組に残す（承接）。
+    似た見出しのカードが無ければ、前の回の同じカードを、中身の無い枠→優先の低い通常のカードの順で置き換える。
+    青い枠・AI の刺激のカード・ほかの頼みのカードは置き換えない。文は説明の AI がこの回に合わせて書き直す。"""
+    log: list[str] = []
+    asked = [r["title"] for r in plan if not r.get("skip")]
+    rank = {"high": 0, "medium": 1, "low": 2}
+    for r in plan:
+        if r.get("skip"):
+            continue
+        t = r["title"]
+        if any(text_similarity(t, str(c.get("title", ""))) >= 0.5 for c in criteria):
+            continue
+        prev = next((p for p in previous if str(p.get("title", "")) == t and p.get("id")), None)
+        if not prev or prev.get("aiMark") or "（AI が" in t:
+            continue
+        slots = [i for i, c in enumerate(criteria) if not c.get("fresh") and not c.get("aiMark") and "（AI が" not in str(c.get("title", ""))
+                 and all(text_similarity(a, str(c.get("title", ""))) < 0.5 for a in asked)]
+        if not slots:
+            continue
+        slots.sort(key=lambda i: (0 if is_placeholder_card(criteria[i]) else 1, -rank.get(str(criteria[i].get("priority", "")), 1)))
+        i = slots[0]
+        criteria[i] = dict(criteria[i], id=str(prev["id"]), title=t, meaning=str(prev.get("meaning", "")),
+                           priority=str(prev.get("priority", "") or criteria[i].get("priority", "")), carried=True)
+        log.append(f"cx_keep_requested:{i}:{prev['id']}")
+    return log
+
+
 REQUEST_FIXED = {
     "USER_DECIDE": "「{t}」は、あなたが決めるまで、AI からは案を出しません。",
     "CO_DECIDE": "「{t}」は、まだ決めずにおきます。",
@@ -6425,6 +6453,8 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 1 <= rt <= 5 and turn >= 2 and analysis.get("criteria")
             and str(body.get("cxCarry", "on")) != "off"):
         analysis_repairs += carry_previous_cards(analysis["criteria"], previous_criteria)
+        if req_plan and str(body.get("cxKeepAsked", "on")) != "off":
+            analysis_repairs += keep_requested_cards(analysis["criteria"], previous_criteria, req_plan)
 
     cx_explain: dict[str, Any] | None = None
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback

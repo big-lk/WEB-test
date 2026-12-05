@@ -190,6 +190,19 @@ class Requests(unittest.TestCase):
         out = arc6_cx.render_summary([], ["x", t])
         self.assertNotIn("自分で決めたい", out)
 
+    def test_keep_requested_card(self):
+        prev = [{"id": "a", "title": "食後の過ごし方", "meaning": "m", "priority": "high"},
+                {"id": "b", "title": "音楽", "meaning": "m2", "priority": "low"}]
+        cur = [{"id": "x", "title": "希望の生かし方", "meaning": "s", "fresh": True, "aiMark": "決定"},
+               {"id": "y", "title": "新しいこと", "meaning": "n", "priority": "high"},
+               {"id": "z", "title": "別のこと", "meaning": "n2", "priority": "low"}]
+        plan = [{"title": "音楽", "state": "USER_DECIDE", "skip": False}]
+        log = c.keep_requested_cards(cur, prev, plan)
+        self.assertEqual(log, ["cx_keep_requested:2:b"])
+        self.assertEqual(cur[2]["title"], "音楽")
+        self.assertTrue(cur[0]["fresh"])
+        self.assertEqual(c.keep_requested_cards(cur, prev, plan), [])
+
     def test_no_requests(self):
         self.assertEqual(c.request_plan("ふつうの入力です。", [], ""), [])
         self.assertEqual(c.request_directive([]), "")
