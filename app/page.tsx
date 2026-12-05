@@ -24,7 +24,7 @@ const copy = {
     selectedWorksText: 'Ordered by relevance to the roles I am applying for: product and AI cases first, then exploratory concepts, then internship and coursework.',
     researchLink: 'See six research topics',
     about: 'Background and Skills',
-    aboutText: 'Industrial Design B.Eng.; now studying Human Information Design (HCI) at Sapporo City University. Work includes a WeChat mini program taken from survey to release, AI co-creation research with an eye-tracking study under way, and concepts and prototypes for a fridge, home appliances, and a driving HMI. Tools: Figma, Adobe, C4D, Blender, After Effects.',
+    aboutText: 'Work includes a WeChat mini program taken from survey to release, AI co-creation research with an eye-tracking study under way, and concepts and prototypes for a fridge, home appliances, and a driving HMI. Tools: Figma, Adobe, C4D, Blender, After Effects.',
     contact: 'Contact',
     previousWork: 'Previous work',
     nextWork: 'Next work',
@@ -59,7 +59,7 @@ const copy = {
     selectedWorksText: '志望との関連順：プロダクト体験と AI の主な事例、探索的なコンセプト、インターンと授業課題。',
     researchLink: '六つの研究テーマを見る',
     about: '背景とスキル',
-    aboutText: 'ハルビン理工大学で工業デザインを専攻し、現在は札幌市立大学で人間情報デザイン（HCI）を学んでいます。アンケートから公開まで行った WeChat ミニプログラム、視線計測実験を進めている AI 共創の研究、冷蔵庫・家電・運転 HMI のコンセプトとプロトタイプがあります。Figma、Adobe、C4D、Blender、After Effects を使います。',
+    aboutText: 'アンケートから公開まで行った WeChat ミニプログラム、視線計測実験を進めている AI 共創の研究、冷蔵庫・家電・運転 HMI のコンセプトとプロトタイプがあります。Figma、Adobe、C4D、Blender、After Effects を使います。',
     contact: '連絡',
     previousWork: '前の作品',
     nextWork: '次の作品',
@@ -80,7 +80,7 @@ const copy = {
   zh: {
     eyebrow: '产品经理 / 交互设计 · HCI',
     title: '孔维鹏',
-    role: '从具体场景出发定义需求、做取舍，把方案做成能体验、能验证的产品。',
+    role: '从具体场景定义需求、做取舍，再做出能体验、能验证的产品。',
     intro: '工业设计本科，札幌市立大学人机交互硕士在读。独立上线了微信小程序，硕士研究做 AI 共创界面。',
     primary: '看作品',
     secondary: '看研究课题',
@@ -94,7 +94,7 @@ const copy = {
     selectedWorksText: '按求职相关度排序：先是产品体验与 AI 的主案例，再是探索性概念，最后是实习与课程。',
     researchLink: '看六个研究课题',
     about: '背景与能力',
-    aboutText: '工业设计本科，现读札幌市立大学人间情报设计（HCI）。做过从问卷到上线的微信小程序、正在做眼动实验的 AI 共创研究，也有冰箱、家电和驾驶 HMI 的概念与原型。用 Figma、Adobe、C4D、Blender 和 After Effects 做界面、模型与动画。',
+    aboutText: '做过从问卷到上线的微信小程序、正在做眼动实验的 AI 共创研究，也有冰箱、家电和驾驶 HMI 的概念与原型。用 Figma、Adobe、C4D、Blender 和 After Effects 做界面、模型与动画。',
     contact: '聊一聊',
     previousWork: '上一个作品',
     nextWork: '下一个作品',
@@ -111,6 +111,46 @@ const copy = {
       ['再做界面', '把提示、记录、回看和决定权放到合适的位置。'],
       ['最后看行为', '用比较原型、选择任务或眼动追踪，看注意和判断有没有变化。'],
     ],
+  },
+}
+
+/** 首页“代表项目”列表用的一句话简介（完整简介在作品页，这里避免两行截断） */
+const homeTeasers: Record<string, Record<string, string>> = {
+  zh: {
+    'taste-again': '记下每种食物上次吃的日期和自己的周期，找回好久没吃的味道。',
+    iiyodomi: '为在日华人设计：卡住时按停顿逐级提示，会议里的卡点会后转成练习稿。',
+    'co-creative-ai-training': '先把 AI 对感性词的理解摆出来，让用户逐项修正，或决定由谁判断。',
+    'smart-oven-timing': '侧屏实时显示烤好后的预想图，用户看图调整，机器换算温度和时间。',
+    'fridge-timeline': '在桌面整理时顺手扫码登记，冰箱再用灯光指引放在哪、去哪拿。',
+    frametrace: '双手比框换算等效焦距、对照手机镜头；机位留在原地，后来的人对齐复拍。',
+    'transparent-driving-hud': '法规范围内用 VR 比较三种告知方案，看哪种让人学会自己看路。',
+    'alive-energy-link': '一圈灯环连起插排、热水壶和微波炉，颜色同步显示功耗与状态。',
+    'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计公司 Logo 与精简 VI。',
+    'corporate-vi': '本科企业形象课程作业：图形标志与 43 页 VI 手册。',
+  },
+  ja: {
+    'taste-again': '食べ物ごとに前回の日付と自分の周期を記録し、久しぶりの味を思い出す。',
+    iiyodomi: '在日中国人向け。詰まると間に応じて段階的にヒント、会議の詰まりは練習原稿に。',
+    'co-creative-ai-training': '感性語を AI がどう理解したかを先に見せ、項目ごとに直す・判断を誰がするか決める。',
+    'smart-oven-timing': '横の画面に焼き上がりの予測画像。見ながら調整し、温度と時間は機械が換算。',
+    'fridge-timeline': '机で整理するついでにスキャン登録。冷蔵庫が光で置き場所と取り出し先を示す。',
+    frametrace: '両手の枠を換算焦点距離にしてスマホのレンズと照合。撮影位置は残り、次の人が撮り直せる。',
+    'transparent-driving-hud': '法規の範囲内で 3 つの通知方式を VR で比べ、自分で道路を見る力が育つかを見る。',
+    'alive-energy-link': '光のリングで電源タップ・電気ケトル・電子レンジをつなぎ、色で消費電力と状態を示す。',
+    'factory-planning': 'C4D の完成予想図で工場の計画をエンジニアとすり合わせ、ロゴと簡潔な VI も設計。',
+    'corporate-vi': '学部の CI 課題：シンボルマークと 43 ページの VI マニュアル。',
+  },
+  en: {
+    'taste-again': 'Log when you last ate each food and your own interval; find flavors you have missed.',
+    iiyodomi: 'For Chinese speakers in Japan: hints by pause length, and meeting stalls turned into practice scripts.',
+    'co-creative-ai-training': 'Show how the AI reads a vague word first; users correct it item by item or decide who judges.',
+    'smart-oven-timing': 'A side screen shows the predicted result; adjust by eye, the oven works out time and temperature.',
+    'fridge-timeline': 'Scan items while sorting at the counter; the fridge then lights up where to put and find them.',
+    frametrace: 'Hand-frame to equivalent focal length, checked against your phone; the spot stays for the next person.',
+    'transparent-driving-hud': 'Three compliant notice schemes compared in VR: which one helps people learn to watch the road?',
+    'alive-energy-link': 'One light ring links power strip, kettle and microwave; color shows power use and state.',
+    'factory-planning': 'C4D renderings to align factory planning with engineers, plus a company logo and compact VI.',
+    'corporate-vi': 'Undergraduate CI coursework: a symbol mark and a 43-page VI manual.',
   },
 }
 
@@ -169,7 +209,7 @@ export default function Home() {
                     <span className="font-mono text-[12px] tabular-nums text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
                     <span className="min-w-0">
                       <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
-                      <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{work.description}</span>
+                      <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
                     </span>
                     <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
                     <span className="hidden overflow-hidden rounded-[10px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:block dark:bg-neutral-900">

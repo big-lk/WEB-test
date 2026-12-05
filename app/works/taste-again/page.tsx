@@ -37,7 +37,6 @@ type CaseCopy = {
   loopKicker: string
   loopTitle: string
   loopCopy: string
-  loop: [string, string][]
   iterKicker: string
   iterTitle: string
   iterCopy: string
@@ -61,7 +60,7 @@ const copy: Record<Language, CaseCopy> = {
     back: '返回作品列表',
     eyebrow: '微信小程序 / 个人饮食周期',
     summary: '记下每种食物距上次吃过了多少天，给不同的味道设一个自己的周期；记录攒久了，随时能查。',
-    nav: [['问题', '#problem'], ['体验场景', '#story'], ['界面设计', '#ui'], ['行为闭环', '#loop'], ['版本迭代', '#iteration'], ['当前结果', '#result']],
+    nav: [['问题', '#problem'], ['体验场景', '#story'], ['界面设计', '#ui'], ['记录积累', '#loop'], ['版本迭代', '#iteration'], ['当前结果', '#result']],
     problemKicker: '问题背景',
     problemTitle: '“好久没吃”是一种周期判断，却很难立刻说清多久没吃、现在值不值得吃',
     problemCopy: '有些味道适合一周吃一次，也有人每天都想喝一杯。用户想到“今天吃点好久没吃的吧”时，需要同时回忆吃过什么、距上次多久，以及现在是否到了再次选择的时间。',
@@ -89,7 +88,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: '上方是吃饭时间线（周 / 月），一眼看出最近吃了什么；下面按多久没吃排出候选，可以凭感觉挑，也可以挑最久没吃的。',
         image: '/works/haojiu-meichi/ui/v11-home.jpg',
         alt: '好久没吃 1.1 首页：吃饭时间线与很久没尝的味道',
-        attraction: '为什么这样做：系统只给时间参考，不替用户决定今天必须吃什么。',
+        attraction: '为什么这样做：时间线和候选放在同一屏，先想起最近吃了什么，再看最久没吃的，不用来回翻。',
       },
       {
         title: '吃饭日历：漏记的饭也能补回来',
@@ -103,7 +102,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: '超过自己设定周期的味道排在前面，饮品写“该喝了”；不想吃就点“晚 7 天再出现”，记录不会删。',
         image: '/works/haojiu-meichi/ui/v11-due.jpg',
         alt: '好久没吃 1.1 该吃了页面',
-        attraction: '为什么这样做：用户看到的是自己的生活规律，而不是平台规定的提醒周期。',
+        attraction: '为什么这样做：不想吃时推迟 7 天而不删除，历史记录和周期都不受影响。',
       },
     ],
     decisionsKicker: 'Design decisions',
@@ -116,7 +115,6 @@ const copy: Record<Language, CaseCopy> = {
     loopKicker: 'Behavior loop',
     loopTitle: '一次记录怎样帮到下一次',
     loopCopy: '产品不要求连续打卡。每次吃过之后更新日期，周期表才会逐渐接近用户真实的生活节奏；长期积累的记录也能随时查找，回答“上次是什么时候吃的”。',
-    loop: [['记录', '保存食物与日期'], ['计算', '显示距上次食用天数'], ['设定', '给出个人参考周期'], ['判断', '决定现在是否再吃'], ['更新', '吃过后刷新日期'], ['积累', '逐渐形成个人周期']],
     iterKicker: '版本迭代',
     iterTitle: '按“第一次用的人”重走两轮，改出现在的 1.1 版',
     iterCopy: '现在的 1.1 版，是按“第一次用的人”重走两轮后改出来的：两个模拟新人（一个按引导填、一个跳过引导）用真实页面代码走完整流程，再按“完全不知道这个软件的人”重走一轮，把卡住的地方逐条改掉。这还不是真人测试，真人测试是下一步。',
@@ -138,7 +136,7 @@ const copy: Record<Language, CaseCopy> = {
     back: 'Back to works',
     eyebrow: 'WeChat mini program / Personal food cycles',
     summary: 'Records how many days since each food was last eaten and lets you set your own interval for each flavor; the log builds up over time and can be searched any time.',
-    nav: [['Problem', '#problem'], ['Story', '#story'], ['Real UI', '#ui'], ['Behavior loop', '#loop'], ['Iteration', '#iteration'], ['Outcome', '#result']],
+    nav: [['Problem', '#problem'], ['Story', '#story'], ['Real UI', '#ui'], ['How records add up', '#loop'], ['Iteration', '#iteration'], ['Outcome', '#result']],
     problemKicker: 'Opportunity',
     problemTitle: '“I have not eaten this in a while” leaves two questions: how long, and is today the right time?',
     problemCopy: 'Some flavors suit a weekly rhythm; others are wanted every day. Choosing something familiar means recalling what was eaten, how long it has been, and whether it is time to choose it again.',
@@ -159,7 +157,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: 'A meal timeline (week / month) shows what you have eaten lately; below, candidates are ordered by how long it has been. Pick by feeling, or pick the one you have gone longest without.',
         image: '/works/haojiu-meichi/ui/v11-home.jpg',
         alt: 'Long Time No Taste 1.1 home: meal timeline and long-missed flavors',
-        attraction: 'Why: the app offers a time reference, not an order to eat something today.',
+        attraction: 'Why: the timeline and the candidates share one screen, so you recall recent meals and see the long-missed ones without switching pages.',
       },
       {
         title: 'Meal calendar: add the meals you forgot to log',
@@ -173,7 +171,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: 'Flavors past your own interval come first, and drinks say “time to drink”. Not in the mood? “Show again in 7 days” postpones it without deleting the record.',
         image: '/works/haojiu-meichi/ui/v11-due.jpg',
         alt: 'Long Time No Taste 1.1 due list',
-        attraction: 'Why: users see their own rhythm, not a reminder schedule set by the platform.',
+        attraction: 'Why: postponing by 7 days instead of deleting keeps the history and the cycle intact.',
       },
     ],
     decisionsKicker: 'Design decisions',
@@ -182,7 +180,6 @@ const copy: Record<Language, CaseCopy> = {
     loopKicker: 'Behavior loop',
     loopTitle: 'How one record becomes the next cycle reference',
     loopCopy: 'Updating the date after each meal gradually brings the cycle table closer to the user’s real routine, and the accumulated log answers “when did I last have this?” at any time.',
-    loop: [['Record', 'Save the food and date'], ['Calculate', 'Show days since it was last eaten'], ['Set', 'Choose a personal reference interval'], ['Judge', 'Decide whether to eat it now'], ['Update', 'Refresh the date after eating'], ['Accumulate', 'Build a personal cycle']],
     iterKicker: 'Iteration',
     iterTitle: 'Two walkthroughs as a first-time user shaped the current version 1.1',
     iterCopy: 'Version 1.1 came out of two walkthroughs as a first-time user: two simulated newcomers (one following the onboarding, one skipping it) ran the full flow on the real page code, then I walked it again as someone who knows nothing about the app and fixed each place they got stuck. This is not yet a test with real users; that comes next.',
@@ -204,7 +201,7 @@ const copy: Record<Language, CaseCopy> = {
     back: '作品一覧へ戻る',
     eyebrow: 'WeChatミニプログラム / 個人の食事周期',
     summary: '食べ物ごとに前回からの日数を記録し、味ごとに自分の目安周期を決める。記録はたまっていき、いつでも探せる。',
-    nav: [['課題', '#problem'], ['体験物語', '#story'], ['実UI', '#ui'], ['行動ループ', '#loop'], ['改版', '#iteration'], ['成果', '#result']],
+    nav: [['課題', '#problem'], ['体験物語', '#story'], ['実UI', '#ui'], ['記録の蓄積', '#loop'], ['改版', '#iteration'], ['成果', '#result']],
     problemKicker: 'Opportunity',
     problemTitle: '「しばらく食べていない」を、日数と今日また食べたいかで判断する',
     problemCopy: '週に一度食べたい味も、毎日飲みたいものもある。久しぶりのものを選ぶ時は、何を食べたか、前回からどれくらい経ったか、また選びたい時期かを合わせて思い出す必要がある。',
@@ -225,7 +222,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: '上に食事タイムライン（週／月）があり、最近何を食べたかが一目で分かる。下には久しぶり順に候補が並び、気分で選ぶことも、一番久しぶりのものを選ぶこともできる。',
         image: '/works/haojiu-meichi/ui/v11-home.jpg',
         alt: '好久没吃 1.1 ホーム：食事タイムラインと久しぶりの味',
-        attraction: 'なぜこうしたか：アプリは時間の目安を示すだけで、今日食べるものを決めつけない。',
+        attraction: 'なぜこうしたか：タイムラインと候補を同じ画面に置き、最近食べたものを思い出してから、久しぶりのものを見られるようにした。',
       },
       {
         title: '食事カレンダー：記録し忘れた食事も後から足せる',
@@ -239,7 +236,7 @@ const copy: Record<Language, CaseCopy> = {
         copy: '自分で決めた周期を過ぎた味が上に来て、飲み物は「そろそろ飲もう」と表示。気が乗らなければ「7日後にまた表示」で先送りでき、記録は消えない。',
         image: '/works/haojiu-meichi/ui/v11-due.jpg',
         alt: '好久没吃 1.1 そろそろ一覧',
-        attraction: 'なぜこうしたか：見えるのは自分の生活のリズムで、アプリが決めた通知周期ではない。',
+        attraction: 'なぜこうしたか：食べたくない時は削除せず 7 日後に回すので、履歴も周期も崩れない。',
       },
     ],
     decisionsKicker: 'Design decisions',
@@ -248,7 +245,6 @@ const copy: Record<Language, CaseCopy> = {
     loopKicker: 'Behavior loop',
     loopTitle: '一回の記録を次の周期の参考にする',
     loopCopy: '食べた後に日付を更新し、周期表を本人の実際の生活リズムへ近づけていく。蓄積した記録で「前回いつ食べたか」もすぐ探せる。',
-    loop: [['記録', '食べ物と日付を保存'], ['計算', '前回からの日数を表示'], ['設定', '個人の目安周期を決める'], ['判断', '今また食べるかを選ぶ'], ['更新', '食後に日付を更新'], ['蓄積', '個人の周期ができる']],
     iterKicker: '改版',
     iterTitle: '「初めて使う人」として2回たどり直し、現在の1.1版に',
     iterCopy: '現在の1.1版は、「初めて使う人」として2回たどり直して改めたもの。模擬の新規ユーザー2人（ガイドどおりに入力する人、ガイドを飛ばす人）に実際の画面コードで全体をたどらせ、さらに「アプリを何も知らない人」としてもう一度たどり、つまずく箇所を一つずつ直した。まだ実ユーザーによるテストではなく、それが次のステップ。',
@@ -330,14 +326,6 @@ export default function TasteAgainCasePage() {
         <Chapter id="loop" no={n('loop')} title={chapters[3].title}>
           <P lead>{t.loopTitle}</P>
           <div className="mt-5"><P>{t.loopCopy}</P></div>
-          <p className="mt-8 flex max-w-[760px] flex-wrap items-baseline gap-x-3 gap-y-3 text-[15px] leading-7">
-            {t.loop.map(([a, b], i) => (
-              <span key={a} className="inline-flex items-baseline gap-3">
-                <span><b className="font-semibold">{a}</b> <span className="text-[#74777F]">{b}</span></span>
-                {i < t.loop.length - 1 ? <span aria-hidden="true" className="text-[#A87A07]">→</span> : <span aria-hidden="true" className="text-[#A87A07]">↺</span>}
-              </span>
-            ))}
-          </p>
         </Chapter>
 
         <Chapter id="iteration" no={n('iteration')} title={chapters[4].title}>

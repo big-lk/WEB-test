@@ -25,6 +25,8 @@ export type PortfolioWork = {
   }
   delivery?: [string, string][]
   image?: string
+  /** 方案首图已完整列出步骤时，不再显示“方案包括”列表 */
+  hideParts?: boolean
   /** 卡片封面（作品列表、首页、时间线）；不填则用 image */
   cover?: string
   detailImage?: string
@@ -39,6 +41,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   en: [
     {
       id: 'co-creative-ai-training',
+      hideParts: true,
       title: 'AI Co-Creation Interface That Draws Out Personal Judgment',
       type: 'AI interaction / Master’s research',
       category: 'AI interaction / Master’s research',
@@ -101,7 +104,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ], limitation: 'The atmosphere-first group had only 6 people, so its results are exploratory; stage 2 rates impressions of screen scenarios, not real use; the stage 3 eye-tracking study is still planned.' },
       modules: [
-        { kicker: 'Research process', title: 'Three stages: find the problem, compare interfaces, then watch real conversations', text: 'Stage 1 found that feeling involved and wanting to continue do not move together. Stage 2 compares three screens: history only, the AI’s reading shown, and an editable reading with per-item deciders. Stage 3 uses six real turns with eye tracking to see whether people edit after noticing a gap.', stacked: true, images: [
+        { kicker: 'Research process', title: 'Three stages: find the problem, compare interfaces, then watch real conversations', text: 'Three stages build on each other: stage 1 (47 people) is done, the stage 2 interface comparison is in progress, and the stage 3 eye-tracking study is planned. The figure shows what each stage does.', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-en.svg', alt: 'Three research stages: scenario comparison, interface scenario study, live conversation with eye tracking', wide: true },
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
@@ -135,7 +138,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: [
         'Three equally compliant, clearly different schemes: what the car is doing (A), where to look (B), what might happen there and whether you see it yourself (C).',
         'Only channels production cars already have: a HUD of about 12°×4°, side-specific ambient light, the cluster and voice. Out-of-car AR markers were dropped because production HUD fields of view cannot reach them.',
-        'The study program runs with simulated participants; the study with people has not started. Expected: interest C > B > A, understanding and trust highest for A, to be tested.',
+        'Expected: interest C > B > A, understanding and trust highest for A — still to be tested with people.',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
       cover: '/works/portfolio/covers/driving-hmi.jpg',
@@ -346,7 +349,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: 'Interaction design exploration · Oven-state previews',
       status: 'Concept + 66-person survey · presented at JSKE',
       role: 'Solo: concept, interface design, AI image generation, survey design and analysis',
-      methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, three survey revisions, 66-person concept survey',
+      methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, survey revised three times (final version: 66 respondents)',
       next: 'Concept and survey stage · prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.',
       description: 'A screen beside the oven shows, in real time, how the food will look at the current time, temperature and dryness. People adjust while watching, judge by eye when it looks right, and the oven gets the settings it needs.',
       question: 'Ovens are set by time and temperature, but people think in results such as “golden outside, soft inside”. Beginners struggle to turn the texture they want into numbers and end up guessing.',
@@ -371,7 +374,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         'Users just pick the look they want; the machine works out the time and temperature.',
-        'After a year of changing direction, it settled on a plan a company could build for one product, with its risks stated.',
       ],
       research: { sample: 'Online survey of 66 people (23 men, 43 women; about half aged 26–35). After an explanatory diagram, they rated the new method and compared it with dials and buttons. About 70% said they mostly understood how it works.', metrics: [], charts: [
           { title: 'Perceived benefits (multiple choice)', unit: 'people', total: 66, bars: [
@@ -456,7 +458,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: 'Interaction · Adjust while watching', title: 'People judge by eye, the oven keeps the numbers', text: 'The predicted image sits above the temperature and time controls. Change a value and the image follows; or pick a feature such as heat, firmness or browning and press + / − to have the values recalculated. Feelings like dryness also become adjustable sliders. Press start when it looks right.', points: [
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
-            'Two-way: from image to settings, or from settings to image',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese)' },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
@@ -520,7 +521,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power (redrawn from the original portfolio)', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
-            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle: lights go out after 10 s; in the tangle you cannot tell which plug feeds which appliance', half: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle, lights off: which plug feeds which appliance?', half: true },
             { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'Rings lit after touching the strip', caption: 'Touch the strip: each outlet lights by power, in the same color as its appliance (red ≈1800 W kettle, yellow ≈300 W microwave; example values)', half: true },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: 'Use sketches: tap to wake, find the plug by power', caption: 'Use sketches: tap to wake, find the plug by power', wide: true },
             { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
@@ -531,7 +532,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: 'Kettle · Ergonomics', title: 'People look down, so information goes on top', text: 'Kettles usually sit below eye level, so people look down at them. A side water window means bending knees and back to read it, and people can only sense 100 °C by the boil, not other temperatures. So water level and temperature move to a ring on the lid, and the base ring changes too, answering “is it powered, is it heating?”', images: [
             { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'Kettle lid ring', caption: 'Lid ring: the lit length shows the water level, the color the temperature', wide: true },
-            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: 'Side view versus top view posture', caption: 'A side window needs bending; looking down is natural' },
+            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: 'Side view versus top view posture', caption: 'Side view versus top view posture' },
             { src: '/works/portfolio/2026/alive-kettles.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
           ] },
         { kicker: 'Microwave · Tap to set', title: 'The circle on the phone matches the circle on the machine', text: 'Pick a recipe card on the phone; the circle on the card naturally matches the round knob, hinting that you tap the phone on it to transfer time and temperature by NFC in one go. A progress ring around the knob shows the remaining time and eases waiting. At the time the focus was on expressing temperature and keeping the design language consistent; the idea of “setting by image” later grew into the AI predicted-image oven.', images: [
@@ -572,7 +573,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ],
         [
           'Consistent touchpoints',
-          'Apply mark, color and type to drawings, documents, nameplates and signage.',
+          'Apply mark, color and type to machine bodies, nameplates and documents, and business cards.',
         ],
       ],
       processIcons: ['cube', 'route', 'pen', 'layers'],
@@ -584,7 +585,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
-        { kicker: 'B2B communication · Plant planning', title: 'Renders instead of explanations, to align quickly with mechanical designers', text: 'The plan had to be confirmed repeatedly across design, engineering and management. I built both floors in C4D with zones and routes marked, then walked the mechanical designers through equipment positions and aisles zone by zone. Compared with floor plans and notes, they could point out problems at a glance, and far fewer rounds were needed.', points: [
+        { kicker: 'B2B communication · Plant planning', title: 'Renders instead of explanations, to align quickly with mechanical designers', text: 'I built both floors in C4D with zones and routes marked, then walked the mechanical designers through equipment positions and aisles zone by zone. Compared with floor plans and notes, they could point out problems at a glance, and far fewer rounds were needed.', points: [
             'Ground floor: production, storage, parts and service areas',
             'Upper floor: production, visitor route and offices',
             'Fire doors, logistics doors and other safety-related positions marked',
@@ -737,7 +738,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ] },
       modules: [
-        { kicker: 'Entry point · Counter scanning', title: 'Log items on the counter, not at the fridge', text: 'Unpacking and sorting happen on the kitchen counter, not at the fridge, so that is the best moment to log items. The scanner is a separate accessory: it charges magnetically beside the door screen and comes off to the counter, where you scan items one by one before putting them away together.', points: [
+        { kicker: 'Entry point · Counter scanning', title: 'Log items on the counter, where sorting already happens', text: 'Unpacking and sorting happen on the kitchen counter, not at the fridge, so that is the best moment to log items. The scanner is a separate accessory: it charges magnetically beside the door screen and comes off to the counter, where you scan items one by one before putting them away together.', points: [
             'Infrared code scanning + image recognition; label printing was a concept, not built',
             'Cylinder changed to a square column: one fewer moving joint, and easier to snap back onto the fridge',
             'An outline light shows both that it is working and where the scan area is',
@@ -763,10 +764,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
           ] },
-        { kicker: 'Prototype · 1/4 light model', title: 'A model where the guidance actually lights up', text: 'The body and doors were built at 1/4 scale from PVC board, with 5 V LED strips set into grooves in the doors. A breadboard and switches on the back light each strip separately, to show where the two-step guidance appears and how it looks.', points: [
-            'Done: C4D flow animation + 1/4 physical model',
-            'Not done: recognition accuracy and user testing',
-          ], images: [
+        { kicker: 'Prototype · 1/4 light model', title: 'A model where the guidance actually lights up', text: 'The body and doors were built at 1/4 scale from PVC board, with 5 V LED strips set into grooves in the doors. A breadboard and switches on the back light each strip separately, to show where the two-step guidance appears and how it looks.', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 fridge model with scanner', caption: 'Body and scanner' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door strips lit one by one' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: 'Light strips inside the model', caption: 'Shelf strips inside' },
@@ -779,6 +777,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   ja: [
     {
       id: 'co-creative-ai-training',
+      hideParts: true,
       title: '個人ならではの判断を引き出すAI共創インターフェース',
       type: 'AIインタラクション / 修士研究',
       category: 'AIインタラクション / 修士研究',
@@ -821,7 +820,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ], limitation: '食事場面重視群は6名のみで探索的な結果。第2段階は画面シナリオへの印象評価で実際の操作ではなく、第3段階の視線計測実験は計画段階。' },
       modules: [
-        { kicker: '研究の流れ', title: '三段階で検証：課題を見つけ、画面を比べ、実際の対話を見る', text: '第1段階で「関与できる感覚」と「続けたい気持ち」が一致しないことが分かった。第2段階では対話履歴のみ・AIの解釈表示・解釈編集と判断分担の三つの画面を比較し、第3段階では6ターンの実対話と視線計測で、ずれに気づいた後に修正するかを見る。', stacked: true, images: [
+        { kicker: '研究の流れ', title: '三段階で検証：課題を見つけ、画面を比べ、実際の対話を見る', text: '三段階で順に進める。第1段階（47名）は完了、第2段階のUI比較は実施中、第3段階の視線計測実験は計画中。各段階の内容は下の図のとおり。', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-ja.svg', alt: '研究の三段階：場面比較調査、UIシナリオ比較、実対話と視線計測', wide: true },
           ] },
         { kicker: 'テスト画面', title: '左に対話、右にAIの読み取りと判断分担', text: '視線計測実験用のテスト画面（開発中）。右側の各カードが一つの価値項目で、AI推測・推測理由・確信度・根拠となったターンを示し、下の三つのボタンで誰が判断するかを選ぶ。下部では現在の設定から次に伝える例文を作れる。対話は模擬キャラクターによるもので、実在の参加者データは含まない。', stacked: true, images: [
@@ -855,7 +854,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: [
         '法規を満たしつつ互いにはっきり違う3案：車が何をしているか（A）、どこを見るか（B）、そこで何が起こりうるか、自分で見られているか（C）。',
         '量産車にある手段だけを使う：約12°×4°のHUD、左右別のアンビエントライト、メーター、音声。車外のARマーカーは量産HUDの視野では届かないため取りやめた。',
-        '実験プログラムは模擬参加者で動作を確認済みで、人による実験はこれから。予想は興味 C＞B＞A、理解と信頼は A が最も高い。実験で確かめる。',
+        '予想は興味 C＞B＞A、理解と信頼は A が最も高い。人による実験で確かめる。',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
       cover: '/works/portfolio/covers/driving-hmi.jpg',
@@ -1053,7 +1052,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: 'インタラクション探索期・オーブン状態プレビュー',
       status: 'コンセプト＋66名調査・日本感性工学会で発表',
       role: '個人制作：コンセプト、インターフェースデザイン、AI画像生成、アンケート設計と分析',
-      methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケート3回改訂、66名のコンセプト調査',
+      methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケートを3回改訂（最終版は66名が回答）',
       next: 'コンセプトとアンケートの段階 · 予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。',
       description: 'オーブンの横に画像画面があり、いまの時間・温度・乾燥度で焼いたときの様子をリアルタイムに生成する。見ながら調整し「これだ」と感覚で判断すれば、機械は必要な設定値を得る。',
       question: 'オーブンは時間と温度で設定するが、人が思い描くのは「外はきつね色、中はふんわり」という結果。初心者は欲しい食感を数値に置き換えられず、試行錯誤を繰り返す。',
@@ -1066,7 +1065,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         '欲しい焼き上がりを選ぶだけで、時間と温度は機械が換算する。',
-        '1年かけて何度も方向を変え、企業が一つの製品のために取り組める案に落ち着いた。リスクも明記した。',
       ],
       research: { sample: '66名へのオンラインアンケート（男性23名、女性43名、約半数が26〜35歳）。操作説明図を見たうえで新しい方式を評価し、ダイヤルやボタンと比較した。約70%が操作をおおむね理解できたと回答。', metrics: [], charts: [
           { title: '新方式の利点（複数回答）', unit: '人', total: 66, bars: [
@@ -1142,7 +1140,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '操作 · 見ながら調整', title: '人は感覚で判断し、数値は機械が覚える', text: '画面の上に予測画像、下に温度と時間。数値を変えれば画像が変わり、逆に「火加減」「硬さ」「焼き色」などの特徴を選んで + / − を押せば数値が換算される。乾燥度のような感覚も調整バーにした。欲しい姿になったらスタート。', points: [
             'AIは柔らかい〜硬い、白い〜焼き色の濃いまで複数の結果を同時に示し、それぞれに時間と温度が付く',
-            '双方向：画像から数値へ、数値から画像へ',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
@@ -1192,7 +1189,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/alive-2023/power-color-ja.svg', alt: '色とパワーの対応', caption: '色とパワーの対応（元の作品集をもとに再描画）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-ja.jpg', alt: '家電の電力分布の円グラフ', caption: '家電の電力分布：低電力が多数' },
-            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段：10 秒操作がないと消灯。絡んだコードでは、どのプラグがどの家電か分からない', half: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段は消灯：どのプラグがどの家電か分からない', half: true },
             { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'タップに触れて点灯したリング', caption: 'タップに触れる：各口が電力に応じて点灯し、家電と同じ色に（赤＝約 1800 W のケトル、黄＝約 300 W の電子レンジ。例の値）', half: true },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使い方スケッチ：触れて起動、消費電力でプラグを探す', caption: '使い方スケッチ：触れて起動、消費電力でプラグを探す', wide: true },
             { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
@@ -1203,7 +1200,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '電気ケトル · 人間工学', title: '人は上から見る。だから情報は上面に', text: 'ケトルは目線より低い台に置かれることが多く、人は上から見下ろす。側面の水位窓は膝と腰を曲げないと見えず負担になる。また人は沸騰で100 ℃を感じられても、他の温度は判断しにくい。そこで水量と温度を蓋のリングに表示し、台座のリングも同期して「通電しているか、沸かしているか」に応える。', images: [
             { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'ケトル上面のリング', caption: '上面のリング：光る長さが水量、色が温度', wide: true },
-            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '側面を見る姿勢と上から見る姿勢', caption: '側面窓はかがむ必要があり、上から見るのが自然' },
+            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '側面を見る姿勢と上から見る姿勢', caption: '側面から見る姿勢と上から見る姿勢' },
             { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
           ] },
         { kicker: '電子レンジ · かざして設定', title: 'スマホの円と本体の円が対応する', text: 'スマホで料理カードを選ぶと、カードの円と本体ダイヤルの円が自然に対応し、スマホをかざすよう促す。NFCで時間と温度を一度に送り、ダイヤル外周のプログレスバーが残り時間を示して待つ不安を和らげる。当時は温度の表現とデザイン言語の統一を主に考えていた。「画像で設定する」というアイデアは、後のAI予測画像オーブンへ発展した。', images: [
@@ -1233,7 +1230,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ['レンダリングで合意', '1・2階を3Dにし、機械設計の担当者とゾーンごとに確認。'],
         ['ゾーンと動線', '生産・倉庫・事務エリア、見学動線、防火扉、物流扉を表示。'],
         ['ブランド刷新', '「金鑫」から、「鑫」と「豊」から直接形をとったマークへ。赤は落ち着きを表す。'],
-        ['すべての接点で統一', 'マーク・色・書体を図面、資料、銘板、サインに展開。'],
+        ['すべての接点で統一', 'マーク・色・書体を設備の機体、銘板と資料、名刺に展開。'],
       ],
       processIcons: ['cube', 'route', 'pen', 'layers'],
       outcomes: [
@@ -1244,7 +1241,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
-        { kicker: 'BtoBのコミュニケーション · 工場計画', title: '説明の代わりにレンダリングで、機械設計者とすばやく合意', text: '計画はデザイン・エンジニアリング・管理の間で繰り返し確認が必要だった。C4Dで1・2階をモデル化してゾーンと動線を示し、そのレンダリングを使って機械設計の担当者と設備位置や通路をゾーンごとに確認した。平面図と文章よりも問題が一目で指摘でき、やり取りの回数が大きく減った。', points: ['1階：生産、倉庫、部品、サービスエリア', '2階：生産エリア、見学動線、事務所', '防火扉や物流扉など安全に関わる位置を表示'], images: [
+        { kicker: 'BtoBのコミュニケーション · 工場計画', title: '説明の代わりにレンダリングで、機械設計者とすばやく合意', text: 'C4Dで1・2階をモデル化してゾーンと動線を示し、そのレンダリングを使って機械設計の担当者と設備位置や通路をゾーンごとに確認した。平面図と文章よりも問題が一目で指摘でき、やり取りの回数が大きく減った。', points: ['1階：生産、倉庫、部品、サービスエリア', '2階：生産エリア、見学動線、事務所', '防火扉や物流扉など安全に関わる位置を表示'], images: [
             { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: '工場2階の計画レンダリング', caption: '2階：生産エリア、見学動線、事務所', wide: true },
           ] },
         { kicker: 'ブランド刷新 · 「金鑫」から「鑫豊」へ', title: 'マークと社名がようやく一致した', text: '以前は「金鑫」と読める回転する鉤形のマークと、緑地に金文字の名刺を使っていた。社名と一致せず、細い線は銘板サイズでつぶれ、配色も商社や宝飾店のよう。新しいマークは三つの扇形が「鑫」の三つの「金」を表し、下に「丰」を置く。黒みのある赤に墨黒と鋼グレーを合わせ、設備メーカーらしい印象にした。', images: [
@@ -1353,7 +1350,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ] },
       modules: [
-        { kicker: '着眼点 · テーブルでのスキャン', title: '冷蔵庫の前ではなく、テーブルで登録する', text: '袋を開けて仕分けるのは冷蔵庫の前ではなくキッチンのテーブル。そこが登録にいちばん合う瞬間だ。そこでスキャナーを独立した付属品にした。普段は扉の画面の横に磁石で付いて充電し、使うときは外してテーブルへ。一つずつスキャンしてから、まとめて冷蔵庫に入れる。', points: [
+        { kicker: '着眼点 · テーブルでのスキャン', title: '仕分けるテーブルで、ついでに登録する', text: '袋を開けて仕分けるのは冷蔵庫の前ではなくキッチンのテーブル。そこが登録にいちばん合う瞬間だ。そこでスキャナーを独立した付属品にした。普段は扉の画面の横に磁石で付いて充電し、使うときは外してテーブルへ。一つずつスキャンしてから、まとめて冷蔵庫に入れる。', points: [
             '赤外線コード読み取り＋画像認識。ラベル印刷は構想のみで未実装',
             '円柱形から角柱形へ。可動部が一つ減り、冷蔵庫にも磁石で戻しやすい',
             '輪郭のライトが「動作中」とスキャン範囲を同時に示す',
@@ -1379,7 +1376,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
           ] },
-        { kicker: '試作 · 1/4ライトモデル', title: '誘導が実際に光るモデル', text: 'PVC板で1/4の本体と扉をつくり、扉の溝に5 VのLEDテープを埋め込んだ。背面のブレッドボードとスイッチで1本ずつ点灯でき、2段階の誘導がどこにどう見えるかを示す。', points: ['実施：C4Dの流れアニメーション＋1/4の実物模型', '未実施：認識精度とユーザーテスト'], images: [
+        { kicker: '試作 · 1/4ライトモデル', title: '誘導が実際に光るモデル', text: 'PVC板で1/4の本体と扉をつくり、扉の溝に5 VのLEDテープを埋め込んだ。背面のブレッドボードとスイッチで1本ずつ点灯でき、2段階の誘導がどこにどう見えるかを示す。', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4冷蔵庫模型とスキャナー', caption: '本体とスキャナー' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを1本ずつ点灯' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部のライト', caption: '庫内の段のライト' },
@@ -1392,6 +1389,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   zh: [
     {
       id: 'co-creative-ai-training',
+      hideParts: true,
       title: '引导用户输入独特判断的 AI 共创界面',
       type: 'AI 交互 / 硕士研究',
       category: 'AI 交互 / 硕士研究',
@@ -1428,7 +1426,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['判断分担细到每个项目', '不同的人看重的东西不同，不能整段对话一刀切，要让用户对每个价值项目分别选由谁判断。'],
         ], limitation: '看重用餐氛围的一组只有 6 人，结果只作探索参考；第 2 阶段是对画面剧本的印象评价，不是实际操作；第 3 阶段的眼动实验还在计划中。' },
       modules: [
-        { kicker: '研究过程', title: '分三步验证：先找问题，再比界面，最后看真实对话', text: '第 1 阶段发现“能参与”和“想继续用”并不同步；第 2 阶段比较三种界面：只有对话记录、显示 AI 的理解、理解可编辑并能分担判断；第 3 阶段用 6 轮真实对话和眼动追踪，看用户发现偏差后会不会修改。', stacked: true, images: [
+        { kicker: '研究过程', title: '分三步验证：先找问题，再比界面，最后看真实对话', text: '三个阶段逐步推进：第 1 阶段（47 人）已完成，第 2 阶段界面比较进行中，第 3 阶段眼动实验计划中。各阶段做什么见下图。', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-zh.svg', alt: '研究分三个阶段：场景比较调查、界面剧本比较、实际对话与眼动', wide: true },
           ] },
         { kicker: '测试界面', title: '左边是对话，右边是 AI 的理解和判断分担', text: '眼动实验用的测试界面，还在开发中。右侧每张卡片是一个价值项目：AI 推测、推测理由、可信度和依据的轮次，下面三个按钮选由谁判断；底部可以按当前设定生成下一句例文。对话用的是模拟角色，不含真实参与者数据。', stacked: true, images: [
@@ -1462,7 +1460,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: [
         '三个方案同样合规、彼此区分：车在做什么（A）、该看哪里（B）、那里可能出什么事、你自己会看了吗（C）。',
         '只用量产车已有的通道：约 12°×4° 的 HUD、按侧点亮的氛围灯、仪表和语音；车外 AR 标注因量产 HUD 视场做不到而撤下。',
-        '实验程序已用模拟被试跑通，真人实验尚未开始；预期兴趣 C＞B＞A、理解与信任 A 最高，需由实验检验。',
+        '预期兴趣 C＞B＞A、理解与信任 A 最高，有待真人实验检验。',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
       cover: '/works/portfolio/covers/driving-hmi.jpg',
@@ -1567,7 +1565,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：需求定义、调研、UX/UI，借助 AI 开发工具实现并上线',
       methods: '57 人概念问卷、行为流程设计、微信小程序开发',
       next: '已上线 MVP · 尚未开展用户测试与使用数据分析。',
-      description: '记下每种食物上次是什么时候吃的，再给它设一个自己的周期。记录攒久了随时能查，纠结今天吃什么时，能把好久没吃的味道找回来。已上线微信小程序。',
+      description: '记下每种食物上次是什么时候吃的，再给它设一个自己的周期。记录攒久了随时能查，纠结今天吃什么时，能把好久没吃的味道找回来。',
       question: '决定吃什么时，人往往只想得起最近吃过的几样，喜欢的味道就这样被遗忘；而每种食物多久想吃一次因人而异，统一的提醒并不适用。',
       process: [
         ['一键记录', '吃过就记一笔，自动算出“距上次多少天”。'],
@@ -1673,7 +1671,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '本科毕业后 · AI 家电交互探索',
       status: '概念方案 + 66 人调研 · 日本感性工学会发表',
       role: '独立完成：概念提出、界面设计、AI 图像生成、问卷设计与分析',
-      methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、三轮问卷设计、66 人概念调研',
+      methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、问卷改过三版（最终 66 人回答）',
       next: '概念与问卷阶段 · 预测准确性、高温腔内摄像和实际烤制效果都还没有用真实设备测试。',
       description: '烤箱侧边是一块图像屏：按当前设定的时间、温度和干燥度，实时生成烤好后的样子。用户边调边看，凭直觉判断“就是这个”，机器随之得到合适的参数。',
       question: '烤箱要用时间和温度来设定，但人心里想的是“外皮金黄、里面松软”这样的结果。新手很难把想要的口感换算成参数，只能反复试错。',
@@ -1686,7 +1684,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         '用户只管挑想要的样子，时间和温度由机器换算。',
-        '一年里换了几次方向，最后落在一个企业能为单款产品做的方案上，并写清了它的风险。',
       ],
       research: { sample: '66 人线上问卷（男 23、女 43，26–35 岁约占一半）：看过操作说明图后评价新方式，并与旋钮、按键比较。约 70% 表示基本看懂了操作。', metrics: [], charts: [
           { title: '认为新方式的好处（可多选）', unit: '人', total: 66, bars: [
@@ -1760,7 +1757,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11：五种味道的形状与颜色' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
-        { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度', '双向调节：从图到参数，或从参数到图'], images: [
+        { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面）' },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
@@ -1802,7 +1799,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: '起点 · 智能插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
-            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时：闲置 10 秒熄灯，线缠在一起，分不出哪个插头通到哪台电器', half: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时熄灯：分不出哪个插头通到哪台电器', half: true },
             { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: '碰一下插排后灯环亮起', caption: '碰一下插排：每一路按功率亮起，和对应电器同色（红约 1800 W 热水壶，黄约 300 W 微波炉；示例数值）', half: true },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使用方式草图：贴近唤醒、按功耗找插头', caption: '使用方式草图：贴近唤醒、按功耗找插头', wide: true },
             { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: '插排内部结构拆解', caption: '内部结构：灯光、按键与保护、传感、控制与电源转换', wide: true },
@@ -1813,11 +1810,11 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '热水壶 · 人机工程', title: '人是从上往下看的，所以信息放在顶面', text: '热水壶大多放在低于视线的台面上，人通常从上往下看。侧面的水位窗要弯腰屈膝才看得清，对膝盖和腰都是负担；而人只能凭沸腾感知 100 ℃，其他温度很难判断。所以把水量和温度都放到顶盖的灯环上；底座灯环同步变色，回应“通电了没有、是不是在烧”。', images: [
             { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: '热水壶顶面灯环', caption: '顶面灯环：亮的长度是水量，颜色是温度', wide: true },
-            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '侧面看与从上看的姿势对比', caption: '侧窗需要弯腰屈膝，从上看更自然' },
+            { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '侧面看与从上看的姿势对比', caption: '侧看与俯看的姿势对比' },
             { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加热中的顶面灯环', caption: '加热时灯环变暖色' },
           ] },
         { kicker: '微波炉 · 贴一贴设定', title: '手机上的圆，对应机身上的圆', text: '在手机上选好料理卡片，卡片里的圆形与机身旋钮的圆形自然对应，暗示用户把手机贴上去，通过 NFC 一次传好时间和温度；旋钮外圈的进度条显示剩余时间，减少等待的不安。当时主要考虑的是温度表达和设计语言的统一；“用图像来设定”这个想法，后来延伸成了 AI 预测图像烤箱。', images: [
-            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴上旋钮，一次传好时间和温度', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴靠旋钮传输设定', wide: true },
             { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '微波炉的时间旋钮与温度旋钮', caption: '上旋钮管时间，外圈像进度条；下旋钮管温度，按一下切换微波与烤箱', wide: true },
           ] },
       ],
@@ -1843,7 +1840,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ['快速出图对齐', '先把一、二层做成三维效果图，再和机械设计人员逐区确认。'],
         ['分区与动线', '标出生产、仓储、办公区，以及参观动线、消防门和物流门。'],
         ['品牌升级', '从“金鑫”换成直接取形于“鑫”“丰”的标志，红色取其沉稳。'],
-        ['统一到每个触点', '把标志、色彩和字体落到图纸、文件、铭牌和导视上。'],
+        ['统一到每个触点', '把标志、色彩和字体落到设备机身、铭牌资料和名片上。'],
       ],
       processIcons: ['cube', 'route', 'pen', 'layers'],
       outcomes: [
@@ -1854,7 +1851,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
-        { kicker: 'B 端沟通 · 厂区规划', title: '用效果图代替解释，和机械设计人员快速对齐', text: '方案要在设计、工程和管理之间反复确认。我先用 C4D 把厂房一、二层搭成三维模型，标出功能分区和动线，再拿着效果图和工程机械设计人员逐区确认设备位置和通道。比起平面图加文字，对方一眼就能指出问题，来回次数少了很多。', points: ['一层：生产、仓储、配件与服务区', '二层：生产区、参观动线与办公', '标出消防门、物流门等安全相关位置'], images: [
+        { kicker: 'B 端沟通 · 厂区规划', title: '用效果图代替解释，和机械设计人员快速对齐', text: '我先用 C4D 把厂房一、二层搭成三维模型，标出功能分区和动线，再拿着效果图和工程机械设计人员逐区确认设备位置和通道。比起平面图加文字，对方一眼就能指出问题，来回次数少了很多。', points: ['一层：生产、仓储、配件与服务区', '二层：生产区、参观动线与办公', '标出消防门、物流门等安全相关位置'], images: [
             { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: '厂房二层空间规划效果图', caption: '二层：区分生产区、参观动线与办公室', wide: true },
           ] },
         { kicker: '品牌升级 · 从“金鑫”到“鑫丰”', title: '标志和公司名终于对上了', text: '升级前，公司用一个读作“金鑫”的旋转钩形标志，配绿底金字的名片：名字对不上，细线条缩到铭牌上会糊，配色也像商贸和金店。新标志的三块扇形对应“鑫”的三个“金”，下方是“丰”；深红带一点黑，配墨黑和钢灰，更像一家做设备的工业企业。', images: [
@@ -1893,8 +1890,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['pen', 'grid', 'book'],
       outcomes: [
-        '从文字标志发展出可以单独使用的图形符号。',
-        '用网格制图和色彩、字体规范，保证不同载体上的一致性。',
+        '从文字标志发展出可以单独使用的图形符号，并建立网格制图与中英文组合规范。',
+        '完成标志、标准制图与 43 页 VI 手册。',
       ],
       image: '/works/portfolio/redraw/vi-cover.jpg',
       cover: '/works/portfolio/covers/corporate-vi.jpg',
@@ -1964,7 +1961,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ] },
       modules: [
-        { kicker: '切入点 · 桌面扫描', title: '在桌面登记，而不是在冰箱前', text: '拆袋、分类发生在厨房桌面，而不是冰箱前，这是最适合登记的时刻。所以扫描终端做成独立配件：平时吸在冰箱门屏旁充电，用时取下放到桌面，拿起一样扫一样，扫完一起放进冰箱。', points: [
+        { kicker: '切入点 · 桌面扫描', title: '在厨房桌面顺手完成登记', text: '拆袋、分类发生在厨房桌面，而不是冰箱前，这是最适合登记的时刻。所以扫描终端做成独立配件：平时吸在冰箱门屏旁充电，用时取下放到桌面，拿起一样扫一样，扫完一起放进冰箱。', points: [
             '红外扫码 + 图像识物；打印标签为设想，未实现',
             '从圆柱形改为方柱形：少一个活动关节，也更容易磁吸贴回冰箱',
             '轮廓灯同时提示“正在工作”和扫描范围',
@@ -1987,7 +1984,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
           ] },
-        { kicker: '原型 · 1/4 灯光模型', title: '把两步指引做成能亮的模型', text: '用 PVC 板搭出 1/4 的机身和门板，在门上开槽嵌入 5 V LED 灯条，背部用面包板和开关接线，每根灯条可以单独点亮，用来演示门外、门内两步指引的位置和观感。', points: ['完成：C4D 流程动画 + 1/4 实物模型', '未做：识别准确度测试与用户测试'], images: [
+        { kicker: '原型 · 1/4 灯光模型', title: '把两步指引做成能亮的模型', text: '用 PVC 板搭出 1/4 的机身和门板，在门上开槽嵌入 5 V LED 灯条，背部用面包板和开关接线，每根灯条可以单独点亮，用来演示门外、门内两步指引的位置和观感。', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 冰箱模型与扫描终端', caption: '机身与扫描终端' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '门上灯条点亮', caption: '门上灯条单独点亮' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部灯条', caption: '内部层架灯条' },

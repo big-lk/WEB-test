@@ -95,7 +95,7 @@ const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   'alive-energy-link': {
     en: 'The smart power strip, kettle, and microwave/oven are three appliance nodes. Outlet lighting identifies connections, and each device communicates its own power or operating state.',
     ja: 'スマート電源タップ、ケトル、電子レンジ・オーブンを3つの家電ノードとして扱う。差込口のライトで接続を識別し、各製品の電力や動作状態を伝える。',
-    zh: '智能排插、热水壶和微波/烤箱是三个家电节点。排插灯光帮助辨认连接，各设备再呈现自身的功率或工作状态。',
+    zh: '插排、热水壶和微波/烤箱是三个家电节点。插排灯光帮助辨认连接，各设备再呈现自身的功率或工作状态。',
   },
   'factory-planning': {
     en: 'The renders separate production, storage, office, and service zones, and mark visitor routes and safety-related doors.',
@@ -368,6 +368,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               </a>
               <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
             </figure>
+            {work.hideParts ? null : (<>
             <div className="mt-10"><P>{c.parts}</P></div>
             <ol className="mt-4 grid max-w-[680px] gap-3">
               {work.process.map(([title, description], i) => {
@@ -380,6 +381,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 )
               })}
             </ol>
+            </>)}
             {work.videos?.length ? (
               <div className={`mt-10 grid gap-6 ${work.videos.length > 1 ? 'sm:grid-cols-2' : ''}`}>
                 {work.videos.map((video, vi) => (

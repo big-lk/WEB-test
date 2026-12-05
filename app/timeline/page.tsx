@@ -63,7 +63,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         kind: 'project',
         title: 'ALIVE 智能家电系统',
         subtitle: '独立作品',
-        description: '以智能排插为中心，连接微波/烤箱和热水壶：找到线材、看见功率、联动设备状态。',
+        description: '以插排为中心，连接微波/烤箱和热水壶：找到线材、看见功率、联动设备状态。',
         works: ['alive-energy-link'],
       },
       {
@@ -71,7 +71,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         kind: 'project',
         title: 'AI 预测图像烤箱',
         subtitle: '独立作品',
-        description: '先看预测的烤制状态图选出想要的成品，得到参考时间，再微调时长预览细微变化；PS 搭建的界面概念。',
+        description: '先看成品预想图挑出想要的样子，得到参考时间，再微调时长看细微变化；用 PS 做了界面原型。',
         works: ['smart-oven-timing'],
       },
       {
