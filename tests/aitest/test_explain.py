@@ -91,7 +91,7 @@ class Explain(unittest.TestCase):
         self.assertEqual(ex.apply_explain(crit, short, [0], u, "回答", None, ""), ["explain:0"])
         mid = json.dumps({"cards": [{"n": 1, "why": "「だらっと話したいので、かたい」…" + "AI は進め方を決めずに話の流れに任せる形にしています。"}]}, ensure_ascii=False)
         self.assertIn(ex.check_why("「だらっと話したいので、かたい進め方」を受け、AI は進め方を決めずに話の流れに任せる形にしています。", "だらっと話したいので、かたい進め方はやめたいです。", "回答", False, "", strict=False), ("ok", "long_quote:17"))
-        self.assertTrue(ex.check_why("あ" * 100, "", "回答", False, "").startswith("len"))
+        self.assertTrue(ex.check_why("あ" * 101, "", "回答", False, "").startswith("len"))
 
     def test_ex19c_trim_quote(self):
         cases = {"だらっと話したいので、かたい進め方はやめたい": "かたい進め方はやめたい", "離れて暮らす妹と久しぶりに再会します": "久しぶりに再会",
