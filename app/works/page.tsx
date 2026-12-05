@@ -76,26 +76,15 @@ export default function WorksPage() {
             <p className="text-sm text-neutral-600 dark:text-neutral-400">{t.groups[groupIndex][1]}</p>
           </div>
 
-      <div className="relative mt-8 space-y-10 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-[#EEAF1C]/45 md:before:left-[12.25rem]">
+      <div className="mt-8 grid gap-6 md:grid-cols-2">
         {groupWorks.map((work) => (
-          <div key={work.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-4 md:grid-cols-[10rem_1.5rem_minmax(0,1fr)] md:gap-x-6">
-            <div className="hidden pt-5 text-right md:block">
-              <p className="text-lg font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</p>
-              <p className="mt-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{work.period}</p>
-            </div>
-            <div aria-hidden="true" className="relative col-start-1 row-start-1 flex justify-center md:col-start-2">
-              <span className="relative z-10 mt-6 size-3 rounded-full border-2 border-[#A87A07] bg-white/40 backdrop-blur-xl dark:border-[#EEAF1C] dark:bg-[#0F1013]" />
-            </div>
-            <article id={work.id} className="scroll-mt-24 col-start-2 row-start-1 overflow-hidden rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl dark:border-white/10 dark:bg-neutral-900 md:col-start-3">
-            <div className="border-b border-black/[0.08] px-6 py-4 md:hidden">
-              <p className="text-lg font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</p>
-              <p className="mt-1 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{work.period}</p>
-            </div>
-            <div>
+          <div key={work.id} className="flex">
+            <article id={work.id} className="scroll-mt-24 flex w-full flex-col overflow-hidden rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl dark:border-white/10 dark:bg-neutral-900">
+            <div className="flex flex-1 flex-col">
               {'image' in work && work.image ? (
-                <div className="grid place-items-center border-b border-black/[0.08] bg-[#14161B] p-2 md:p-4">
-                  <img src={work.cover ?? work.image} alt={work.title} loading="lazy" decoding="async" className="max-h-[360px] w-full object-contain md:max-h-[520px]" />
-                </div>
+                <Link href={work.href} className="block overflow-hidden border-b border-black/[0.08] bg-[#F3F0EA] dark:border-white/10 dark:bg-[#0F1013]">
+                  <img src={work.cover ?? work.image} alt={work.title} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover transition duration-500 hover:scale-[1.02]" />
+                </Link>
               ) : (
                 <div className="grid min-h-[320px] place-items-center bg-[#F6ECD2] px-8 text-center dark:bg-[#0F1013]">
                   <div>
@@ -106,19 +95,20 @@ export default function WorksPage() {
                   </div>
                 </div>
               )}
-              <div className="p-6 md:p-8">
-                <div className="mb-4 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.16em] font-mono text-neutral-500">
+              <div className="flex flex-1 flex-col p-6 md:p-7">
+                <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-[0.14em] font-mono text-neutral-500">
+                  <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>
-                <p className="mb-3 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
-                <h3 className="text-3xl font-semibold tracking-[-0.015em]">{work.title}</h3>
-                <p className="mt-4 leading-8 text-neutral-600 dark:text-neutral-300">{work.description}</p>
-                <dl className="mt-8 grid gap-4 text-sm">
+                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{work.title}</h3>
+                <p className="mt-2 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
+                <p className="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">{work.description}</p>
+                <dl className="mb-auto mt-6 grid gap-4 text-sm">
                   <div className="grid gap-1 border-t border-black/[0.08] pt-4 dark:border-white/10"><dt className="font-semibold text-neutral-950 dark:text-white">{t.detailLabels.role}</dt><dd className="text-neutral-600 dark:text-neutral-400">{work.role}</dd></div>
                   <div className="grid gap-1 border-t border-black/[0.08] pt-4 dark:border-white/10"><dt className="font-semibold text-neutral-950 dark:text-white">{t.detailLabels.next}</dt><dd className="text-neutral-600 dark:text-neutral-400">{work.next}</dd></div>
                 </dl>
                 {work.href.startsWith('/works/') ? (
-                  <Link href={work.href} className="mt-8 inline-flex rounded-2xl bg-[#EEAF1C] px-5 py-3 text-sm font-semibold text-black no-underline transition hover:bg-[#D99A12]">
+                  <Link href={work.href} className="mt-6 self-start inline-flex rounded-2xl bg-[#EEAF1C] px-5 py-3 text-sm font-semibold text-black no-underline transition hover:bg-[#D99A12]">
                     {t.viewCase} <span aria-hidden="true" className="ml-2">→</span>
                   </Link>
                 ) : null}

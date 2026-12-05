@@ -75,6 +75,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Next, an eye-tracking study checks whether people look back at the panel and edit after noticing a gap.',
       ],
       image: '/works/portfolio/ai-cocreation-steps-en.svg',
+      cover: '/works/portfolio/covers/ai-cocreation.jpg',
       gallery: [
       ],
       research: { sample: 'Stage 1 scenario comparison: 47 people read four AI conversations about the same dinner plan (gives a conclusion / thinks it through together × food only / extends to the dining atmosphere), rated each, then ranked them. They were split into three groups by whether they valued the food or the atmosphere more.', metrics: [
@@ -139,6 +140,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'The study program runs with simulated participants; the study with people has not started. Expected: interest C > B > A, understanding and trust highest for A, to be tested.',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
+      cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: 'Positioning', title: 'How far a notice can go', text: 'Regulation requires system-initiated maneuvers to be reported to the driver; every car has to do this. The difference is where the notice stops. Explaining what the car is doing earns understanding and trust, but the driver stays a bystander. Pointing to where to look gets people to follow instructions, which may leave nothing behind once cues stop. Only when attention itself is rewarded — looking finds something, looking first is confirmed, learned cues step back — do people want to look on their own.', stacked: true, images: [
             { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes (labels in Chinese); the impact tree on the right is a design hypothesis to be tested', wide: true, tall: true },
@@ -226,6 +228,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Privacy, explainable recommendations, and walking safety are priorities for the next prototype.',
       ],
       image: '/works/portfolio/2026/frametrace-cover.jpg',
+      cover: '/works/portfolio/covers/frametrace.jpg',
       href: '/works/frametrace',
     },
     {
@@ -254,6 +257,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'After a 57-person concept survey, built and released the WeChat mini program with AI development tools.',
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
+      cover: '/works/portfolio/covers/taste-again.jpg',
       href: '/works/taste-again',
     },
     {
@@ -296,6 +300,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         limitation: 'All numbers come from simulation, not from people. False alarms in real meetings, recognition delay and whether the stages fit need testing with people.',
       },
       image: '/works/iiyodomi/cover.jpg',
+      cover: '/works/portfolio/covers/iiyodomi.jpg',
       modules: [
         { kicker: 'Users · Scenes', title: 'The gap isn’t vocabulary; it’s the few seconds of “my turn”', text: 'The problem sits in the moment of speaking and just after: no help when stuck, and no memory of where it happened. Personas are split into three by language, stage and scene, to check that each feature fits real use.', images: [
             { src: '/works/iiyodomi/storyboard-en.jpg', alt: 'Four-panel storyboard of getting stuck at a lab meeting', caption: 'From getting stuck at a lab meeting to not recalling where', wide: true },
@@ -442,6 +447,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ],
         ], limitation: 'Concept and survey stage · the 66 responses reflect understanding and preference; prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.' },
       image: '/works/portfolio/2026/oven-hero.jpg',
+      cover: '/works/portfolio/covers/oven.jpg',
       gallery: [],
       modules: [
         { kicker: 'Trial and error · A year of changing direction', title: 'From “set by image” to “adjust while watching”', stacked: true, text: 'It started with the ALIVE microwave in 2023: tap a phone image card to the knob to send settings. Next came translating taste, warmth and texture into color, shape and firmness, and a detour into scoring cooking steps, before coming back to one idea: let people set the oven by watching the finished result. The survey went through three revisions.', images: [
@@ -507,6 +513,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Each appliance then places information to suit its use: the kettle on top, the microwave by phone tap.',
       ],
       image: '/works/portfolio/2026/alive-family.jpg',
+      cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
         { kicker: 'Start · Power strip', title: 'Color tells power use and finds the plug', text: 'The survey listed 11 socket problems, such as “can’t find the right plug in tangled cables” and “can’t tell which socket is drawing power.” Socket rings change color with power. Low-power appliances are more common at home, so colors change faster between 0 and 300 W. Color also raises energy awareness: the biggest consumer is visible at a glance.', points: [
@@ -577,6 +584,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'The mark changed from a business-card-only “Jinxin” to “Xinfeng”, matching the company name, as the company moves from a production plant toward an equipment product brand: under one master brand, products are named by business line and equipment type, so the equipment shows whose it is.',
       ],
       image: '/works/portfolio/factory-safety-vi/factory-first-floor.jpg',
+      cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
         { kicker: 'B2B communication · Plant planning', title: 'Renders instead of explanations, to align quickly with mechanical designers', text: 'The plan had to be confirmed repeatedly across design, engineering and management. I built both floors in C4D with zones and routes marked, then walked the mechanical designers through equipment positions and aisles zone by zone. Compared with floor plans and notes, they could point out problems at a glance, and far fewer rounds were needed.', points: [
@@ -625,6 +633,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Completed the logo, construction drawings, and a 43-page VI manual.',
       ],
       image: '/works/portfolio/redraw/vi-cover.jpg',
+      cover: '/works/portfolio/covers/corporate-vi.jpg',
       gallery: [
         { image: '/works/portfolio/redraw/vi-rationale-en.jpg', alt: 'Logo concept rationale showing the geometric K mark and its construction', caption: 'Logo development: a text-led identity becomes a geometric K mark with a rising triangle.' },
         { image: '/works/portfolio/redraw/vi-grid-en.jpg', alt: 'Geometric construction grid for the corporate logo', caption: 'Logo standardization: proportion and grid rules for consistent reproduction.' },
@@ -669,7 +678,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Order drives efficiency: one rule, new on the right and old on the left, plus two steps of light, so people don\'t need to remember where each item is.',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/2026/fridge-cmf.jpg',
+      cover: '/works/portfolio/covers/fridge.jpg',
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
@@ -797,6 +806,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '今後、視線計測で、ずれに気づいた後にパネルを見返して修正するかを確かめる。',
       ],
       image: '/works/portfolio/ai-cocreation-steps-ja.svg',
+      cover: '/works/portfolio/covers/ai-cocreation.jpg',
       gallery: [
       ],
       research: { sample: '第1段階の場面比較調査：47名が同じ夕食構想について4種類のAI対話（結論型／共議型 × 料理中心／会話・雰囲気まで拡張）を読み、個別に評価した後、4場面を比較して順位づけた。料理と食事場面のどちらを重視するかで三群に分けて比較した。', metrics: [
@@ -853,6 +863,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '実験プログラムは模擬参加者で動作を確認済みで、人による実験はこれから。予想は興味 C＞B＞A、理解と信頼は A が最も高い。実験で確かめる。',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
+      cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '位置づけ', title: '知らせ方はどこまで行けるか', text: 'システムが始めた動作を運転者に知らせることは法規の要件で、どの車も行う。違いは知らせ方がどの段階で止まるかにある。車が何をしているかの説明は理解と信頼を生むが、運転者は傍観者のまま。見る場所の指示は指示に従わせるだけで、提示がなくなれば何も残らないかもしれない。注意そのものに手応えがあるとき――見れば何かがあり、先に見れば確かめられ、覚えれば提示が退くとき――人は自分から見たくなる。', stacked: true, images: [
             { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応（図中は中国語）。右側の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
@@ -931,6 +942,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['frame', 'eye', 'camera', 'route'],
       outcomes: ['手の枠を実際のスマホのレンズに対応させる：ネイティブ／接近／クロップと残る画素数。', '主分析N=82で、概念全体の第一印象は5.65/7。', 'プライバシー、推薦理由、歩行安全は次のプロトタイプの優先課題。'],
       image: '/works/portfolio/2026/frametrace-cover.jpg',
+      cover: '/works/portfolio/covers/frametrace.jpg',
       href: '/works/frametrace',
     },
     {
@@ -955,6 +967,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['edit', 'calendar', 'list', 'check'],
       outcomes: ['前回からの日数と個人の目安周期を一つの判断で見られ、長期の記録もいつでも探せる。', '食べ物ごとに異なるリズムと目安周期を設定できる。', '57人の概念調査後、AI開発ツールでWeChatミニプログラムを完成・公開した。'],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
+      cover: '/works/portfolio/covers/taste-again.jpg',
       href: '/works/taste-again',
     },
     {
@@ -997,6 +1010,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         limitation: '数字はすべてシミュレーションによるもので、人での効果ではない。実際の会議での誤検出、認識の遅れ、段の妥当性は、人によるテストで確かめる必要がある。',
       },
       image: '/works/iiyodomi/cover.jpg',
+      cover: '/works/portfolio/covers/iiyodomi.jpg',
       modules: [
         { kicker: 'ユーザー · 場面', title: '足りないのは語彙ではなく、「自分の番」の数秒', text: '問題は話しているその瞬間と、話した後にある。詰まったときに助けがなく、後からどこで詰まったかも思い出せない。ユーザー像を言語・段・場面で三つに分け、各機能が実際の使い方に合うかを確かめた。', images: [
             { src: '/works/iiyodomi/storyboard-ja.jpg', alt: 'ゼミで詰まる場面の四コマ', caption: 'ゼミで詰まってから、後で詰まった所を思い出せないまで', wide: true },
@@ -1122,6 +1136,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['学習コストを下げる', '最終的な選択は新方式に偏らなかった。もっと覚えやすくする必要がある。'],
         ], limitation: 'コンセプトとアンケートの段階 · 66名の回答は理解と好みを示すもの。予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。' },
       image: '/works/portfolio/2026/oven-hero.jpg',
+      cover: '/works/portfolio/covers/oven.jpg',
       gallery: [],
       modules: [
         { kicker: '試行錯誤 · 1年で何度も方向転換', title: '「画像で設定」から「見ながら調整」へ', stacked: true, text: '出発点は2023年のALIVEの電子レンジ。スマホの画像カードをつまみにかざして設定を送る案だった。その後、味・温かさ・触感を色・形・硬さに置き換える試みや、調理工程を採点する寄り道を経て、一つの考えに戻った。仕上がりを見ながらオーブンを設定すること。アンケートは3回改訂した。', images: [
@@ -1173,6 +1188,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '各家電は使い方に合わせて情報を置く：ケトルは上面、レンジはスマホをかざす。',
       ],
       image: '/works/portfolio/2026/alive-family.jpg',
+      cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
         { kicker: '出発点 · 電源タップ', title: '色が電力を伝え、絡まった配線でもプラグが見つかる', text: '調査でコンセント使用の問題を11項目整理した（「配線が乱れて対応プラグが見つからない」「どの差込口が電気を使っているか分からない」など）。差込口のリングは電力に応じて色を変える。家庭では低電力の機器が多いため、0〜300 Wで色の変化を細かくした。色によって節電意識も高まり、一番電力を使う機器がひと目で分かる。', points: [
@@ -1231,6 +1247,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '名刺にしかなかった「金鑫」から、社名と一致する「鑫豊」へ。生産工場から設備製品のブランドへ向かう一歩として、マスターブランドの下で事業と設備の種類ごとに名前を付け、設備を見ればどの会社のものか分かるようにした。',
       ],
       image: '/works/portfolio/factory-safety-vi/factory-first-floor.jpg',
+      cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
         { kicker: 'BtoBのコミュニケーション · 工場計画', title: '説明の代わりにレンダリングで、機械設計者とすばやく合意', text: '計画はデザイン・エンジニアリング・管理の間で繰り返し確認が必要だった。C4Dで1・2階をモデル化してゾーンと動線を示し、そのレンダリングを使って機械設計の担当者と設備位置や通路をゾーンごとに確認した。平面図と文章よりも問題が一目で指摘でき、やり取りの回数が大きく減った。', points: ['1階：生産、倉庫、部品、サービスエリア', '2階：生産エリア、見学動線、事務所', '防火扉や物流扉など安全に関わる位置を表示'], images: [
@@ -1275,6 +1292,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'ロゴ、標準作図、43ページのVIマニュアルを制作した。',
       ],
       image: '/works/portfolio/redraw/vi-cover.jpg',
+      cover: '/works/portfolio/covers/corporate-vi.jpg',
       gallery: [
         { image: '/works/portfolio/redraw/vi-rationale-ja.jpg', alt: '幾何学的なKマークの由来と構成を示すページ', caption: 'ロゴ展開：文字中心の識別から上向きの三角を備えた幾何学Kマークへ。' },
         { image: '/works/portfolio/redraw/vi-grid-ja.jpg', alt: '企業ロゴの幾何学的な作図グリッド', caption: 'ロゴの標準化：比率とグリッドで再現性を確保。' },
@@ -1307,7 +1325,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '効率の核は秩序。「新しい物は右、古い物は左」という一つの規則と2段階のライトで、物の位置を覚えなくてよくなる。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/2026/fridge-cmf.jpg',
+      cover: '/works/portfolio/covers/fridge.jpg',
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
@@ -1404,6 +1422,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '接下来用眼动实验看：用户发现偏差后，会不会回看理解面板再修改。',
       ],
       image: '/works/portfolio/ai-cocreation-steps-zh.svg',
+      cover: '/works/portfolio/covers/ai-cocreation.jpg',
       gallery: [
       ],
       research: { sample: '第 1 阶段场景比较调查：47 人阅读同一个晚餐构想的 4 种 AI 对话（给结论 / 一起商量 × 只谈料理 / 扩展到用餐氛围），先逐个评价，再一起排序。按更看重料理还是用餐氛围，把人分成三组比较。', metrics: [
@@ -1454,6 +1473,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '实验程序已用模拟被试跑通，真人实验尚未开始；预期兴趣 C＞B＞A、理解与信任 A 最高，需由实验检验。',
       ],
       image: '/works/portfolio/hmi/hero-c.jpg',
+      cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '定位', title: '告知能做到哪一层', text: '法规要求系统发起的动作必须告知驾驶员，这一层每辆车都要做。差别在告知停在哪一层：说明车在做什么，换来的是理解和信任，人仍是旁观者；指出该看哪里，人跟着指令走，提示撤掉后不一定留下什么；只有让注意本身有回报——看了有发现，先看到被确认，学会了就退场——人才会自己想看。', stacked: true, images: [
             { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；右侧的影响树是设计假设，需由实验检验', wide: true, tall: true },
@@ -1541,6 +1561,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '隐私、推荐理由和行走安全是下一版原型的重点。',
       ],
       image: '/works/portfolio/2026/frametrace-cover.jpg',
+      cover: '/works/portfolio/covers/frametrace.jpg',
       href: '/works/frametrace',
     },
     {
@@ -1569,6 +1590,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '57 人概念问卷后，借助 AI 开发工具完成小程序并上线。',
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
+      cover: '/works/portfolio/covers/taste-again.jpg',
       href: '/works/taste-again',
     },
     {
@@ -1611,6 +1633,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         limitation: '以上数字都来自模拟，不代表真人效果。真实会议里的误报、识别延迟、段位是否合适，要靠真人测试确认。',
       },
       image: '/works/iiyodomi/cover.jpg',
+      cover: '/works/portfolio/covers/iiyodomi.jpg',
       modules: [
         { kicker: '用户 · 场景', title: '卡住的不是词汇量，是“轮到我”的那几秒', text: '问题出在说的那一刻和说完之后：卡住时没人帮，事后又想不起卡在哪。用户画像按语言、段位和场景分成三类，用来检查每个功能是不是对得上真实用法。', images: [
             { src: '/works/iiyodomi/storyboard-zh.jpg', alt: '组会发言卡住的四格分镜', caption: '从组会发言卡住，到会后想不起卡在哪', wide: true },
@@ -1736,6 +1759,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['降低学习成本', '最终选择没有偏向新方式，新操作要更容易上手。'],
         ], limitation: '概念与问卷阶段 · 66 人调研反映的是理解与偏好；预测准确性、高温腔内摄像和实际烤制效果还没有用真实设备测试。' },
       image: '/works/portfolio/2026/oven-hero.jpg',
+      cover: '/works/portfolio/covers/oven.jpg',
       gallery: [],
       modules: [
         { kicker: '试错 · 一年里换了几次方向', title: '从“用图像设定”到“看着图调参数”', stacked: true, text: '起点是 2023 年 ALIVE 的微波炉：手机上的图像卡片贴到旋钮上传参数。之后先试着把味道、温度、触感翻译成颜色、形状和软硬，也走过“给做菜过程打分”的岔路，最后收回到一件事：让人看着成品图来设定烤箱。问卷前后改了三轮。', images: [
@@ -1781,6 +1805,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['plug', 'refresh', 'eye', 'phone'],
       outcomes: ['三件家电用同一种灯环，彼此的状态能对得上。', '每件家电再按自己的使用方式放置信息：热水壶看顶面，微波炉贴手机。'],
       image: '/works/portfolio/2026/alive-family.jpg',
+      cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
         { kicker: '起点 · 智能插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
@@ -1835,6 +1860,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '标志从只印在名片上的“金鑫”换成和公司名一致的“鑫丰”，公司也从生产工厂往设备产品品牌走：主品牌下按业务线和设备类别命名，设备上认得出是谁家的。',
       ],
       image: '/works/portfolio/factory-safety-vi/factory-first-floor.jpg',
+      cover: '/works/portfolio/covers/factory.jpg',
       gallery: [],
       modules: [
         { kicker: 'B 端沟通 · 厂区规划', title: '用效果图代替解释，和机械设计人员快速对齐', text: '方案要在设计、工程和管理之间反复确认。我先用 C4D 把厂房一、二层搭成三维模型，标出功能分区和动线，再拿着效果图和工程机械设计人员逐区确认设备位置和通道。比起平面图加文字，对方一眼就能指出问题，来回次数少了很多。', points: ['一层：生产、仓储、配件与服务区', '二层：生产区、参观动线与办公', '标出消防门、物流门等安全相关位置'], images: [
@@ -1880,6 +1906,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '用网格制图和色彩、字体规范，保证不同载体上的一致性。',
       ],
       image: '/works/portfolio/redraw/vi-cover.jpg',
+      cover: '/works/portfolio/covers/corporate-vi.jpg',
       gallery: [
         { image: '/works/portfolio/redraw/vi-rationale-zh.jpg', alt: '由文字型标志发展出的几何 K 图形标志释义', caption: '标志演进：从文字型 Logo 到几何 K 图形，底部三角寓意向上发展。' },
         { image: '/works/portfolio/redraw/vi-grid-zh.jpg', alt: '企业 Logo 的标准网格与比例制图', caption: '标准制图：通过网格与比例规范标志的使用。' },
@@ -1912,7 +1939,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '秩序是效率的核心：一条“新右旧左”的规则加两步灯光，人不必记住每样东西放在哪。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/2026/fridge-cmf.jpg',
+      cover: '/works/portfolio/covers/fridge.jpg',
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
