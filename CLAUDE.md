@@ -763,7 +763,7 @@
 - 遅い Claude 呼び出しの二本目（20 秒／小さい呼び出し 14 秒、`EXPERIMENT_HEDGE_S=0`）。usage に `attemptsSent`・`usageComplete: false`。
 - 第3〜5回の宣言の段落が括弧抜けなどでほぼそのままなら宣言に置き換える（`repair_head_paragraph`）。刺激の回の回答の上限 +60 字（`cxLenSlack: "off"`）。exposure は rt で（第6回の刺激も）。
 - 試してやめた：第3・4回の回答 effort low（`cxDialogueEffort: "low"`。本文が薄くなった）。
-- 測定（haiku、試しの 7 名、刺激の回、模擬）：3 並行 cx53f 33/75/167 秒 → cx53p 21/31/49。1 本ずつの最終 cx53q 22/30/36（30 秒以下 5/10）。記録は Mac の run/tmp_capture/cx53f〜r_*。
+- 測定（haiku、試しの 7 名、刺激の回、模擬）：3 並行 cx53f 33/75/167 秒 → cx53p 21/31/49。1 本ずつの最終 cx53q・r（25 回）中央 31、30 秒以下 11/25、最大 46。記録は Mac の run/tmp_capture/cx53f〜r_*。
 - 質：判定の考える段あり・なしの一致 95/100、説明は同じ入力で対応 3.71 対 3.86・矛盾 13 対 11（差は揺れと区別できない）、Antigravity の条件隠し 6–6–6。内容の等価は未証明（Codex M251）。
 - 途中の不具合：宣言の置き換えが内側の関数の `body` とぶつかり arc6 の全回が第1回で落ちた（0723b41 で修正）。煙のテスト `test_arc6_smoke.py`・`test_cx_online_smoke.py`（Codex P010）で捕まえられる。
 - 三者審査の記録：協働の 17_…、M248〜M256、G042・G043、`evidence/E073_cx53g_待ち時間/HANDOFF.md`。テスト `python tests/aitest/test_cx53g.py`。
