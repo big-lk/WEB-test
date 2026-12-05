@@ -202,6 +202,16 @@ const chapterLabels = {
 type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }
 
 /** 文中插图：按图片实际比例排——横长图（宽高比 ≥ 1.45）独占一行，其余两张并排 */
+/** “方案包括”第 i 条对应的章节（modules 的下标）；没有对应章节则为 null，不加链接 */
+const partLinks: Record<string, (number | null)[]> = {
+  'transparent-driving-hud': [0, 1, 2, 3],
+  iiyodomi: [1, 2, 3, 4],
+  'smart-oven-timing': [1, 1, 2, 3],
+  'alive-energy-link': [0, 1, 2, 3],
+  'factory-planning': [0, 0, 1, 2],
+  'fridge-timeline': [0, 1, 2, null],
+}
+
 function FigItem({ f }: { f: Fig }) {
   const [wide, setWide] = useState(!!f.wide)
   const ref = useRef<HTMLImageElement>(null)
@@ -209,7 +219,7 @@ function FigItem({ f }: { f: Fig }) {
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
     <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
-      <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+      <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="relative block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
         <img
           src={f.src}
           alt={f.alt}
@@ -219,17 +229,23 @@ function FigItem({ f }: { f: Fig }) {
           onLoad={check}
           className={`mx-auto block h-auto w-full object-contain ${f.tall ? 'sm:max-w-[760px]' : wide ? 'max-h-[640px]' : 'max-h-[520px]'} ${isSketch(f.src) ? 'mix-blend-multiply dark:bg-white dark:mix-blend-normal' : ''}`}
         />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm md:hidden"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
       </a>
       {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{f.caption}</figcaption> : null}
     </figure>
   )
 }
 
-function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster?: string } }) {
+function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster?: string; caption?: string } }) {
   if (!items.length && !video) return null
   return (
     <div className="mt-8 grid items-start gap-x-6 gap-y-8 sm:grid-cols-2">
-      {video ? <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover sm:col-span-2" /> : null}
+      {video ? (
+        <figure className="min-w-0 sm:col-span-2">
+          <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
+          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{video.caption}</figcaption> : null}
+        </figure>
+      ) : null}
       {items.map((f, i) => <FigItem key={f.src} f={items.length === 1 ? { ...f, wide: true } : f} />)}
     </div>
   )
@@ -278,7 +294,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
     { id: 'solution', title: c.solution },
     ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
-    ...(work.comparison ? [{ id: 'compare', title: c.compare }] : []),
+    ...(work.comparison ? [{ id: 'compare', title: work.comparison.title }] : []),
     { id: 'end', title: c.end },
   ]
   const no = (cid: string) => String(chapters.findIndex((x) => x.id === cid) + 1).padStart(2, '0')
@@ -363,8 +379,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           <Chapter id="solution" no={no('solution')} title={c.solution}>
             <figure>
-              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F3F0EA] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900">
+              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="relative block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F3F0EA] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900">
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm md:hidden"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
               </a>
               <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
             </figure>
@@ -372,7 +389,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             <div className="mt-10"><P>{c.parts}</P></div>
             <ol className="mt-4 grid max-w-[680px] gap-3">
               {work.process.map(([title, description], i) => {
-                const target = modules[i] ? `#part-${i + 1}` : undefined
+                const mi = partLinks[id]?.[i]
+                const target = mi != null && modules[mi] ? `#part-${mi + 1}` : undefined
                 return (
                   <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
                     <span className="font-mono text-[13px] leading-[1.9rem] text-[#A87A07]">{i + 1}.</span>
@@ -431,9 +449,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.comparison ? (
             <Chapter id="compare" no={no('compare')} title={work.comparison.title}>
               <P>{work.comparison.intro}</P>
-              <div className="mt-8 grid gap-6 md:hidden">
+              <div className="mt-8 grid gap-3 md:hidden">
                 {work.comparison.rows.map(([dimension, ours, theirs]) => (
-                  <div key={dimension} className="border-t border-black/[0.1] pt-4">
+                  <div key={dimension} className="rounded-[12px] bg-white/55 p-4 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10">
                     <h3 className="text-[15px] font-semibold">{dimension}</h3>
                     <p className="mt-2 text-[14px] leading-6"><span className="text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
                     <p className="mt-1 text-[14px] leading-6 text-[#74777F]">{work.comparison?.columns[1]}：{theirs}</p>

@@ -32,7 +32,7 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string } }[]
+  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string } }[]
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -144,7 +144,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: 'Positioning', title: 'How far a notice can go', text: 'Regulation requires system-initiated maneuvers to be reported to the driver; every car has to do this. The difference is where the notice stops. Explaining what the car is doing earns understanding and trust, but the driver stays a bystander. Pointing to where to look gets people to follow instructions, which may leave nothing behind once cues stop. Only when attention itself is rewarded — looking finds something, looking first is confirmed, learned cues step back — do people want to look on their own.', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes (labels in Chinese); the impact tree on the right is a design hypothesis to be tested', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes (labels in Chinese); the impact tree below is a design hypothesis to be tested', wide: true, tall: true },
           ] },
         { kicker: 'Three schemes', title: 'One moment, three answers', text: 'The car slows for the same thing: a bus stopped ahead right, where someone may step out in front of it. All three schemes appear 1 s before the maneuver, and all keep the slow-down icon on the cluster that regulation requires.', stacked: true, points: [
             'A system explanation: two lines on the cluster, “The car slows early / Bus ahead right blocks the view”, plus a two-tone chime, every time. Reading means looking down, which regulation counts as eyes off the road.',
@@ -164,7 +164,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: 'Timeline of one cue', caption: 'Whether the driver looked first is judged at the cue moment, so only scheme C changes with the driver; labels in Chinese', wide: true },
           ] },
-        { kicker: 'Early exploration', title: 'It started with showing what the AI worries about', text: 'The first concept drew the AI’s attention on the windshield: one framed object, a face and a short phrase. Under L2 display limits, text competes for attention, so the concept moved to icon, color and direction, and three positions were compared — a HUD direction band, an AR ground ring and a top view on the center screen (video). Later, out-of-car AR markers and navigation-style cards were tried: production HUDs cannot cover the first, and the second looked no different from navigation. The result is today’s HUD icon, side ambient light and voice.', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+        { kicker: 'Early exploration', title: 'It started with showing what the AI worries about', text: 'The first concept drew the AI’s attention on the windshield: one framed object, a face and a short phrase. Under L2 display limits, text competes for attention, so the concept moved to icon, color and direction, and three positions were compared — a HUD direction band, an AR ground ring and a top view on the center screen. Later, out-of-car AR markers and navigation-style cards were tried: production HUDs cannot cover the first, and the second looked no different from navigation. The result is today’s HUD icon, side ambient light and voice.', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: 'Early demo comparing three display positions: HUD direction band / AR ground ring / center-screen top view' }, images: [
             { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Concept (AI-generated illustration): the car “may change lanes”, the child “may run into the road”' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: 'Early visual language', caption: 'Early visual language (labels in Chinese): pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
           ] },
       ],
@@ -860,7 +860,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '位置づけ', title: '知らせ方はどこまで行けるか', text: 'システムが始めた動作を運転者に知らせることは法規の要件で、どの車も行う。違いは知らせ方がどの段階で止まるかにある。車が何をしているかの説明は理解と信頼を生むが、運転者は傍観者のまま。見る場所の指示は指示に従わせるだけで、提示がなくなれば何も残らないかもしれない。注意そのものに手応えがあるとき――見れば何かがあり、先に見れば確かめられ、覚えれば提示が退くとき――人は自分から見たくなる。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応（図中は中国語）。右側の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応（図中は中国語）。下の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
           ] },
         { kicker: '3つの案', title: '同じ瞬間、3つの答え', text: '車は同じことのために減速する。右前方に停車中のバスがあり、その前から人が出てくるかもしれない。3案とも動作の1秒前に出て、法規が求めるメーターの減速アイコンはどの案にもある。', stacked: true, points: [
             'A システムの説明：メーターに2行「車両が早めに減速 / 右前方のバスで視界が遮られている」と2音のチャイム。毎回説明する。読むには視線を下げる必要があり、法規ではメーターを見ることは道路から目を離すことに数えられる。',
@@ -880,7 +880,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者に応じて変わるのは C だけ。図中は中国語', wide: true },
           ] },
-        { kicker: '初期の検討', title: '「AIが何を気にしているかを見せる」から始まった', text: '最初のコンセプトは、AIの注意をフロントガラスに描くものだった。最も気にしている対象を一つ囲み、表情と短い言葉を添える。L2の表示制約の中では文字が注意を奪うため、図形・色・方向で表すことにし、HUDの方向バー、ARの路面リング、センター画面の俯瞰の3つの位置を比べた（動画）。その後、車外のARマーカーとナビ風のカードも試したが、前者は量産HUDの視野で届かず、後者はナビと変わらなかった。こうして今のHUDアイコン、方向のアンビエントライト、音声にまとまった。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+        { kicker: '初期の検討', title: '「AIが何を気にしているかを見せる」から始まった', text: '最初のコンセプトは、AIの注意をフロントガラスに描くものだった。最も気にしている対象を一つ囲み、表情と短い言葉を添える。L2の表示制約の中では文字が注意を奪うため、図形・色・方向で表すことにし、HUDの方向バー、ARの路面リング、センター画面の俯瞰の3つの位置を比べた。その後、車外のARマーカーとナビ風のカードも試したが、前者は量産HUDの視野で届かず、後者はナビと変わらなかった。こうして今のHUDアイコン、方向のアンビエントライト、音声にまとまった。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '初期の比較デモ：HUDの方向帯／AR路面リング／センター画面の俯瞰' }, images: [
             { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: 'コンセプト図（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '初期の図形言語', caption: '初期の図形言語（図中は中国語）：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
           ] },
       ],
@@ -1466,7 +1466,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '定位', title: '告知能做到哪一层', text: '法规要求系统发起的动作必须告知驾驶员，这一层每辆车都要做。差别在告知停在哪一层：说明车在做什么，换来的是理解和信任，人仍是旁观者；指出该看哪里，人跟着指令走，提示撤掉后不一定留下什么；只有让注意本身有回报——看了有发现，先看到被确认，学会了就退场——人才会自己想看。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；右侧的影响树是设计假设，需由实验检验', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；下方的影响树是设计假设，需由实验检验', wide: true, tall: true },
           ] },
         { kicker: '三个方案', title: '同一时刻，三种回答', text: '车为同一件事减速：右前方停靠的公交车，车头前可能有人穿出。三个方案都在动作前 1 秒出现，仪表上法规要求的减速图标三组都有。', stacked: true, points: [
             'A 系统解释：仪表两行文字“车辆提前减速 / 右前公交车挡住视线”，加两声提示音，每次都解释。读字要低头，法规也把看仪表算作视线离开道路。',
@@ -1486,7 +1486,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '一条线索的时间线', caption: '是否先看到在提示时刻判定，所以只有方案 C 会随人的表现变化', wide: true },
           ] },
-        { kicker: '早期探索', title: '从“让人看见 AI 在担心什么”开始', text: '最初的概念把 AI 的关注画到风挡上：只框出它最在意的对象，配一个表情和一句短语。放进 L2 的显示约束后，文字会分走注意力，改由图形、颜色和方位表达，并比较了 HUD 方位光带、AR 贴地光圈和中控屏鸟瞰三个位置（视频）。之后试过车外 AR 标注和导航式卡片：前者量产 HUD 的视场做不到，后者和导航没有区别。最终收敛为现在的 HUD 图标、方位氛围灯和语音。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+        { kicker: '早期探索', title: '从“让人看见 AI 在担心什么”开始', text: '最初的概念把 AI 的关注画到风挡上：只框出它最在意的对象，配一个表情和一句短语。放进 L2 的显示约束后，文字会分走注意力，改由图形、颜色和方位表达，并比较了 HUD 方位光带、AR 贴地光圈和中控屏鸟瞰三个位置。之后试过车外 AR 标注和导航式卡片：前者量产 HUD 的视场做不到，后者和导航没有区别。最终收敛为现在的 HUD 图标、方位氛围灯和语音。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '早期三种显示位置的对比演示：HUD 方位光带 / AR 贴地光圈 / 中控屏鸟瞰' }, images: [
             { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: '概念图：邻车与儿童的风险提示', caption: '概念图（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '早期图形语言', caption: '早期图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红' },
           ] },
       ],
@@ -1589,7 +1589,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       type: 'Web 应用 / 口语练习 · AI',
       category: 'Web 应用 / 口语练习 · AI',
       year: '2026',
-      period: '研究生期 · 个人项目',
+      period: '研究生阶段 · 个人项目',
       status: '网页原型（测试版），未做真人测试',
       role: '独立完成：问题定义、交互与界面、卡顿识别逻辑、AI 提示词、网页原型与模拟验证',
       methods: '自身使用复盘、用户画像与场景、竞品对比、模拟用户验证',
@@ -1796,7 +1796,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
-        { kicker: '起点 · 智能插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
+        { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时熄灯：分不出哪个插头通到哪台电器', half: true },

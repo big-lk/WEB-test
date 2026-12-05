@@ -57,14 +57,14 @@ type CaseCopy = {
 
 const copy: Record<Language, CaseCopy> = {
   zh: {
-    back: '返回作品列表',
+    back: '返回作品',
     eyebrow: '微信小程序 / 个人饮食周期',
     summary: '记下每种食物距上次吃过了多少天，给不同的味道设一个自己的周期；记录攒久了，随时能查。',
     nav: [['问题', '#problem'], ['体验场景', '#story'], ['界面设计', '#ui'], ['记录积累', '#loop'], ['版本迭代', '#iteration'], ['当前结果', '#result']],
     problemKicker: '问题背景',
     problemTitle: '“好久没吃”是一种周期判断，却很难立刻说清多久没吃、现在值不值得吃',
     problemCopy: '有些味道适合一周吃一次，也有人每天都想喝一杯。用户想到“今天吃点好久没吃的吧”时，需要同时回忆吃过什么、距上次多久，以及现在是否到了再次选择的时间。',
-    insight: '所以不做更长的推荐列表，而是给每个人一张自己的饮食周期表，记录长期攒下来，随时能查。',
+    insight: '与其把推荐列表拉长，不如给每个人一张自己的饮食周期表，记录长期攒下来，随时能查。',
     stats: [['89.47%', '经常或偶尔不知道吃什么'], ['71.93%', '认为选择太多会增加决策难度'], ['92.98%', '会周期性想起某种食物或饮料'], ['38.60%', '想起后会较快再次行动']],
     limit: '数据来自 57 人形成性问卷，用于发现问题和决定 MVP 方向，不代表市场规模或长期留存。',
     storyKicker: '体验场景',
@@ -331,7 +331,9 @@ export default function TasteAgainCasePage() {
         <Chapter id="iteration" no={n('iteration')} title={chapters[4].title}>
           <P lead>{t.iterTitle}</P>
           <div className="mt-5"><P>{t.iterCopy}</P></div>
-          <NumList items={t.versions.map(([v, l, d]) => [`${v} · ${l}`, d] as [string, string])} en={en} />
+          {t.versions.map(([v, l, d]) => (
+            <p key={v} className="mt-6 max-w-[680px] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300"><b className="font-semibold text-[#14161B] dark:text-white">{v} · {l}</b>{en ? ' — ' : '——'}{d}</p>
+          ))}
           <Figures items={[{ src: '/works/haojiu-meichi/ui/flow-v1-1.jpg', alt: t.iterCaption, caption: t.iterCaption }]} />
           <Sub>{t.fixesTitle}</Sub>
           <table className="mt-4 w-full max-w-[760px] border-collapse text-left text-[14px] leading-7">

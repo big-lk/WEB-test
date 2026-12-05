@@ -205,14 +205,14 @@ export default function Home() {
             <ol className="mt-8 border-t border-black/[0.12] dark:border-white/15">
               {works.map((work, i) => (
                 <li key={work.title} className="border-b border-black/[0.08] dark:border-white/10">
-                  <Link href={work.href} className="group grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
+                  <Link href={work.href} className="group grid grid-cols-[28px_minmax(0,1fr)_72px] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
                     <span className="font-mono text-[12px] tabular-nums text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
                     <span className="min-w-0">
                       <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
                       <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
                     </span>
                     <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
-                    <span className="hidden overflow-hidden rounded-[10px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:block dark:bg-neutral-900">
+                    <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
                       {work.image ? <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
                     </span>
                   </Link>

@@ -77,12 +77,14 @@ export default function WorksPage() {
           </div>
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
-        {groupWorks.map((work) => (
-          <div key={work.id} className="flex">
+        {groupWorks.map((work, wi) => {
+          const wide = wi === 0 && groupWorks.length % 2 === 1
+          return (
+          <div key={work.id} className={`flex ${wide ? 'md:col-span-2' : ''}`}>
             <article id={work.id} className="scroll-mt-24 flex w-full flex-col overflow-hidden rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl dark:border-white/10 dark:bg-neutral-900">
-            <div className="flex flex-1 flex-col">
+            <div className={`flex flex-1 flex-col ${wide ? 'md:flex-row' : ''}`}>
               {'image' in work && work.image ? (
-                <Link href={work.href} className="block overflow-hidden border-b border-black/[0.08] bg-[#F3F0EA] dark:border-white/10 dark:bg-[#0F1013]">
+                <Link href={work.href} className={`block overflow-hidden border-b border-black/[0.08] bg-[#F3F0EA] dark:border-white/10 dark:bg-[#0F1013] ${wide ? 'md:w-1/2 md:shrink-0 md:self-center md:border-b-0' : ''}`}>
                   <img src={work.cover ?? work.image} alt={work.title} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover transition duration-500 hover:scale-[1.02]" />
                 </Link>
               ) : (
@@ -206,7 +208,8 @@ export default function WorksPage() {
             ) : null}
             </article>
           </div>
-        ))}
+          )
+        })}
       </div>
         </section>
         )

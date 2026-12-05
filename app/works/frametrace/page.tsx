@@ -15,7 +15,7 @@ const demo = '/frametrace-demo/index.html'
 
 const copy = {
   zh: {
-    back: '返回作品列表',
+    back: '返回作品',
     eyebrow: 'MR 摄影 / 手势取景',
     title: 'FrameTrace',
     summary: '双手比出一个框，系统把它换算成等效焦距，并对照你手里那台手机的镜头：这一框能不能原生拍下，手该拉开还是收拢。拍下之后，机位、取景框和姿势留在原地，后来的人可以走过去对齐，拍下同一视角的另一个时间。',
