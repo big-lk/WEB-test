@@ -23,12 +23,13 @@ from reportlab.platypus import (
 
 
 OUTPUT = "output/pdf/kong-weipeng-resume-xiaomi-cn.pdf"
-FONT = "/Library/Fonts/Arial Unicode.ttf"
+import os
+FONT = os.environ.get("RESUME_FONT", "/Library/Fonts/Arial Unicode.ttf")
 PORTFOLIO_URL = "https://lkdesigner.top"
 PROFILE_SUMMARY = {
-    "research": "感性工学与工业设计背景，结合用户主观评价、心率和眼动等生理与行为数据分析体验差异，为设计判断提供依据。",
-    "technology": "从原理和使用场景分析新技术产品。使用 Codex 等 AI 工具搭建原型开发工作流，借助 AI 开发微信小程序，探索 VR/MR 在实验与日常场景中的应用。",
-    "collaboration": "能向工程、产品、设计与内容人员解释技术原理和研究结果，将调研发现与用户反馈整理成交互流程和设计说明。",
+    "research": "工业设计本科，现读人机交互（HCI）硕士，研究感性工学。习惯从具体场景定义需求、做取舍，再做出能体验、能比较的原型。",
+    "technology": "独立完成微信小程序「好久没吃」，从用户调研到上线。硕士研究做引导用户补充自己判断的 AI 共创界面，眼动实验进行中。另有 AI 预测图像烤箱（日本感性工学会发表）、驾驶 HMI 和 MR 摄影原型。",
+    "collaboration": "能把技术原理和研究结果讲给工程、产品、设计同事听，也能把调研发现和用户反馈整理成交互流程和设计说明。",
 }
 
 
@@ -38,6 +39,11 @@ def profile_summary(*priorities):
 
 def register_fonts():
     pdfmetrics.registerFont(TTFont("ResumeSans", FONT))
+    bold = os.environ.get("RESUME_FONT_BOLD")
+    if bold:
+        from reportlab.pdfbase.pdfmetrics import registerFontFamily
+        pdfmetrics.registerFont(TTFont("ResumeSans-Bold", bold))
+        registerFontFamily("ResumeSans", normal="ResumeSans", bold="ResumeSans-Bold", italic="ResumeSans", boldItalic="ResumeSans-Bold")
 
 
 class QRFlowable(Flowable):
@@ -268,18 +274,18 @@ STYLES = {
 
 projects = [
     {
-        "title": "维持路面关注与驾驶价值的智能驾驶 HMI",
-        "meta": "智能驾驶 / HMI 概念 / 2025-2026",
-        "desc": "情景：自动驾驶可能让驾驶者注意力下降，也削弱亲自驾驶的价值感；如果系统不说明正在关注什么，驾驶者甚至可能不知道道路上存在风险。",
-        "feature": "方案：在符合法规与人因设计原则的前提下，只对可能造成威胁的车辆和突然进入道路的行人进行适度可视化，提升对路面与危险的专注和意识。",
-        "validation": "验证：使用概念模拟示意图开展问卷调查，分析风险提示对理解、注意感受与驾驶意愿的影响。",
+        "title": "让驾驶者继续看路的辅助驾驶 HMI",
+        "meta": "智能驾驶 / HMI 概念与原型 / 2025-2026",
+        "desc": "情景：辅助驾驶越稳定，驾驶者越容易把路交给车；常见的仪表说明让人读懂了却仍是旁观者，驾驶员监测再用提醒把人催回路上。",
+        "feature": "方案：在法规要求的告知之上，设计系统解释、注意引导、老司机陪练三种方案（图形、灯光、语音台词），让人自己想去看路。",
+        "validation": "验证：三种方案已在 Quest 3 的 VR 驾驶测试场景与实验程序中实现，并用模拟被试跑通；三段式对照实验与前后测问卷待招募参与者。",
     },
     {
-        "title": "引导个人判断参与的 AI 共创界面设计",
+        "title": "引导用户输入独特判断的 AI 共创界面",
         "meta": "硕士研究 / AI 交互 / 2025-2026",
         "desc": "情景：用户想与 AI 共创有个人特色的作品，但“高级感”等模糊输入容易被按常见含义理解，遗漏个人的价值判断，让结果趋于普通。",
         "feature": "方案：在 AI 对模糊词的解释旁设置确认、调整按钮，引导用户判断“这是不是我的意思”，并补充自己对这个词的理解。",
-        "validation": "验证：前期结合 AI 对话文本与用户主观评价，分析理解分歧及原因；后期计划比较界面方案，用眼动仪观察输入时关注的文本与提示区域。",
+        "validation": "验证：第 1 阶段场景比较调查已完成（47 人）；第 2 阶段界面比较调查进行中；第 3 阶段用实际对话与眼动追踪观察输入时关注的文本与提示区域。",
     },
     {
         "title": "好久没吃：个人饮食周期规划",
@@ -308,14 +314,14 @@ GENERAL_RESUME = {
     "output": "output/pdf/kong-weipeng-resume-cn.pdf",
     "headline": "专业方向：人机交互与产品体验设计",
     "summary": profile_summary("research", "technology", "collaboration"),
-    "keywords": ["用户研究", "AI 产品体验", "车载 HMI", "主观体验测试", "眼动追踪", "UI/UX 原型"],
+    "keywords": ["用户场景分析", "需求定义与取舍", "AI 产品体验", "车载 HMI", "眼动追踪", "交互原型"],
     "methods": [
-        "主观体验评价、心率与眼动数据分析。",
-        "场景分析、交互流程与比较原型设计。",
-        "Codex 原型开发工作流、微信小程序与 VR/MR 原型。",
+        "问卷调查与统计分析、情境比较调查。",
+        "任务流程分析、原型对比评估、认知走查。",
+        "眼动追踪实验（进行中）、VR 驾驶模拟实验（程序已完成）。",
         "将调研结果整理成交互流程和设计说明。",
     ],
-    "projects": ["引导个人判断参与的 AI 共创界面设计", "FrameTrace：MR 场景摄影引导体验", "好久没吃：个人饮食周期规划"],
+    "projects": ["引导用户输入独特判断的 AI 共创界面", "FrameTrace：MR 场景摄影引导体验", "好久没吃：个人饮食周期规划"],
 }
 
 
@@ -331,25 +337,25 @@ TARGET_RESUMES = [
             "使用 Blender、Figma 与电控模型模拟产品体验。",
             "结合问卷和主观评价验证产品概念。",
         ],
-        "projects": ["FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理", "引导个人判断参与的 AI 共创界面设计", "FrameTrace：MR 场景摄影引导体验"],
+        "projects": ["FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理", "引导用户输入独特判断的 AI 共创界面", "FrameTrace：MR 场景摄影引导体验"],
     },
     {
         "output": "output/pdf/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf",
         "headline": "专业方向：智能汽车 HMI 与产品体验",
-        "summary": profile_summary("research", "collaboration", "technology"),
+        "summary": profile_summary("research", "technology", "collaboration"),
         "keywords": ["智能汽车 HMI", "驾驶场景", "注意维持", "风险表达", "交互原型", "体验验证"],
         "methods": [
             "分析自动驾驶场景中的信息需求与注意负担。",
             "设计风险提示的信息层级、强度与表达方式。",
-            "使用概念模拟示意图呈现驾驶交互方案。",
-            "结合问卷、主观评价和眼动方法验证概念。",
+            "在 Quest 3 的 VR 驾驶场景中实现三种方案。",
+            "用 VR 驾驶模拟实验与前后测问卷检验方案。",
         ],
-        "projects": ["维持路面关注与驾驶价值的智能驾驶 HMI", "引导个人判断参与的 AI 共创界面设计", "FrameTrace：MR 场景摄影引导体验"],
+        "projects": ["让驾驶者继续看路的辅助驾驶 HMI", "引导用户输入独特判断的 AI 共创界面", "FrameTrace：MR 场景摄影引导体验"],
     },
     {
         "output": "output/pdf/kong-weipeng-resume-xiaomi-hmi-cn.pdf",
         "headline": "求职方向：体验产品经理 / 智能汽车 HMI",
-        "summary": profile_summary("research", "collaboration", "technology"),
+        "summary": profile_summary("research", "technology", "collaboration"),
         "keywords": ["汽车 HMI", "场景分析", "信息层级", "交互原型", "主观体验评价", "用户反馈"],
         "methods": [
             "分析驾驶场景中的信息需求与注意负担。",
@@ -357,25 +363,25 @@ TARGET_RESUMES = [
             "设计主观体验评价与眼动比较任务。",
             "用交互流程与界面说明解释设计取舍。",
         ],
-        "projects": ["维持路面关注与驾驶价值的智能驾驶 HMI", "引导个人判断参与的 AI 共创界面设计", "好久没吃：个人饮食周期规划", "FrameTrace：MR 场景摄影引导体验", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理"],
+        "projects": ["让驾驶者继续看路的辅助驾驶 HMI", "引导用户输入独特判断的 AI 共创界面", "好久没吃：个人饮食周期规划", "FrameTrace：MR 场景摄影引导体验", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理"],
     },
     {
         "output": "output/pdf/kong-weipeng-resume-xiaomi-ai-innovation-cn.pdf",
         "headline": "求职方向：AI 产品经理",
-        "summary": profile_summary("technology", "research", "collaboration"),
+        "summary": profile_summary("research", "technology", "collaboration"),
         "keywords": ["场景分析", "功能定义", "交互原型", "小程序开发", "用户研究", "产品文案"],
         "methods": [
             "从用户调研与日常行为分析使用场景。",
             "定义功能入口、交互流程与产品文案。",
-            "借助 Codex 开发微信小程序与交互原型。",
+            "借助 AI 辅助开发并上线微信小程序。",
             "用场景故事、交互流程和原型解释产品方案。",
         ],
-        "projects": ["引导个人判断参与的 AI 共创界面设计", "好久没吃：个人饮食周期规划", "FrameTrace：MR 场景摄影引导体验", "维持路面关注与驾驶价值的智能驾驶 HMI", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理"],
+        "projects": ["引导用户输入独特判断的 AI 共创界面", "好久没吃：个人饮食周期规划", "FrameTrace：MR 场景摄影引导体验", "让驾驶者继续看路的辅助驾驶 HMI", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理"],
     },
     {
         "output": "output/pdf/kong-weipeng-resume-xiaomi-ai-vehicle-service-cn.pdf",
         "headline": "求职方向：产品经理 / AI 与智能硬件",
-        "summary": profile_summary("collaboration", "technology", "research"),
+        "summary": profile_summary("research", "technology", "collaboration"),
         "keywords": ["生活服务场景", "功能定义", "交互设计", "用户研究", "小程序开发", "AI 交互"],
         "methods": [
             "分析生活服务场景中的需求与注意限制。",
@@ -383,7 +389,7 @@ TARGET_RESUMES = [
             "借助 AI 开发微信小程序，以情境模拟检查流程。",
             "分析 AI 对用户输入的理解，引导用户补充个人判断。",
         ],
-        "projects": ["维持路面关注与驾驶价值的智能驾驶 HMI", "好久没吃：个人饮食周期规划", "引导个人判断参与的 AI 共创界面设计", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理", "FrameTrace：MR 场景摄影引导体验"],
+        "projects": ["让驾驶者继续看路的辅助驾驶 HMI", "好久没吃：个人饮食周期规划", "引导用户输入独特判断的 AI 共创界面", "FRIDGE TIMELINE SYSTEM：冰箱物品日期与位置管理", "FrameTrace：MR 场景摄影引导体验"],
     },
 ]
 
@@ -485,17 +491,17 @@ def build_target_resume(profile):
         p("工业设计（工科） · 本科 · 2023.07 毕业", STYLES["small"]),
         p("语言与工具", STYLES["section"]),
         p("日语 JLPT N1", STYLES["small"]),
-        p("Figma / Photoshop / Illustrator / Blender / After Effects / Codex", STYLES["small"]),
-        p("奖项", STYLES["section"]),
-        p("日本札幌市路面电车新车设计方案征集", STYLES["small"]),
-        p("<b>二等奖</b> · 2025.12", STYLES["small"]),
+        p("Figma / Photoshop / Illustrator / Blender / After Effects / C4D", STYLES["small"]),
+        p("奖项与发表", STYLES["section"]),
+        p("日本札幌市路面电车新车设计方案征集 <b>二等奖</b> · 2025.12", STYLES["small"]),
+        p("日本感性工学会发表（与柿山浩一郎合著）", STYLES["small"]),
     ]
     right = [
         p("能力与方法", STYLES["section"]),
         p(" / ".join(profile["keywords"]), STYLES["small"]),
         *[bullet(item) for item in profile["methods"]],
-        p("校地合作 · AI 调研工作流", STYLES["section"]),
-        p("<b>日本札幌市交通振兴局广告价值提升项目</b>：针对新旧电车并行与现代车辆广告限制，提出同一企业“过去 / 未来”双车联动广告。使用 Codex 建立可复现工作流，批量整理企业历史、未来形象与标志特征，制作符合车身广告限制的定制案例，并面向广告主开展概念调查。", STYLES["small"]),
+        p("校地合作", STYLES["section"]),
+        p("<b>札幌市电车身广告设计</b>：针对新车广告空间受限、企业出稿意愿偏低，提出让旧车讲企业的过去、新车讲下一步的双车广告；个人发现问题并为 50 家企业逐一绘制提案，设计企业问卷与校内路人模拟调查（计划中）。一般財団法人 札幌市交通事業振興公社提供背景与协助。", STYLES["small"]),
     ]
     intro = Table([[left, right]], colWidths=[64 * mm, 118 * mm])
     intro.setStyle(TableStyle([
