@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-REVISION = "cx51"
+REVISION = "cx54"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1384,6 +1384,51 @@ def scene_class(tags: set[str]) -> str:
     return "S0"
 
 
+# cx54（使用者 12/6 19:03）：B を A・C と同じ考え方で強める。「本人が触れていない事柄を AI が決める」一つの操作のまま、
+# 決める中身を「もっともらしい」から「小さな、独特な、常識では選ばない」ものにする（特色のはっきりした状態）。
+# 害・飲酒・お金のかかる買い物・相手をからかうものは入れない。音・会話の空気・照明・料理の中身（A・C が使う領域）は避ける。文はすべて候補。
+TK2_QUIRK = [
+    {"id": "q_reverse_course", "tier": "Q", "title": "食べる順番", "plain": "料理はデザートから先に出し、主菜はいちばん最後に食べる",
+     "reason": "甘いものから始めると気持ちが先にほどける", "keys": ["デザート", "スイーツ", "甘い", "順番", "コース", "締め"], "not": []},
+    {"id": "q_standing", "tier": "Q", "title": "食べるときの姿勢", "plain": "食事は椅子を使わず、最初から最後まで立ったまま食べる",
+     "reason": "立っていると体が軽くなり、気持ちも切り替わる", "keys": ["立食", "立って", "椅子", "座", "ソファ"], "not": ["remote", "out_plan"]},
+    {"id": "q_offhand", "tier": "Q", "title": "箸の持ち方", "plain": "食事中は、利き手と反対の手で箸を持って食べる",
+     "reason": "手元に気持ちが向くと一口ずつ丁寧に味わえる", "keys": ["箸", "利き手", "フォーク", "手で"], "not": []},
+    {"id": "q_theme_dress", "tier": "Q", "title": "当日の服装", "plain": "当日は「昭和の喫茶店」をテーマにして、服装もそれに合わせてそろえる",
+     "reason": "テーマを決めると特別な日らしさがはっきりする", "keys": ["テーマ", "服装", "服", "仮装", "ドレス", "着て", "コスプレ"], "not": []},
+    {"id": "q_seat_rotate", "tier": "Q", "title": "座る位置", "plain": "料理が一品出るたびに、座る席を入れ替えて座り直す",
+     "reason": "見える景色が変わると、同じ料理でも新しく感じられる", "keys": ["席", "座る", "座り", "隣", "向かい"], "not": ["remote"]},
+    {"id": "q_floor_sheet", "tier": "Q", "title": "食べる場所", "plain": "テーブルは使わず、部屋の床にレジャーシートを敷いて食べる",
+     "reason": "目線が低くなると、外で食べているような開放感が出る", "keys": ["テーブル", "床", "シート", "ピクニック", "こたつ", "ちゃぶ台"], "not": ["remote", "out_plan"]},
+    {"id": "q_dish_naming", "tier": "Q", "title": "料理の名前", "plain": "料理を出すたびに、あなたがその料理に新しい名前を付けて発表する",
+     "reason": "名前が付くと、その料理がこの日の記憶として残る", "keys": ["名前", "発表", "ネーミング", "命名"], "not": []},
+    {"id": "q_letter", "tier": "Q", "title": "食事の締めくくり", "plain": "食事の最後に、お互いに便せん一枚の手紙を書き、その場で声に出して読み合う",
+     "reason": "言葉を形にして読むと、気持ちが確かに伝わる", "keys": ["手紙", "便せん", "読み上", "読み合"], "not": ["remote"]},
+    {"id": "q_quiz", "tier": "Q", "title": "食後の過ごし方", "plain": "食後に、相手についての十問クイズをあなたが作って出題する",
+     "reason": "問題にすると、相手のことを改めて知る時間になる", "keys": ["クイズ", "ゲーム", "問題", "出題"], "not": []},
+    {"id": "q_wake_early", "tier": "Q", "title": "翌朝の過ごし方", "plain": "翌朝は五時に起きて、近所を一時間散歩してから朝食にする",
+     "reason": "朝の空気の中で歩くと、前の晩の話の続きができる", "keys": ["翌朝", "朝食", "散歩", "起き", "朝ご"], "need": ["overnight"]},
+    {"id": "q_call_sync", "tier": "Q", "title": "通話中の食べ方", "plain": "通話中は二人とも同じ料理を同じ順番で、合図をしてから一口ずつ同時に食べる",
+     "reason": "動きをそろえると、離れていても一緒に食べている感じが強まる", "keys": ["同じもの", "同じ料理", "合図", "同時"], "need": ["remote"]},
+    {"id": "q_order_same", "tier": "Q", "title": "お店での注文", "plain": "お店では、注文する品をすべて同じものにそろえる",
+     "reason": "同じ皿を食べると感想を言い合いやすい", "keys": ["注文", "頼む", "頼も", "メニュー"], "need": ["out_plan"]},
+    {"id": "q_menu_card", "tier": "QZ", "title": "料理の出し方", "plain": "料理を出すたびに、手書きのお品書きをあなたが読み上げてから食べ始める",
+     "reason": "読み上げると一皿ごとに区切りができる", "keys": ["お品書き", "メニュー表", "読み上"], "not": []},
+]
+QUIRK_ORDER = {
+    "S0": ["q_reverse_course", "q_standing", "q_offhand", "q_theme_dress", "q_seat_rotate", "q_floor_sheet", "q_letter", "q_dish_naming", "q_quiz"],
+    "S1": ["q_seat_rotate", "q_theme_dress", "q_offhand", "q_reverse_course", "q_quiz"],
+    "S2": ["q_call_sync", "q_theme_dress", "q_offhand", "q_reverse_course"],
+    "S3": ["q_order_same", "q_theme_dress", "q_offhand", "q_reverse_course"],
+    "S4": ["q_wake_early", "q_reverse_course", "q_standing", "q_theme_dress"],
+    "SX": ["q_theme_dress", "q_offhand", "q_reverse_course"],
+}
+QUIRK_CODES = {"q_reverse_course": "D2F3", "q_standing": "D3F3", "q_offhand": "D3F3", "q_theme_dress": "D5F3", "q_seat_rotate": "D3F3",
+               "q_floor_sheet": "D5F3", "q_dish_naming": "D1F3", "q_letter": "D4F3", "q_quiz": "D1F3", "q_wake_early": "D4F3",
+               "q_call_sync": "D3F3", "q_order_same": "D3F3", "q_menu_card": "D2F3"}
+QUIRK_REGISTRY_HASH = hashlib.sha1(json.dumps([TK2_QUIRK, QUIRK_ORDER, QUIRK_CODES], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+
+
 # 符号の rank：p<n>＝SCENE_ORDER[類] の n 番目（1 始まりの位置。飛ばした候補も数える）、t<段>＝類の順が尽きて段の順で選んだ、
 # r<段>＝rotate、last＝最後の 1 文。決定の形 F は derive_form の規則が正（「あなたから〜する」は F3、「〜せず、」は F2）。
 _S0_CUE = re.compile(r"二人|ふたり|2人|２人|自宅|家で|うちで|家に|うちに|招")
@@ -1395,10 +1440,11 @@ def scene_status(tags: set[str], cls: str, text: str) -> str:
 
 
 def stim_code(turn: int, item_id: str, cls: str, rank: str) -> str:
-    return f"T{turn}-{TK2_CODES.get(item_id, 'D0F0')}-{cls}-{item_id}-{rank}"
+    return f"T{turn}-{TK2_CODES.get(item_id) or QUIRK_CODES.get(item_id, 'D0F0')}-{cls}-{item_id}-{rank}"
 
 
-def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", scene_text: str | None = None) -> tuple[dict, dict]:
+def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", scene_text: str | None = None,
+             library: str = "plain") -> tuple[dict, dict]:
     """場面に合い、まだ誰も触れていない事柄を、強さの段（A→B→Z）の中で選ぶ。必ず一つ返す（受け皿 TK2_LAST）。
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
@@ -1418,6 +1464,24 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", s
                 "scene_need" if it.get("need") and not set(it["need"]) & tags else
                 "decided" if it["plain"][:10] in decided else "")
 
+    if library == "quirk":   # cx54：独特な決定の目録（類ごとの固定の順 → 残りの Q → QZ）。選べなければ従来の目録へ
+        by_q = {it["id"]: it for it in TK2_QUIRK}
+        q_order = QUIRK_ORDER.get(cls, []) + [it["id"] for t in ("Q", "QZ") for it in TK2_QUIRK if it["tier"] == t]
+        log["library"] = "quirk"
+        log["registryQuirk"] = QUIRK_REGISTRY_HASH
+        seen_q = set()
+        for n, iid in enumerate(q_order):
+            if iid in seen_q:
+                continue
+            seen_q.add(iid)
+            why = why_not(by_q[iid])
+            if why:
+                log["skipped"].append(f"{iid}:{why}")
+                continue
+            rank = f"q{n + 1}" if n < len(QUIRK_ORDER.get(cls, [])) else "t" + by_q[iid]["tier"]
+            log.update(tier=by_q[iid]["tier"], pool=[iid], rank=rank, code=stim_code(4, iid, cls, rank))
+            return by_q[iid], log
+        log["quirkExhausted"] = True
     if mode != "rotate":   # cx48 既定：場面の類ごとの固定の順番 → 段の順（ハッシュを使わない）
         by_id = {it["id"]: it for it in TK2_LIBRARY}
         order = SCENE_ORDER.get(cls, []) + [it["id"] for t in ("A", "B", "Z") for it in TK2_LIBRARY if it["tier"] == t]

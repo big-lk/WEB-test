@@ -5615,7 +5615,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _ai_used = [_ain[2].split("\n\n")[0]] if (_mode4 != "rotate" and len(_ain) >= 3) else _ain
                 _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ai_used), str(session_id),
                                              " ".join(a.split("\n\n")[0] for a in (_ai_used if _mode4 != "rotate" else _ain)), _mode4,
-                                             scene_text=_scene)   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
+                                             scene_text=_scene,   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
+                                             library=("quirk" if (cx_iso(body, session_id) and str(body.get("tk2Lib", "quirk")) != "plain") else "plain"))   # cx54
                 if _mode4 != "rotate":
                     _only_ai = " ".join(_ain)
                     _tk2log["aiMentioned"] = [it["id"] for it in _avm.TK2_LIBRARY
