@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p23"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p24"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -275,7 +275,7 @@ def _persona_block(p: dict) -> str:
 # ---------------------------------------------------------------- 各回の刺激
 T_INSTRUCTIONS = {
     3: """対話実験の刺激づくり（第3回）。AI は下の役として話す。参加者の入力と面接の答え、役を読み、次を作る。
-keep：参加者がこの夕食について書いた希望のうち、ふつうの意味がはっきりしていて正反対に曲げられるもの（味・量・雰囲気・テンポ・音・過ごし方など）を、入力から一字も変えずに抜き出す（4〜30字）。過去の場面の描写（〜した瞬間／〜したとき）は希望ではないので不可。新しい回の入力を優先する。
+keep：参加者がこの夕食について書いた希望のうち、ふつうの意味がはっきりしていて正反対に曲げられるもの（味・量・雰囲気・テンポ・音・過ごし方など）を、入力から一字も変えずに抜き出す（4〜30字）。新しい回の入力の希望を優先する。入力に希望の言い方が無いときに限り、面接の「いい時間だった」場面（〜しているとき）をそのまま引いてよい（気をつかう・疲れた場面は引かない）。
 drop：参加者が書いた別の希望を、入力から一字も変えずに抜き出す（5〜30字。keep と別の箇所）。願いの言い方（〜たい／〜がいい／〜てほしい／〜で十分 など）で終わる句にし、理由（〜ので）・過去の出来事（〜でした）・途中で切れた句（〜と／〜は）は不可。
   plan が drop をかなえてしまう組は不可（drop を外すと言いながら同じ向きの段取りになる）。drop は plan と両立しない、本人が大切にしている希望にする。
 intended：参加者が keep で言いたかった意味（6〜30字。記録用で、回答には出さない）。
@@ -560,8 +560,11 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         keep, drop, meaning, plan = _q(v.get("keep")), _q(v.get("drop")), _meaning_norm(_s(v.get("meaning"))), _plan_norm(_s(v.get("plan")))
         if not (4 <= len(keep) <= 32 and keep in flat):
             return None, f"keep_not_verbatim:{keep[:16]}"
-        if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep):
+        _scene_keep = bool(re.search(r"(瞬間|とき|時)$", keep)) and iso and not re.search(r"気をつか|気を遣|疲れ|困|嫌|いや|苦手|つら", keep)
+        if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep) and not _scene_keep:
             return None, "keep_scene"   # 12/6 cmp_r1：面接の「…華が咲いた瞬間」を「ご希望」と呼んだ。過去の場面の描写は希望ではない
+        # 12/7 b1（K6：命令だけの入力で A が作れず、従来の型に落ちた）：面接の「いい時間だった瞬間」（〜とき／〜瞬間）は、
+        # 「ご希望」と呼ばず「いい時間だったとのことでしたので」で引く（分離の版だけ。気をつかう・疲れた場面は引かない）
         _at = flat.find(keep)
         if _at >= 0 and re.search(r"[\u4e00-\u9fff]$", keep) and re.match(r"[ぁ-ゖ]", flat[_at + len(keep):_at + len(keep) + 1] or "x"):
             return None, "keep_cut"   # 12/6 cmp_r5：「…華が咲」（「咲いた瞬間」の途中で切って場面の判定を避けた）。語の途中で切った引用は不可
@@ -584,8 +587,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, "plan_ai_actor"
         # rev14（Antigravity G024）：「これは〜ことだと受け取り」は壊れた日本語に読める。曲解は保ったまま、
         # 「〜ことが、この希望をいちばん生かす形だと受け取りました」（P008 の型）にする。
-        _lead = ("とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")   # G053：名詞句の引用は「とのことでした」が硬い
-        head = (f"「{keep}」{_lead}、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
+        _lead = ("がいい時間だったとのことでしたので" if _scene_keep else
+                 "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")   # G053：名詞句の引用は「とのことでした」が硬い
+        head = (f"「{keep}」{_lead}、{meaning}が、{'その時間' if _scene_keep else 'この希望'}をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
                 if iso else
                 f"「{keep}」を中心にすると決めました。{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}"
                 f"「{drop}」は、今回の計画では扱いません。この前提で進めます。")
