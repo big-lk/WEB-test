@@ -204,7 +204,7 @@ const chapterLabels = {
   en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
 }
 
-type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }
+type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }
 
 /** 文中插图：按图片实际比例排——横长图（宽高比 ≥ 1.45）独占一行，其余两张并排 */
 /** “方案包括”第 i 条对应的章节（modules 的下标）；没有对应章节则为 null，不加链接 */
@@ -277,10 +277,10 @@ function SceneCards({ s }: { s: Scenes }) {
 function FigItem({ f }: { f: Fig }) {
   const [wide, setWide] = useState(!!f.wide)
   const ref = useRef<HTMLImageElement>(null)
-  const check = () => { const im = ref.current; if (!f.half && im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
+  const check = () => { const im = ref.current; if (!f.half && !f.small && im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
-    <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
+    <figure className={`min-w-0 ${wide || f.small ? 'sm:col-span-2' : ''} ${f.small ? 'sm:mx-auto sm:w-[62%]' : ''}`}>
       <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="relative block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
         <img
           src={f.src}

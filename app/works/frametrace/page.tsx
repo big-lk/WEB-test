@@ -348,8 +348,8 @@ export default function FrameTraceCasePage() {
         <Chapter id="research" no={n('research')} title={t.ch.research}>
           <P lead>{t.researchTitle}</P>
           <div className="mt-5"><P>{t.researchCopy}</P></div>
-          <Stats items={t.metrics.map(([v, l, d]) => [v, l, d] as [string, string, string])} />
-          <Stats items={[[t.gestureScore[0], t.gestureScore[1], t.gestureScore[2]]]} />
+          <Stats items={[t.metrics[0], t.metrics[1], t.gestureScore].map(([v, l, d]) => [v, l, d] as [string, string, string])} />
+          <Stats items={t.metrics.slice(2).map(([v, l, d]) => [v, l, d] as [string, string, string])} />
           <div className="mt-6"><P>{t.decision}</P></div>
         </Chapter>
 
