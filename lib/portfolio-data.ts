@@ -458,8 +458,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: 'Trial and error · A year of changing direction', title: 'From “set by image” to “adjust while watching”', stacked: true, text: 'It started with the ALIVE microwave in 2023: tap a phone image card to the knob to send settings. Next came translating taste, warmth and texture into color, shape and firmness, and a detour into scoring cooking steps, before coming back to one idea: let people set the oven by watching the finished result. The survey went through three revisions.', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-en.svg', alt: 'Iteration timeline of the AI oven', caption: 'Iteration timeline (from the progress reports)', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-en.jpg', alt: 'Visualizing temperature and texture', caption: '2024.11: colors and textures for warm, cold and crispy' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-en.jpg', alt: 'Shapes and colors of the five tastes', caption: '2024.11: shapes and colors of the five tastes' },
+            { src: '/works/portfolio/redraw/oven-texture-color-en.jpg', alt: 'Visualizing temperature and texture', caption: '2024.11 mapping: colors and textures for warm, cold and crispy (redrawn for this portfolio)' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-en.jpg', alt: 'Shapes and colors of the five tastes', caption: '2024.11 mapping: shapes and colors of the five tastes (redrawn for this portfolio)' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-en.jpg', alt: 'Simulation test plan', caption: 'Simulation plan: compare 4 displays on a virtual microwave' },
           ] },
         { kicker: 'Interaction · Adjust while watching', title: 'People judge by eye, the oven keeps the numbers', text: 'The predicted image sits above the temperature and time controls. Change a value and the image follows; or pick a feature such as heat, firmness or browning and press + / − to have the values recalculated. Feelings like dryness also become adjustable sliders. Press start when it looks right.', points: [
@@ -1169,8 +1169,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: '試行錯誤 · 1年で何度も方向転換', title: '「画像で設定」から「見ながら調整」へ', stacked: true, text: '出発点は2023年のALIVEの電子レンジ。スマホの画像カードをつまみにかざして設定を送る案だった。その後、味・温かさ・触感を色・形・硬さに置き換える試みや、調理工程を採点する寄り道を経て、一つの考えに戻った。仕上がりを見ながらオーブンを設定すること。アンケートは3回改訂した。', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-ja.svg', alt: 'AIオーブン案の変遷', caption: '変遷のタイムライン（各回の報告から整理）', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-ja.jpg', alt: '温度と触感の表現', caption: '2024.11：温かい・冷たい・サクサクを色と質感で表す' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-ja.jpg', alt: '五味の形と色', caption: '2024.11：五味の形と色' },
+            { src: '/works/portfolio/redraw/oven-texture-color-ja.jpg', alt: '温度と触感の表現', caption: '2024.11 の設定：温かい・冷たい・サクサクを色と質感で表す（ポートフォリオ用に描き直し）' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-ja.jpg', alt: '五味の形と色', caption: '2024.11 の設定：五味の形と色（ポートフォリオ用に描き直し）' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-ja.jpg', alt: '模擬実験の計画', caption: '模擬実験の計画：仮想の電子レンジで4種類の表示を比較' },
           ] },
         { kicker: '操作 · 見ながら調整', title: '人は感覚で判断し、数値は機械が覚える', text: '画面の上に予測画像、下に温度と時間。数値を変えれば画像が変わり、逆に「火加減」「硬さ」「焼き色」などの特徴を選んで + / − を押せば数値が換算される。乾燥度のような感覚も調整バーにした。欲しい姿になったらスタート。', points: [
@@ -1817,8 +1817,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: '试错 · 一年里换了几次方向', title: '从“用图像设定”到“看着图调参数”', stacked: true, text: '起点是 2023 年 ALIVE 的微波炉：手机上的图像卡片贴到旋钮上传参数。之后先试着把味道、温度、触感翻译成颜色、形状和软硬，也走过“给做菜过程打分”的岔路，最后收回到一件事：让人看着成品图来设定烤箱。问卷前后改了三轮。', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-zh.svg', alt: 'AI 烤箱方案的迭代时间线', caption: '迭代时间线（根据各次报告整理）', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-zh.jpg', alt: '温度与触感的视觉表现', caption: '2024.11：温暖、冰凉、酥脆分别对应什么颜色和纹理' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11：五种味道的形状与颜色' },
+            { src: '/works/portfolio/redraw/oven-texture-color-zh.jpg', alt: '温度与触感的视觉表现', caption: '2024.11 的设定：温暖、冰凉、酥脆分别对应什么颜色和纹理（整理作品集时重绘）' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11 的设定：五种味道的形状与颜色（整理作品集时重绘）' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
