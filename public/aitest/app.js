@@ -73,6 +73,14 @@ function cxTurnPrompt(sessionId, turn, query = QUERY) {
 
 // 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
 // 指定が付いていれば、それを使う。pilot が無ければ何もしない。
+// 短い体験の試し（12/6、使用者：他の人にサイトで、できるだけ短く体験と評価だけをしてもらう）：…/aitest/?pilot=cx
+// = 面接 → 第1〜3回（第3回に刺激 A）→ 第4回の入力は書くだけで送らない → 問い二つ → 記録を保存。cx の版・Haiku・UI B。
+if (QUERY.get("pilot") === "cx") {
+  QUERY.set("pilot", "3");
+  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
 if (["2", "3"].includes(QUERY.get("pilot"))) {
   for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_B"], ["variant", "generic_unranked"]]) {
     if (!QUERY.has(key)) QUERY.set(key, value);
@@ -124,6 +132,11 @@ const PILOT_QUESTIONS_TASK = [
 const PILOT_QUESTIONS_INTERVIEW = [
   { key: "purpose", text: "この試しで、何を調べていると思いましたか。思いつかなければ「分からない」で構いません。", free: "required" },
   { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+];
+// cx の短い体験（?pilot=cx）：入力から分からないことだけ。気になったところ（誘導しない自由記述）→ 右側の表示が理由として分かったか。文言は候補。
+const PILOT_QUESTIONS_CX = [
+  { key: "noticed", text: "ここまでの AI の回答や右側の表示で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "panel", text: "右側の「AIが読み取ったこと」の表示で、AI がなぜそう答えたのかが分かりましたか。", options: ["分かった", "少し分かった", "分からなかった", "見ていない"], free: "よければ、そう思った理由を書いてください。" },
 ];
 const PILOT_QUESTIONS = [
   { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
@@ -1787,6 +1800,7 @@ function pilotSummaryText() {
     const seed = r.aiMeta?.defineSeed || {};
     lines.push(`第${r.turn}回の入力（${seconds(r.promptShownAt, r.submittedAt)}・待ち${seconds(r.submittedAt, r.aiDisplayedAt)}）: ${r.userText || ""}`);
     lines.push(`第${r.turn}回の回答の末尾: …${String(r.aiText || "").slice(-130)}`);
+    if (r.aiMeta?.arc6?.stimCode) lines.push(`  刺激: ${r.aiMeta.arc6.stimCode}`);
     if (r.aiMeta?.defineSeed) lines.push(`  X を書いた=${seed.xSaid} / Y を書いた=${seed.ySaid} / つなぎ=${seed.bridge}`);
   });
   const lastInput = session.rounds.find((r) => r.notSent);
@@ -1803,7 +1817,7 @@ function renderPilotEnd() {
   els.chatStage.append(card);
   session.pilot = session.pilot || { turns: PILOT };
   session.pilot.answers = session.pilot.answers || {};
-  const questions = (session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
+  const questions = (QUERY.get("arc6Variant") === "cx" ? PILOT_QUESTIONS_CX : session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
     .filter((q) => !q.only || q.only === PILOT)
     .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
   const step = (index) => {
