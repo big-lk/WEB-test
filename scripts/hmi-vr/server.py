@@ -141,7 +141,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({'ok': True})
             if name == 'survey':
                 pid, form = clean(q.get('pid')), clean(q.get('form'))
-                if form not in ('pre', 'post'):
+                if form not in ('pre', 'post', 'pic_pre', 'pic_post'):   # pic_*：图片测试（pictest.html）
                     return self._json({'ok': False, 'error': 'form'}, 400)
                 rec = json.loads(body.decode('utf-8'))
                 rec['pid'], rec['form'] = pid, form

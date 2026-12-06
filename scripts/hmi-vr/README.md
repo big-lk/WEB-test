@@ -45,3 +45,12 @@ node scripts/hmi-vr/check_record.mjs 输出目录                           # �
 ## 改参数
 
 都在 `public/hmi-vr/config.js`：三段长度 `segmentsMin`、线索 `cues`、预防动作与提示时机 `cue`、驾驶员监测 `dms`、眼动 `eye`、录像 `record`。问卷条目在 `survey-items.js`（成熟量表的条目是占位，待填）。
+
+## 图片测试「接下来看哪里」（线上实验用，2026-12-04 新增）
+
+`pictest.html?pid=P01&set=A&phase=pre`：6 张路况图，每张点一下最想看的地方，再写一句那里可能出现什么。`set` 为 A 或 B，`phase` 为 pre 或 post（保存为 `<被试>_survey_pic_pre.json / _pic_post.json` 和 `survey_pic_*.csv`），`next=` 可指定做完后跳转的地址。
+
+- 图在 `public/hmi-vr/pictest/`，A 套取自第一段、B 套取自第三段的线索（不出现在第二段的录像里），六种类型各一题；截的是到达前约 1.7 秒、预防动作之前的画面，隐藏了座舱。
+- 位置分自动算：点在线索参考点周围约 1.6 m 内记 `*_hit = 1`；同时保存 `*_dist`，可以事后换阈值。文字（`*_text`）要人工评分。
+- 重新出图：`node scripts/hmi-vr/make_pictest.mjs public/hmi-vr/pictest`（先开 server.py）。改了线索位置或场景后要重出，`items.json` 里的坐标会一起更新。
+- 检查：`node scripts/hmi-vr/check_pictest.mjs output/hmi-vr-data`。

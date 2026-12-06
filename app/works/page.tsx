@@ -8,7 +8,7 @@ const copy = {
   en: {
     eyebrow: 'Portfolio',
     title: 'Selected Works',
-    intro: 'Nine projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then internship and coursework. Each one states how far it has gone.',
+    intro: 'Ten projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then internship and coursework. Each one states how far it has gone.',
     groups: [['Main cases', 'Product experience and AI: from defining the need to a prototype people can try.'], ['Explorations and early concepts', 'MR photography, driving HMI, and an early appliance system.'], ['Internship and coursework', 'B2B communication, brand, and identity.']],
     timelineLink: 'View everything by date',
     detailLabels: { role: 'My contribution', method: 'Methods and tools', next: 'Current scope and next step' },
@@ -24,7 +24,7 @@ const copy = {
   ja: {
     eyebrow: 'ポートフォリオ',
     title: '作品',
-    intro: '9作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、インターンと課題の順です。各作品でどこまで進んだかを明記しています。',
+    intro: '10作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、インターンと課題の順です。各作品でどこまで進んだかを明記しています。',
     groups: [['主な事例', '製品体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['企業インターンと課題', 'BtoB のコミュニケーション、ブランドと VI。']],
     timelineLink: '時系列で見る',
     detailLabels: { role: '担当', method: '方法・ツール', next: '現在の範囲と次のステップ' },
@@ -40,7 +40,7 @@ const copy = {
   zh: {
     eyebrow: '作品集',
     title: '作品',
-    intro: '九个项目按求职方向排序：先是产品体验与 AI 的主案例，再是探索性概念和早期工业设计，最后是实习与课程。每个项目都写明做到了哪一步。',
+    intro: '十个项目按求职方向排序：先是产品体验与 AI 的主案例，再是探索性概念和早期工业设计，最后是实习与课程。每个项目都写明做到了哪一步。',
     groups: [['主案例', '产品体验与 AI：从需求判断到可体验的原型。'], ['探索与早期概念', 'MR 摄影、驾驶 HMI，以及早期的家电系统。'], ['企业实习与课程', 'B 端沟通、品牌与 VI。']],
     timelineLink: '按时间看全部作品',
     detailLabels: { role: '我的角色', method: '方法', next: '当前阶段' },

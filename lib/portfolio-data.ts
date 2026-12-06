@@ -30,7 +30,7 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; images: { src: string; alt: string; caption?: string; wide?: boolean }[]; video?: { src: string; poster?: string } }[]
+  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean }[]; video?: { src: string; poster?: string } }[]
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -120,117 +120,112 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: 'Intelligent driving / HMI concept and prototype',
       year: '2025-2026',
       period: 'Graduate study · Driving HMI',
-      status: 'Concept · VR study in preparation',
-      role: 'Solo: concept, scenarios and risk levels, HUD visual language, VR test scenes, regulation review, study design',
-      methods: 'Driving-scenario breakdown, AI concept images, VR driving test scenes (Quest 3), head-direction logging, three-part controlled study with questionnaires (planned), review of Chinese regulations and standards',
-      next: 'Concept, visual language and VR test scenes are done; the three-part study program and questionnaires are being built and debugged, and no participants have been recruited yet.',
-      description: 'The more reliable driver assistance gets, the easier it is to drift off. This HMI shows the driver what the AI is watching: when the car slows or moves aside early, a cue in that direction gives the reason. If the driver looked there first, no cue appears, and cue types the driver has learned are phased out. The aim is a driver who looks without being told. Cues are graphic, stay in the display zones regulations allow, and are tested in VR driving scenes.',
-      question: 'The steadier driver assistance gets, the more drivers relax their watch. The system shows distance and speed, but not what it is worried about, so when a risk appears there is little time to understand it.',
+      status: 'Three schemes finalized · VR study program running',
+      role: 'Solo: concept and value-level analysis, design of three schemes (graphics, light, voice lines), VR test scenes and study program, review of regulation and production constraints, study and questionnaire design',
+      methods: 'Value-level analysis, regulation and production-constraint review, VR driving test scenes (Quest 3), head-direction and eye logging, three-part controlled study, pre/post questionnaires',
+      next: 'All three schemes run in the study program and pass accelerated runs with simulated participants; every cue’s text, voice line and vehicle action are cross-checked by a script. No participants recruited yet; HUD legibility and recorded voice lines still need testing in the headset.',
+      description: 'The more reliable driver assistance gets, the easier it is to drift off. Regulation already requires the system to tell the driver what it is doing. This project asks whether such a notice, equally compliant, can go beyond explaining the car and help people learn to look for themselves. Three schemes — system explanation, attention guidance and a co-driver coach — are compared in VR driving scenes to see which makes people more interested and more eager to drive next time.',
+      question: 'The steadier driver assistance gets, the more drivers hand the road to the car. When the car slows early, the common answer is a cluster message saying what the car is doing: the driver understands but stays a bystander, and has to look down to read it. Driver monitoring then nags people back to the road. No notice yet makes people want to watch the road themselves.',
       process: [
-        ['Mark one object', 'By risk priority, mark only the one that matters most right now: a child at the curb, or a car moving into the lane.'],
-        ['Say what worries it', 'In the concept, a face and a short phrase such as “may run into the road”; in the prototype, icon, color and direction.'],
-        ['Scale with risk', 'Low risk gets a light cue to keep attention; as risk rises, color and rhythm grow stronger; at the highest level only a clear warning and take-over request remain.'],
-        ['Precaution as demonstration', 'When the AI slows or moves aside early, a cue in that direction gives the reason; if the driver looked first there is no cue, and learned cue types are phased out.'],
+        ['Separate the levels of a notice', 'The same “the car will slow” message can report status, explain the reason, point to where to look, or make attention itself rewarding; the higher the level, the more it builds the driver’s own skill.'],
+        ['One scheme per level', 'A system explanation, B attention guidance, C co-driver coach: same moment, all compliant with the notice requirement, different in whom they address, what they say and whether the driver must look away.'],
+        ['Step back once learned', 'Scheme C first checks whether the driver already looked: if not, it speaks; if so, it shows only a check mark; after three early looks in a row, that cue type is no longer prompted.'],
+        ['Compare in VR', 'A three-part drive — no cues, cues by scheme, no cues again — measures interest, wish to drive next time, and whether people still look once cues are gone.'],
       ],
-      processIcons: ['target', 'message', 'alert', 'eye'],
+      processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        'The driver knows why the car slowed and which way to look, without looking away from the road.',
-        'Cues give only the reason, do not appear when the driver looked first, and are phased out for cue types already learned; the monitoring and warnings required by regulation stay unchanged.',
-        'Next, a three-part VR study and an online picture test will check whether people look toward these cues on their own once the prompts are gone.',
+        'Three equally compliant, clearly different schemes: what the car is doing (A), where to look (B), what might happen there and whether you see it yourself (C).',
+        'Only channels production cars already have: a HUD of about 12°×4°, side-specific ambient light, the cluster and voice. Out-of-car AR markers were dropped because production HUD fields of view cannot reach them.',
+        'The study program runs with simulated participants; the study with people has not started. Expected: interest C > B > A, understanding and trust highest for A, to be tested.',
       ],
-      image: '/works/portfolio/hmi/hero.jpg',
-      videos: [
-        { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: 'Scenario 1, a child runs out between parked cars (16 s): partly visible → runs toward the lane → automatic emergency braking to a stop → cues step down after the child passes. Top left S1, top right S2, bottom left S3, bottom right the risk-level timeline.' },
-        { src: '/works/portfolio/hmi/compare_ch2.mp4', poster: '/works/portfolio/hmi/compare_ch2_poster.jpg', caption: 'Scenario 2, a car cuts in (18 s): signals → crosses the line → cuts in close; the system slows to yield → cues clear once the gap recovers.' },
-        { src: '/works/portfolio/hmi/compare_ch3.mp4', poster: '/works/portfolio/hmi/compare_ch3_poster.jpg', caption: 'Scenario 3, roadworks ahead (18 s): cones detected far ahead → the system slows but cannot change lanes → take-over request on HUD, cluster and wheel light → the driver changes lanes to the right.' },
-      ],
+      image: '/works/portfolio/hmi/hero-c.jpg',
       modules: [
-        { kicker: 'Concept', title: 'Let people see what the AI is worried about', text: 'The system in the car is always watching, but the driver cannot see what it sees. The concept draws the AI’s attention onto the windshield: it frames only the object it cares about most, with a face and a short phrase beside it. The driver reads “it is worried about that child” at a glance, with no need to work out distance and speed.', stacked: true, points: [
-            'Low risk: a light cue reminding the driver to keep watching.',
-            'Medium risk: the object is marked, with what might happen.',
-            'High risk: only a clear, standard warning remains.',
+        { kicker: 'Positioning', title: 'How far a notice can go', text: 'Regulation requires system-initiated maneuvers to be reported to the driver; every car has to do this. The difference is where the notice stops. Explaining what the car is doing earns understanding and trust, but the driver stays a bystander. Pointing to where to look gets people to follow instructions, which may leave nothing behind once cues stop. Only when attention itself is rewarded — looking finds something, looking first is confirmed, learned cues step back — do people want to look on their own.', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes (labels in Chinese); the impact tree on the right is a design hypothesis to be tested', wide: true, tall: true },
+          ] },
+        { kicker: 'Three schemes', title: 'One moment, three answers', text: 'The car slows for the same thing: a bus stopped ahead right, where someone may step out in front of it. All three schemes appear 1 s before the maneuver, and all keep the slow-down icon on the cluster that regulation requires.', stacked: true, points: [
+            'A system explanation: two lines on the cluster, “The car slows early / Bus ahead right blocks the view”, plus a two-tone chime, every time. Reading means looking down, which regulation counts as eyes off the road.',
+            'B attention guidance: a cue-type icon and direction at the lower edge of the HUD, and the ambient light on that side; every time, no sound, no reason given.',
+            'C co-driver coach: the same visuals as B plus a short spoken line of about 2.5 s saying where and what might happen, never instructing the car. If the driver looked first, only a check mark; learned cue types step back.',
           ], images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Concept (AI-generated illustration): the car “may change lanes”, the child “may run into the road”', wide: true },
+            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: 'The three schemes at the same moment', caption: 'The same cue (bus ahead right, car slows by 8 km/h) in each scheme; labels in Chinese', wide: true, tall: true },
           ] },
-        { kicker: 'Built version', title: 'On the HUD, graphics replace words', text: 'Under the real limits of L2 driver assistance, little can go on the windshield: cues must stay out of the forward view, and text pulls attention away. So “what it is worried about” is carried by a visual language: the icon in a capsule badge says what it is, the color how urgent, the position which side. The only words are “L2” and “Take over”.', stacked: true, images: [
-            { src: '/works/portfolio/hmi/attribute.jpg', alt: 'Visual language: capsule badge, four icons, three colors', caption: 'Visual language (labels in Chinese): pedestrian / vehicle / static obstacle / system × cyan / amber / red; only red blinks', wide: true },
+        { kicker: 'Use flow', title: 'Bring the driver back, then step back', text: 'Six moments of scheme C in one ride: looking at the phone → a spoken line makes the driver look up → looking ahead right → the car slows and passes → after a few times the driver looks first and gets only a check mark → that cue type is no longer prompted. Every line and icon is fixed per cue type and side, matches what is actually there and what the car actually does, and is cross-checked by a script.', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: 'Use flow of scheme C', caption: 'Frames from the VR test scene (labels in Chinese); the “thinking” line is the imagined mindset used in design, not a study result', wide: true, tall: true },
           ] },
-        { kicker: 'Display position', title: 'One language, three places', text: 'First came the question of where to put the cues: the same graphics were built in three versions and placed in three scenarios, a child running out, a car cutting in, and roadworks ahead. The band at the lower edge of the view covers the least, and the later study uses it.', stacked: true, points: [
-            'S1 HUD direction band (main scheme): a band along the lower edge of the view, lit in the direction of the risk. Works with a production HUD and covers the least.',
-            'S2 AR ground ring: circles the hazard and predicts where it is heading. Most direct, but it needs a larger-field HUD and covers more of the road.',
-            'S3 center-screen top view: what many cars do today, kept as the control to measure how much keeping cues ahead helps.',
+        { kicker: 'VR study', title: 'Once cues are gone, do people still look?', text: 'A city route in VR carries six cue types: in front of a parked car, a bus stop, a junction with a blocked view, the door zone of a car at the curb, a cyclist, and a car braking hard in the next lane. The headset logs head direction, to be replaced by gaze once the eye-tracking kit arrives; people can turn their heads freely, so drifting off happens as in a real ride. One drive has three parts without stopping: about 5 min without cues, about 12 min with the assigned scheme, about 5 min without cues again. Participants are not told what is compared until the end.', stacked: true, points: [
+            'Interest and wish to drive next time (main): driving intention asked before and after the ride, plus interest and “drive it myself next time” items after.',
+            'Behavior: how much more often people look at cues early in part 3 than in part 1; looks drawn by a cue do not count.',
+            'Cost: share of time eyes are off the road while a cue is shown, workload, trust and understanding of the system.',
+            'The regulated part stays fixed: driver monitoring, reminders, warnings and the take-over request are identical in all three groups.',
           ], images: [
-            { src: '/works/portfolio/hmi/s1_child_l3.jpg', alt: 'S1 HUD direction band', caption: 'S1: the red band sits right below the child' },
-            { src: '/works/portfolio/hmi/s2_merge_l3.jpg', alt: 'S2 AR ground ring', caption: 'S2: the cutting-in car is circled, with its path ahead' },
-            { src: '/works/portfolio/hmi/s3_child_l3.jpg', alt: 'S3 center-screen top view', caption: 'S3: a top-down risk card pops up on the navigation screen' },
+            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: 'Timeline of one cue', caption: 'Whether the driver looked first is judged at the cue moment, so only scheme C changes with the driver; labels in Chinese', wide: true },
           ] },
-        { kicker: 'Core idea', title: 'Turning the AI’s precautions into a demonstration', text: 'Driver-assistance AI already drives defensively: passing a parked car, a bus stop or a junction with a blocked view, it slows early or moves slightly aside. Most drivers lack this habit and do not know why the car does it. The study treats these precautions as demonstrations: one second before the manoeuvre, a graphic appears on the lower-edge band in the matching direction, giving only the reason. If the driver has already looked that way, there is no cue, only a check mark; after three such early looks in a row for one cue type, that type is no longer prompted.', stacked: true, images: [] },
-        { kicker: 'VR study', title: 'Do people still look once the prompts are gone?', text: 'A city route in VR carries six kinds of cue: the front of a parked car, a bus stop, a junction with a blocked view, the door zone of a roadside car, a cyclist, and the car ahead of the lead car braking. The headset logs head direction, so where and when people turn is recorded; in VR they can look around freely instead of facing straight ahead, so attention drifts as it does on a real ride. One drive has three parts with no stop between them: 5 minutes without cues, 12 minutes under the assigned scheme, then 5 minutes without cues again. Two schemes are compared: in A the car takes the same precautions without explanation, and C adds the cues above. The main measure is how much more often people look toward cue locations in part three than in part one. A headset-free online version shows a driving video, with a “where would you look next” picture test before and after. Participants are not told what is being compared until the end. Compared with related studies:', stacked: true, points: [
-            'It measures learning: take-over studies usually time the reaction to one hazard; this asks whether people still look on their own after the prompts are removed.',
-            'The cues get fewer: most warnings keep flagging detected hazards; here the cue gives the reason for a precaution, is skipped when the driver looked first, and stops for types already learned.',
-            'The cost is measured too: questionnaires check whether people come to believe that no cue means safe, along with trust, workload and motion sickness.',
-            'The regulated part is untouched: driver-monitoring reminders, warnings and “Take over” are identical in every scheme, so only the added layer is compared.',
-          ], images: [] },
+        { kicker: 'Early exploration', title: 'It started with showing what the AI worries about', text: 'The first concept drew the AI’s attention on the windshield: one framed object, a face and a short phrase. Under L2 display limits, text competes for attention, so the concept moved to icon, color and direction, and three positions were compared — a HUD direction band, an AR ground ring and a top view on the center screen (video). Later, out-of-car AR markers and navigation-style cards were tried: production HUDs cannot cover the first, and the second looked no different from navigation. The result is today’s HUD icon, side ambient light and voice.', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Concept (AI-generated illustration): the car “may change lanes”, the child “may run into the road”' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: 'Early visual language', caption: 'Early visual language (labels in Chinese): pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
+          ] },
       ],
-      comparison: { title: 'Chinese regulations and trade-offs', intro: 'Regulations govern that the driver must keep watching the road, that the system must warn, and what may appear on the windshield; this HMI only adds within those limits. Based on official announcements and published commentary; the full standard texts were not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this concept'], rows: [
+      comparison: { title: 'Regulation and trade-offs', intro: 'Regulation decides that the driver must watch the road, that the system must inform and warn, and what may appear on the windshield; all three schemes stay inside those limits. UN R171 was checked against the original text; the Chinese standards are based on official announcements and published commentary, not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this design'], rows: [
           [
-            'GB 47955—2026 Safety requirements for combined driver assistance (mandatory, from 1 Jan 2027)',
-            'The driver must keep observing traffic and control the vehicle; the system must detect hands-off and eyes-off states, respond in steps from monitoring to warning to restriction, and inform users of its limits.',
-            'Cues only help keep attention and never replace the required hands-off or eyes-off warnings; at high risk they give way to standard warnings, and “Take over” is repeated on the cluster and the wheel light strip. The concept’s short phrases are used only for low-risk cues.',
+            'UN R171 (DCAS) 5.5.4.1',
+            'System-initiated maneuvers must be shown to the driver visually; messages must be clear, timely, not confusing, and avoid overreliance; they should help the driver understand the system’s capability and their own responsibility.',
+            'All three groups show a slow-down / yield icon on the cluster; A’s text, B’s icon and C’s voice add the “why” and “where to look” on top of that notice.',
           ],
           [
-            'MIIT and SAMR notice on market access, recalls and OTA for intelligent connected vehicles (Apr 2025)',
-            'Define functional limits and safety responses, fully inform users, and avoid exaggerated or false promotion.',
-            'Wording only says what the AI is worried about, never “handled” or “relax”; the HUD always shows “L2”, and the term “autonomous driving” is avoided.',
+            'UN R171 5.5.4.2',
+            'Engagement is judged by gaze; the instrument panel is not a driving-relevant area; a reminder within 5 s of looking away, escalation within 3 s after.',
+            'Driver monitoring counts looking at the cluster as eyes off the road; reading explanations in scheme A adds up, which is what B and C address.',
           ],
           [
-            'GB/T 46926—2025 Technical requirements and test methods for field-of-vision assistance systems of light vehicles',
-            'Displays in the forward transparent area are zoned: the upper zone allows only non-static information with at most 50% opaque pixels, and AR overlays must align with the real scene.',
-            'All cues in the test scenes sit at the lower edge, with 0 pixels in the upper zone; badges are outlines, not solid blocks; when a target cannot be tracked accurately, no attached marker is shown.',
+            'GB 47955—2026 Safety requirements for combined driver assistance systems (mandatory from 2027-01-01)',
+            'The driver must keep watching traffic and control the vehicle; the system must detect hands-off and eyes-off, respond in steps (monitor, remind, restrict) and inform users of system limits.',
+            'Hands-off and eyes-off reminders and the take-over request are identical in all groups; B and C cues appear only at precautionary moments without urgent risk and never replace a warning.',
+          ],
+          [
+            'MIIT and SAMR notice on access, recalls and OTA updates for intelligent connected vehicles (April 2025)',
+            'State the system’s limits and safety responses clearly, fulfil the duty to inform, no exaggerated or false claims.',
+            'Text and voice say only where and what might happen, never “handled” or “relax”; the HUD always shows “L2” and never “autonomous driving”.',
+          ],
+          [
+            'GB/T 46926—2025 Field-of-view assistance systems for light vehicles',
+            'Zones in the forward view: only non-static content in the upper zone, opaque pixels at most 50%; AR overlays must register with the real scene.',
+            'All cues sit in a HUD of about 12°×4° at the lower edge of the view, nothing in the upper zone; icons are outlines only; no overlays registered to objects outside the car.',
           ],
         ], sources: [
-          [
-            'MIIT · GB 47955—2026 release',
-            'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html',
-          ],
-          [
-            'Sohu Auto · GB 47955 commentary',
-            'https://www.sohu.com/a/1090745157_120325502',
-          ],
+          ['UN R171 (EUR-Lex 2025/1899)', 'https://eur-lex.europa.eu/eli/reg/2025/1899/oj/eng/pdf'],
+          ['MIIT · GB 47955—2026 release', 'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html'],
+          ['Sohu Auto · GB 47955 commentary', 'https://www.sohu.com/a/1090745157_120325502'],
           ['Yicai 2025-04-17', 'https://www.yicai.com/news/102575851.html'],
-          [
-            'Tencent News · GB/T 46926—2025 commentary',
-            'https://news.qq.com/rain/a/20260130A01RUQ00',
-          ],
+          ['Tencent News · GB/T 46926—2025 commentary', 'https://news.qq.com/rain/a/20260130A01RUQ00'],
         ] },
       href: '/works/driving-attention',
     },
     {
       id: 'frametrace',
       title: 'FrameTrace',
-      type: 'MR glasses / Photography across time',
-      category: 'MR glasses / Photography across time',
+      type: 'MR photography / Gesture framing',
+      category: 'MR photography / Gesture framing',
       year: '2025-2026',
       period: 'Graduate study · Spatial HCI / MR',
-      status: 'Quest 3 prototype in progress',
-      role: 'Independent research, spatial UX, MR interaction, and Quest 3 prototyping',
+      status: 'Web prototype runs in the browser · no device or user test yet',
+      role: 'Independent research, spatial UX, MR interaction, Quest 3 and web prototypes',
       methods: '106-response survey, sensitivity analysis, scenario design, and spatial prototyping',
       next: 'Collected 106 survey responses using concept illustrations; the primary analysis retained N=82 after excluding high-risk responses. Next, use Quest 3 to observe viewpoint finding, gesture framing, and focal-length guidance.',
-      description: 'FrameTrace has two directions: experiencing other photographers’ positions and viewpoints, placed back into the scene through MR; and a viewfinder-like tool driven by two-hand gestures that frames a view and suggests a focal length.',
+      description: 'Frame a view with both hands; FrameTrace turns it into an equivalent focal length and checks it against your phone’s lenses—green when it can be shot natively. After the shot, the spot, frame, and pose stay in place for the next person to line up and re-take.',
       question: 'How can people understand where a photograph was taken, how it was framed, and which focal length was used?',
       process: [
-        ['Discover a shot', 'See other photographers’ positions, lens directions, and pose traces in the scene.'],
-        ['Follow the sequence', 'Connect several photo spots into a continuous experience that encourages further exploration of angles and composition.'],
-        ['Gesture viewfinder', 'Like a handheld viewfinder, but with both hands: frame a view to preview the composition and get a focal-length recommendation.'],
-        ['Take the photograph', 'Align the composition at the real location and leave a new photographic trace for others across time.'],
+        ['Frame with hands', 'Make an L with each hand; the two thumb webs set the frame’s diagonal.'],
+        ['Match the lens', 'The frame becomes an equivalent focal length, checked against the chosen phone’s native lenses.'],
+        ['Hold still to shoot', 'After 0.9 s of stillness the photo is cut out along the frame.'],
+        ['Leave a trace', 'The spot, frame, and pose stay for the next person to line up and re-take.'],
       ],
-      processIcons: ['eye', 'route', 'frame', 'camera'],
+      processIcons: ['frame', 'eye', 'camera', 'route'],
       outcomes: [
-        'See a good photo, walk to where it was taken, line up, and take your own.',
+        'Hand frames map to a real phone’s lenses: native, near, or cropped, with remaining pixels.',
         'The overall concept’s first-impression score was 5.65/7 in the primary analysis (N=82).',
         'Privacy, explainable recommendations, and walking safety are priorities for the next prototype.',
       ],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -260,6 +255,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       href: '/works/taste-again',
+    },
+    {
+      id: 'iiyodomi',
+      title: 'Iiyodomi — Speaking Practice That Starts Where You Get Stuck',
+      type: 'Web app / Speaking practice · AI',
+      category: 'Web app / Speaking practice · AI',
+      year: '2026',
+      period: 'Graduate study · Personal project',
+      status: 'Web prototype (beta); not yet tested with people',
+      role: 'Independent: problem definition, interaction and UI, stall-detection logic, AI prompts, web prototype and simulation checks',
+      methods: 'Review of own use, personas and scenarios, competitor comparison, simulated-user checks',
+      next: 'The web prototype is usable (Japanese / English). Stall detection and leveling rules have only been checked on simulated data; next, 5–8 people will try it.',
+      description: 'Speaking practice for Chinese speakers studying and working in Japan. You practice what you actually need to say; when you get stuck, hints come step by step with the length of the pause; stalls in meetings can be recorded and turned into practice scripts.',
+      question: 'Reading and writing are fine, but speaking stalls. At a lab meeting it’s your turn; halfway through, the next word won’t come. Afterwards you only remember it went badly, not where you got stuck. Typical speaking apps drill textbook sentences and pronunciation scores, not the few lines you need tomorrow.',
+      process: [
+        ['Start from your own words', 'Just say it, mixing languages if needed; AI turns it into three versions for different settings, then you shadow and speak without looking.'],
+        ['Help only as much as needed', 'Reading at 2.5 s, key phrase at 5 s, whole sentence at 8 s (Stage 3; earlier stages wait longer): you try first.'],
+        ['Record real stalls in meetings', 'Tap on your turn; afterwards add what you meant and turn it into a script.'],
+        ['Stage set by how you speak', 'No exam levels: a 2-minute speaking check sets the stage; smoother speech accumulates faster.'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        'Getting stuck becomes the way into practice: stuck phrases go into the word bank automatically and come back at intervals.',
+        'Each of the five stages has its own speaking strategy: beginners are first coached to say less at a time, so each attempt has fewer stalls; topics are grouped into five tiers by how far they can be developed, matched to the stage.',
+        'The web prototype has Japanese and English profiles, 390 topics in 10 categories, an always-on-top meeting window and a test center.',
+      ],
+      research: {
+        sample: 'No testing with people yet. The core rules were checked on simulated data: speech was generated at the rhythm of real recognition (delay, intervals, misrecognized words) to compare what the screen shows with where the speaker actually is; then 200 simulated users of different ability practiced 10 rounds each, to see whether accumulation separates them.',
+        metrics: [
+          ['0.96–0.99', 'Pause detection rate (simulated)', 'About 0.1 false alarms per minute'],
+          ['5.6 → 1.8', 'Characters the cursor lags behind', 'After adding rate-based prediction'],
+          ['0.98', 'Level vs. ability after 10 rounds', 'Spearman, 200 simulated users'],
+        ],
+        decisions: [
+          ['Tell “slow” from “stuck”', 'Early rules counted slow speech as stalls; with “still adding words is not a stall”, false alarms fell to about 0.1 per minute.'],
+          ['The cursor must predict ahead', 'Recognition lags speech by 0.5–1 s, so following confirmed text alone trails by about 5 characters; rate-based prediction was added.'],
+          ['Accumulation must resist farming', 'Reading the whole script earned too much and levels bunched together; points now depend on how much of the script is shown, with a new level curve.'],
+        ],
+        limitation: 'All numbers come from simulation, not from people. False alarms in real meetings, recognition delay and whether the stages fit need testing with people.',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: 'Users · Scenes', title: 'The gap isn’t vocabulary; it’s the few seconds of “my turn”', text: 'The problem sits in the moment of speaking and just after: no help when stuck, and no memory of where it happened. Personas are split into three by language, stage and scene, to check that each feature fits real use.', images: [
+            { src: '/works/iiyodomi/storyboard-en.jpg', alt: 'Four-panel storyboard of getting stuck at a lab meeting', caption: 'From getting stuck at a lab meeting to not recalling where', wide: true },
+            { src: '/works/iiyodomi/personas-en.jpg', alt: 'Three assumed personas', caption: 'Assumed personas: grad student abroad, working in Japan, preparing English interviews', wide: true },
+          ] },
+        { kicker: 'Daily practice', title: 'Say it your way first, then practice a better version', text: 'Pick a topic each day and just say it. AI shapes it into three versions by setting, and you rely on the script less each round. Sentences you stalled on in meetings take the same path: the material is always what you need to say.', images: [
+            { src: '/works/iiyodomi/flow-en.jpg', alt: 'Daily practice and meeting paths', caption: 'Daily practice and meetings: two paths into the same practice', wide: true },
+          ] },
+        { kicker: 'The stuck moment', title: 'Only the help needed: wait, then hint step by step', text: 'The longer the pause, the more help: reading → key phrase → sentence → model; early stages wait longer, later stages hint sooner. Slow speech that keeps adding words is not a stall; fillers like “ētto” don’t count as content. While shadowing, the cursor follows the voice and predicts ahead from the speaking rate to cover recognition delay.', images: [
+            { src: '/works/iiyodomi/hint-en.jpg', alt: 'Step-by-step hints and the shadowing cursor', caption: 'Left: hints by pause length. Right: shadowing cursor (said, predicted, next)', wide: true },
+          ] },
+        { kicker: 'Meetings', title: 'Record your own stalls in real meetings', text: 'Installed as a desktop app, it floats above the meeting app. Tap on your turn and mark stalls with a shortcut. Afterwards, see what came before and after each stall, add what you meant, and turn it into a practice script.', images: [
+            { src: '/works/iiyodomi/meeting-en.jpg', alt: 'Meeting mini window and review', caption: 'Meeting window → see where you got stuck → make a practice script', wide: true },
+          ] },
+        { kicker: 'Stages · Accumulation', title: 'Stages set by how you speak; smoother means faster', text: 'The five stages are drawn with a speaker’s props, from holding notes to standing at the podium. Each stage has its own speaking strategy and topic tier. Points follow how much you say, times a fluency multiplier; 200 simulated users checked that levels reflect ability.', images: [
+            { src: '/works/iiyodomi/levels-en.jpg', alt: 'Five stages, topic tiers and accumulation rules', caption: 'Five stages and topic tiers; accumulation rules and simulation check', wide: true },
+          ] },
+        { kicker: 'Why it matters', title: 'From one stall to being willing to speak', text: 'Each stall leaves something behind: in the moment you try first, afterwards it enters your word bank, and over time you can see your own change. The mechanisms are in the prototype; their effects still need testing with people.', images: [
+            { src: '/works/iiyodomi/impact-en.jpg', alt: 'Tree of design effects and outlook', caption: 'Three layers of what one stall leads to, and outlook', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: 'How it differs from typical AI speaking apps',
+        intro: 'Typical AI speaking apps center on courses, role-play and pronunciation feedback. This project focuses on what the user needs to say and on the moment of getting stuck.',
+        columns: ['Iiyodomi', 'Typical AI speaking apps (ELSA Speak, Speak, etc.)'],
+        rows: [
+          ['What you practice', 'Your own words: narration turned into a script; sentences you stalled on in meetings', 'Courses and role-play scenarios'],
+          ['When it helps', 'At the moment you get stuck, stepping up with the pause', 'Feedback on pronunciation, grammar etc. after speaking'],
+          ['What it tracks', 'Stalls, pauses, expressions you actually said', 'Pronunciation accuracy, scores and progress'],
+          ['Real situations', 'Records your stalls during meetings and turns them into scripts', 'Simulated interviews, meetings and other scenes'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
     },
     {
       id: 'smart-oven-timing',
@@ -368,7 +441,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Final choices did not favor the new method; it has to be easier to pick up.',
           ],
         ], limitation: 'Concept and survey stage · the 66 responses reflect understanding and preference; prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: 'Trial and error · A year of changing direction', title: 'From “set by image” to “adjust while watching”', stacked: true, text: 'It started with the ALIVE microwave in 2023: tap a phone image card to the knob to send settings. Next came translating taste, warmth and texture into color, shape and firmness, and a detour into scoring cooking steps, before coming back to one idea: let people set the oven by watching the finished result. The survey went through three revisions.', images: [
@@ -381,7 +454,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
             'Two-way: from image to settings, or from settings to image',
           ], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow' },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
@@ -433,7 +506,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'All three appliances use the same light ring, so their states match up.',
         'Each appliance then places information to suit its use: the kettle on top, the microwave by phone tap.',
       ],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: 'Start · Power strip', title: 'Color tells power use and finds the plug', text: 'The survey listed 11 socket problems, such as “can’t find the right plug in tangled cables” and “can’t tell which socket is drawing power.” Socket rings change color with power. Low-power appliances are more common at home, so colors change faster between 0 and 300 W. Color also raises energy awareness: the biggest consumer is visible at a glance.', points: [
@@ -444,20 +517,22 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power (redrawn from the original portfolio)', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: 'Use sketches: tap to wake, find the plug by power', caption: 'Use sketches: tap to wake, find the plug by power' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle: lights go out after 10 s; in the tangle you cannot tell which plug feeds which appliance' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'Rings lit after touching the strip', caption: 'Touch the strip: each outlet lights by power, in the same color as its appliance (red ≈1800 W kettle, yellow ≈300 W microwave; example values)' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
           ] },
         { kicker: 'System · Between machines', title: 'Rings change together, so appliances feel alive', text: 'All three appliances share one light-ring language. While a device runs, its ring changes in sync with its socket’s ring on the strip, giving separate machines a sense of linkage, as if they were alive and answering each other.', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-en.jpg', alt: 'What each of the three appliances displays', caption: 'What each of the three appliances displays', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', caption: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', wide: true },
           ] },
         { kicker: 'Kettle · Ergonomics', title: 'People look down, so information goes on top', text: 'Kettles usually sit below eye level, so people look down at them. A side water window means bending knees and back to read it, and people can only sense 100 °C by the boil, not other temperatures. So water level and temperature move to a ring on the lid, and the base ring changes too, answering “is it powered, is it heating?”', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: 'Kettle lid ring', caption: 'The lid ring shows level and temperature', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'Kettle lid ring', caption: 'Lid ring: the lit length shows the water level, the color the temperature', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: 'Side view versus top view posture', caption: 'A side window needs bending; looking down is natural' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
           ] },
         { kicker: 'Microwave · Tap to set', title: 'The circle on the phone matches the circle on the machine', text: 'Pick a recipe card on the phone; the circle on the card naturally matches the round knob, hinting that you tap the phone on it to transfer time and temperature by NFC in one go. A progress ring around the knob shows the remaining time and eases waiting. At the time the focus was on expressing temperature and keeping the design language consistent; the idea of “setting by image” later grew into the AI predicted-image oven.', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: 'Phone tapped on the knob', caption: 'Tap the phone on the knob to send settings', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: 'Knob progress ring', caption: 'Knob rings: progress and power level', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'Phone tapped on the knob', caption: 'Tap the phone on the knob to send settings', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: 'Time and temperature knobs', caption: 'Top knob sets time, its ring a progress bar; bottom knob sets temperature and switches microwave / oven', wide: true },
           ] },
       ],
       videos: [
@@ -594,10 +669,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'Order drives efficiency: one rule, new on the right and old on the left, plus two steps of light, so people don\'t need to remember where each item is.',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: '2023 render: fridge right beside the counter' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
         { image: '/works/portfolio/redraw/fridge-storyboard-en.jpg', alt: 'One full storing run (frames from the 2023 C4D flow animation)', caption: 'One full storing run (frames from the 2023 C4D flow animation)', wide: true },
       ],
       videos: [
@@ -662,7 +737,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'An outline light shows both that it is working and where the scan area is',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-en.svg', alt: 'Storing and taking-out behavior flow', caption: 'Behavior flow (rebuilt from the graduation project)', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'On the counter, projecting a scan area' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'On the counter, projecting a scan area' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'Scanner form sketches', caption: 'Form study: cylinder to square column' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'Scanner physical model', caption: 'Scanner model' },
           ], stacked: true },
@@ -678,7 +753,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Screen height worked out from standing eye height and a 40 cm operating distance',
             'The door screen stays secondary to the phone: on standby it is a clock whose hands set a timer',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
           ] },
@@ -759,108 +834,103 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: '知能運転 / HMIコンセプトと試作',
       year: '2025-2026',
       period: '大学院期・運転HMI',
-      status: 'コンセプト・VR実験準備中',
-      role: '個人制作：コンセプト立案、場面とリスク段階の設定、HUDの図形言語、VRテスト場面の構築、法規の整理、実験設計',
-      methods: '運転場面の分解、AIによるコンセプト図、VR運転テスト場面（Quest 3）、頭部方向の記録、3区間の比較実験と質問紙（計画）、中国国内の法規・規格の整理',
-      next: 'コンセプト、図形言語、VRテスト場面は完成。3区間の実験プログラムと質問紙は開発・調整中で、参加者の募集はまだ行っていない。',
-      description: '運転支援が頼もしくなるほど、人は気が緩む。このHMIは、AIがいま何に注意しているかを運転者に見せる。車が早めに減速したり横に避けたりするとき、その方向に理由を示す。運転者が先に見ていれば提示は出さず、覚えた種類の手がかりは段階的に消していく。目標は、提示がなくても自分で見るようになること。提示は図形で表し、法規が認める表示領域に置き、VRの運転場面で確かめる。',
-      question: '運転支援が安定するほど、運転者は観察を緩めてしまう。システムが示すのは距離や速度だけで、何を気にしているかは分からず、危険が現れたときに理解が間に合わない。',
+      status: '3案確定・VR実験プログラム動作確認済み',
+      role: '個人制作：コンセプトと価値の階層分析、3案の設計（図形・光・音声のせりふ）、VRテスト場面と実験プログラム、法規と量産条件の整理、実験と質問紙の設計',
+      methods: '価値の階層分析、法規と量産条件の整理、VR運転テスト場面（Quest 3）、頭部方向と視線の記録、3区間の比較実験、事前・事後の質問紙',
+      next: '3案は実験プログラムに実装済みで、模擬参加者による加速走行で動作を確認した。手がかりごとの文字・音声・車の動作の対応はスクリプトで照合している。参加者の募集はまだで、HUDの小さな文字の読みやすさと音声の録音はヘッドセットでの確認が必要。',
+      description: '運転支援が頼もしくなるほど、人は気が緩む。システムが自分の動作を運転者に知らせることは、法規ですでに求められている。この研究が問うのは、同じく法規を満たす知らせ方で、車の説明にとどまらず、人が自分で見ることを身につけられるか。システムの説明、注意の誘導、ベテラン同乗者の3案をVRの運転場面で比べ、どれがより興味を引き、次は自分で運転したいと思わせるかを確かめる。',
+      question: '運転支援が安定するほど、運転者は道路を車に任せてしまう。車が早めに減速するとき、よくあるのはメーターに「車が何をしているか」を表示するやり方だ。理解はできても運転者は傍観者のままで、読むには視線を下げる必要がある。さらにドライバーモニターが注意と警告で道路へ呼び戻す。自分から道路を見たくなる知らせ方は、まだない。',
       process: [
-        ['対象は一つだけ', 'リスクの優先度に従い、いま最も注意すべき一つだけを示す。歩道脇の子ども、あるいは車線に寄ってくる隣の車。'],
-        ['何を気にしているかを伝える', 'コンセプトでは表情と「道路に飛び出すかも」のような短い言葉で、試作では図形・色・方向で伝える。'],
-        ['リスクに応じて強弱', '低リスクは軽い提示で注意を保ち、リスクが上がると色とリズムが強まる。最も危険なときは明確な警告と交代要求だけを残す。'],
-        ['予防動作を手本に', 'AIが早めに減速したり避けたりするとき、その方向に理由を示す。運転者が先に見ていれば提示せず、覚えた種類は段階的に消す。'],
+        ['知らせ方の段階を分ける', '同じ「減速する」という情報でも、状態を伝える、理由を説明する、見る場所を示す、注意そのものに手応えを持たせる、の段階がある。上に行くほど、運転者自身の力になる。'],
+        ['3案で各段階を担う', 'A システムの説明、B 注意の誘導、C ベテラン同乗者。同じ瞬間に出て、どれも法規の告知要件を満たし、誰に・何を・視線を外させるかが違う。'],
+        ['覚えたら退く', 'C は運転者が先に見たかをまず判定する。見ていなければ声をかけ、見ていればチェックだけを出す。同じ種類を3回続けて先に見たら、その種類は提示しない。'],
+        ['VRで比べる', '提示なし、案ごとの提示、再び提示なしの3区間で走り、興味、次は自分で運転したいか、提示がなくなっても自分で見るかを測る。'],
       ],
-      processIcons: ['target', 'message', 'alert', 'eye'],
+      processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        '車がなぜ減速したのか、どちらを見ればよいのかが分かり、視線を道路から外さずに済む。',
-        '提示は理由だけを示し、運転者が先に見ていれば出さず、覚えた種類は段階的に消す。法規が求める監視と警告は変えない。',
-        '次は3区間のVR実験とオンラインの画像テストで、提示がなくなった後も自分から手がかりの方向を見るかを確かめる。',
+        '法規を満たしつつ互いにはっきり違う3案：車が何をしているか（A）、どこを見るか（B）、そこで何が起こりうるか、自分で見られているか（C）。',
+        '量産車にある手段だけを使う：約12°×4°のHUD、左右別のアンビエントライト、メーター、音声。車外のARマーカーは量産HUDの視野では届かないため取りやめた。',
+        '実験プログラムは模擬参加者で動作を確認済みで、人による実験はこれから。予想は興味 C＞B＞A、理解と信頼は A が最も高い。実験で確かめる。',
       ],
-      image: '/works/portfolio/hmi/hero.jpg',
-      videos: [
-        { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '場面1 駐車車両の間から子どもが飛び出す（16秒）：半分見える → 車線へ走る → 自動緊急ブレーキで停止 → 通過後に段階的に解除。左上S1、右上S2、左下S3、右下はリスク段階のタイムライン。' },
-        { src: '/works/portfolio/hmi/compare_ch2.mp4', poster: '/works/portfolio/hmi/compare_ch2_poster.jpg', caption: '場面2 隣の車の割り込み（18秒）：ウインカー → 車線をまたぐ → 近距離で割り込み、システムが減速して譲る → 車間が戻ると解除。' },
-        { src: '/works/portfolio/hmi/compare_ch3.mp4', poster: '/works/portfolio/hmi/compare_ch3_poster.jpg', caption: '場面3 前方の工事（18秒）：遠くでコーンを認識 → 減速するが自分では車線変更できない → 運転交代の要求（HUD・メーター・ステアリングライト同時）→ 運転者が右へ車線変更して回避。' },
-      ],
+      image: '/works/portfolio/hmi/hero-c.jpg',
       modules: [
-        { kicker: 'コンセプト', title: 'AIが気にしているものを見せる', text: '車のシステムは常に周囲を「見て」いるが、運転者にはそれが見えない。コンセプトではAIの注目をフロントガラスに描く。最も気にしている対象だけを枠で囲み、横に表情と短い言葉を添える。運転者は「あの子を気にしている」と一目で読み取れ、距離や速度を計算する必要がない。', stacked: true, points: [
-            '低リスク：軽い提示で、引き続き注意を促す。',
-            '中リスク：対象を示し、起こりうることを伝える。',
-            '高リスク：明確で標準化された警告だけを残す。',
+        { kicker: '位置づけ', title: '知らせ方はどこまで行けるか', text: 'システムが始めた動作を運転者に知らせることは法規の要件で、どの車も行う。違いは知らせ方がどの段階で止まるかにある。車が何をしているかの説明は理解と信頼を生むが、運転者は傍観者のまま。見る場所の指示は指示に従わせるだけで、提示がなくなれば何も残らないかもしれない。注意そのものに手応えがあるとき――見れば何かがあり、先に見れば確かめられ、覚えれば提示が退くとき――人は自分から見たくなる。', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応（図中は中国語）。右側の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
+          ] },
+        { kicker: '3つの案', title: '同じ瞬間、3つの答え', text: '車は同じことのために減速する。右前方に停車中のバスがあり、その前から人が出てくるかもしれない。3案とも動作の1秒前に出て、法規が求めるメーターの減速アイコンはどの案にもある。', stacked: true, points: [
+            'A システムの説明：メーターに2行「車両が早めに減速 / 右前方のバスで視界が遮られている」と2音のチャイム。毎回説明する。読むには視線を下げる必要があり、法規ではメーターを見ることは道路から目を離すことに数えられる。',
+            'B 注意の誘導：HUD下端に手がかりの種類のアイコンと方向、その側のアンビエントライトが点く。毎回示し、音も理由もない。',
+            'C ベテラン同乗者：画面は B と同じで、約2.5秒の短いひと言を加える。どこで何が起こりうるかだけを言い、車への指示はしない。先に見ていればチェックだけ、覚えた種類は退く。',
           ], images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: 'コンセプト図（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」', wide: true },
+            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: '同じ瞬間の3案', caption: '同じ手がかり（右前方のバス、車は8 km/h減速）での各案の見え方。図中は中国語', wide: true, tall: true },
           ] },
-        { kicker: '実装', title: 'HUDでは、文字の代わりに図形で', text: 'L2運転支援の実際の制約に置くと、フロントガラスに出せるものは限られる。前方の視界を避ける必要があり、文字は注意をそらす。そこで「何を気にしているか」を図形言語に任せた。カプセル型バッジの図形が種類を、色が緊急度を、位置が方向を示す。文字は「L2」と「運転を交代」の2つだけ。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/attribute.jpg', alt: '図形言語：カプセル型バッジ、図形4種、色3段階', caption: '図形言語（図中は中国語）：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤。点滅するのは赤だけ', wide: true },
+        { kicker: '使用の流れ', title: '道路へ連れ戻し、やがて退く', text: '1回の乗車での C の6つの瞬間：スマホを見ている → ひと言で顔を上げる → 右前方を見る → 車が減速して通り過ぎる → 何回か後には自分から先に見て、チェックだけが出る → その種類はもう提示しない。せりふとアイコンは手がかりの種類と方向ごとに決め、実際に置かれている物と車の実際の動作に対応させ、スクリプトで照合している。', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: 'C の使用の流れ', caption: 'VRテスト場面から（図中は中国語）。「心の中」の行は設計時に想定した心理で、実験結果ではない', wide: true, tall: true },
           ] },
-        { kicker: '表示位置', title: '同じ言語を、3つの場所に', text: 'まず提示をどこに置くかを比べた。同じ図形を3つの版にし、子どもの飛び出し・割り込み・前方工事の3場面に置いた。視野下端のバーが最も視界を遮らず、以降の実験ではこれを使う。', stacked: true, points: [
-            'S1 HUD方位バー（主案）：視野下端のバーが、危険のある方向に点灯する。量産級HUDで実現でき、遮る面積が最も小さい。',
-            'S2 ARの路面リング：危険な対象を直接囲み、行き先を予測する。最も直感的だが、より大きな視野のHUDが必要で、路面も遮りやすい。',
-            'S3 センター画面の俯瞰：多くの車の現行方式。対照として残し、提示を前方に置く効果がどれほどかを確かめる。',
+        { kicker: 'VR実験', title: '提示がなくなっても、自分で見るか', text: 'VRに市街地のルートを作り、6種類の手がかりを置いた：駐車車両の前、バス停、見通しの悪い交差点、路肩の車のドアが開く範囲、自転車、隣の車線で急ブレーキをかける車。ヘッドセットで頭部の向きを記録し、視線計測キットが届けば視線で判定する。VRでは自由に頭を動かせるので、実際の乗車と同じように気が緩む。1回の走行は止まらずに3区間：約5分の提示なし、約12分の割り当てられた案、再び約5分の提示なし。比較の内容は終了後に説明する。', stacked: true, points: [
+            '興味と、次は自分で運転したいか（主）：乗車の前後で運転意欲を尋ね、乗車後に興味と「次は自分で運転したい」の項目を加える。',
+            '行動：第3区間で第1区間より手がかりを早めに見た割合がどれだけ増えたか。提示に引かれて見たものは数えない。',
+            'コスト：提示中に視線が道路を離れた割合、負担、信頼とシステムの理解。',
+            '法規に関わる部分は変えない：ドライバーモニター、注意、警告、運転交代の要求は3群で同じ。',
           ], images: [
-            { src: '/works/portfolio/hmi/s1_child_l3.jpg', alt: 'S1 HUD方位バー', caption: 'S1：赤いバーが子どもの真下に出る' },
-            { src: '/works/portfolio/hmi/s2_merge_l3.jpg', alt: 'S2 ARの路面リング', caption: 'S2：割り込み車を囲み、行き先を示す' },
-            { src: '/works/portfolio/hmi/s3_child_l3.jpg', alt: 'S3 センター画面の俯瞰', caption: 'S3：ナビ画面に俯瞰のリスクカードが出る' },
+            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者に応じて変わるのは C だけ。図中は中国語', wide: true },
           ] },
-        { kicker: '中心となる考え', title: 'AIの予防動作を手本にする', text: '運転支援のAIはすでに防衛運転をしている。駐車車両、バス停、見通しの悪い交差点の手前では、早めに減速したり少し横に避けたりする。多くの運転者にはこの習慣がなく、車がなぜそう動くのかも分からない。本研究ではこの予防動作を手本として扱う。動作の1秒前に、視野下端のバーの対応する方向へ図形を出し、理由だけを示す。運転者がすでにその方向を見ていれば提示は出さず、チェックマークだけを示す。同じ種類で3回続けて先に見られたら、その種類は以後提示しない。', stacked: true, images: [] },
-        { kicker: 'VR実験', title: '提示がなくなっても、自分から見るか', text: 'VRの市街地ルートに6種類の手がかりを配置した。駐車車両の前、バス停、見通しの悪い交差点、路上駐車のドアが開く範囲、自転車、前の前の車のブレーキ。ヘッドセットで頭部の向きを記録し、どこをいつ見たかを残す。VRでは自由に首を回せて正面を見続ける必要がないため、実際の乗車と同じように注意がそれる。1回の走行は停車なしの3区間で、最初の5分は提示なし、次の12分は割り当てられた方式、最後の5分は再び提示なし。比べるのは2方式で、Aは同じ予防動作を説明なしで行い、Cは上の提示を加える。主な指標は、第3区間で手がかりの方向を見た割合が第1区間からどれだけ増えたか。ヘッドセットを使わないオンライン版もあり、走行映像の前後に「次にどこを見るか」の画像テストを行う。参加者には何を比べているかを事前に伝えず、終了後に説明する。関連研究との違い：', stacked: true, points: [
-            '学習を測る：運転交代の研究は一度の危険への反応時間を測ることが多い。本研究は提示を外した後も自分から見るかを見る。',
-            '提示が減っていく：多くの警告は検知した危険を示し続ける。ここでは予防の理由を示し、運転者が先に見ていれば出さず、覚えた種類は出さなくなる。',
-            '代償も測る：「提示がなければ安全」という誤解が生まれないか、信頼・負荷・VR酔いとあわせて質問紙で確かめる。',
-            '法規の部分は変えない：ドライバーモニタリングの注意・警告と「運転を交代」は全方式で同じで、比べるのは追加した層だけ。',
-          ], images: [] },
+        { kicker: '初期の検討', title: '「AIが何を気にしているかを見せる」から始まった', text: '最初のコンセプトは、AIの注意をフロントガラスに描くものだった。最も気にしている対象を一つ囲み、表情と短い言葉を添える。L2の表示制約の中では文字が注意を奪うため、図形・色・方向で表すことにし、HUDの方向バー、ARの路面リング、センター画面の俯瞰の3つの位置を比べた（動画）。その後、車外のARマーカーとナビ風のカードも試したが、前者は量産HUDの視野で届かず、後者はナビと変わらなかった。こうして今のHUDアイコン、方向のアンビエントライト、音声にまとまった。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: 'コンセプト図（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '初期の図形言語', caption: '初期の図形言語（図中は中国語）：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
+          ] },
       ],
-      comparison: { title: '中国国内の法規と取捨選択', intro: '法規が定めるのは「運転者は道路を見続ける」「システムは警告する」「フロントガラスに何を出せるか」であり、このHMIはその範囲内で補うだけにする。公表資料と解説に基づき、規格本文は逐条確認していない。', columns: ['法規の要求（要約）', '本案の取捨選択'], rows: [
+      comparison: { title: '法規と取捨', intro: '法規が定めるのは「運転者は道路を見続ける」「システムは知らせ、警告する」「フロントガラスに何を出せるか」で、3案ともその範囲に収めている。UN R171 は原文を確認した。中国の規格は公表資料と解説に基づき、条文ごとの確認はしていない。', columns: ['要件（要約）', 'この設計での取捨'], rows: [
           [
-            'GB 47955—2026 組合せ運転支援システムの安全要求（強制、2027年1月1日施行）',
-            '運転者は交通状況を見続けて車両を操作する。システムは手放しと視線外れを検知し、「監視—警告—制限」の段階で対応し、機能の限界を利用者に知らせる。',
-            '提示は注意を保つためだけに使い、法規が求める手放し・視線警報の代わりにはしない。高リスク時は標準化された警告に譲り、「運転を交代」はメーターとステアリングライトにも出す。コンセプトの短い言葉は低リスクの提示だけに使う。',
+            'UN R171（DCAS）5.5.4.1',
+            'システムが始めた動作は視覚で運転者に知らせる。情報は明確・適時で混乱を招かず、過度の依存を避ける。システムの能力と運転者の責任の理解を助けるべき。',
+            '3群ともメーターに減速・譲りのアイコンを出す。A の文字、B のアイコン、C の音声は、その告知の上に「なぜ」と「どこを見るか」を加えるもの。',
           ],
           [
-            '工業情報化部・市場監督管理総局「スマートコネクテッドカーの型式認可・リコール・OTA管理の強化に関する通知」（2025年4月）',
-            '機能の境界と安全対応を明確にし、告知義務を果たし、誇大・虚偽の宣伝をしない。',
-            '文言は「AIが何を気にしているか」だけを伝え、「対応済み」「安心して」とは言わない。HUDには常に「L2」を出し、「自動運転」という表現は使わない。',
+            'UN R171 5.5.4.2',
+            '関与の判定は視線による。インストルメントパネルは運転に関係する領域に含めない。視線が離れて5秒以内に注意、その後3秒以内に強める。',
+            'ドライバーモニターはメーターを見ることも道路から目を離したと数える。A でメーターの説明を読むと離脱時間が積み重なり、B と C はそこを解決する。',
+          ],
+          [
+            'GB 47955—2026 組合せ運転支援システムの安全要求（強制、2027年1月1日施行）',
+            '運転者は交通を見続け車両を制御する。システムは手放しと視線の離脱を検知し、監視・注意・制限の段階で応じ、機能の限界を利用者に知らせる。',
+            '手放し・視線の注意と運転交代の要求は全群で同じ。B と C の提示は緊急のリスクがない予防の場面だけに出し、警告の代わりにはしない。',
+          ],
+          [
+            '工業情報化部・市場監督管理総局「スマートコネクテッドカーの型式認可、リコール、OTA管理の強化に関する通知」（2025年4月）',
+            'システムの機能の限界と安全上の対応を明示し、告知義務を果たし、誇大・虚偽の宣伝をしない。',
+            '文字と音声は「どこで何が起こりうるか」だけを言い、「対処済み」「ご安心ください」とは言わない。HUDには常に「L2」を出し、「自動運転」とは表示しない。',
           ],
           [
             'GB/T 46926—2025 小型車の視界補助システムの技術要求と試験方法',
-            '前方視界の透明領域の表示を区分して管理：上部領域は非静的情報のみ、不透明画素は50%以下。ARの重ね合わせは実環境と一致させる。',
-            'テスト場面の提示はすべて視野下端に置き、上部領域は0画素。バッジは輪郭線だけで塗りつぶさない。実際の対象に正確に追従できないときは、重ねる表示を出さない。',
+            '前方視界の表示を領域で管理：上部は非静的な情報のみ、不透明画素は50%以下。ARの重畳は現実と位置を合わせる。',
+            '提示はすべて視界下端の約12°×4°のHUD内に置き、上部には出さない。アイコンは輪郭線のみ。車外の対象に重ねる表示はしない。',
           ],
         ], sources: [
-          [
-            '工業情報化部 · GB 47955—2026 公表',
-            'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html',
-          ],
-          [
-            '搜狐汽車 · GB 47955 解説',
-            'https://www.sohu.com/a/1090745157_120325502',
-          ],
+          ['UN R171（EUR-Lex 2025/1899）', 'https://eur-lex.europa.eu/eli/reg/2025/1899/oj/eng/pdf'],
+          ['工業情報化部 · GB 47955—2026 公表', 'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html'],
+          ['捜狐汽車 · GB 47955 解説', 'https://www.sohu.com/a/1090745157_120325502'],
           ['第一財経 2025-04-17', 'https://www.yicai.com/news/102575851.html'],
-          [
-            '騰訊ニュース · GB/T 46926—2025 解説',
-            'https://news.qq.com/rain/a/20260130A01RUQ00',
-          ],
+          ['騰訊新聞 · GB/T 46926—2025 解説', 'https://news.qq.com/rain/a/20260130A01RUQ00'],
         ] },
       href: '/works/driving-attention',
     },
     {
       id: 'frametrace',
       title: 'FrameTrace',
-      type: 'MRグラス / 時間を超えた写真体験',
-      category: 'MRグラス / 時間を超えた写真体験',
+      type: 'MR 写真 / ジェスチャー取景',
+      category: 'MR 写真 / ジェスチャー取景',
       year: '2025-2026',
       period: '大学院期・空間HCI / MR',
-      status: 'Quest 3プロトタイプ制作中',
-      role: '調査、空間UX、MRインタラクション、Quest 3プロトタイプを独立制作',
+      status: 'Web プロトタイプがブラウザで動作・実機とユーザーテストは未実施',
+      role: '調査、空間UX、MRインタラクション、Quest 3 と Web のプロトタイプを独立制作',
       methods: '106件の質問紙、感度分析、シナリオ設計、空間プロトタイピング',
       next: '概念のイメージ図で106件の回答を収集し、高リスク回答を除いた主分析はN=82。次はQuest 3で撮影位置の探索、手のジェスチャーによる構図指定、焦点距離の案内を観察する。',
-      description: 'FrameTraceには二つの方向がある。一つはMRで他者の撮影位置と視点を現地で体験すること、もう一つは両手のジェスチャーでファインダーのように構図を決め、焦点距離の提案を受けること。',
+      description: '両手で作った枠を換算焦点距離にし、手元のスマホのレンズと照合する。ネイティブで撮れる時は緑に点灯。撮影後は立ち位置・枠・姿勢がその場に残り、後から来た人が重ねて撮り直せる。',
       question: '完成した写真から、撮影者がどこに立ち、どう構図を決め、どの焦点距離を使ったかを理解できるようにするには。',
-      process: [['撮り方を発見', '現地で他者の撮影位置、レンズの方向、ポーズの痕跡を見る。'], ['順序に沿って探索', '複数の撮影地点を一連の体験につなぎ、角度や構図をさらに探すよう導く。'], ['ジェスチャーでファインダー', 'ファインダーを持つ代わりに両手で範囲を囲み、構図を確かめて焦点距離の提案を受ける。'], ['撮影を完了', '現実の位置で構図を合わせ、新しい撮影の痕跡を残し、時間を超えた写真の交流につなげる。']],
-      processIcons: ['eye', 'route', 'frame', 'camera'],
-      outcomes: ['撮り方を、歩いて確かめ、構図を合わせ、時間を超えて共有できる体験にする。', '主分析N=82で、概念全体の第一印象は5.65/7。', 'プライバシー、推薦理由、歩行安全は次のプロトタイプの優先課題。'],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      process: [['手で枠を作る', '両手で L 字を作り、親指の付け根2点が枠の対角になる。'], ['レンズに合わせる', '枠を換算焦点距離にし、選んだ機種のネイティブレンズと照合する。'], ['止めて撮る', '手を 0.9 秒止めると、枠どおりに写真を切り出す。'], ['トレースを残す', '立ち位置・枠・姿勢を残し、後から来た人が重ねて撮り直す。']],
+      processIcons: ['frame', 'eye', 'camera', 'route'],
+      outcomes: ['手の枠を実際のスマホのレンズに対応させる：ネイティブ／接近／クロップと残る画素数。', '主分析N=82で、概念全体の第一印象は5.65/7。', 'プライバシー、推薦理由、歩行安全は次のプロトタイプの優先課題。'],
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -886,6 +956,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: ['前回からの日数と個人の目安周期を一つの判断で見られ、長期の記録もいつでも探せる。', '食べ物ごとに異なるリズムと目安周期を設定できる。', '57人の概念調査後、AI開発ツールでWeChatミニプログラムを完成・公開した。'],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       href: '/works/taste-again',
+    },
+    {
+      id: 'iiyodomi',
+      title: '言い淀み｜詰まった瞬間から始める話す練習',
+      type: 'Web アプリ / スピーキング練習 · AI',
+      category: 'Web アプリ / スピーキング練習 · AI',
+      year: '2026',
+      period: '大学院期 · 個人プロジェクト',
+      status: 'Web 試作（テスト版）。人によるテストは未実施',
+      role: '課題設定、インタラクションと画面、詰まり検出の仕組み、AI の指示文、Web 試作とシミュレーション検証を一人で担当',
+      methods: '自分の使用の振り返り、ユーザー像と場面、競合比較、シミュレーションによる検証',
+      next: 'Web 試作は利用可能（日本語 / 英語）。詰まり検出と昇段の規則はシミュレーションでのみ検証済み。次は 5〜8 人で実際に試す。',
+      description: '日本で学ぶ・働く中国語話者のための話す練習。練習するのは自分が話したいこと。詰まったら間の長さに応じて段階的にヒントを出す。会議中の詰まりも記録し、後で練習原稿にできる。',
+      question: '読み書きはできるのに、話すと詰まる。ゼミで自分の番になり、半分話したところで次の言葉が出てこない。終わってからは「うまく話せなかった」とだけ覚えていて、どこで詰まったかは思い出せない。よくある会話アプリは教材の文と発音の点数で、明日話す数文の練習にはならない。',
+      process: [
+        ['自分の言葉から始める', 'まず話してみる。中国語まじりでよい。AI が場面別の三通りに整え、シャドーイングと見ないで話す練習へ。'],
+        ['詰まったら必要な分だけ助ける', '2.5 秒で読み、5 秒でキーワード、8 秒で文全体（第3段の場合。初めの段ほど長く待つ）。まず自分で考えてもらう。'],
+        ['会議で本当の詰まりを記録', '自分の番で押す。後で言いたかったことを補い、練習原稿にする。'],
+        ['話した様子で段を決める', '試験の級は見ない。2 分の発話評価で段を決め、なめらかなほど早く積み上がる。'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        '「詰まり」を練習の入口に変えた：詰まった所は自動で単語帳に入り、間隔をあけて練習に戻る。',
+        '五つの段それぞれに話し方の方針がある。最初は「一度に話す量を減らす」よう促し、一回の詰まりを減らす。話題は展開のしやすさで五つの群に分け、段に合わせて出す。',
+        'Web 試作で、日本語と英語の二つのプロフィール、10 分類 390 の話題、会議用の最前面の小窓、テストセンターを実装した。',
+      ],
+      research: {
+        sample: '人によるテストはまだ行っていない。中心となる規則はシミュレーションで確かめた：実際の音声認識の調子（遅れ、間隔、誤字）で発話を作り、画面の表示と実際に話している位置を比べた。さらに能力の違う 200 人を想定して各 10 回練習させ、積み重ねで人を見分けられるかを見た。',
+        metrics: [
+          ['0.96–0.99', '間の検出率（シミュレーション）', '誤検出は毎分約 0.1 回'],
+          ['5.6 → 1.8', 'カーソルの遅れ（字）', '話す速さによる予測を加えた後'],
+          ['0.98', '10 回後のレベルと能力の相関', 'Spearman、想定ユーザー 200 人'],
+        ],
+        decisions: [
+          ['「遅い」と「詰まる」を分ける', '初期の規則は話すのが遅いだけでも詰まりと数えた。「文字が増えていれば詰まりではない」に改め、誤検出は毎分約 0.1 回に。'],
+          ['カーソルは先を予測する', '認識は口より 0.5〜1 秒遅れ、確定位置だけを追うと約 5 字遅れる。話す速さによる予測を加えた。'],
+          ['点稼ぎを防ぐ', '原稿をすべて読むと点が多すぎ、レベルが詰まって差が出なかった。原稿を見る程度で係数を変え、昇段の曲線を作り直した。'],
+        ],
+        limitation: '数字はすべてシミュレーションによるもので、人での効果ではない。実際の会議での誤検出、認識の遅れ、段の妥当性は、人によるテストで確かめる必要がある。',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: 'ユーザー · 場面', title: '足りないのは語彙ではなく、「自分の番」の数秒', text: '問題は話しているその瞬間と、話した後にある。詰まったときに助けがなく、後からどこで詰まったかも思い出せない。ユーザー像を言語・段・場面で三つに分け、各機能が実際の使い方に合うかを確かめた。', images: [
+            { src: '/works/iiyodomi/storyboard-ja.jpg', alt: 'ゼミで詰まる場面の四コマ', caption: 'ゼミで詰まってから、後で詰まった所を思い出せないまで', wide: true },
+            { src: '/works/iiyodomi/personas-ja.jpg', alt: '想定した三つのユーザー像', caption: '想定したユーザー像：大学院留学、日本で就業、英語面接の準備', wide: true },
+          ] },
+        { kicker: '毎日の練習', title: 'まず自分の言葉で話し、それをよりよい言い方に', text: '毎日一つ話題を選び、まず話してみる。AI が場面ごとに三通りに整え、原稿を見る量を少しずつ減らす。会議で詰まった文も同じ道を通る：材料はどれも本人が話したいこと。', images: [
+            { src: '/works/iiyodomi/flow-ja.jpg', alt: '毎日の練習と会議の二つの道', caption: '毎日の練習と会議の二つの道が、同じ練習に合流する', wide: true },
+          ] },
+        { kicker: '詰まった瞬間', title: '必要な分だけ助ける：少し待ってから段階的にヒント', text: '間が長いほどヒントが増える：読み → キーワード → 文全体 → お手本。初めの段ほど長く待ち、上の段ほど早く出す。遅くても文字が増えていれば詰まりではなく、「えーと」などのフィラーは内容に数えない。シャドーイング中はカーソルが声についていき、話す速さで予測して認識の遅れを補う。', images: [
+            { src: '/works/iiyodomi/hint-ja.jpg', alt: '段階的なヒントとシャドーイングのカーソル', caption: '左：間の長さに応じたヒント。右：シャドーイングのカーソル（話した、予測、次）', wide: true },
+          ] },
+        { kicker: '会議', title: '実際の会議で自分の詰まりを記録する', text: 'PC アプリとして入れると会議アプリの上に浮かべられる。自分の番で押し、詰まったらショートカットで記録。会議の後、詰まりの前後を見て、言いたかったことを補い、そのまま練習原稿にする。', images: [
+            { src: '/works/iiyodomi/meeting-ja.jpg', alt: '会議用の小窓と会議後の振り返り', caption: '会議の小窓 → どこで詰まったかを見る → 練習原稿にする', wide: true },
+          ] },
+        { kicker: '段 · 積み重ね', title: '話した様子で段を決め、なめらかなほど早く上がる', text: '五つの段をスピーカーの持ち物で表した：メモを持つ段階から演台に立つ段階まで。段ごとに話し方の方針と合う話題の群がある。積み重ねは話した量に、なめらかさの倍率を掛けて数える。想定ユーザー 200 人で、レベルが能力を反映するかを確かめた。', images: [
+            { src: '/works/iiyodomi/levels-ja.jpg', alt: '五つの段、話題の群、積み重ねの規則', caption: '五つの段と話題の群。積み重ねの規則とシミュレーションによる検証', wide: true },
+          ] },
+        { kicker: 'デザインの意味', title: '一度の詰まりから、話そうと思えるまで', text: '詰まるたびに何かが残る：その場ではまず自分で考え、後で単語帳に入り、長い目で自分の変化が見える。仕組みは試作に入っているが、その効果は人によるテストで確かめる必要がある。', images: [
+            { src: '/works/iiyodomi/impact-ja.jpg', alt: 'デザインの意味の樹形図と展望', caption: '一度の詰まりがもたらす三つの層と展望', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: 'よくある AI 会話アプリとの違い',
+        intro: 'よくある AI 会話アプリは、コース、ロールプレイ、発音のフィードバックが中心。本作は、本人が話したいことと、詰まったその瞬間に重点を置いた。',
+        columns: ['言い淀み', 'よくある AI 会話アプリ（ELSA Speak、Speak など）'],
+        rows: [
+          ['何を練習するか', '自分が話したいこと：話した内容を原稿に整える。会議で詰まった文', 'コースとロールプレイの場面'],
+          ['いつ助けるか', '詰まったその瞬間、間の長さに応じて段階的に', '話した後に発音や文法などをフィードバック'],
+          ['何を見るか', '詰まり、間、自分で口にした表現', '発音の正確さ、点数、学習の進み具合'],
+          ['実際の場面', '会議中に自分の詰まりを記録し、後で練習原稿にする', '面接や会議などを模した会話'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
     },
     {
       id: 'smart-oven-timing',
@@ -973,7 +1121,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['理由を添える', '66名中25名が、AIがなぜそう勧めるのかを知りたいと回答。'],
           ['学習コストを下げる', '最終的な選択は新方式に偏らなかった。もっと覚えやすくする必要がある。'],
         ], limitation: 'コンセプトとアンケートの段階 · 66名の回答は理解と好みを示すもの。予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: '試行錯誤 · 1年で何度も方向転換', title: '「画像で設定」から「見ながら調整」へ', stacked: true, text: '出発点は2023年のALIVEの電子レンジ。スマホの画像カードをつまみにかざして設定を送る案だった。その後、味・温かさ・触感を色・形・硬さに置き換える試みや、調理工程を採点する寄り道を経て、一つの考えに戻った。仕上がりを見ながらオーブンを設定すること。アンケートは3回改訂した。', images: [
@@ -986,7 +1134,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'AIは柔らかい〜硬い、白い〜焼き色の濃いまで複数の結果を同時に示し、それぞれに時間と温度が付く',
             '双方向：画像から数値へ、数値から画像へ',
           ], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。', images: [
@@ -1024,7 +1172,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '三つの家電が同じライトリングを使い、互いの状態が対応する。',
         '各家電は使い方に合わせて情報を置く：ケトルは上面、レンジはスマホをかざす。',
       ],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: '出発点 · 電源タップ', title: '色が電力を伝え、絡まった配線でもプラグが見つかる', text: '調査でコンセント使用の問題を11項目整理した（「配線が乱れて対応プラグが見つからない」「どの差込口が電気を使っているか分からない」など）。差込口のリングは電力に応じて色を変える。家庭では低電力の機器が多いため、0〜300 Wで色の変化を細かくした。色によって節電意識も高まり、一番電力を使う機器がひと目で分かる。', points: [
@@ -1035,20 +1183,22 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/alive-2023/power-color-ja.svg', alt: '色とパワーの対応', caption: '色とパワーの対応（元の作品集をもとに再描画）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-ja.jpg', alt: '家電の電力分布の円グラフ', caption: '家電の電力分布：低電力が多数' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使い方スケッチ：触れて起動、消費電力でプラグを探す', caption: '使い方スケッチ：触れて起動、消費電力でプラグを探す' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段：10 秒操作がないと消灯。絡んだコードでは、どのプラグがどの家電か分からない' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'タップに触れて点灯したリング', caption: 'タップに触れる：各口が電力に応じて点灯し、家電と同じ色に（赤＝約 1800 W のケトル、黄＝約 300 W の電子レンジ。例の値）' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
           ] },
         { kicker: 'システム · 機器の間', title: 'リングが一緒に変わり、家電が「生きて」くる', text: '三つの家電は同じライトリングの言語を共有する。機器が動くと、本体のリングとタップの対応する差込口のリングが同期して変わり、独立した機器同士に連動感が生まれ、生きているように呼応し合う。', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-ja.jpg', alt: '3つの家電がそれぞれ表示する内容', caption: '3つの家電がそれぞれ表示する内容', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', caption: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', wide: true },
           ] },
         { kicker: '電気ケトル · 人間工学', title: '人は上から見る。だから情報は上面に', text: 'ケトルは目線より低い台に置かれることが多く、人は上から見下ろす。側面の水位窓は膝と腰を曲げないと見えず負担になる。また人は沸騰で100 ℃を感じられても、他の温度は判断しにくい。そこで水量と温度を蓋のリングに表示し、台座のリングも同期して「通電しているか、沸かしているか」に応える。', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: 'ケトル上面のリング', caption: '上面のリングで水量と温度を表示', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'ケトル上面のリング', caption: '上面のリング：光る長さが水量、色が温度', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '側面を見る姿勢と上から見る姿勢', caption: '側面窓はかがむ必要があり、上から見るのが自然' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
           ] },
         { kicker: '電子レンジ · かざして設定', title: 'スマホの円と本体の円が対応する', text: 'スマホで料理カードを選ぶと、カードの円と本体ダイヤルの円が自然に対応し、スマホをかざすよう促す。NFCで時間と温度を一度に送り、ダイヤル外周のプログレスバーが残り時間を示して待つ不安を和らげる。当時は温度の表現とデザイン言語の統一を主に考えていた。「画像で設定する」というアイデアは、後のAI予測画像オーブンへ発展した。', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'ダイヤルにかざして設定を送る', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: 'ダイヤル外周のプログレスバー', caption: 'ダイヤル外周：進捗と火力', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'ダイヤルにかざして設定を送る', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '電子レンジの時間ダイヤルと温度ダイヤル', caption: '上は時間（外周が進捗バー）、下は温度（押すと電子レンジとオーブンを切り替え）', wide: true },
           ] },
       ],
       videos: [
@@ -1157,10 +1307,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '効率の核は秩序。「新しい物は右、古い物は左」という一つの規則と2段階のライトで、物の位置を覚えなくてよくなる。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '2023年のレンダリング：調理台のすぐ横に置く' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
         { image: '/works/portfolio/redraw/fridge-storyboard-ja.jpg', alt: '一度の収納の流れ（2023年のC4Dフローアニメーションより）', caption: '一度の収納の流れ（2023年のC4Dフローアニメーションより）', wide: true },
       ],
       videos: [
@@ -1197,7 +1347,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '輪郭のライトが「動作中」とスキャン範囲を同時に示す',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-ja.svg', alt: '入れる・取り出す行動フロー', caption: '行動フロー（卒業制作をもとに再構成）', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: 'テーブルにスキャン範囲を投影するスキャナー', caption: 'テーブルに置いてスキャン範囲を投影' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'テーブルにスキャン範囲を投影するスキャナー', caption: 'テーブルに置いてスキャン範囲を投影' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'スキャナーの形態スケッチ', caption: '形態検討：円柱から角柱へ' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'スキャナーの模型', caption: 'スキャナーの模型' },
           ], stacked: true },
@@ -1213,7 +1363,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '画面の高さは立位の目の高さと操作距離40 cmから算出',
             '扉の画面はスマホの補助に徹する。待機画面は針を回してタイマーを設定できる時計',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
           ] },
@@ -1285,117 +1435,112 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: '智能驾驶 / HMI 概念与原型',
       year: '2025-2026',
       period: '研究生阶段 · 智能驾驶 HMI',
-      status: '概念方案 · VR 实验准备中',
-      role: '独立完成：概念提出、场景与风险分级、HUD 图形语言、VR 测试场景搭建、法规梳理、实验设计',
-      methods: '驾驶场景拆解、AI 概念图、VR 驾驶测试场景（Quest 3）、头部朝向记录、三段式对照实验与问卷（计划）、国内法规与标准梳理',
-      next: '概念、图形语言和 VR 测试场景已完成；三段式实验程序和问卷在开发调试中，尚未招募参与者。',
-      description: '辅助驾驶越可靠，人越容易走神。这个 HMI 让驾驶者看见 AI 此刻在留意什么：车提前减速或让开时，在对应方位说明原因。驾驶者先看到就不提示，学会的线索逐步撤掉，目标是没有提示时人也会自己去看。提示用图形表达，放在法规允许的显示区域，并搭建 VR 驾驶场景来检验。',
-      question: '辅助驾驶越稳定，驾驶者越容易放松观察；系统只显示距离、速度，人不知道它“在担心什么”，风险出现时来不及理解。',
+      status: '三方案定稿 · VR 实验程序已跑通',
+      role: '独立完成：概念与价值层级分析、三方案设计（图形、灯光、语音台词）、VR 测试场景与实验程序、法规与量产约束梳理、实验与问卷设计',
+      methods: '价值层级分析、法规与量产约束梳理、VR 驾驶测试场景（Quest 3）、头部朝向与眼动记录、三段式对照实验、前后测问卷',
+      next: '三个方案已在实验程序里实现，用模拟被试加速跑通，每条线索的文字、语音与车的动作由脚本逐条核对；尚未招募参与者，HUD 小字的可读性和语音录音待头显实测。',
+      description: '辅助驾驶越可靠，人越容易走神。法规已经要求系统把自己的动作告诉驾驶员；这个项目追问：同样合规的告知，能不能不只解释车在做什么，而是让人自己学会看。三个方案——系统解释、注意引导、老司机陪练——在 VR 驾驶场景里比较，看哪一种让人更有兴趣、下次更想自己开。',
+      question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。还没有一种告知让人自己想去看路。',
       process: [
-        ['只标一个对象', '按风险优先级，只标出此刻最需要注意的那一个：路边的孩子，或正在并线的邻车。'],
-        ['说出担心什么', '概念里用表情和一句短语，比如“可能闯入马路”；原型里交给图形、颜色和方位。'],
-        ['按风险分轻重', '低风险轻轻提示，维持关注；风险升高，颜色和节奏随之加强；最危险时只留明确警示和接管请求。'],
-        ['预防动作当示范', 'AI 提前减速或让开时，在对应方位说明原因；人先看到就不提示，学会的类型逐步撤掉。'],
+        ['分清告知的层级', '同一条“车要减速”的信息，可以只告知状态、解释原因、指出该看哪里，或者让注意本身有回报；越往上，受益的越是人自己的能力。'],
+        ['三个方案各占一层', 'A 系统解释、B 注意引导、C 老司机陪练，在同一时刻出现，都满足法规的告知要求，差别在说给谁、说什么、要不要人离开道路。'],
+        ['学会了就退场', '方案 C 先判断人有没有先看到：没看到就开口，看到了只给一个对勾，同一类连续三次先看到就不再提示。'],
+        ['在 VR 里比较', '三段式行驶：无提示、按方案提示、再无提示；看兴趣、下次想不想自己开，以及提示撤掉后人会不会主动看。'],
       ],
-      processIcons: ['target', 'message', 'alert', 'eye'],
+      processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        '驾驶者知道车为什么减速、该往哪边看，目光不用离开路面。',
-        '提示只说明原因，人先看到就不出现，学会的线索类型逐步撤掉；法规要求的监测与警告保持不变。',
-        '接下来用 VR 三段式实验和线上图片测试，检验提示撤掉以后人会不会主动看线索位置。',
+        '三个方案同样合规、彼此区分：车在做什么（A）、该看哪里（B）、那里可能出什么事、你自己会看了吗（C）。',
+        '只用量产车已有的通道：约 12°×4° 的 HUD、按侧点亮的氛围灯、仪表和语音；车外 AR 标注因量产 HUD 视场做不到而撤下。',
+        '实验程序已用模拟被试跑通，真人实验尚未开始；预期兴趣 C＞B＞A、理解与信任 A 最高，需由实验检验。',
       ],
-      image: '/works/portfolio/hmi/hero.jpg',
-      videos: [
-        { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '第 1 章 儿童从停放车辆间跑出（16 秒）：半露 → 跑向车道 → 自动紧急制动至停车 → 走过后逐级解除。左上 S1、右上 S2、左下 S3，右下是风险档时间轴。' },
-        { src: '/works/portfolio/hmi/compare_ch2.mp4', poster: '/works/portfolio/hmi/compare_ch2_poster.jpg', caption: '第 2 章 邻车加塞（18 秒）：打灯 → 压线并入 → 近距离切入，系统减速让行 → 车距恢复后解除。' },
-        { src: '/works/portfolio/hmi/compare_ch3.mp4', poster: '/works/portfolio/hmi/compare_ch3_poster.jpg', caption: '第 3 章 前方施工（18 秒）：远处识别锥桶 → 减速但无法自行变道 → 请接管（HUD、仪表屏、方向盘灯带同步）→ 驾驶员向右变道绕行。' },
-      ],
+      image: '/works/portfolio/hmi/hero-c.jpg',
       modules: [
-        { kicker: '概念', title: '让人看见 AI 在担心什么', text: '车上的系统一直在“看”，驾驶者却看不到它看到了什么。概念把 AI 的关注画到风挡上：只框出它最在意的对象，旁边配一个表情和一句短语。驾驶者一眼读到“它在担心那个孩子”，用不着去算距离和车速。', stacked: true, points: [
-            '低风险：轻提示，提醒驾驶者继续留意。',
-            '中风险：标出对象，说明可能发生什么。',
-            '高风险：只保留明确、标准化的警示。',
+        { kicker: '定位', title: '告知能做到哪一层', text: '法规要求系统发起的动作必须告知驾驶员，这一层每辆车都要做。差别在告知停在哪一层：说明车在做什么，换来的是理解和信任，人仍是旁观者；指出该看哪里，人跟着指令走，提示撤掉后不一定留下什么；只有让注意本身有回报——看了有发现，先看到被确认，学会了就退场——人才会自己想看。', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；右侧的影响树是设计假设，需由实验检验', wide: true, tall: true },
+          ] },
+        { kicker: '三个方案', title: '同一时刻，三种回答', text: '车为同一件事减速：右前方停靠的公交车，车头前可能有人穿出。三个方案都在动作前 1 秒出现，仪表上法规要求的减速图标三组都有。', stacked: true, points: [
+            'A 系统解释：仪表两行文字“车辆提前减速 / 右前公交车挡住视线”，加两声提示音，每次都解释。读字要低头，法规也把看仪表算作视线离开道路。',
+            'B 注意引导：HUD 下缘出现线索类型图标和方向，对应一侧的灯带亮起；每次都指，不出声，也不说原因。',
+            'C 老司机陪练：画面同 B，再加一句约 2.5 秒的短语，只说哪里、可能出什么事，不指挥车；人先看到就只给对勾，学会的类型退场。',
           ], images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: '概念图：邻车与儿童的风险提示', caption: '概念图（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”', wide: true },
+            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: '同一时刻三个方案的画面与差别', caption: '同一条线索（右前公交车，车提前减速 8 km/h）在三个方案下的样子', wide: true, tall: true },
           ] },
-        { kicker: '落地', title: '在 HUD 上，用图形代替文字', text: '放进 L2 辅助驾驶的真实约束后，风挡上能放的东西很有限：要避开前方视线，文字也会分走注意力。于是“担心什么”交给一套图形语言：胶囊徽章里的图形说明是什么，颜色说明有多急，位置说明在哪一边。全程只留「L2」和「请接管」两处文字。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/attribute.jpg', alt: '图形语言：胶囊徽章、四类图形、三级颜色', caption: '图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红，只有红色会闪', wide: true },
+        { kicker: '使用流程', title: '把人带回路上，再慢慢退场', text: '方案 C 在一次乘车里的六个时刻：低头看手机 → 一句语音让人抬头 → 看向右前 → 车慢下来驶过 → 几次之后人自己先看，只得到一个对勾 → 这一类不再提示。每条线索的台词和图标都按“类型 · 方位”写定，与车外实际摆的东西、车的实际动作逐条对应，并由脚本自动核对。', stacked: true, images: [
+            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: '方案 C 的使用流程', caption: '画面取自 VR 测试场景；“心里”一行是设计时设想的心理，不是实验结果', wide: true, tall: true },
           ] },
-        { kicker: '显示位置', title: '同一套语言，放在三个位置', text: '先比较了提示放在哪里：同一套图形做成三个版本，放进儿童跑出、邻车加塞、前方施工三个场景。视野下缘的光带遮挡最少，后面的实验都用它。', stacked: true, points: [
-            'S1 HUD 方位光带（主方案）：视野下缘的一条光带，亮在风险所在的方向。量产级 HUD 就能实现，遮挡最少。',
-            'S2 AR 贴地光圈：直接圈住风险对象并预测它的去向，最直观，但需要更大视场的 HUD，也更容易挡住路面。',
-            'S3 中控屏鸟瞰：很多车型现在的做法，留作对照，检验把提示留在前方到底差多少。',
+        { kicker: 'VR 实验', title: '提示撤掉以后，人还会不会自己看', text: '在 VR 里搭了一条城市路线，沿途布置六种线索：停着的车头前、公交站、视线被挡的路口、路边车的开门范围、骑车的人、旁车道前车急刹。头显记录头部朝向，眼动套件到货后改用视线判定；VR 里可以自由转头，走神会像真实乘车一样发生。一次行驶分三段、中间不停车：先约 5 分钟无提示，再约 12 分钟按分到的方案，最后约 5 分钟又无提示。参与者事先不知道比较什么，结束后说明。', stacked: true, points: [
+            '兴趣与下次想自己开（主）：乘车前后各问一次开车意愿，乘车后加兴趣和“下次想自己开”的题。',
+            '行为佐证：第三段比第一段多出的“提前看向”线索的比例；被提示引过去才看的不算。',
+            '代价：线索出现时视线离开道路的比例、负荷、信任与对系统的理解。',
+            '法规要求的部分不动：驾驶员监测、提醒、警告和「请接管」三组完全相同。',
           ], images: [
-            { src: '/works/portfolio/hmi/s1_child_l3.jpg', alt: 'S1 HUD 方位光带', caption: 'S1：红色光带在孩子方位的正下方' },
-            { src: '/works/portfolio/hmi/s2_merge_l3.jpg', alt: 'S2 AR 贴地光圈', caption: 'S2：圈住切入的车，并画出它的去向' },
-            { src: '/works/portfolio/hmi/s3_child_l3.jpg', alt: 'S3 中控屏鸟瞰', caption: 'S3：导航界面上弹出俯视风险卡片' },
+            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '一条线索的时间线', caption: '是否先看到在提示时刻判定，所以只有方案 C 会随人的表现变化', wide: true },
           ] },
-        { kicker: '核心', title: '把 AI 的预防动作变成示范', text: '辅助驾驶的 AI 已经会防御性驾驶：经过停着的车、公交站、视线被挡的路口，它会提前减速，或往旁边让一点。多数驾驶者没有这个习惯，也不知道车为什么这样做。实验把这些预防动作当作示范：动作开始前 1 秒，在视野下缘光带上对应的方位显示一个图形，只说明原因。驾驶者如果已经先看向那里，就不再提示，只给一个对勾；同一类线索连续三次都先看到，这一类之后不再提示。', stacked: true, images: [] },
-        { kicker: 'VR 实验', title: '提示撤掉以后，人还会不会自己看', text: '在 VR 里搭了一条城市路线，沿途布置六种线索：停着的车头前、公交站、视线被挡的路口、路边车的开门范围、骑车的人、前车的前车在刹车。头显记录头部朝向，转头看了哪里、什么时候看的都留下来；VR 里可以自由转头，不必一直看正前方，走神会像真实乘车一样发生。一次行驶分三段，中间不停车：先 5 分钟没有提示，再 12 分钟按分到的方案行驶，最后 5 分钟又没有提示。比较两个方案：A 的车照常做预防动作但不解释，C 加上面的提示。主要看第三段比第一段多看了多少线索位置。另有一个不用头显的线上版本：看一段行驶录像，前后各做一套“接下来看哪里”的图片题。参与者事先不知道实验在比较什么，结束后再说明。和相关研究相比：', stacked: true, points: [
-            '测的是学会没有：接管类研究多测一次风险里的反应时间；这里看提示撤掉以后，人还会不会主动去看。',
-            '提示会越来越少：多数预警一直提示检测到的危险；这里提示的是预防的原因，人先看到就不提示，学会的类型不再出现。',
-            '同时测代价：用问卷检查会不会让人以为“没有提示就是安全”，以及信任、负荷和晕动。',
-            '法规要求的部分不动：驾驶员监测的提醒、警告和「请接管」在各方案里完全相同，比较的只是多出来的这一层。',
-          ], images: [] },
+        { kicker: '早期探索', title: '从“让人看见 AI 在担心什么”开始', text: '最初的概念把 AI 的关注画到风挡上：只框出它最在意的对象，配一个表情和一句短语。放进 L2 的显示约束后，文字会分走注意力，改由图形、颜色和方位表达，并比较了 HUD 方位光带、AR 贴地光圈和中控屏鸟瞰三个位置（视频）。之后试过车外 AR 标注和导航式卡片：前者量产 HUD 的视场做不到，后者和导航没有区别。最终收敛为现在的 HUD 图标、方位氛围灯和语音。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg' }, images: [
+            { src: '/works/portfolio/generated/hmi-risk-overlay.png', alt: '概念图：邻车与儿童的风险提示', caption: '概念图（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”' }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '早期图形语言', caption: '早期图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红' },
+          ] },
       ],
-      comparison: { title: '国内法规与取舍', intro: '法规管的是“驾驶员必须盯路、系统必须提醒、风挡上能放什么”，这个 HMI 只在这些边界之内做补充。依据为公开发布与解读，未逐条核对标准原文。', columns: ['法规要求（摘要）', '本方案的取舍'], rows: [
+      comparison: { title: '法规与取舍', intro: '法规管的是“驾驶员必须盯路、系统必须告知和提醒、风挡上能放什么”，三个方案都在这些边界之内。UN R171 已核对原文；国内标准依据公开发布与解读，未逐条核对原文。', columns: ['法规要求（摘要）', '本方案的取舍'], rows: [
+          [
+            'UN R171（DCAS）5.5.4.1',
+            '系统发起的动作须用视觉告知驾驶员；信息明确、及时、不造成混淆，避免过度依赖；消息应帮助驾驶员理解系统能力和自己的责任。',
+            '三组都在仪表上显示减速 / 让行图标；A 的文字、B 的图标、C 的语音，都是在这层告知之上加的“为什么”和“看哪里”。',
+          ],
+          [
+            'UN R171 5.5.4.2',
+            '视线监测以视线为准，仪表板不算与驾驶相关的区域；视线离开 5 秒内提醒，提醒后 3 秒内升级。',
+            '驾驶员监测把看仪表也计为离开道路；方案 A 在仪表上读解释会累计离路时间，这正是 B、C 要解决的。',
+          ],
           [
             'GB 47955—2026 组合驾驶辅助系统安全要求（强制，2027.1.1 实施）',
             '驾驶员须持续观察交通并控制车辆；系统须检测脱手和视线脱离，按“监测—提醒—限制”逐级响应，并对功能边界做用户告知。',
-            '提示只用来维持关注，不替代法规要求的脱手、视线报警；高风险时让位给标准化警示，「请接管」同步到仪表屏和方向盘灯带。概念里的说明短句只用于低风险提示。',
+            '三组的脱手、视线提醒和「请接管」完全相同；B、C 的提示只出现在没有紧急风险的预防时刻，不替代报警。',
           ],
           [
             '工信部、市场监管总局《关于进一步加强智能网联汽车产品准入、召回及软件在线升级管理的通知》（2025.4）',
             '明确系统功能边界和安全响应措施，严格履行告知义务，不得夸大和虚假宣传。',
-            '文案只说 AI 在担心什么，不说“已处理”“请放心”；HUD 常显「L2」，不出现“自动驾驶 / 智驾”。',
+            '文字和语音只说哪里、可能出什么事，不说“已处理”“请放心”；HUD 常显「L2」，不出现“自动驾驶 / 智驾”。',
           ],
           [
             'GB/T 46926—2025 轻型汽车视野辅助系统技术要求及试验方法',
             '前方视野透明区域内的显示分区管理：上部区域只允许非静态信息，不透明像素占比不超过 50%；AR 叠加须与真实环境对准。',
-            '测试场景中的提示都放在视野下缘，上部区域为 0 像素；徽章只用描边，不做实心色块；跟不准真实目标时，不显示贴合标记。',
+            '提示都在视野下缘约 12°×4° 的 HUD 内，上部区域不显示；图标只用描边；不在车外做贴合标记。',
           ],
         ], sources: [
-          [
-            '工信部 · GB 47955—2026 发布',
-            'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html',
-          ],
-          [
-            '搜狐汽车 · GB 47955 解读',
-            'https://www.sohu.com/a/1090745157_120325502',
-          ],
+          ['UN R171（EUR-Lex 2025/1899）', 'https://eur-lex.europa.eu/eli/reg/2025/1899/oj/eng/pdf'],
+          ['工信部 · GB 47955—2026 发布', 'https://www.miit.gov.cn/jgsj/zbys/qcgy/art/2026/art_7bcb480b0db5432f8542157a9fc12841.html'],
+          ['搜狐汽车 · GB 47955 解读', 'https://www.sohu.com/a/1090745157_120325502'],
           ['第一财经 2025-04-17', 'https://www.yicai.com/news/102575851.html'],
-          [
-            '腾讯新闻 · GB/T 46926—2025 解读',
-            'https://news.qq.com/rain/a/20260130A01RUQ00',
-          ],
+          ['腾讯新闻 · GB/T 46926—2025 解读', 'https://news.qq.com/rain/a/20260130A01RUQ00'],
         ] },
       href: '/works/driving-attention',
     },
     {
       id: 'frametrace',
       title: 'FrameTrace',
-      type: 'MR 眼镜 / 跨时间摄影',
-      category: 'MR 眼镜 / 跨时间摄影',
+      type: 'MR 摄影 / 手势取景',
+      category: 'MR 摄影 / 手势取景',
       year: '2025-2026',
       period: '研究生阶段 · 空间交互与 MR',
-      status: 'Quest 3 原型进行中',
-      role: '独立完成：调研、空间 UX、MR 交互、Quest 3 原型',
+      status: 'Web 原型可在浏览器运行 · 尚未真机与用户测试',
+      role: '独立完成：调研、空间 UX、MR 交互、Quest 3 与 Web 原型',
       methods: '106 份概念问卷、场景设计、Quest 3 原型',
-      next: 'Quest 3 原型开发中 · 尚未进行实地行为测试。',
-      description: 'MR 跨时间摄影，两个方向：一是体验别人在同一地点的机位、取景方向和姿势，走过去对齐构图；二是用双手手势实现类似取景器的功能，框出画面并获得焦距建议。',
+      next: '下一步在 Quest 3 真机上跑通，并做约 5 人试用和在线问卷 · 尚未开始。',
+      description: '双手比出的框换算成等效焦距，对照手里那台手机的镜头：能原生拍下时亮绿灯。拍下之后，机位、取景框和姿势留在原地，后来的人走过去对齐复拍。',
       question: '到了景点，多数人在入口拍一张全景就离开；看到好照片，也不知道“站在哪、朝哪拍、用多少焦距”。',
       process: [
-        ['看见机位', '在现场显示他人拍摄时的位置、镜头方向与姿势虚影。'],
-        ['串联路线', '把多个拍摄点连成路线，引导继续寻找角度。'],
-        ['手势取景器', '不用另拿取景器，双手比出画框即可预览构图，系统推荐焦距。'],
-        ['对齐拍摄', '在原机位对齐构图完成拍摄，留下自己的痕迹。'],
+        ['手比取景框', '双手各比一个 L，两个虎口定出框的对角。'],
+        ['对上镜头', '框换算成等效焦距，对照所选手机的原生镜头。'],
+        ['停住就拍', '手停住 0.9 秒，按框取出照片。'],
+        ['留下痕迹', '机位、取景框和姿势留在原地，后来的人对齐复拍。'],
       ],
-      processIcons: ['eye', 'route', 'frame', 'camera'],
+      processIcons: ['frame', 'eye', 'camera', 'route'],
       outcomes: [
-        '看到一张好照片，可以走到当时的机位，对齐后拍出自己的一张。',
+        '手比的框对应到真实手机的镜头：原生、接近或裁切，并给出剩余像素。',
         '106 份概念问卷（主分析 N=82）：整体第一印象 5.65/7，公共机位复现最受关注。',
         '隐私、推荐理由和行走安全是下一版原型的重点。',
       ],
-      image: '/works/portfolio/frametrace-grid-4.jpg',
+      image: '/works/portfolio/2026/frametrace-cover.jpg',
       href: '/works/frametrace',
     },
     {
@@ -1425,6 +1570,84 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       href: '/works/taste-again',
+    },
+    {
+      id: 'iiyodomi',
+      title: '言い淀み｜从卡住的那一刻开始练口语',
+      type: 'Web 应用 / 口语练习 · AI',
+      category: 'Web 应用 / 口语练习 · AI',
+      year: '2026',
+      period: '研究生期 · 个人项目',
+      status: '网页原型（测试版），未做真人测试',
+      role: '独立完成：问题定义、交互与界面、卡顿识别逻辑、AI 提示词、网页原型与模拟验证',
+      methods: '自身使用复盘、用户画像与场景、竞品对比、模拟用户验证',
+      next: '网页原型已可试用（日语 / 英语）；卡顿识别和升级规则只在模拟数据上检验过，下一步请 5～8 人实测。',
+      description: '为在日本读研、工作的中国人设计的口语练习：练的是自己要说的话；卡住时按停顿时长逐级给提示；开会时也能记下卡点，会后做成练习稿。',
+      question: '读写不差，开口却常卡住：组会轮到自己，说到一半，下一个词出不来。会后只记得“没说好”，想不起卡在哪。常见的口语 App 练教材句子、打发音分数，练的不是自己明天要说的那几句。',
+      process: [
+        ['从自己的话开始', '随口说一段，可以中日混杂；AI 整理成三种场合的说法，再跟读、对着说。'],
+        ['卡住时只给必要的帮助', '停 2.5 秒给读音，5 秒给关键词，8 秒给整句（以第3段为例，初段等得更久）：先让人自己想。'],
+        ['在会议里记下真实卡点', '轮到自己时点一下；会后补上当时想说的话，一键做成练习稿。'],
+        ['按开口表现定段位', '不看考试等级：2 分钟开口评测定段，越顺积累越快。'],
+      ],
+      processIcons: ['message', 'alert', 'list', 'target'],
+      outcomes: [
+        '把“卡住”变成练习的入口：卡过的地方自动进词库，按间隔回到练习里。',
+        '五个段位各有说话策略：刚开始先引导“一次少说一点”，减少每次的卡顿；话题按可发展量分五群，跟着段位出题。',
+        '网页原型已实现日语和英语两种档案、10 大类 390 个话题、会议置顶小窗和测试中心。',
+      ],
+      research: {
+        sample: '还没有真人测试。核心规则先用模拟数据检验：按真实识别的节奏（延迟、间隔、错字）生成发言，比较屏幕显示与实际说到的位置；再模拟 200 位能力不同的用户各练 10 轮，看积累能否把人分开。',
+        metrics: [
+          ['0.96–0.99', '停顿检出率（模拟）', '误报约每分钟 0.1 次'],
+          ['5.6 → 1.8', '光标落后的字数', '加入按语速预测之后'],
+          ['0.98', '10 轮后等级与能力的相关', 'Spearman，200 名模拟用户'],
+        ],
+        decisions: [
+          ['区分“慢”和“卡”', '早期规则把语速慢也算成卡顿；改为“字还在增加就不算卡”后，误报降到每分钟约 0.1 次。'],
+          ['光标要往前预测', '识别比嘴慢 0.5～1 秒，只跟确认的位置会落后约 5 字；加入按语速的预测。'],
+          ['积累要防刷分', '照稿全读拿分过多、等级挤在一起；改为按看稿程度给系数，并重设升级曲线。'],
+        ],
+        limitation: '以上数字都来自模拟，不代表真人效果。真实会议里的误报、识别延迟、段位是否合适，要靠真人测试确认。',
+      },
+      image: '/works/iiyodomi/cover.jpg',
+      modules: [
+        { kicker: '用户 · 场景', title: '卡住的不是词汇量，是“轮到我”的那几秒', text: '问题出在说的那一刻和说完之后：卡住时没人帮，事后又想不起卡在哪。用户画像按语言、段位和场景分成三类，用来检查每个功能是不是对得上真实用法。', images: [
+            { src: '/works/iiyodomi/storyboard-zh.jpg', alt: '组会发言卡住的四格分镜', caption: '从组会发言卡住，到会后想不起卡在哪', wide: true },
+            { src: '/works/iiyodomi/personas-zh.jpg', alt: '三类设想用户画像', caption: '设想的用户画像：留学读研、在日本工作、准备英文面试', wide: true },
+          ] },
+        { kicker: '每日练习', title: '先说自己的话，再练成更好的说法', text: '每天选一个话题，先随口说一段，AI 按场合整理成三种说法，再逐级减少看稿。会议里卡过的句子也走同一条路：材料都来自用户自己要说的话。', images: [
+            { src: '/works/iiyodomi/flow-zh.jpg', alt: '每日练习与会议两条路径', caption: '每日练习和会议两条路径，汇到同一个练习', wide: true },
+          ] },
+        { kicker: '卡住的那一刻', title: '只给必要的帮助：先等一等，再逐级提示', text: '停顿越久，提示越多：读音 → 关键词 → 整句 → 示范；初段等得更久，高段更快给出。语速慢但字在增加不算卡顿，「えーと」这类填充词不算内容。跟读时光标跟着声音走，并按语速预测，补上识别的延迟。', images: [
+            { src: '/works/iiyodomi/hint-zh.jpg', alt: '分级提示与跟读光标', caption: '左：按停顿时长逐级给提示；右：跟读光标（已说、预测、下一个）', wide: true },
+          ] },
+        { kicker: '会议', title: '在真实会议里记下自己的卡点', text: '装成电脑应用后可以浮在会议软件上；轮到自己时点一下，卡了用快捷键标记。会后看每处卡点前后说了什么，补一句当时想说的，直接做成练习稿。', images: [
+            { src: '/works/iiyodomi/meeting-zh.jpg', alt: '会议置顶小窗与会后复盘', caption: '会议小窗 → 会后看卡在哪 → 做成练习稿', wide: true },
+          ] },
+        { kicker: '段位 · 积累', title: '按开口表现定段，越顺升得越快', text: '五个段位用演讲者的道具表示：从拿着小抄到站上讲台。每段有不同的说话策略和适合的话题群。积累按说出的量计点，再乘流畅倍率；用 200 名模拟用户检验等级能否反映能力。', images: [
+            { src: '/works/iiyodomi/levels-zh.jpg', alt: '五个段位、话题群与积累规则', caption: '五个段位与话题群；积累规则与模拟检验', wide: true },
+          ] },
+        { kicker: '设计意义', title: '从一次卡顿到愿意开口', text: '每一次卡顿都会留下东西：当下先自己想，会后进入词库，长期看见自己的变化。这些机制已经在原型里，它们的效果还要靠真人测试确认。', images: [
+            { src: '/works/iiyodomi/impact-zh.jpg', alt: '设计意义的树状图与展望', caption: '一次卡顿带来的三层作用，以及展望', wide: true },
+          ] },
+      ],
+      comparison: {
+        title: '和常见 AI 口语 App 的区别',
+        intro: '常见的 AI 口语 App 以课程、角色扮演和发音反馈为主。本作把重点放在用户自己要说的话，以及卡住的那一刻。',
+        columns: ['言い淀み', '常见 AI 口语 App（ELSA Speak、Speak 等）'],
+        rows: [
+          ['练什么', '自己要说的话：口述后整理成稿，会议里卡过的句子', '课程和角色扮演场景'],
+          ['什么时候帮', '卡住的当下，按停顿时长逐级给提示', '说完后给发音、语法等反馈'],
+          ['看什么', '卡点、停顿、自己说出口的表达', '发音准确度、分数和学习进度'],
+          ['真实场景', '在会议中记录自己的卡点，会后做成练习稿', '模拟面试、会议等场景对话'],
+        ],
+        sources: [
+          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
+          ['Speak', 'https://www.speak.com/'],
+        ],
+      },
+      href: '/works/iiyodomi',
     },
     {
       id: 'smart-oven-timing',
@@ -1512,7 +1735,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['补充推荐理由', '66 人中有 25 人希望知道 AI 为什么这样推荐。'],
           ['降低学习成本', '最终选择没有偏向新方式，新操作要更容易上手。'],
         ], limitation: '概念与问卷阶段 · 66 人调研反映的是理解与偏好；预测准确性、高温腔内摄像和实际烤制效果还没有用真实设备测试。' },
-      image: '/works/portfolio/oven-state-timing/cover-ai-oven.jpg',
+      image: '/works/portfolio/2026/oven-hero.jpg',
       gallery: [],
       modules: [
         { kicker: '试错 · 一年里换了几次方向', title: '从“用图像设定”到“看着图调参数”', stacked: true, text: '起点是 2023 年 ALIVE 的微波炉：手机上的图像卡片贴到旋钮上传参数。之后先试着把味道、温度、触感翻译成颜色、形状和软硬，也走过“给做菜过程打分”的岔路，最后收回到一件事：让人看着成品图来设定烤箱。问卷前后改了三轮。', images: [
@@ -1522,7 +1745,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度', '双向调节：从图到参数，或从参数到图'], images: [
-            { src: '/works/portfolio/oven-state-timing/screen-features.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化' },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化' },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
@@ -1557,27 +1780,29 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['plug', 'refresh', 'eye', 'phone'],
       outcomes: ['三件家电用同一种灯环，彼此的状态能对得上。', '每件家电再按自己的使用方式放置信息：热水壶看顶面，微波炉贴手机。'],
-      image: '/works/portfolio/alive-energy-link/cover-three-appliances.jpg',
+      image: '/works/portfolio/2026/alive-family.jpg',
       gallery: [],
       modules: [
         { kicker: '起点 · 智能插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使用方式草图：贴近唤醒、按功耗找插头', caption: '使用方式草图：贴近唤醒、按功耗找插头' },
-            { src: '/works/portfolio/alive-2023/strip-exploded.jpg', alt: '插排内部结构拆解', caption: '内部结构：灯光、按键与保护、传感、控制与电源转换', wide: true },
+            { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时：闲置 10 秒熄灯，线缠在一起，分不出哪个插头通到哪台电器' },
+            { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: '碰一下插排后灯环亮起', caption: '碰一下插排：每一路按功率亮起，和对应电器同色（红约 1800 W 热水壶，黄约 300 W 微波炉；示例数值）' },
+            { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: '插排内部结构拆解', caption: '内部结构：灯光、按键与保护、传感、控制与电源转换', wide: true },
           ] },
         { kicker: '系统 · 机器之间', title: '灯环一起变化，让家电“活”起来', text: '三件家电共用同一种灯环。设备运行时，机身灯环与插排上对应插孔的灯环同步变化，原本各管各的机器就有了联动感，像是活的。', images: [
             { src: '/works/portfolio/redraw/alive-three-nodes-zh.jpg', alt: '三个家电节点各自显示的内容', caption: '三个家电节点各自显示的内容', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: '灯环结构草图：上层导光环，下层 LED 底环与驱动', caption: '灯环结构草图：上层导光环，下层 LED 底环与驱动', wide: true },
           ] },
         { kicker: '热水壶 · 人机工程', title: '人是从上往下看的，所以信息放在顶面', text: '热水壶大多放在低于视线的台面上，人通常从上往下看。侧面的水位窗要弯腰屈膝才看得清，对膝盖和腰都是负担；而人只能凭沸腾感知 100 ℃，其他温度很难判断。所以把水量和温度都放到顶盖的灯环上；底座灯环同步变色，回应“通电了没有、是不是在烧”。', images: [
-            { src: '/works/portfolio/alive-2023/kettle-top-cyan.jpg', alt: '热水壶顶面灯环', caption: '顶面灯环显示水量与温度', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: '热水壶顶面灯环', caption: '顶面灯环：亮的长度是水量，颜色是温度', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '侧面看与从上看的姿势对比', caption: '侧窗需要弯腰屈膝，从上看更自然' },
-            { src: '/works/portfolio/alive-2023/kettle-top-orange.jpg', alt: '加热中的顶面灯环', caption: '加热时灯环变暖色' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加热中的顶面灯环', caption: '加热时灯环变暖色' },
           ] },
         { kicker: '微波炉 · 贴一贴设定', title: '手机上的圆，对应机身上的圆', text: '在手机上选好料理卡片，卡片里的圆形与机身旋钮的圆形自然对应，暗示用户把手机贴上去，通过 NFC 一次传好时间和温度；旋钮外圈的进度条显示剩余时间，减少等待的不安。当时主要考虑的是温度表达和设计语言的统一；“用图像来设定”这个想法，后来延伸成了 AI 预测图像烤箱。', images: [
-            { src: '/works/portfolio/alive-2023/oven-phone-render.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴上旋钮，一次传好时间和温度', wide: true },
-            { src: '/works/portfolio/alive-2023/oven-knobs-render.jpg', alt: '旋钮外圈进度条', caption: '旋钮外圈：进度与火力', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: '手机贴在旋钮上传输设定', caption: '手机贴上旋钮，一次传好时间和温度', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '微波炉的时间旋钮与温度旋钮', caption: '上旋钮管时间，外圈像进度条；下旋钮管温度，按一下切换微波与烤箱', wide: true },
           ] },
       ],
       videos: [
@@ -1687,10 +1912,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         '秩序是效率的核心：一条“新右旧左”的规则加两步灯光，人不必记住每样东西放在哪。',
       ],
       image: '/works/portfolio/fridge-timeline-system.png',
-      cover: '/works/portfolio/fridge-2023/render-cmf.jpg',
+      cover: '/works/portfolio/2026/fridge-cmf.jpg',
       gallery: [
-        { image: '/works/portfolio/fridge-2023/render-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '2023 渲染：冰箱紧挨厨房台面' },
-        { image: '/works/portfolio/fridge-2023/render-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
+        { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
+        { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
         { image: '/works/portfolio/redraw/fridge-storyboard-zh.jpg', alt: '一次存入的完整过程（画面取自 2023 年 C4D 流程动画）', caption: '一次存入的完整过程（画面取自 2023 年 C4D 流程动画）', wide: true },
       ],
       videos: [
@@ -1727,7 +1952,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '轮廓灯同时提示“正在工作”和扫描范围',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-zh.svg', alt: '存入与取出的行为流程图', caption: '行为流程（根据毕业设计重建）', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-scan-beam.jpg', alt: '扫描终端在桌面投出扫描区域', caption: '放在桌面，投出扫描区域' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: '扫描终端在桌面投出扫描区域', caption: '放在桌面，投出扫描区域' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: '扫描终端形态草图', caption: '形态推敲：圆柱改为方柱' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: '扫描终端实物模型', caption: '扫描终端模型' },
           ], stacked: true },
@@ -1740,7 +1965,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '门屏高度按站姿眼高和 40 cm 操作距离推算',
             '门屏只做手机的附属：待机是一块可以拨指针定时的钟',
           ], images: [
-            { src: '/works/portfolio/fridge-2023/render-fridge.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
+            { src: '/works/portfolio/2026/fridge-door.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
           ] },
@@ -1757,7 +1982,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
 }
 
 export const workGroups = [
-  { key: 'main', ids: ['taste-again', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
+  { key: 'main', ids: ['taste-again', 'iiyodomi', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
   { key: 'explore', ids: ['frametrace', 'transparent-driving-hud', 'alive-energy-link'] },
   { key: 'other', ids: ['factory-planning', 'corporate-vi'] },
 ] as const
@@ -1767,6 +1992,7 @@ const timelineWorkIds = [
   'transparent-driving-hud',
   'frametrace',
   'taste-again',
+  'iiyodomi',
   'smart-oven-timing',
   'alive-energy-link',
   'fridge-timeline',

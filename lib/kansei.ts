@@ -12,9 +12,10 @@ export const kansei: Record<string, KanseiEntry> = {
   'alive-energy-link': { v: [0.85, -0.3, 0.5], words: { zh: ['生命感', '安心', '联动'], ja: ['生命感', '安心', '連動'], en: ['Aliveness', 'Reassurance', 'Linked'] } },
   'smart-oven-timing': { v: [0.45, 0.45, -0.2], words: { zh: ['期待', '看得见', '自己做主'], ja: ['期待', '見える', '自分で決める'], en: ['Anticipation', 'Visible', 'Self-directed'] } },
   'co-creative-ai-training': { v: [0.1, 0.9, 0.3], cover: '/works/portfolio/ai-cocreation-steps-zh.svg', words: { zh: ['被理解', '自己做主', '信任'], ja: ['理解される', '自分で決める', '信頼'], en: ['Understood', 'Self-directed', 'Trust'] } },
-  'transparent-driving-hud': { v: [-0.8, -0.45, -0.6], words: { zh: ['安心', '信任', '看得见'], ja: ['安心', '信頼', '見える'], en: ['Reassurance', 'Trust', 'Visible'] } },
+  'transparent-driving-hud': { v: [-0.5, 0.35, -0.4], words: { zh: ['好奇', '自己会看', '想开'], ja: ['好奇心', '自分で見る', '運転したい'], en: ['Curious', 'Seeing for oneself', 'Eager to drive'] } },
   frametrace: { v: [0.5, 0.6, 0.9], words: { zh: ['直觉', '怀念', '期待'], ja: ['直感', '懐かしさ', '期待'], en: ['Intuitive', 'Nostalgia', 'Anticipation'] } },
   'taste-again': { v: [0.75, 0.85, 0.6], words: { zh: ['怀念', '节奏', '自己做主'], ja: ['懐かしさ', 'リズム', '自分で決める'], en: ['Nostalgia', 'Rhythm', 'Self-directed'] } },
+  iiyodomi: { v: [0.35, 0.75, 0.15], words: { zh: ['安心开口', '被托住', '积累'], ja: ['安心して話す', '支えられる', '積み重ね'], en: ['Safe to speak', 'Supported', 'Accumulation'] } },
   'factory-planning': { v: [-0.6, -0.6, -0.8], words: { zh: ['秩序', '安全', '效率'], ja: ['秩序', '安全', '効率'], en: ['Order', 'Safety', 'Efficiency'] } },
   'corporate-vi': { v: [-0.3, -0.2, -0.3], words: { zh: ['可信', '秩序', '识别'], ja: ['信頼', '秩序', '識別'], en: ['Credible', 'Order', 'Recognition'] } },
 }
@@ -36,7 +37,7 @@ export function kanseiByHref(href: string): KanseiEntry | undefined {
   const map: Record<string, string> = {
     '/works/fridge-timeline': 'fridge-timeline', '/works/alive-energy-link': 'alive-energy-link', '/works/oven-state-timing': 'smart-oven-timing',
     '/works/ai-judgement': 'co-creative-ai-training', '/works/driving-attention': 'transparent-driving-hud', '/works/frametrace': 'frametrace',
-    '/works/taste-again': 'taste-again', '/works/factory-planning': 'factory-planning', '/works/corporate-vi': 'corporate-vi',
+    '/works/taste-again': 'taste-again', '/works/iiyodomi': 'iiyodomi', '/works/factory-planning': 'factory-planning', '/works/corporate-vi': 'corporate-vi',
   }
   return kansei[map[href] ?? '']
 }
