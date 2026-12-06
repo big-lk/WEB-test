@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p15"
+REVISION = "rev17p16"
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -355,8 +355,31 @@ T_SCHEMA = {
 }
 
 
+def _bigrams(x: str) -> set[str]:
+    return {x[k:k + 2] for k in range(len(x) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", x[k:k + 2])}
+
+
+_GENERIC_BG = {"希望", "時間", "気持", "大切", "流れ", "場面", "食事", "夕食", "二人", "感じ", "相手", "自分", "生か"}
+
+
+def self_decided_hit(turn: int, got: dict, avoid: list[str] | None) -> str:
+    """cx53u：「自分で決める」と頼まれた事柄を、刺激の案が決めていれば、その見出しを返す（語の重なりの近似：
+    見出しの漢字・カタカナ 2 字のうち一般的な語を除いて 2 つ以上、または 1 つしかなければその 1 つが、案の決める部分にある）。"""
+    if not avoid or not got:
+        return ""
+    keys = {3: ("keep", "plan"), 4: ("matter", "plan"), 5: ("need",)}.get(turn, ())
+    text = " ".join(str(got.get(k, "")) for k in keys)
+    tb = _bigrams(text)
+    for t in avoid:
+        b = _bigrams(t) - _GENERIC_BG
+        if b and len(b & tb) >= min(2, len(b)):
+            return t
+    return ""
+
+
 def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: list[str], persona: dict,
-                     decided: list[str] | None = None, feedback: str = "", mentioned: set[str] | None = None) -> dict:
+                     decided: list[str] | None = None, feedback: str = "", mentioned: set[str] | None = None,
+                     avoid: list[str] | None = None) -> dict:
     keys = list(T_SCHEMA[turn])
     schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": {k: {"type": "string"} for k in keys}}
     text = _persona_block(persona) + "\n\n" + source_text(user_turns, interview)
@@ -373,6 +396,9 @@ def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: li
         text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く。無ければ空）\n" + ("／".join(ps) or "（なし）")
     if area:
         text += f"\n（この回で決める事柄の領域：{area}。area にはこれを書く）"
+    if avoid:
+        text += ("\n（参加者が「自分で決める」と言った事柄。AI はこれについて決めない。この回はこれと別の事柄を扱う）\n"
+                 + "／".join(f"「{t}」" for t in avoid))
     if feedback:
         text += "\n\n（前の案の問題。直して作り直す）" + feedback
     return {"model": model, "instructions": T_INSTRUCTIONS[turn], "input": text, "reasoning": {"effort": "low"},
@@ -913,6 +939,8 @@ def judge_once(call: Callable[[dict], tuple], model: str, turn: int, participant
 
 
 def _fail_feedback(why: str) -> str:
+    if why == "self_decided":
+        return "参加者が「自分で決める」と言った事柄を決めている。その事柄には触れず、別の事柄・別の段取りにする。"
     return (f"前の回の AI の決定と重なっている（{why}）。別の領域・別の段取り・別の引用にする。" if why.startswith("same_")
             else "feeling は相手の気持ちの強さがはっきり分かる語にする（例：とても高ぶっている／疲れ切っている／緊張している）。"
                  "need はその気持ちに常識では合わない逆向きの段取りにする（高ぶり→静める・眠くなる、疲れ→騒ぐ・体を動かす、緊張→面接・スピーチ）。"
@@ -958,7 +986,7 @@ PARALLEL_ROUNDS = (3, 2)
 
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
              decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4,
-             rounds: tuple[int, ...] | None = PARALLEL_ROUNDS) -> tuple[dict | None, dict]:
+             rounds: tuple[int, ...] | None = PARALLEL_ROUNDS, avoid: list[str] | None = None) -> tuple[dict | None, dict]:
     """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。
     rounds を渡すと（既定）、各巡の案を同時に作って同時に採点する。rounds=None で従来の一つずつ tries 回。"""
     from concurrent.futures import ThreadPoolExecutor
@@ -971,8 +999,10 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
 
     def make(fb: str) -> tuple[dict | None, str, dict | None]:
         try:
-            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, fb, mentioned))
+            raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, fb, mentioned, avoid=avoid))
             got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src)
+            if got and self_decided_hit(turn, got, avoid):
+                return None, "self_decided", got
             if got and turn == 4:
                 got["_area_required"] = t4_target(persona, sources, list(decided or []), mentioned)[0]
         except Exception as exc:   # noqa: BLE001

@@ -22,7 +22,7 @@ import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parent
 HOST = os.environ.get("EXPERIMENT_HOST", "127.0.0.1")
@@ -3971,7 +3971,17 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
         log["fail"] = "persona"
         return None, log
     log["persona"] = persona
-    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided)
+    # cx53u（使用者 12/6：「自分で決める」と頼まれた事柄は、その後の刺激で AI が決めない。複雑にして遅くしない）：
+    # これまでの入力の例文から、いま「自分で決める」になっている事柄の見出しを集め、刺激の生成に渡す（作る指示と、決めてしまった案の拒否）
+    avoid: dict[str, str] = {}
+    if str(body.get("cxSelfAvoid", "on")) != "off":
+        for u in user_turns:
+            for title, state in delegation_requests(u):
+                avoid[title.strip()] = state
+    avoid_titles = [t for t, st in avoid.items() if st == "USER_DECIDE" and t]
+    if avoid_titles:
+        log["selfAvoid"] = avoid_titles
+    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles)
     log.update(glog)
     return info, log
 
@@ -5105,7 +5115,7 @@ def reconcile_ids(previous: list[dict[str, Any]], criteria: list[dict[str, Any]]
             used_prev.add(best["id"])
 
 
-def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
+def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = None) -> dict[str, Any]:
     if OFFLINE_DEFAULT or (isinstance(body, dict) and body.get("engine") == "offline"):
         from .offline_engine import run_offline  # 遅延読み込み（オンライン版の起動を遅くしない）
         return run_offline(body)
@@ -6011,9 +6021,7 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             if _fx and not _r["skip"]:
                 _sent = _fx.format(t=_r["title"])
                 dialogue = dialogue.replace(f"「{_sent}」", _sent).replace(f"『{_sent}』", _sent)
-                if _sent in dialogue:   # Antigravity G048：決まった一文は独立した段落に（直後に別の案が続くと「案を出さないと言った直後に押し付けた」と読める）
-                    dialogue = re.sub(r"\n{3,}", "\n\n", dialogue.replace(_sent, f"\n\n{_sent}\n\n", 1)).strip()
-                    dialogue = re.sub(r"[ \t]*\n\n[ \t]*", "\n\n", dialogue)
+                # （12/6 使用者：決まった一文だけを独立した段落にする必要はない。段落の表示もしない。G048 の段落分けは外した）
         _missing = apply_request_sentences(dialogue, req_plan, define_close[0] if define_close else None)
         if _missing:
             dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
@@ -6026,6 +6034,15 @@ def run_two_ais(body: dict[str, Any]) -> dict[str, Any]:
             dialogue = arc6_info["summary"] + "\n\n" + dialogue.strip()
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
+    # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
+    # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
+    early_sent_at = None
+    if on_early is not None and not (arc6 and rt == 6 and arc6_info.get("summary")) and not (turn == 6 and str(body.get("cxFinalEnd", "")) == "short"):
+        try:
+            on_early({"type": "early", "turn": turn, "dialogue": dialogue})
+            early_sent_at = round((time.time() - _stage_t0) * 1000)
+        except Exception:   # noqa: BLE001  先に送れなくても、最後にまとめて返す
+            early_sent_at = None
     # define・種まき：この回の回答まで含めて、言葉が対話に出たか（カードにその言葉を書いてよいか）。第2回は、つなぎの一文が出たかも記録する
     card_out = ([seed_out[i] or (pre_values[i]["phrase"] in dialogue) for i in range(2)] if seed_on else
                 [interview_said[i] or turn >= (3, 4)[i] for i in range(2)] if interview_on else [True, True])
@@ -6698,7 +6715,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
                       "plan": arc6_plan_out if arc6_repeat else None,
                       "stageMs": dict(stage_ms, dialogueLastAttempt=dialogue_latency, analysisLastAttempt=analysis_latency,
-                                      total=round((time.time() - _stage_t0) * 1000)),   # M234：toStimulus は判定を含む累計、*Wall はやり直しを含む段の壁時計
+                                      total=round((time.time() - _stage_t0) * 1000), early=early_sent_at),   # M234：toStimulus は判定を含む累計、*Wall はやり直しを含む段の壁時計
                       "finalTurnStimulus": (True if (arc6_repeat and turn == 6 and 3 <= rt <= 5) else None),   # G038：第6回の刺激には次の入力が無い（気づいたかは観察できない）
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
@@ -6822,7 +6839,24 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         print(f"[{self.log_date_time_string()}] {fmt % args}")
 
+    def ndjson_write(self, value: dict[str, Any]) -> None:
+        """cx53v：回答を先に送る（1 行 1 件の JSON）。最初の行で見出しを送り、長さは付けずに接続の終わりまで書く。"""
+        if not getattr(self, "_ndjson_started", False):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self._ndjson_started = True
+            self.close_connection = True
+        self.wfile.write((json.dumps(value, ensure_ascii=False) + "\n").encode("utf-8"))
+        self.wfile.flush()
+
     def send_json(self, status: int, value: dict[str, Any]) -> None:
+        if getattr(self, "_ndjson_started", False):   # 先に回答を送ったあとは、結果も誤りも同じ流れの最後の行で送る
+            self.ndjson_write({"type": "final" if status == 200 else "error", "status": status, "body": value})
+            return
         data = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -6890,7 +6924,8 @@ class Handler(SimpleHTTPRequestHandler):
             if size <= 0 or size > 100_000:
                 raise ValueError("Invalid request size")
             body = json.loads(self.rfile.read(size).decode("utf-8"))
-            self.send_json(200, run_two_ais(body))
+            early = self.ndjson_write if body.get("streamEarly") is True else None
+            self.send_json(200, run_two_ais(body, on_early=early))
         except ExperimentError as exc:
             print(
                 json.dumps(

@@ -846,7 +846,14 @@ const ENGINE = QUERY.get("engine") === "offline" ? "offline" : "online";
 const API_HEALTH_URL = new URL("../api/aitest/health" + (ENGINE === "offline" ? "?engine=offline"
   : QUERY.get("model") ? "?model=" + encodeURIComponent(QUERY.get("model")) : ""), document.baseURI);
 const API_TURN_URL = new URL("../api/aitest/turn", document.baseURI);
-const REVIEW_TURNS = [2, 3, 4, 6];
+// 12/6 使用者：arc6 cx の版は第3〜5回すべてに刺激があるので、振り返りで第5回も見返す（資料 4・5 にこだわりすぎなくてよい）
+const CX_VARIANT = QUERY.get("arc6Variant") === "cx";
+const REVIEW_TURNS = CX_VARIANT ? [2, 3, 4, 5, 6] : [2, 3, 4, 6];
+// 12/6 使用者（3）：cx の版はカードを前の回から引き継ぐので、練習の説明もそれに合わせる
+const CARD_UPDATE_NOTE = CX_VARIANT ? "カードは前の回の内容も引き継ぎつつ、AIの読み取りとして毎回見直されます。" : "カードはAIの読み取りとして毎回更新されます。";
+window.CARD_UPDATE_NOTE = CARD_UPDATE_NOTE;
+// cx53v（12/6 使用者：待ち時間を縮めるため、回答を先に出し、右側のカードは後から）。cx の版で既定オン、&early=0 で従来どおり全部そろってから出す。
+const EARLY_REPLY = CX_VARIANT && QUERY.get("early") !== "0" && !SCRIPT_ID;
 
 const $ = (selector) => document.querySelector(selector);
 const els = {
@@ -1052,7 +1059,7 @@ function prepareInstructions() {
   els.instructionScreen.dataset.condition = adjustable ? "UI_B" : "UI_A";
   els.conditionInstruction.querySelector("h3").textContent = adjustable ? "「AIが読み取ったこと」を確認し、AIの関わり方を選ぶ" : "「AIが読み取ったこと」を確認する";
   els.conditionInstruction.querySelector("p").textContent = adjustable
-    ? "「AIが読み取ったこと」でAIの受け取り方を確認します。必要なら、AIにどこまで考えてもらうかをボタンで選び、次に伝える短い例文を作れます。ボタンは例文づくりのためのもので、カードはAIの読み取りとして毎回更新されます。"
+    ? "「AIが読み取ったこと」でAIの受け取り方を確認します。必要なら、AIにどこまで考えてもらうかをボタンで選び、次に伝える短い例文を作れます。ボタンは例文づくりのためのもので、" + CARD_UPDATE_NOTE
     : "「AIが読み取ったこと」で、AIがあなたの希望をどう受け取ったか確認します。変更用のボタンはありません。";
   if (session.pretaskAnchor) {
     const radio = els.anchorForm.querySelector(`input[value="${session.pretaskAnchor.scenarioId}"]`);
@@ -1140,7 +1147,7 @@ function startTask(resuming = false) {
   els.appShell.dataset.condition = session.condition;
   els.conditionBadge.textContent = session.condition === "UI_B" ? "UI B" : "UI A";
   els.insightHelp.textContent = session.condition === "UI_B"
-    ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、カードはAIの読み取りとして毎回更新されます。AIに伝わるのは、あなたが送信した文章です。"
+    ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、" + CARD_UPDATE_NOTE + "AIに伝わるのは、あなたが送信した文章です。"
     : "本文はAIの解釈、タグはAIが置いた優先度を表します。";
   // flow：右側上部の説明は両 UI 共通の1行にする（ボタンと例文の説明は、課題説明と練習で伝える）
   if (LAYOUT_VARIANT === "flow") els.insightHelp.textContent = "AIがあなたの希望をどう受け取ったかを表示します。";
@@ -1171,6 +1178,61 @@ async function prepareInterviewOnce(talk) {
       saveSession();
     }
   } catch { /* 第1回の送信のときにサーバーが行う */ }
+}
+
+// cx53v：回答を先に受け取って出し、カードがそろうまで右側に「更新中」を出す。最後の行（final／error）を返す。
+async function readEarlyStream(response, round, text, index) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "", result = null;
+  const handle = (line) => {
+    if (!line.trim()) return;
+    const item = JSON.parse(line);
+    if (item.type === "early") showEarlyReply(round, text, item.dialogue);
+    else if (item.type === "final") result = item.body;
+    else if (item.type === "error") {
+      const requestError = new Error(item.body?.error || `HTTP ${item.status}`);
+      requestError.details = item.body || {};
+      throw requestError;
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf("\n")) >= 0) { handle(buffer.slice(0, nl)); buffer = buffer.slice(nl + 1); }
+    if (done) break;
+  }
+  if (buffer.trim()) handle(buffer);
+  hideEarlyPanel();
+  if (!result) throw Object.assign(new Error("応答が途中で切れました"), { details: { exceptionCode: "T06_STREAM_CUT", retryable: true } });
+  return result;
+}
+
+function showEarlyReply(round, text, dialogue) {
+  const at = isoNow();
+  round.aiTextShownAt = at;
+  els.aiLoading.classList.add("hidden");
+  els.emptyConversation.classList.add("hidden");
+  els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());
+  const userMsg = createMessage("user", "あなた", text, round.requestStartedAt, round.turn);
+  const aiMsg = createMessage("ai", "AI", dialogue, at, round.turn);
+  userMsg.classList.add("early"); aiMsg.classList.add("early");
+  els.chatStage.append(userMsg, aiMsg);
+  requestAnimationFrame(positionChatAtLatestAnswer);
+  const pane = document.querySelector(".insight-pane");
+  if (pane) {
+    pane.classList.add("panel-updating");
+    let note = pane.querySelector(".panel-updating-note");
+    if (!note) { note = document.createElement("div"); note.className = "panel-updating-note"; note.setAttribute("role", "status"); pane.append(note); }
+    note.textContent = "「AIが読み取ったこと」を更新しています";
+  }
+  logEvent("ai_text_early_shown", { at, length: dialogue.length });
+}
+
+function hideEarlyPanel() {
+  const pane = document.querySelector(".insight-pane");
+  if (pane) { pane.classList.remove("panel-updating"); pane.querySelector(".panel-updating-note")?.remove(); }
 }
 
 function renderAll() {
@@ -1600,6 +1662,7 @@ async function submitTurn() {
         ...cxRequestOptions(session.sessionId),
         ...(session.arc6RevPersona && cxRequestOptions(session.sessionId).arc6Variant ? { arc6RevPersona: session.arc6RevPersona } : {}),
         ...(cxRequestOptions(session.sessionId).cxRepeat ? { arc6Plan: session.arc6Plan || [] } : {}),
+        ...(EARLY_REPLY ? { streamEarly: true } : {}),
         turn: session.currentTurn,
         userText: text,
         history,
@@ -1610,11 +1673,16 @@ async function submitTurn() {
         previousCriteria: (previousAnalysis?.criteria || []).map(({ id, title, meaning, priority, aiMark }) => (aiMark ? { id, title, meaning, priority, aiMark } : { id, title, meaning, priority }))
       })
     });
-    const result = await response.json();
-    if (!response.ok) {
-      const requestError = new Error(result.error || `HTTP ${response.status}`);
-      requestError.details = result;
-      throw requestError;
+    let result;
+    if ((response.headers.get("Content-Type") || "").includes("ndjson")) {
+      result = await readEarlyStream(response, round, text, index);
+    } else {
+      result = await response.json();
+      if (!response.ok) {
+        const requestError = new Error(result.error || `HTTP ${response.status}`);
+        requestError.details = result;
+        throw requestError;
+      }
     }
     // 試作 concern：「その他」の分類の結果を覚えておき、次の回から送り返す（回ごとに分類が変わらないように）
     if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
@@ -1651,10 +1719,10 @@ async function submitTurn() {
     round.stateMetadata = result.stateMetadata;
     round.controlEvent = result.stateMetadata?.controlEvent || result.meta?.controlEvent;
     round.aiMeta = result.meta;
-    round.aiResponseStartAt = displayTime;
+    round.aiResponseStartAt = round.aiTextShownAt || displayTime;   // cx53v：回答を先に出した回は、その時刻（カードは rightPanelUpdateAt）
     round.aiResponseCompleteAt = displayTime;
     round.rightPanelUpdateAt = displayTime;
-    round.aiDisplayedAt = displayTime;
+    round.aiDisplayedAt = round.aiTextShownAt || displayTime;
     round.analysisDisplayedAt = displayTime;
     logEvent("ai_response_complete", { at: displayTime, controlEvent: round.controlEvent, dialogueResponseId: result.meta.dialogueResponseId });
     logEvent("right_panel_updated", { at: displayTime, analysisResponseId: result.meta.analysisResponseId, itemCount: result.analysis.criteria.length });
@@ -1693,11 +1761,14 @@ async function submitTurn() {
       ? "API の利用枠が不足しています。実験担当者に連絡してください。"
       : `AI の応答に失敗しました（${failure.exceptionCode}）。記録は保存されています。`;
     showToast(message);
+    els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());   // cx53v：先に出した回答は、失敗したら取り下げる
+    delete round.aiTextShownAt;
     els.messageInput.disabled = false;
     els.sendButton.disabled = false;
   } finally {
     window.clearInterval(loadingTimer);
     els.aiLoading.classList.add("hidden");
+    hideEarlyPanel();
   }
 }
 
@@ -1824,6 +1895,11 @@ function buildFivePointScale(name, statement) {
 }
 
 function buildReflectionRows() {
+  if (CX_VARIANT) {   // 12/6：cx の版は第5回も見返す（説明の文の回の並びも合わせる）
+    els.reflectionScreen.querySelectorAll(".prep-lead, label > span").forEach((node) => {
+      if (node.textContent.includes("第2・3・4・6回")) node.textContent = node.textContent.replaceAll("第2・3・4・6回", "第2〜6回");
+    });
+  }
   els.reflectionRows.replaceChildren();
   els.overallScaleRows.replaceChildren();
   [

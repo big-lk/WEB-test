@@ -164,7 +164,7 @@
     els.appShell.dataset.condition = session.condition;
     els.appShell.classList.add("practice-mode");
     els.insightHelp.textContent = session.condition === "UI_B"
-      ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、カードはAIの読み取りとして毎回更新されます。AIに伝わるのは、あなたが送信した文章です。"
+      ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、" + (window.CARD_UPDATE_NOTE || "カードはAIの読み取りとして毎回更新されます。") + "AIに伝わるのは、あなたが送信した文章です。"
       : "本文はAIの解釈、タグはAIが置いた優先度を表します。";
     els.turnLabel.textContent = "練習";
     els.turnCount.textContent = "練習";
