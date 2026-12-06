@@ -120,8 +120,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-en.svg', alt: 'Three research stages: scenario comparison, interface scenario study, live conversation with eye tracking', wide: true },
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test build in mixed Chinese and Japanese; yellow boxes are notes)', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (Japanese build; yellow boxes are notes)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test-build screen re-laid out in English at a readable size; numbered boxes are notes)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (test-build screen, originally in Japanese, re-laid out in English; numbered boxes are notes)', wide: true },
           ] },
         { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. This part is outside the study and kept as a direction.', stacked: true, layers: [{ no: '01', title: 'This study', status: 'Being tested', flow: 'Say what you want → see the AI’s reading → spot the gap → correct it → the AI responds again' }, { no: '02', title: 'Extension', status: 'Not built', flow: 'Correction log → personal kansei profile → the next conversation starts from the profile' }, { no: '03', title: 'Vision', status: 'Not built', flow: 'With consent, pool before/after pairs → label preferences and who decides → train models to show their reading and ask first on vague kansei words' }], images: [] },
       ],
@@ -833,8 +833,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-ja.svg', alt: '研究の三段階：場面比較調査、UIシナリオ比較、実対話と視線計測', wide: true },
           ] },
         { kicker: 'テスト画面', title: '左に対話、右にAIの読み取りと判断分担', text: '視線計測実験用のテスト画面（開発中）。右側の各カードが一つの価値項目で、AI推測・推測理由・確信度・根拠となったターンを示し、下の三つのボタンで誰が判断するかを選ぶ。下部では現在の設定から次に伝える例文を作れる。対話は模擬キャラクターによるもので、実在の参加者データは含まない。', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1-ja.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版、中日混在。黄枠は注記）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-ja.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（日本語版。黄枠は注記）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-ja.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版の画面を読みやすい大きさに組み直したもの。番号の枠は注記）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-ja.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（テスト版の画面を読みやすい大きさに組み直したもの。番号の枠は注記）', wide: true },
           ] },
         { kicker: 'ビジョン', title: '一度の修正から、先に尋ねるAIへ', text: '修士研究で検証するのは最初の層だけ：画面によって、AIの解釈のズレに気づき、その場で直せるか。当初の構想はもっと先まである。修正を1件ずつ記録してその人の感性プロファイルにまとめ、次の対話ではそれに沿って解釈する。ユーザーの同意があれば、修正前後の対比は学習データにもなり、曖昧な感性語ではまず解釈を示し、必要なら先に尋ねるモデルにつながる。この部分は研究範囲外で、方向性として残している。', stacked: true, layers: [{ no: '01', title: '本研究', status: '検証中', flow: '思いを書く → AIの理解を見る → ずれに気づく → 直す → AIが応え直す' }, { no: '02', title: '拡張', status: '未実装', flow: '修正の記録 → 個人の感性プロファイル → 次の対話はプロファイルから理解' }, { no: '03', title: 'ビジョン', status: '未実装', flow: '同意のうえ修正前後の対を集める → 好みと判断分担を付ける → 曖昧な感性語ではまず理解を示し、必要なら先に尋ねるようモデルを学習' }], images: [] },
       ],
@@ -1455,8 +1455,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-zh.svg', alt: '研究分三个阶段：场景比较调查、界面剧本比较、实际对话与眼动', wide: true },
           ] },
         { kicker: '测试界面', title: '左边是对话，右边是 AI 的理解和判断分担', text: '眼动实验用的测试界面，还在开发中。右侧每张卡片是一个价值项目：AI 推测、推测理由、可信度和依据的轮次，下面三个按钮选由谁判断；底部可以按当前设定生成下一句例文。对话用的是模拟角色，不含真实参与者数据。', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1-zh.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（测试版界面为中日混排，黄框为批注）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-zh.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（日文界面，黄框为批注）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-zh.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（按测试版界面重新排版、放大文字，原界面为中日混排；带编号的框为批注）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-zh.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（按测试版界面重新排版并译为中文，原界面为日文；带编号的框为批注）', wide: true },
           ] },
         { kicker: '愿景', title: '从一次修正，到 AI 学会先问', text: '硕士研究只验证第一层：界面能不能让人发现 AI 理解的偏差，并顺手改过来。最初的设想更远：每次修正都记成一条记录，整理成这个人的感性档案，下次对话先按档案理解；在用户同意的前提下，修正前后的对照还能成为训练数据，让模型在模糊的感性词上先摆出理解、该问时先问。这部分不在研究范围内，保留为方向。', stacked: true, layers: [{ no: '01', title: '本研究', status: '正在验证', flow: '说出想法 → 看见 AI 的理解 → 发现偏差 → 修正 → AI 再回应' }, { no: '02', title: '延伸', status: '未实现', flow: '修正记录 → 个人感性档案 → 下次对话先按档案理解' }, { no: '03', title: '愿景', status: '未实现', flow: '经同意汇总修正前后对照 → 标注偏好与判断分担 → 训练模型：模糊的感性词先摆出理解，该问时先问' }], images: [] },
       ],
