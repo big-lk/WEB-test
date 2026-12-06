@@ -23,7 +23,7 @@ const resumeCopy = {
     ],
     contact: ['Sapporo, Japan', 'Mobile / WeChat: +86 18475264028', 'Japanese JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "Languages",
-    languages: [["Japanese", "JLPT N1 (passed)"], ["English", "TOEIC Listening & Reading IP Test (online): 785 (May 2024)"], ["Chinese", "Native"]],
+    languages: [["Japanese", "JLPT N1 (passed, Sep 2024)"], ["English", "TOEIC Listening & Reading IP Test (online): 785 (May 2024)"], ["Chinese", "Native"]],
     sections: {
       profile: 'Profile',
       education: 'Education',
@@ -61,7 +61,7 @@ const resumeCopy = {
     ],
     contact: ['札幌、日本', '携帯 / WeChat：+86 18475264028', '日本語能力試験 N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "語学",
-    languages: [["日本語", "日本語能力試験（JLPT）N1 合格"], ["英語", "TOEIC Listening & Reading IPテスト（オンライン）785点（2024年5月）"], ["中国語", "母語"]],
+    languages: [["日本語", "日本語能力試験（JLPT）N1 合格（2024年9月）"], ["英語", "TOEIC Listening & Reading IPテスト（オンライン）785点（2024年5月）"], ["中国語", "母語"]],
     sections: {
       profile: 'プロフィール',
       education: '学歴',
@@ -99,7 +99,7 @@ const resumeCopy = {
     ],
     contact: ['日本札幌', '手机 / 微信（同号）：+86 18475264028', '日语 JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "语言",
-    languages: [["日语", "日本语能力测试（JLPT）N1 合格"], ["英语", "TOEIC Listening & Reading IP 考试（线上）785 分（2024 年 5 月）"], ["中文", "母语"]],
+    languages: [["日语", "日本语能力测试（JLPT）N1 合格（2024 年 9 月）"], ["英语", "TOEIC Listening & Reading IP 考试（线上）785 分（2024 年 5 月）"], ["中文", "母语"]],
     sections: {
       profile: '个人简介',
       education: '教育经历',

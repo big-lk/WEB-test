@@ -490,7 +490,7 @@ def build_target_resume(profile):
         p("<b>哈尔滨理工大学</b>", STYLES["small"]),
         p("工业设计（工科） · 本科 · 2023.07 毕业", STYLES["small"]),
         p("语言与工具", STYLES["section"]),
-        p("日语 JLPT N1 · 中文母语 · 英语 TOEIC 785（2024.05）", STYLES["small"]),
+        p("日语 JLPT N1（2024.09）· 英语 TOEIC 785（2024.05）· 中文母语", STYLES["small"]),
         p("Figma / Adobe 系列 / Blender / C4D", STYLES["small"]),
         p("奖项与发表", STYLES["section"]),
         p("日本札幌市路面电车新车设计方案征集 <b>二等奖</b> · 2025.12", STYLES["small"]),
