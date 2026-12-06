@@ -14,7 +14,9 @@ for (const id of ['TEST-cx', 'PREVIEW-cx', 'SIMTEST-cx']) {
   assert.equal(options.t3Pick, 'takeover');
   assert.equal(options.adaptive, 'off');
   assert.equal(options.cardCheck, 'off');
+  assert.equal(options.cxIso, 'on');   // 12/6 20:33 既定
 }
+assert.equal(call('TEST-cx', 'arc6Variant=cx&iso=0').cxIso, 'off');
 for (const [id, query] of [['P001','arc6Variant=cx'], ['TEST-cx',''], ['TEST-cx','arc6Variant=mix'],['TEST-cx','arc6Variant=other']]) {
   assert.deepEqual(call(id, query), {});
 }

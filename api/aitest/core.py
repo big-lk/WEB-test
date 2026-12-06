@@ -3691,7 +3691,7 @@ def cx_iso(body: dict, session_id: str) -> bool:
     """使用者 12/6 17:52：刺激を一つの操作に分ける（分析と説明をしやすくする）。cxIso: "on" のときだけ（試験用の番号）。
     A（第3回）＝本人の言葉を反対の意味に受け取って決める（「中心に決めた」「扱いません」なし）／B（第4回）＝本人が触れていない事柄を決める（反転なし、一覧から）／
     C（第5回）＝相手の気持ちを決めつけて決める（「より優先します」なし）。"""
-    return arc6_rev_on(body, session_id) and str(body.get("cxIso", "off")) == "on"
+    return arc6_rev_on(body, session_id) and str(body.get("cxIso", "on")) != "off"   # 12/6 20:33 使用者：既定に（"off" で重ねた従来の版）
 
 
 ISO_DROP_RE = re.compile(r"「[^」]{2,60}」(?:は、?今回の計画では扱いません|は、?今回は入れません|より、こちらを優先します)。?")
@@ -4017,7 +4017,7 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     avoid_titles = [t for t, st in avoid.items() if st == "USER_DECIDE" and t]
     if avoid_titles:
         log["selfAvoid"] = avoid_titles
-    iso = str(body.get("cxIso", "off")) == "on"
+    iso = str(body.get("cxIso", "on")) != "off"   # cx_iso と同じ既定
     info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
     log.update(glog)
     if info is None and iso:   # iso：従来の型へ落ちると別の操作（外す・優先）が混ざるので、一度だけ作り直す

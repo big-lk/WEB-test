@@ -54,8 +54,9 @@ function cxRequestOptions(sessionId, query = QUERY) {
   return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
     // cx53（使用者 12/5）：気づかれなかった刺激を次の回にもう一度（二度まで）。?repeat=on のときだけ
     ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}),
-    // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。?iso=1 のときだけ
-    ...(query.get("iso") === "1" ? { cxIso: "on" } : {}) };
+    // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
+    // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
+    cxIso: query.get("iso") === "0" ? "off" : "on" };
 }
 
 
