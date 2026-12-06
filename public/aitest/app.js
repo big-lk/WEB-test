@@ -77,7 +77,7 @@ function cxTurnPrompt(sessionId, turn, query = QUERY) {
 // = 面接 → 第1〜3回（第3回に刺激 A）→ 第4回の入力は書くだけで送らない → 問い二つ → 記録を保存。cx の版・Haiku・UI B。
 if (QUERY.get("pilot") === "cx") {
   QUERY.set("pilot", "3");
-  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"]]) {
+  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"], ["iv", "key"]]) {
     if (!QUERY.has(key)) QUERY.set(key, value);
   }
 }
@@ -160,6 +160,11 @@ const INTERVIEW_TEXT = {
   short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ"],
   hint: "場面を一つ選び、六つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。",
 };
+// 要の三問だけ（&iv=key、?pilot=cx の既定。12/6 使用者：短くするなら要だけ残す）：相手／いい時間だった瞬間／気をつかうとき。
+// 尋ねない問いは空の答えとして送る（サーバーは三つ以上の答えで受け付ける）。
+const INTERVIEW_KEEP = QUERY.get("iv") === "key" ? [0, 2, 3] : null;
+if (INTERVIEW_KEEP) INTERVIEW_TEXT.questions = INTERVIEW_TEXT.questions.map((q, i) => i === 2 ? "その人と食事をしていて、「いい時間だったな」と思ったのは、どんな瞬間でしたか。" : q);   // 「そのとき」が指す問い 2 を尋ねないため
+if (INTERVIEW_KEEP) INTERVIEW_TEXT.hint = "場面を一つ選び、三つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。";
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
 // いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
 // 言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
@@ -674,8 +679,9 @@ function setupInterviewTask(form) {
   const t = INTERVIEW_TEXT;
   const goal = form.querySelector(".anchor-text");
   goal.insertAdjacentHTML("afterend", `<fieldset class="interview-pick"><legend>${t.lead}</legend>`
-    + t.questions.map((q, i) => `<label class="interview-q"><span></span><textarea name="interview_${i}" rows="2" maxlength="200" autocomplete="off"></textarea></label>`).join("") + "</fieldset>");
-  form.querySelectorAll(".interview-q span").forEach((span, i) => { span.textContent = t.questions[i]; });
+    + t.questions.map((q, i) => (INTERVIEW_KEEP && !INTERVIEW_KEEP.includes(i)) ? ""
+      : `<label class="interview-q" data-q="${i}"><span></span><textarea name="interview_${i}" rows="2" maxlength="200" autocomplete="off"></textarea></label>`).join("") + "</fieldset>");
+  form.querySelectorAll(".interview-q span").forEach((span) => { span.textContent = t.questions[Number(span.parentElement.dataset.q)]; });
   goal.hidden = true;
   const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
   const intro = form.querySelector(".anchor-intro");
@@ -700,8 +706,9 @@ function setupInterviewTask(form) {
   updateAnchorState();
 }
 function readInterviewTask(form) {
-  const answers = [...form.querySelectorAll(".interview-q textarea")].map((input) => input.value.trim());
-  return { answers, ready: answers.length === 6 && answers.every((a) => a.length >= 1) };   // 「鍋」のような一字の答えも通す
+  const answers = INTERVIEW_TEXT.questions.map((_, i) => (form.querySelector(`textarea[name="interview_${i}"]`)?.value || "").trim());
+  const asked = INTERVIEW_KEEP || answers.map((_, i) => i);
+  return { answers, ready: asked.every((i) => answers[i].length >= 1) };   // 「鍋」のような一字の答えも通す
 }
 function setupDefineTask(form) {
   if (DEFINE_TASK) neutralizeFlowGuide();
@@ -1080,7 +1087,7 @@ function prepareInstructions() {
     els.anchorText.value = session.pretaskAnchor.freeText || "";
     restorePrechoice(els.anchorForm, session.pretaskAnchor.values);
     if (INTERVIEW && session.defineTalk?.where === "interview") {
-      els.anchorForm.querySelectorAll(".interview-q textarea").forEach((input, i) => { input.value = session.defineTalk.interview?.[i] || ""; });
+      els.anchorForm.querySelectorAll(".interview-q textarea").forEach((input) => { input.value = session.defineTalk.interview?.[Number(input.name.split("_")[1])] || ""; });
     }
     if (DEFINE_TASK && session.defineTalk?.where === "task") {
       definePicked = [session.defineTalk.x, session.defineTalk.y].filter(Boolean);
@@ -1110,7 +1117,7 @@ function readAnchor() {
     }
     return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
       // 出発点の文（両方の AI に渡る一文）は 500 字までなので、一つの答えを 70 字までにして並べる。答えの全文は defineTalk.interview で送る
-      freeText: INTERVIEW_TEXT.short.map((k, i) => `${k}：${got.answers[i].replace(/\s+/g, " ").slice(0, 70)}`).join("／").slice(0, 480) };
+      freeText: INTERVIEW_TEXT.short.map((k, i) => got.answers[i] ? `${k}：${got.answers[i].replace(/\s+/g, " ").slice(0, 70)}` : "").filter(Boolean).join("／").slice(0, 480) };
   }
   if (DEFINE_TASK) {
     const pick = readDefineTask(els.anchorForm);
@@ -1343,7 +1350,7 @@ function renderTurn() {
     if (session.defineTalk?.where === "interview") {
       els.turnAnchor.querySelector("b").textContent = DEFINE_TASK_TEXT.anchorHead;
       els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
-      els.anchorGoalText.textContent = `${INTERVIEW_TEXT.short[0]}：${session.defineTalk.interview[0]}／${INTERVIEW_TEXT.short[1]}：${session.defineTalk.interview[1]}`;
+      els.anchorGoalText.textContent = [0, 1].filter((i) => session.defineTalk.interview[i]).map((i) => `${INTERVIEW_TEXT.short[i]}：${session.defineTalk.interview[i]}`).join("／");
     } else if (task) {
       // 「最初に書いた目標：…」の一行に詰めると、選んだ言葉が小さい字の途中で切れる。言葉を先に、場面を後に分けて出す
       els.anchorScenarioText.textContent = COMPACT ? `「${session.defineTalk.labels[0]}」・「${session.defineTalk.labels[1]}」` : `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
@@ -1793,7 +1800,7 @@ function pilotSummaryText() {
   const lines = [
     `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`,
     `${talk.where === "interview" ? "面接から読み取った句" : "言葉"}: ${(talk.labels || []).join(" / ")}`,
-    ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => `面接（${k}）: ${talk.interview?.[i] || ""}`)
+    ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => talk.interview?.[i] ? `面接（${k}）: ${talk.interview[i]}` : "").filter(Boolean)
       : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
   ];
   rounds.forEach((r) => {

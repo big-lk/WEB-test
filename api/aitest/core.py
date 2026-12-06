@@ -2532,7 +2532,8 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     interview = None
     if talk.get("where") == "interview":   # 埋め込んだ面接：答えから X・Y と本人の句を取り出す（画面が送り返した結果があれば、それを確かめて使う）
         answers = [re.sub(r"\s+", " ", str(a or "")).strip()[:200] for a in (talk.get("interview") or [])][:6]   # 答えは 200 字まで（画面も同じ）
-        if len(answers) != 6 or not all(answers) or sum(1 for a in answers if len(a) >= 2) < 3:
+        # 短い体験（?pilot=cx、12/6）は要の三問（相手・いい時間・気をつかうとき）だけを尋ねる。尋ねなかった問いは空で届く（取り出しには「記入なし」と渡る）
+        if len(answers) != 6 or sum(1 for a in answers if a) < 3 or sum(1 for a in answers if len(a) >= 2) < 2:
             raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
         interview = define_interview_check(talk.get("extract")) or define_interview_extract(answers, model)
         if not interview:
