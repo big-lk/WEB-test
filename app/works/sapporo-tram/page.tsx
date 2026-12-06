@@ -33,19 +33,25 @@ export default function TramCasePage() {
   }
   const shown = expanded ? caseIds : caseIds.slice(0, previewCount)
   return (
+    <div className="overflow-x-clip">
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
       <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
       <header className="my-8 max-w-4xl">
         <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2026</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-6xl">{t.title}</h1>
-        <h2 className="mt-8 text-xl font-semibold">{t.problemTitle}</h2>
+      </header>
+      {/* Full-bleed stage: the street scene spans the whole window (up to its 2048px source width). */}
+      <figure className="relative left-1/2 w-screen -translate-x-1/2">
+        <div className="mx-auto max-w-[2048px] bg-[#111718]">
+          <iframe ref={frameRef} title={t.title} src={`/exhibits/sapporo-tram/index.html?lang=${language}`} className="block aspect-[2048/760] w-full border-0 bg-[#111718] sm:aspect-[2048/645]" />
+        </div>
+        <figcaption className="mx-auto mt-3 max-w-6xl px-5 text-sm leading-6 text-neutral-600 dark:text-neutral-300 md:px-8">{t.caption}</figcaption>
+      </figure>
+      <section className="mt-12 max-w-4xl">
+        <h2 className="text-xl font-semibold">{t.problemTitle}</h2>
         <p className="mt-2 max-w-3xl leading-8">{t.intro}</p>
         <p className="mt-5 max-w-3xl border-l-2 border-[#b58319] pl-4 text-lg font-medium leading-8">{t.designQuestion}</p>
-      </header>
-      <figure>
-        <iframe ref={frameRef} title={t.title} src={`/exhibits/sapporo-tram/index.html?lang=${language}`} allow="fullscreen" allowFullScreen className="block aspect-[2048/760] w-full sm:aspect-[2048/645] rounded-xl border-0 bg-neutral-900" />
-        <figcaption className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{t.caption}</figcaption>
-      </figure>
+      </section>
       <section id="all-proposals" aria-labelledby="overview-title" className="mt-10 scroll-mt-24">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 id="overview-title" className="text-xl font-semibold">{t.overviewTitle}</h2>
@@ -153,5 +159,6 @@ export default function TramCasePage() {
         </ol>
       </section>
     </main>
+    </div>
   )
 }

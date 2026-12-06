@@ -164,17 +164,15 @@ function restartTimer() {
 }
 
 const label = {
-  zh:{prev:"上一组",next:"下一组",pause:"暂停轮播",play:"继续轮播",full:"全屏",exit:"退出全屏",group:"方案切换"},
-  ja:{prev:"前の図案",next:"次の図案",pause:"自動切替を停止",play:"自動切替を再開",full:"全画面",exit:"全画面を終了",group:"図案の切替"},
-  en:{prev:"Previous design",next:"Next design",pause:"Pause rotation",play:"Resume rotation",full:"Full screen",exit:"Exit full screen",group:"Switch designs"},
+  zh:{prev:"上一组",next:"下一组",pause:"暂停轮播",play:"继续轮播",group:"方案切换"},
+  ja:{prev:"前の図案",next:"次の図案",pause:"自動切替を停止",play:"自動切替を再開",group:"図案の切替"},
+  en:{prev:"Previous design",next:"Next design",pause:"Pause rotation",play:"Resume rotation",group:"Switch designs"},
 }[language==="en"||language==="ja"?language:"zh"];
 const icon = {
   prev:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
   next:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
   pause:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>',
   play:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
-  full:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-  exit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
 };
 const bar=document.createElement("div");
 bar.id="switcher";
@@ -198,19 +196,6 @@ bar.addEventListener("click",e=>{
   if (act==="next") step(1);
   if (act==="play") { paused=!paused; reflectPlay(); restartTimer(); }
 });
-const fullButton=document.createElement("button");
-fullButton.id="fullscreen";
-function reflectFull() {
-  const on=!!document.fullscreenElement;
-  fullButton.innerHTML=on?icon.exit:icon.full;
-  fullButton.setAttribute("aria-label",on?label.exit:label.full);
-  fullButton.title=on?label.exit:label.full;
-}
-fullButton.addEventListener("click",()=>{
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.().catch(()=>{});
-});
-document.addEventListener("fullscreenchange",reflectFull);
 frame.addEventListener("keydown",e=>{
   if (e.key==="ArrowLeft") step(-1);
   if (e.key==="ArrowRight") step(1);
@@ -218,9 +203,7 @@ frame.addEventListener("keydown",e=>{
 if (params.get("ui")==="0") document.querySelector("#weather").remove();
 else {
   frame.append(bar);
-  if (document.fullscreenEnabled) frame.append(fullButton);
   reflectPlay();
-  reflectFull();
 }
 function announce() {
   const n=ordered.indexOf(current)+1;

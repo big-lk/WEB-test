@@ -13,15 +13,14 @@ body { min-height:100svh; display:grid; align-items:center }
 #weather button { background:transparent; color:#eee; border:0; border-radius:5px; min-width:40px; min-height:34px; font-size:15px }
 #weather button[aria-pressed=true] { background:#eef1e6; color:#1e2923 }
 .edition { position:absolute; inset:0 }
-#switcher, #fullscreen { position:absolute; bottom:clamp(4px,1vw,16px); display:flex; align-items:center; gap:2px; padding:3px; background:#131b1eea; border-radius:8px; color:#eee }
+#switcher { position:absolute; bottom:clamp(4px,1vw,16px); display:flex; align-items:center; gap:2px; padding:3px; background:#131b1eea; border-radius:8px; color:#eee }
 #switcher { left:clamp(4px,1vw,16px) }
-#fullscreen { right:clamp(4px,1vw,16px); border:0; min-width:40px; min-height:40px; justify-content:center }
 #switcher button { background:transparent; color:#eee; border:0; border-radius:5px; min-width:36px; min-height:34px; display:grid; place-items:center }
-#switcher button:hover, #fullscreen:hover { background:#ffffff1f }
-#switcher svg, #fullscreen svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+#switcher button:hover { background:#ffffff1f }
+#switcher svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
 #switcher output { min-width:4.6em; text-align:center; font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums; letter-spacing:.02em }
-:fullscreen body { background:#000 }
-@media (max-width:520px) { #exhibit { aspect-ratio:2048/760 } #weather, #switcher, #fullscreen { padding:2px; border-radius:6px; gap:0 } #switcher button, #weather button { min-width:26px; min-height:24px; font-size:12px } #weather button { min-width:30px } #switcher svg, #fullscreen svg { width:14px; height:14px } #switcher output { font-size:11px; min-width:3.8em } #fullscreen { min-width:28px; min-height:28px } }
+
+@media (max-width:520px) { #exhibit { aspect-ratio:2048/760 } #weather, #switcher { padding:2px; border-radius:6px; gap:0 } #switcher button, #weather button { min-width:26px; min-height:24px; font-size:12px } #weather button { min-width:30px } #switcher svg { width:14px; height:14px } #switcher output { font-size:11px; min-width:3.8em } }
 </style>
 <script defer src="assets/scene-data.js"></script>
 <script defer src="scene-render.js"></script>
