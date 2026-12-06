@@ -1,5 +1,6 @@
 'use client'
 
+import { MarketBlock } from './market-table'
 import Link from 'next/link'
 import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState } from 'react'
@@ -351,6 +352,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
     { id: 'solution', title: c.solution },
     ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
+    ...(work.market ? [{ id: 'market', title: work.market.title }] : []),
     ...(work.comparison ? [{ id: 'compare', title: work.comparison.title }] : []),
     { id: 'end', title: c.end },
   ]
@@ -506,6 +508,12 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.gallery?.length ? (
             <Chapter id="gallery" no={no('gallery')} title={c.gallery}>
               <Figures items={work.gallery.map((g) => ({ src: g.image, alt: g.alt, caption: g.caption, wide: g.wide }))} />
+            </Chapter>
+          ) : null}
+
+          {work.market ? (
+            <Chapter id="market" no={no('market')} title={work.market.title}>
+              <MarketBlock m={work.market} lang={language} />
             </Chapter>
           ) : null}
 

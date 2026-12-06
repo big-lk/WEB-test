@@ -1,3 +1,4 @@
+import type { Market } from '../components/market-table'
 import type { Language } from '../components/language-context'
 
 export type Scenes = {
@@ -41,6 +42,7 @@ export type PortfolioWork = {
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
   modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
+  market?: Market
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -49,6 +51,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   en: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: asking an AI to plan something with words like “premium” or “a bit special”; the study uses a dinner plan. Today people rewrite the prompt again and again, or accept what the AI gives. The sticking point is not seeing what the AI took the word to mean or what it put first. What they want is a result closer to their own idea without deciding every detail.", "notDo": "Tasks with a right answer, such as looking things up or fixing typos.", "task": "Get the AI to generate from my understanding, not the general one.", "columns": ["Approach", "Where preferences come from", "Can you see how the AI read this wording?", "What you can correct"], "rows": [["Long-term memory and custom instructions (ChatGPT)", "Written in advance or built up from past chats", "A memory summary, but not a reading of this sentence", "A whole memory"], ["Learning taste from choices (Midjourney personalization)", "Rating and choosing images builds a style profile", "No", "Switch profiles or adjust strength"], ["The AI asks back (most chat products)", "Answers on the spot", "Only what it chose to ask", "One question at a time"], ["This design", "Added on the spot, against the understanding the AI writes out", "Yes: meaning, reason and priority for each value item", "Each item separately"]], "ours": "This design", "gap": "The first two make the AI understand you better next time; how it read a vague word this time stays hidden. Asking back only covers uncertainty the AI is aware of; a misreading it does not notice never becomes a question.", "risk": "The understanding panel adds reading. Stage 2 compares exactly this load across three interfaces.", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "checked 2026-12-07"},
       hideParts: true,
       title: 'AI Co-Creation Interface That Draws Out Personal Judgment',
       type: 'AI interaction / Master’s research',
@@ -125,6 +128,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "Alternatives and precedents", "scene": "Main scene: after a while on L2 assistance with calm traffic, the driver starts looking at the phone or drifting off. Today driver monitoring warns once the eyes have been off the road long enough; the warning is timed and ignores whether anything risky is on the road right now. What the driver needs is to know, before being warned, whether and where to look.", "task": "Bring your eyes back to the right place when the road needs it.", "columns": ["Approach", "Precedent", "Difference from this design"], "rows": [["Timed driver-monitoring warnings", "Standard in production cars; UN R171 requires a warning within 5 s of eyes off road", "Measures how long the eyes were away, not whether the road is risky now"], ["Ambient light showing direction", "Mercedes-Benz Active Blind Spot Assist: cabin ambient light joins the warning", "Used at the moment of warning; only left or right"], ["Display at the bottom of the windshield", "BMW Panoramic Vision (in production with the Neue Klasse, 2025)", "Similar position; shows speed, navigation and other routine information"], ["AR-HUD marking objects", "Huawei AR-HUD (13°×5° field of view)", "Limited field, strict alignment and latency; this design uses only icons and direction at the lower edge"], ["Light-strip take-over requests (research)", "Borojeni et al., AutomotiveUI 2016", "For take-over in highly automated driving, not preventive cues in L2"], ["Context-dependent monitoring (research)", "AttenD2.0 (Ahlström et al., 2021)", "Decided in the background; the driver never sees why"], ["This design", "—", "Shows where to look when there is no urgent risk; scheme C checks whether you already looked and steps back once learned"]], "ours": "This design", "gap": "Production systems either appear at the moment of warning or show routine information; context judgments in research stay in the background. Telling the driver where to look before any warning, and changing with whether they already looked, is still open.", "risk": "More cues can distract in their own right. So cues appear only when the car is already slowing or yielding, and learned cue types stop; whether it works is for the VR study to show.", "sources": [["Mercedes-Benz owner’s manual: Active Blind Spot Assist", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "checked 2026-12-07"},
       title: 'Driving HMI That Keeps Eyes on the Road',
       type: 'Intelligent driving / HMI concept and prototype',
       category: 'Intelligent driving / HMI concept and prototype',
@@ -348,6 +352,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: someone who rarely bakes pictures “golden outside, soft inside”, but faces two numbers, time and temperature. Today they follow a recipe and try again if it comes out wrong.", "task": "Get the result you want without knowing the settings.", "columns": ["Approach", "Who decides the result", "What the user does", "Limit"], "rows": [["Knobs and buttons", "The user, converting in their head", "Set time and temperature", "Beginners learn by failing"], ["Preset menus", "The manufacturer", "Pick the type of food", "One food, one result"], ["In-oven camera recognition (Samsung Bespoke AI Oven)", "The machine", "Confirm the suggested settings", "It knows what the food is, not how you want it done"], ["This design", "The user, choosing by eye", "Adjust the predicted image until it looks right", "Prediction accuracy not yet tested"]], "ours": "This design", "gap": "Camera recognition answers “what is this and how should it cook”; the result is still defined by the manufacturer, and the finish the user wants has nowhere to go. Here image and settings map one to one, so changing either moves the other — the same idea as ALIVE’s light ring matching power use.", "risk": "In the survey, 18 people would finally choose the predicted image, 25 the classic knob and 19 the icon mode; 37 worried about getting used to a new interface and 25 wanted to know why a setting was suggested. It fits better as an extra way alongside the knob than as a replacement.", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "checked 2026-12-07"},
       title: 'AI Prediction Oven: Set Time and Heat by Watching the Result',
       type: 'Smart appliance interaction / Photoshop concept',
       category: 'Oven interaction / State preview and time selection',
@@ -466,6 +471,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese)' },
+            { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a slider, with temperature and time recalculated', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
@@ -713,7 +719,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): take the scanner → scan on the counter → inner light guidance → angled door light.' },
@@ -733,7 +739,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Nothing helps users quickly find stored items → two-step light location outside and inside.',
           ],
         ], limitation: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed; label printing not built, recognition accuracy and real use not tested.' },
-      comparison: { title: 'Compared with recent AI fridges', intro: 'Since 2024, Samsung, Casarte and others have released fridges that recognize food with cameras. This design was finished in 2023 with a similar goal — remembering location and dates — but a different entry point: recognition happens on the counter before food goes in, and lights guide where it goes.', columns: [
+      comparison: { title: 'Compared with recent AI fridges', intro: 'Since 2024, Samsung, Casarte and others have released fridges that recognize food with cameras. This design was finished in 2023 with a similar goal — remembering location and dates — but a different entry point: recognition happens on the counter before food goes in, and lights guide where it goes. Production fridges recognize food as it goes in because that asks nothing new of the user; the counter scan adds one accessory and one step, and in return everything is logged before it enters the fridge.', columns: [
           'This design (2023 graduation project)',
           'Casarte AI fridge (public info 2025–2026)',
         ], rows: [
@@ -814,6 +820,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   ja: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：「高級感」「ちょっと特別に」といった言葉で AI に構想を頼むとき。研究では夕食の計画を使った。今はプロンプトを何度も直すか、AI の案をそのまま受け入れている。つまずくのは、AI がその言葉をどう受け取り、何を優先したかが見えないこと。望んでいるのは、細部まで自分で決めなくても、自分の考えに近い結果になること。", "notDo": "調べものや誤字直しなど、正解が決まっているタスク。", "task": "世間一般の理解ではなく、自分の理解に沿って AI に作ってもらう。", "columns": ["やり方", "好みの出どころ", "今回の言葉を AI がどう受け取ったか見えるか", "直せる単位"], "rows": [["長期メモリーとカスタム指示（ChatGPT）", "事前に書く、または過去の会話から蓄積", "メモリーの要約は見られるが、この一言の解釈ではない", "メモリー全体"], ["選択から好みを学ぶ（Midjourney のパーソナライズ）", "画像の評価・選択から美的プロファイルを学習", "見えない", "プロファイルの切り替えや強さの調整"], ["AI が聞き返す（各社の対話製品）", "その場で答える", "AI が質問した部分だけ", "一問一答"], ["本案", "AI が書き出した理解を見ながらその場で補う", "見える：価値項目ごとの意味・理由・優先順位", "項目ごとに直せる"]], "ours": "本案", "gap": "前の二つが解くのは「次はもっと分かってくれる」こと。今回 AI があいまいな言葉をどう受け取ったかは、やはり見えない。聞き返しは AI が自覚した不確かさしか拾えず、自覚していないずれは質問にならない。", "risk": "理解パネルの分だけ読む量が増える。第 2 段階で比べているのは、まさに三つの画面それぞれの負担。", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "2026-12-07 確認"},
       hideParts: true,
       title: '個人ならではの判断を引き出すAI共創インターフェース',
       type: 'AIインタラクション / 修士研究',
@@ -870,6 +877,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "類似のやり方と先例", "scene": "主な場面：L2 運転支援でしばらく走り、道路が落ち着いていると、運転者はスマホを見たりぼんやりしたりし始める。今はドライバーモニタリングが、視線が十分長く外れたあとで注意する。注意は時間で決まり、その瞬間の道路にリスクがあるかは見ていない。望むのは、注意される前に、道路を見るべきか、どちらを見るかが分かること。", "task": "道路が必要とするときに、自分で視線を見るべき所へ戻す。", "columns": ["やり方", "先例", "本案との違い"], "rows": [["時間で注意するドライバーモニタリング", "量産車の一般的なやり方。UN R171 は視線が外れて 5 秒以内の注意を求める", "外れていた時間だけを見て、その瞬間の道路のリスクは見ない"], ["アンビエントライトで方向を示す", "メルセデス・ベンツのアクティブブラインドスポットアシスト：警告時に車内のアンビエントライトも点灯", "警告の瞬間に使い、方向は左右だけ"], ["フロントガラス下端の表示", "BMW Panoramic Vision（2025 年 Neue Klasse で量産）", "位置は近いが、内容は速度やナビなどの通常情報"], ["AR-HUD で対象に重ねる", "ファーウェイ AR-HUD（視野 13°×5°）", "視野が限られ、位置合わせと遅延の要求が高い。本案は下端のアイコンと方向だけ"], ["ライトバーで運転交代を求める（研究）", "Borojeni ら、AutomotiveUI 2016", "高度自動運転での交代の瞬間が対象で、L2 の予防的な提示ではない"], ["状況に応じて監視を調整（研究）", "AttenD2.0（Ahlström ら、2021）", "裏側で判断し、運転者には理由が見えない"], ["本案", "—", "緊急のリスクがない瞬間にどこを見るかを示す。案 C は先に見たかを判断し、覚えたら退く"]], "ours": "本案", "gap": "量産のやり方は警告の瞬間に出るか、通常情報を出すだけ。研究での状況判断は裏側にとどまる。警告の前にどこを見るかを伝え、運転者がすでに見たかどうかで変わる、という部分はまだ空いている。", "risk": "提示が多ければ、それ自体が注意をそらす。そのため提示は車がすでに減速・譲りをしている瞬間に限り、覚えた種類は出さない。効果は VR 実験で確かめる。", "sources": [["メルセデス・ベンツ取扱説明書：アクティブブラインドスポットアシスト", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "2026-12-07 確認"},
       title: '道路を見続けるための運転支援HMI',
       type: '知能運転 / HMIコンセプトと試作',
       category: '知能運転 / HMIコンセプトと試作',
@@ -1080,6 +1088,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：あまりオーブンを使わない人が、頭では「表面はこんがり、中はふんわり」を思い描いているのに、目の前にあるのは時間と温度の二つの数字。今はレシピ通りに設定し、うまくいかなければやり直している。", "task": "パラメーターが分からなくても、思った通りに焼ける。", "columns": ["やり方", "結果を決めるのは誰か", "ユーザーがすること", "限界"], "rows": [["ダイヤルとボタン", "ユーザー（自分で換算）", "時間と温度を設定", "初心者は試行錯誤"], ["プリセットメニュー", "メーカー", "食材の種類を選ぶ", "一つの食材に一つの結果しかない"], ["庫内カメラによる認識（サムスン Bespoke AI オーブン）", "機械", "おすすめ設定を確認", "分かるのは「これが何か」で、どう焼き上げたいかは分からない"], ["本案", "ユーザー（目で選ぶ）", "予想画像を見ながら好みの状態に調整", "予測の正確さは未検証"]], "ours": "本案", "gap": "カメラ認識が答えるのは「これは何で、どう焼くか」で、仕上がりは今もメーカーが決めている。ユーザーが望む焼き上がりを伝える場所がない。本案は画像とパラメーターを一対一で対応させ、片方を変えるともう片方も変わる。ALIVE で灯りの色を消費電力に対応させたのと同じ考え方。", "risk": "アンケートで最終的に AI 予想画像を選んだのは 18 人、従来のダイヤルは 25 人、アイコン方式は 19 人。37 人が新しい画面に慣れる必要を心配し、25 人がおすすめの根拠を知りたいと答えた。ダイヤルに置き換えるより、ダイヤルに加えるもう一つの方法として向いている。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "2026-12-07 確認"},
       title: 'AI予測画像オーブン：仕上がりを見ながら時間と温度を決める',
       type: 'スマート家電インタラクション / Photoshop構想',
       category: 'オーブン操作 / 状態プレビューと時間選択',
@@ -1177,6 +1186,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'AIは柔らかい〜硬い、白い〜焼き色の濃いまで複数の結果を同時に示し、それぞれに時間と温度が付く',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
+            { src: '/works/portfolio/2026/oven-dryness-ja.jpg', alt: '乾燥度スライダーのコンセプト画面', caption: 'ポートフォリオ整理時に追加したコンセプト画面：乾燥度をスライダーにし、温度と時間を自動換算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。', images: [
@@ -1382,7 +1392,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）。図中は中国語', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）。図中は中国語', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4Dの流れアニメーション（2023）：スキャナーを外す → 卓上でスキャン → 庫内ライト誘導 → ドアの斜めのライト。' },
@@ -1393,7 +1403,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['アプリの登録が分かりにくい', 'スマートアプリはあるが、登録と管理が分かりにくい → 登録を卓上スキャンへ移す。'],
           ['物が多いと見つからない', '収納した物をすぐ見つける手段がない → ドア外と庫内の二段階ライトで位置を示す。'],
         ], limitation: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作。ラベル印刷は未実装、認識精度と実際の使用は未検証。' },
-      comparison: { title: '近年のAI冷蔵庫との比較', intro: '2024年以降、サムスンやカサーテなどがカメラで食材を認識する冷蔵庫を発売している。本設計は2023年に完成し、「位置と日付を覚える」という目標は近いが、切り口が異なる：冷蔵庫に入れる前の卓上整理の段階で認識し、ライトで置き場所を導く。', columns: ['本設計（2023 学部卒業制作）', 'カサーテ AI冷蔵庫（2025–2026 公開情報）'], rows: [
+      comparison: { title: '近年のAI冷蔵庫との比較', intro: '2024年以降、サムスンやカサーテなどがカメラで食材を認識する冷蔵庫を発売している。本設計は2023年に完成し、「位置と日付を覚える」という目標は近いが、切り口が異なる：冷蔵庫に入れる前の卓上整理の段階で認識し、ライトで置き場所を導く。量産品が入れる瞬間に自動認識するのは、使う人の習慣を変えずに済むから。卓上スキャンは付属品と動作が一つずつ増える代わりに、入れる前に登録が終わる。', columns: ['本設計（2023 学部卒業制作）', 'カサーテ AI冷蔵庫（2025–2026 公開情報）'], rows: [
           ['認識のタイミング', '入れる前に、卓上で一つずつスキャン', '入れる時に「AIの眼」が自動認識'],
           ['認識方法', 'バーコード＋画像認識（構想）', '2025年発表時は210種類以上、2026年の報道では2000種類以上'],
           ['位置の誘導', 'ドアの斜めのライト＋庫内の段ライトで二段階に誘導', '公開情報では言及なし'],
@@ -1455,6 +1465,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   zh: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "场景与同类做法", "scene": "主场景：用“高级感”“特别一点”这类词请 AI 帮忙构想，研究里用的是晚餐计划。现在的办法是反复改提示词，或者接受 AI 给的版本。卡在看不到 AI 把这个词理解成了什么、把哪件事排在了前面。想要的是结果更像自己想的，又不用每个细节都自己定。", "notDo": "有标准答案的任务，比如查资料、改错字。", "task": "让 AI 按我的理解，而不是按大众的理解来生成。", "columns": ["做法", "个人偏好从哪来", "能否看到 AI 对这一次用词的理解", "修正的粒度"], "rows": [["长期记忆与自定义指令（ChatGPT）", "事先写好，或从过往对话里积累", "能看记忆摘要，但不是对这句话的解释", "整条记忆"], ["从选择里学口味（Midjourney 个性化档案）", "给图片打分、做选择，学出审美档案", "看不到", "换档案或调强度"], ["AI 反问（各家对话产品）", "当场回答", "只看到它问出口的那部分", "一问一答"], ["本方案", "当场对着 AI 写出的理解补充", "能：每个价值项目的意思、理由和先后", "每个项目单独改"]], "ours": "本方案", "gap": "前两种解决的是“下次更懂我”；这一次 AI 把模糊的词理解成了什么，用户还是看不到。反问只覆盖 AI 自己意识到的不确定，它没意识到的偏差不会被问出来。", "risk": "理解面板会增加阅读量。第 2 阶段比较的正是三种界面各自的负担。", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "查阅于 2026-12-07"},
       hideParts: true,
       title: '引导用户输入独特判断的 AI 共创界面',
       type: 'AI 交互 / 硕士研究',
@@ -1505,6 +1516,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "同类做法与先例", "scene": "主场景：L2 辅助驾驶开了一段，路况平稳，驾驶者开始看手机或走神。现在靠驾驶员监测在视线离开够久之后提醒；提醒按时间触发，不看路上此刻有没有风险。想要的是在被提醒之前，就知道该不该看路、看哪边。", "task": "在路况需要的时候，自己把视线放回该看的地方。", "columns": ["做法", "先例", "和本方案的区别"], "rows": [["按时长提醒的驾驶员监测", "量产车的通行做法；UN R171 要求视线离开 5 秒内提醒", "只看离开了多久，不看此刻路上有没有风险"], ["氛围灯提示方向", "奔驰主动盲区辅助：报警时车内氛围灯同步亮起", "用在报警时刻，方向只分左右"], ["风挡下缘显示", "宝马 Panoramic Vision（2025 年随 Neue Klasse 量产）", "位置相近，内容是车速、导航等常规信息"], ["AR-HUD 标注对象", "华为 AR-HUD（视场 13°×5°）", "视场有限，对位和延迟要求高；本方案只用下缘图标和方向"], ["灯带发接管请求（研究）", "Borojeni 等，AutomotiveUI 2016", "针对高度自动驾驶的接管时刻，不是 L2 的预防提示"], ["按情境调整监测（研究）", "AttenD2.0（Ahlström 等，2021）", "在后台判断，驾驶者看不到原因"], ["本方案", "—", "在没有紧急风险的时刻提示看哪里；方案 C 先判断你有没有看到，学会了就退场"]], "ours": "本方案", "gap": "量产做法要么在报警时刻才出现，要么只显示常规信息；研究里的情境判断留在后台。在报警之前告诉驾驶者看哪里，并随他是否已经看到而变化，这一块还空着。", "risk": "提示多了本身也会分心。所以提示只在车已经减速或让行的时刻出现，学会的种类不再提示；效果要靠 VR 实验检验。", "sources": [["Mercedes-Benz 车主手册：Active Blind Spot Assist", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "查阅于 2026-12-07"},
       title: '让驾驶者继续看路的辅助驾驶 HMI',
       type: '智能驾驶 / HMI 概念与原型',
       category: '智能驾驶 / HMI 概念与原型',
@@ -1728,6 +1740,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      market: {"title": "场景与同类做法", "scene": "主场景：不常烤东西的人，心里想的是“外皮金黄、里面松软”，面前却是时间和温度两个数字。现在的办法是照食谱设，不对再试。", "task": "不懂参数，也能烤出想要的样子。", "columns": ["做法", "谁在定结果", "用户做什么", "局限"], "rows": [["旋钮与按键", "用户，自己换算", "设时间和温度", "新手靠试错"], ["预设菜单", "厂家", "选食物种类", "一种食物只有一种结果"], ["腔内摄像头识别（三星 Bespoke AI 烤箱）", "机器", "确认推荐的设置", "认出的是“这是什么”，不知道用户想烤成什么样"], ["本方案", "用户，用眼睛挑", "看着预想图调到想要的样子", "预测准不准还没有验证"]], "ours": "本方案", "gap": "摄像头识别回答的是“这是什么、该怎么烤”，结果仍由厂家定义；用户想要的成品样子没有地方表达。本方案让图像和参数一一对应，改一边另一边跟着变，和 ALIVE 里灯环颜色对应功耗是同一套思路。", "risk": "问卷里最终会选 AI 预测图像的 18 人，选传统旋钮的 25 人，选图标模式的 19 人；37 人担心要适应新界面，25 人想知道推荐依据。所以它更适合作为旋钮之外多出来的一种方式，而不是取代旋钮。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "查阅于 2026-12-07"},
       title: 'AI 预测图像烤箱：看着成品图调时间和温度',
       type: '智能家电交互 / PS 界面概念',
       category: '烤箱交互 / 时间选择与状态预览',
@@ -1823,6 +1836,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面）' },
+            { src: '/works/portfolio/2026/oven-dryness-zh.jpg', alt: '干燥度进度条概念界面', caption: '整理作品集时补做的概念界面：干燥度做成进度条，温度和时间自动换算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
@@ -2022,7 +2036,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', caption: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', caption: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D 流程动画（2023）：取下扫描终端 → 桌面扫描 → 门内灯区指引 → 门外角形灯带。' },
@@ -2033,7 +2047,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ['App 录入不清晰', '有智能 App 的冰箱，食材录入与管理并不清晰 → 把录入放到桌面扫描这一步，简单快捷。'],
           ['东西多就找不到', '无法帮用户快速找到存放的东西 → 门外 + 门内两段灯光定位。'],
         ], limitation: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型；标签打印未实现，识别准确度和用户使用都未测试。' },
-      comparison: { title: '与近年 AI 冰箱的对比', intro: '2024 年起，三星、卡萨帝等陆续推出用摄像头自动识别食材的冰箱。本设计完成于 2023 年，“记住位置与日期”的目标相近，切入点不同：识别发生在放进冰箱之前的桌面整理环节，并用灯光指引摆放。', columns: ['本设计（2023 本科毕业设计）', '卡萨帝 AI 冰箱（2025–2026 公开资料）'], rows: [
+      comparison: { title: '与近年 AI 冰箱的对比', intro: '2024 年起，三星、卡萨帝等陆续推出用摄像头自动识别食材的冰箱。本设计完成于 2023 年，“记住位置与日期”的目标相近，切入点不同：识别发生在放进冰箱之前的桌面整理环节，并用灯光指引摆放。量产方案选在放入时自动识别，是因为不用改变用户习惯；桌面扫描多一个配件和一个动作，换来的是放进去之前就已经登记好。', columns: ['本设计（2023 本科毕业设计）', '卡萨帝 AI 冰箱（2025–2026 公开资料）'], rows: [
           ['识别时机', '放入前，在桌面整理时逐个扫描', '放入时由“AI 之眼”自动识别'],
           ['识别方式', '红外扫码 + 图像识物（概念）', '2025 年发布时称可识别 210 多种食材，2026 年报道称 2000 多种'],
           ['位置指引', '门外角形灯带 + 门内层架灯区，两步指引放哪里、去哪拿', '公开资料未提及'],

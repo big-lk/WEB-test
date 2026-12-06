@@ -494,7 +494,7 @@ def build_target_resume(profile):
         p("Figma / Adobe 系列 / Blender / C4D", STYLES["small"]),
         p("奖项与发表", STYLES["section"]),
         p("日本札幌市路面电车新车设计方案征集 <b>二等奖</b> · 2025.12", STYLES["small"]),
-        p("日本感性工学会发表（与柿山浩一郎合著）", STYLES["small"]),
+        p("感性工学会北海道支部发表 · 2026.03", STYLES["small"]),
     ]
     right = [
         p("能力与方法", STYLES["section"]),

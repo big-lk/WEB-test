@@ -3,6 +3,8 @@
 import { useLanguage } from '../../../components/language-context'
 import type { Language } from '../../../components/language-context'
 import { portfolioWorks } from '../../../lib/portfolio-data'
+import { MarketBlock } from '../../../components/market-table'
+import type { Market } from '../../../components/market-table'
 import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, Stats, Sub, no } from '../../../components/long-read'
 
 type CaseCopy = {
@@ -16,6 +18,11 @@ type CaseCopy = {
   insight: string
   stats: [string, string][]
   limit: string
+  market: Market
+  sceneTitle: string
+  scenes: { columns: string[]; rows: string[][] }
+  tradeTitle: string
+  trade: string[]
   storyKicker: string
   storyTitle: string
   storyCopy: string
@@ -59,13 +66,18 @@ const copy: Record<Language, CaseCopy> = {
     back: '返回作品',
     eyebrow: '微信小程序 / 个人饮食周期',
     summary: '记下每种食物距上次吃过了多少天，给不同的味道设一个自己的周期；记录攒久了，随时能查。',
-    nav: [['问题', '#problem'], ['体验场景', '#story'], ['界面设计', '#ui'], ['记录积累', '#loop'], ['版本迭代', '#iteration'], ['当前结果', '#result']],
+    nav: [['问题', '#problem'], ["场景与替代办法", "#market"], ['体验场景', '#story'], ['界面设计', '#ui'], ['记录积累', '#loop'], ['版本迭代', '#iteration'], ['当前结果', '#result']],
     problemKicker: '问题背景',
     problemTitle: '“好久没吃”是一种周期判断，却很难立刻说清多久没吃、现在值不值得吃',
     problemCopy: '有些味道适合一周吃一次，也有人每天都想喝一杯。用户想到“今天吃点好久没吃的吧”时，需要同时回忆吃过什么、距上次多久，以及现在是否到了再次选择的时间。',
     insight: '与其把推荐列表拉长，不如给每个人一张自己的饮食周期表，记录长期攒下来，随时能查。',
     stats: [['89.47%', '经常或偶尔不知道吃什么'], ['71.93%', '认为选择太多会增加决策难度'], ['92.98%', '会周期性想起某种食物或饮料'], ['38.60%', '想起后会较快再次行动']],
     limit: '数据来自 57 人形成性问卷，用于发现问题和决定 MVP 方向，不代表市场规模或长期留存。',
+    market: {"title": "场景与替代办法", "scene": "它在外卖平台的上游：只帮人想清楚“今天想吃什么”。想好之后去哪家买、在哪个平台下单，是下一步的事，它不参与。", "notDo": "按热量和营养的记录；找没去过的新店；多人聚餐定地方。", "task": "在自己吃过的东西里，找到现在适合再吃的那一个。", "columns": ["替代办法", "能做到的", "做不到的"], "rows": [["外卖平台的订单记录、再来一单", "平台内点过的都能找到，下单快", "只有本平台的订单；按最近或常点排，一月一次、一年一次的东西会沉下去"], ["外卖平台的 AI 助手（美团“小美”，2025 年 9 月推出）", "一句话说需求，按附近商圈的口碑和热度推荐，能直接下单", "推荐依据是平台的店铺数据；公开评测里没有提到按个人吃饭间隔推荐"], ["点评类的收藏和打卡", "记下去过的店，附评价和照片", "以店为单位，记录是写给别人看的；没有间隔和周期"], ["AI 饮食记录（胃之书）", "一句话记下吃了什么，AI 补全细节，可以问“晚饭吃什么”", "按天记录；应用商店说明里没有个人周期或间隔提醒"], ["热量记录类", "每餐详细记录", "目的是体重管理，记录负担重"], ["备忘录、相册", "有记录", "不会算天数，也不会排序"], ["好久没吃", "按味道记录，算出距上次多少天，按自己设的周期排出“该吃了”", "不下单，不推荐新店"]], "ours": "好久没吃", "gap": "以味道为单位、按个人周期排序、不带商业目的，这三件事合在一起，没有现成的办法。平台的排序服务于成交和商户推广，在平台里决定“想吃什么”，候选从一开始就混进了付费位置。", "risk": "平台能做出“好久没点”，做不出不带商业目的的那一份，差别在定位，不在功能。代价是想好吃什么之后要换一个应用去买，这一步是有意留给用户的。", "sources": [["人人都是产品经理：实测美团「小美」APP（2025-09）", "https://www.woshipm.com/?p=6273564"], ["App Store：胃之书", "https://apps.apple.com/app/id6479637639"]], "checked": "查阅于 2026-12-07；两款产品为公开资料调研，未实际试用"},
+    sceneTitle: "三个场景",
+    scenes: {"columns": ["", "饭点不知道吃什么（主场景）", "想起一个味道，记不清上次是什么时候", "回头查记录"], "rows": [["什么时候", "工作日午饭、晚饭前的几分钟", "随时，被一张图或一句话勾起", "想找回一家店或一样东西"], ["现在怎么凑合", "翻外卖首页，或去常吃的两三家", "凭印象", "翻相册、聊天记录和订单"], ["卡在哪", "只想得起最近吃过的几样；选项越多越难定", "说不出间隔，判断不了现在值不值得再吃", "记录散在几处，堂食和自己做的没有记录"], ["想要的结果", "一个短名单", "一个数字：距上次多少天，我一般多久吃一次", "一条能按食物或日期查的时间线"], ["对应功能", "很久没尝的味道、该吃了", "距上次天数＋个人周期", "吃饭时间线、吃饭日历"]]},
+    tradeTitle: "取舍与指标",
+    trade: ["不做更长的推荐列表；不要求每天打卡，漏记用日历补；“该吃了”可以推迟，不强制。", "记录只有自己可见：不接广告、统计和支付 SDK，不收集手机号、位置和通讯录，可以导出或一键删除。", "核心指标：每周由“该吃了 / 很久没尝”促成的再次记录次数。过程指标：首条记录完成率、7 日回访、每人记录的食物种类数。"],
     storyKicker: '体验场景',
     storyTitle: '一份咖喱饭的“多久吃一次”是怎么来的',
     storyCopy: '一次记录提供日期，用户再为这份味道设定参考周期。下一次打开小程序时，系统把实际间隔与个人周期放在一起，帮助判断今天是否值得再吃。',
@@ -116,7 +128,7 @@ const copy: Record<Language, CaseCopy> = {
     loopCopy: '产品不要求连续打卡。每次吃过之后更新日期，周期表才会逐渐接近用户真实的生活节奏；长期积累的记录也能随时查找，回答“上次是什么时候吃的”。',
     iterKicker: '版本迭代',
     iterTitle: '按“第一次用的人”重走两轮，改出现在的 1.1 版',
-    iterCopy: '现在的 1.1 版，是按“第一次用的人”重走两轮后改出来的：两个模拟新人（一个按引导填、一个跳过引导）用真实页面代码走完整流程，再按“完全不知道这个软件的人”重走一轮，把卡住的地方逐条改掉。这还不是真人测试，真人测试是下一步。',
+    iterCopy: '现在的 1.1 版，是按“第一次用的人”重走两轮后改出来的：两个模拟新人（一个按引导填、一个跳过引导）用真实页面代码走完整流程，再按“完全不知道这个软件的人”重走一轮，把卡住的地方逐条改掉。这还不是真人测试；邀请真人做的任务测试已经在进行。',
     iterCaption: '1.1 的新手流程：欢迎 → 1 分钟填好口味 → 确认 → 首页吃饭时间线（开发者工具渲染截图）',
     versions: [['1.1', '当前版本', '首页吃饭时间线（周 / 月）和吃饭日历，可以补记过去的饭；1 分钟快速填好口味；凭感觉挑或挑最久没吃的；三档评价；导出备份与恢复；照片按用户分开保存。']],
     fixesTitle: '走查发现的问题，和怎么改的',
@@ -124,23 +136,28 @@ const copy: Record<Language, CaseCopy> = {
     pending: '还没解决：“凭感觉挑”效果偏弱（“很久没吃”的分数压过了感觉）；快速填空的确认页偏密；“方案”这个词偏抽象。',
     resultKicker: '当前结果',
     resultTitle: '57 人概念调研后，完成真实可用并上线的微信小程序',
-    resultCopy: '当前是 1.1 版：吃饭时间线与日历、记一笔、个人周期、该吃了、凭感觉挑，以及备份与恢复。',
+    resultCopy: '当前是 1.1 版：吃饭时间线与日历、记一笔、个人周期、该吃了、凭感觉挑，以及备份与恢复。已经上线，正在小红书等平台推广。',
     result: [['核心流程', '食物记录、日期更新、周期设置、周期列表与再次记录。'], ['个人节奏', '不同食物分别设置参考周期，并保留修改与忽略的权利。'], ['真实实现', '借助 AI 开发工具完成微信小程序，实现可实际操作的主要流程。']],
     nextTitle: '接下来要看什么',
-    next: ['找 5–8 位真实用户做任务测试：第一次记录、找回旧味道、处理“该吃了”，看是否不用解释。', '7 天使用观察：首条记录完成率、回访和再次品尝。', '加大“凭感觉挑”里感觉的权重，再看推荐会不会跟着变。'],
+    next: ['真人任务测试进行中（5–8 人）：第一次记录、找回旧味道、处理“该吃了”，看是否不用解释。', '7 天使用观察：首条记录完成率、回访和再次品尝。', '加大“凭感觉挑”里感觉的权重，再看推荐会不会跟着变。'],
     otherWorks: '查看其他作品',
   },
   en: {
     back: 'Back to works',
     eyebrow: 'WeChat mini program / Personal food cycles',
     summary: 'Records how many days since each food was last eaten and lets you set your own interval for each flavor; the log builds up over time and can be searched any time.',
-    nav: [['Problem', '#problem'], ['Story', '#story'], ['Real UI', '#ui'], ['How records add up', '#loop'], ['Iteration', '#iteration'], ['Outcome', '#result']],
+    nav: [['Problem', '#problem'], ["Scenes and alternatives", "#market"], ['Story', '#story'], ['Real UI', '#ui'], ['How records add up', '#loop'], ['Iteration', '#iteration'], ['Outcome', '#result']],
     problemKicker: 'Opportunity',
     problemTitle: '“I have not eaten this in a while” leaves two questions: how long, and is today the right time?',
     problemCopy: 'Some flavors suit a weekly rhythm; others are wanted every day. Choosing something familiar means recalling what was eaten, how long it has been, and whether it is time to choose it again.',
     insight: 'Design opportunity: build a personal food-cycle reference table that grows into a searchable long-term record.',
     stats: [['89.47%', 'Often or sometimes cannot decide what to eat'], ['71.93%', 'Say too many choices make deciding harder'], ['92.98%', 'Periodically miss a dish or drink'], ['38.60%', 'Act soon after remembering it']],
     limit: 'A 57-person formative survey guided the problem and MVP direction; it is not evidence of market size or long-term retention.',
+    market: {"title": "Scenes and alternatives", "scene": "It sits upstream of delivery apps: it only helps decide what you want to eat today. Where to buy it and which app to order from is the next step, and it stays out of that.", "notDo": "Calorie and nutrition logging; finding new restaurants; choosing where a group should eat.", "task": "Among the things I have eaten, find the one that is right to have again now.", "columns": ["Alternative", "What it does", "What it cannot do"], "rows": [["Delivery-app order history and “order again”", "Anything ordered in that app is easy to find and reorder", "Only that app’s orders, sorted by recent or frequent; things eaten monthly or yearly sink"], ["Delivery-app AI assistant (Meituan “Xiaomei”, Sep 2025)", "Say what you want in one sentence; it suggests nearby places by rating and popularity and can order", "Based on the platform’s restaurant data; reviews do not mention suggestions based on your own eating intervals"], ["Review-app favorites and check-ins", "Keeps places you visited, with ratings and photos", "Organized by restaurant and written for others; no intervals or cycles"], ["AI food diary (Belly Book)", "Log a meal in one sentence; the AI fills in details; you can ask what to have for dinner", "Logs by day; the store listing mentions no personal intervals or reminders based on them"], ["Calorie trackers", "Detailed logging of every meal", "Built for weight control; heavy to keep up"], ["Notes and photo albums", "There is a record", "No day counts, no ordering"], ["Haojiu Meichi", "Logs by flavor, counts days since last time and ranks a due list by your own intervals", "Does not order food or suggest new places"]], "ours": "Haojiu Meichi", "gap": "By flavor, ranked by personal intervals, with no commercial aim: no existing tool does all three. Platform ranking serves sales and merchant promotion, so deciding what to eat inside the platform mixes paid placement into the options from the start.", "risk": "A platform can build “haven’t ordered this in a while”, but not a version without a commercial aim; the difference is positioning, not features. The cost is switching apps to buy once you have decided, a step deliberately left to the user.", "sources": [["Woshipm review of Meituan Xiaomei (Chinese, Sep 2025)", "https://www.woshipm.com/?p=6273564"], ["App Store: Belly Book (胃之书)", "https://apps.apple.com/app/id6479637639"]], "checked": "checked 2026-12-07; both products researched from public sources, not used hands-on"},
+    sceneTitle: "Three scenes",
+    scenes: {"columns": ["", "Mealtime and no idea what to eat (main)", "A flavor comes to mind, but when was the last time?", "Looking back"], "rows": [["When", "A few minutes before lunch or dinner on a workday", "Any time, triggered by a photo or a remark", "Trying to find a place or a dish again"], ["How people cope now", "Scroll the delivery app, or go to the usual two or three places", "Memory", "Dig through photos, chats and orders"], ["Where it breaks", "Only recent meals come to mind; more options make it harder", "Cannot say how long it has been, so cannot judge if now is a good time", "Records are scattered; eating out and home cooking leave no trace"], ["What they want", "A short list", "A number: days since last time, and how often I usually eat it", "A timeline searchable by food or date"], ["Feature", "Long-missed flavors, due list", "Days since last time + personal interval", "Meal timeline, meal calendar"]]},
+    tradeTitle: "Trade-offs and metrics",
+    trade: ["No longer recommendation list; no daily check-in, missed meals can be added in the calendar; the due list can be postponed and is never forced.", "Records are visible only to the user: no ad, analytics or payment SDKs, no phone number, location or contacts; export and one-tap delete are available.", "Core metric: repeat records per week that come from the due or long-missed lists. Process metrics: first-record completion, 7-day return, number of foods logged per person."],
     storyKicker: 'Experience story',
     storyTitle: 'How curry develops a personal “how often”',
     storyCopy: 'A record supplies the date, and the user sets a reference interval for that flavor. On the next visit, the app places the actual gap beside that interval to help decide whether to eat it again today.',
@@ -180,7 +197,7 @@ const copy: Record<Language, CaseCopy> = {
     loopCopy: 'Updating the date after each meal gradually brings the cycle table closer to the user’s real routine, and the accumulated log answers “when did I last have this?” at any time.',
     iterKicker: 'Iteration',
     iterTitle: 'Two walkthroughs as a first-time user shaped the current version 1.1',
-    iterCopy: 'Version 1.1 came out of two walkthroughs as a first-time user: two simulated newcomers (one following the onboarding, one skipping it) ran the full flow on the real page code, then I walked it again as someone who knows nothing about the app and fixed each place they got stuck. This is not yet a test with real users; that comes next.',
+    iterCopy: 'Version 1.1 came out of two walkthroughs as a first-time user: two simulated newcomers (one following the onboarding, one skipping it) ran the full flow on the real page code, then I walked it again as someone who knows nothing about the app and fixed each place they got stuck. This is not yet a test with real users; task tests with real people are now under way.',
     iterCaption: 'The 1.1 onboarding: welcome → fill in your tastes in a minute → confirm → home meal timeline (rendered in the developer tools)',
     versions: [['1.1', 'Current version', 'A meal timeline (week / month) and meal calendar on the home screen, with past meals addable; a one-minute taste setup; pick by feeling or by longest gap; three-level ratings; backup export and restore; photos stored per user.']],
     fixesTitle: 'What the walkthroughs found, and the fix',
@@ -188,23 +205,28 @@ const copy: Record<Language, CaseCopy> = {
     pending: 'Still open: “pick by feeling” has little effect (the long-gap score outweighs feelings); the quick-setup confirmation page is dense; the word “plan” feels abstract.',
     resultKicker: 'Outcome',
     resultTitle: 'From concept research to a working, released WeChat mini program',
-    resultCopy: 'The current version 1.1 covers the meal timeline and calendar, quick records, personal intervals, the due list, picking by feeling, and backup and restore.',
+    resultCopy: 'The current version 1.1 covers the meal timeline and calendar, quick records, personal intervals, the due list, picking by feeling, and backup and restore. It is live and being promoted on Xiaohongshu and other platforms.',
     result: [['Core flow', 'Food records, date updates, interval settings, cycle lists, and repeat recording.'], ['Personal rhythm', 'Separate intervals for different foods, with options to adjust or ignore them.'], ['Working implementation', 'AI development tools helped build the WeChat mini program and its usable core flows.']],
     nextTitle: 'Next validation',
-    next: ['Task tests with 5–8 real users: first record, finding an old flavor, handling the due list, without explanation.', 'A seven-day field test: first-record completion, return visits, and repeat tasting.', 'Raise the weight of feelings in “pick by feeling”, then check whether suggestions change.'],
+    next: ['Task tests with 5–8 real users, under way: first record, finding an old flavor, handling the due list, without explanation.', 'A seven-day field test: first-record completion, return visits, and repeat tasting.', 'Raise the weight of feelings in “pick by feeling”, then check whether suggestions change.'],
     otherWorks: 'View other works',
   },
   ja: {
     back: '作品一覧へ戻る',
     eyebrow: 'WeChatミニプログラム / 個人の食事周期',
     summary: '食べ物ごとに前回からの日数を記録し、味ごとに自分の目安周期を決める。記録はたまっていき、いつでも探せる。',
-    nav: [['課題', '#problem'], ['体験物語', '#story'], ['実UI', '#ui'], ['記録の蓄積', '#loop'], ['改版', '#iteration'], ['成果', '#result']],
+    nav: [['課題', '#problem'], ["場面と代わりの手段", "#market"], ['体験物語', '#story'], ['実UI', '#ui'], ['記録の蓄積', '#loop'], ['改版', '#iteration'], ['成果', '#result']],
     problemKicker: 'Opportunity',
     problemTitle: '「しばらく食べていない」を、日数と今日また食べたいかで判断する',
     problemCopy: '週に一度食べたい味も、毎日飲みたいものもある。久しぶりのものを選ぶ時は、何を食べたか、前回からどれくらい経ったか、また選びたい時期かを合わせて思い出す必要がある。',
     insight: '設計機会：個人の食事周期を参照でき、いつでも検索できる長期記録になる表を作る。',
     stats: [['89.47%', '食事選びに迷うことがある'], ['71.93%', '選択肢の多さが決定を難しくする'], ['92.98%', '料理や飲料を周期的に懐かしむ'], ['38.60%', '思い出した後すぐ行動する']],
     limit: '57名の形成的調査は課題とMVP方針の判断に使用し、市場規模や長期継続を示すものではない。',
+    market: {"title": "場面と代わりの手段", "scene": "デリバリーアプリの手前に位置する。手伝うのは「今日は何を食べたいか」を決めるところまで。決めた後、どの店で買い、どのアプリで注文するかは次の段階で、関わらない。", "notDo": "カロリーや栄養の記録、行ったことのない店探し、大人数の店決め。", "task": "自分が食べてきたものの中から、今また食べるのにちょうどいい一つを見つける。", "columns": ["代わりの手段", "できること", "できないこと"], "rows": [["デリバリーアプリの注文履歴・「もう一度注文」", "アプリ内で頼んだものはすぐ見つかり、注文も速い", "そのアプリの注文だけ。最近・よく頼む順で、月に一度・年に一度のものは埋もれる"], ["デリバリーアプリの AI アシスタント（美団「小美」、2025 年 9 月）", "一言で希望を伝えると、近くの評判や人気で店を勧め、そのまま注文できる", "根拠はプラットフォームの店舗データ。公開レビューには、個人の食べる間隔に基づく推薦への言及はない"], ["口コミアプリのお気に入り・チェックイン", "行った店を評価や写真と一緒に残せる", "店単位で、他人に見せる記録。間隔や周期はない"], ["AI 食事記録（胃之书）", "一言で食べたものを記録し、AI が細部を補う。「夕食は何がいい？」と聞ける", "日ごとの記録。ストアの説明に個人の周期や間隔の通知はない"], ["カロリー記録アプリ", "毎食を詳しく記録", "目的は体重管理で、記録の負担が大きい"], ["メモ、写真", "記録は残る", "日数を数えず、並べ替えもしない"], ["好久没吃", "味ごとに記録し、前回からの日数を出し、自分の周期で「そろそろ」を並べる", "注文はせず、新しい店も勧めない"]], "ours": "好久没吃", "gap": "味ごとに、自分の周期で並べ、商売の目的を持たない。この三つを満たす既存の手段はない。プラットフォームの並びは成約と出店者の宣伝のためにあり、そこで「何を食べたいか」を決めると、候補に最初から有料枠が混ざる。", "risk": "プラットフォームも「久しぶりの注文」は作れるが、商売の目的を持たない版は作れない。違いは機能ではなく立ち位置にある。代償は、決めた後に別のアプリで買う一手間。この一手間はあえてユーザーに残している。", "sources": [["人人都是产品経理：美団「小美」実機レビュー（中国語、2025年9月）", "https://www.woshipm.com/?p=6273564"], ["App Store：胃之书", "https://apps.apple.com/app/id6479637639"]], "checked": "2026-12-07 確認。2 製品は公開資料による調査で、実際には使っていない"},
+    sceneTitle: "三つの場面",
+    scenes: {"columns": ["", "食事どきに何を食べるか決まらない（主な場面）", "ある味を思い出したが、前回がいつか思い出せない", "記録を振り返る"], "rows": [["いつ", "平日の昼食・夕食前の数分", "いつでも。写真や一言で思い出す", "あの店やあの料理を探したいとき"], ["今はどうしのいでいるか", "デリバリーアプリのトップを眺める、いつもの 2〜3 軒に行く", "記憶に頼る", "写真、チャット、注文履歴をさかのぼる"], ["どこでつまずくか", "最近食べたものしか浮かばない。選択肢が多いほど決めにくい", "間隔が言えず、今また食べる価値があるか判断できない", "記録が散らばり、外食や自炊は残っていない"], ["欲しい結果", "短い候補リスト", "前回から何日か、自分はふだんどのくらいの間隔で食べるか", "食べ物や日付で引けるタイムライン"], ["対応する機能", "久しぶりの味、そろそろ", "前回からの日数＋自分の周期", "食事タイムライン、食事カレンダー"]]},
+    tradeTitle: "取捨と指標",
+    trade: ["推薦リストは長くしない。毎日の記録は求めず、記録し忘れはカレンダーで補う。「そろそろ」は先送りでき、強制しない。", "記録は本人だけが見られる。広告・解析・決済の SDK は入れず、電話番号・位置・連絡先は集めない。書き出しと一括削除ができる。", "主指標：「そろそろ／久しぶり」から生まれた再記録の週あたり回数。過程指標：初回記録の完了率、7 日後の再訪、一人あたりの記録した食べ物の種類数。"],
     storyKicker: 'Experience story',
     storyTitle: '一皿のカレーに、自分の「どれくらいの頻度」ができるまで',
     storyCopy: '一回の記録で日付を残し、その味の目安周期を設定する。次に開く時、実際の間隔と個人の周期を並べ、今日また食べたいかを判断する。',
@@ -244,7 +266,7 @@ const copy: Record<Language, CaseCopy> = {
     loopCopy: '食べた後に日付を更新し、周期表を本人の実際の生活リズムへ近づけていく。蓄積した記録で「前回いつ食べたか」もすぐ探せる。',
     iterKicker: '改版',
     iterTitle: '「初めて使う人」として2回たどり直し、現在の1.1版に',
-    iterCopy: '現在の1.1版は、「初めて使う人」として2回たどり直して改めたもの。模擬の新規ユーザー2人（ガイドどおりに入力する人、ガイドを飛ばす人）に実際の画面コードで全体をたどらせ、さらに「アプリを何も知らない人」としてもう一度たどり、つまずく箇所を一つずつ直した。まだ実ユーザーによるテストではなく、それが次のステップ。',
+    iterCopy: '現在の1.1版は、「初めて使う人」として2回たどり直して改めたもの。模擬の新規ユーザー2人（ガイドどおりに入力する人、ガイドを飛ばす人）に実際の画面コードで全体をたどらせ、さらに「アプリを何も知らない人」としてもう一度たどり、つまずく箇所を一つずつ直した。まだ実ユーザーによるテストではない。実際の人によるタスクテストは現在進めている。',
     iterCaption: '1.1の初回フロー：ようこそ → 1分で好みを入力 → 確認 → ホームの食事タイムライン（開発者ツールでの描画）',
     versions: [['1.1', '現在の版', 'ホームに食事タイムライン（週／月）と食事カレンダー、過去の食事も記録可能。1分で好みを入力、気分で選ぶ／一番久しぶりから選ぶ、3段階の評価、バックアップの書き出しと復元、写真をユーザーごとに保存。']],
     fixesTitle: 'たどり直しで見つかった問題と直し方',
@@ -252,10 +274,10 @@ const copy: Record<Language, CaseCopy> = {
     pending: '未解決：「気分で選ぶ」の効きが弱い（久しぶり度が気分より強く効く）、初回入力の確認画面が詰まっている、「プラン」という言葉が抽象的。',
     resultKicker: 'Outcome',
     resultTitle: '概念調査から、実際に使える公開済みWeChatミニプログラムへ',
-    resultCopy: '現在の1.1版は、食事タイムラインとカレンダー、記録、個人の周期、そろそろ一覧、気分で選ぶ、バックアップと復元をカバーする。',
+    resultCopy: '現在の1.1版は、食事タイムラインとカレンダー、記録、個人の周期、そろそろ一覧、気分で選ぶ、バックアップと復元をカバーする。公開済みで、小紅書などで紹介を進めている。',
     result: [['主要フロー', '食事記録、日付更新、周期設定、周期一覧、再記録。'], ['個人のリズム', '食べ物ごとに目安周期を設定し、変更や見送りを本人が選べる。'], ['実装', 'AI開発ツールを使ってWeChatミニプログラムを制作し、主要フローを操作できるようにした。']],
     nextTitle: '次の検証',
-    next: ['実ユーザー5〜8名で、初回記録・久しぶりの味の検索・「そろそろ」一覧の扱いを説明なしでできるか確かめる。', '7日間の利用観察で、初回記録の完了率、再訪、再食を見る。', '「気分で選ぶ」で気分の重みを上げ、推薦が変わるかを確かめる。'],
+    next: ['実ユーザー5〜8名によるタスクテストを実施中：初回記録・久しぶりの味の検索・「そろそろ」一覧の扱いを説明なしでできるか確かめる。', '7日間の利用観察で、初回記録の完了率、再訪、再食を見る。', '「気分で選ぶ」で気分の重みを上げ、推薦が変わるかを確かめる。'],
     otherWorks: '他の作品を見る',
   },
 }
@@ -274,7 +296,7 @@ export default function TasteAgainCasePage() {
   const work = portfolioWorks[language].find((item) => item.id === 'taste-again')
   if (!work) return null
 
-  const ids = ['problem', 'story', 'ui', 'loop', 'iteration', 'result']
+  const ids = ['problem', 'market', 'story', 'ui', 'loop', 'iteration', 'result']
   const chapters = ids.map((id, i) => ({ id, title: t.nav[i]?.[0] ?? id }))
   const n = (id: string) => no(chapters, id)
   const colon = en ? ': ' : '：'
@@ -294,13 +316,38 @@ export default function TasteAgainCasePage() {
           <div className="mt-10"><Quote>{t.insight}</Quote></div>
         </Chapter>
 
-        <Chapter id="story" no={n('story')} title={chapters[1].title}>
+        <Chapter id="market" no={n('market')} title={chapters[1].title}>
+          <MarketBlock m={t.market} lang={language}>
+            <Sub>{t.sceneTitle}</Sub>
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[640px] border-collapse text-left text-[14px] leading-7">
+                <thead>
+                  <tr className="border-b border-[#14161B] dark:border-white/40">
+                    {t.scenes.columns.map((c, i) => <th key={i} className={`py-3 pr-4 font-semibold ${i === 1 ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{c}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.scenes.rows.map((row) => (
+                    <tr key={row[0]} className="border-b border-black/[0.08] align-top dark:border-white/10">
+                      <th className="w-[16%] py-3 pr-4 font-semibold text-[#74777F]">{row[0]}</th>
+                      {row.slice(1).map((cell, i) => <td key={i} className="py-3 pr-4 text-[#3B3E46] dark:text-neutral-300">{cell}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </MarketBlock>
+          <Sub>{t.tradeTitle}</Sub>
+          <Bullets items={t.trade} />
+        </Chapter>
+
+        <Chapter id="story" no={n('story')} title={chapters[2].title}>
           <P lead>{t.storyTitle}</P>
           <div className="mt-5"><P>{t.storyCopy}</P></div>
           <NumList items={t.storyPanels.map(([a, b]) => [a.replace(/^\d+\s*·\s*/, ''), b] as [string, string])} en={en} />
         </Chapter>
 
-        <Chapter id="ui" no={n('ui')} title={chapters[2].title}>
+        <Chapter id="ui" no={n('ui')} title={chapters[3].title}>
           <P lead>{t.uiTitle}</P>
           <div className="mt-5"><P>{t.uiCopy}</P></div>
           <div className="mt-10 grid gap-14">
@@ -319,12 +366,12 @@ export default function TasteAgainCasePage() {
           <NumList items={t.decisions.map(([a, b, c]) => [a, en ? `${b} (${c})` : `${b}（${c}）`] as [string, string])} en={en} />
         </Chapter>
 
-        <Chapter id="loop" no={n('loop')} title={chapters[3].title}>
+        <Chapter id="loop" no={n('loop')} title={chapters[4].title}>
           <P lead>{t.loopTitle}</P>
           <div className="mt-5"><P>{t.loopCopy}</P></div>
         </Chapter>
 
-        <Chapter id="iteration" no={n('iteration')} title={chapters[4].title}>
+        <Chapter id="iteration" no={n('iteration')} title={chapters[5].title}>
           <P lead>{t.iterTitle}</P>
           <div className="mt-5"><P>{t.iterCopy}</P></div>
           {t.versions.map(([v, l, d]) => (
@@ -345,7 +392,7 @@ export default function TasteAgainCasePage() {
           <p className="mt-5 max-w-[680px] text-[14px] leading-7 text-[#74777F]">{t.pending}</p>
         </Chapter>
 
-        <Chapter id="result" no={n('result')} title={chapters[5].title}>
+        <Chapter id="result" no={n('result')} title={chapters[6].title}>
           <P lead>{t.resultTitle}</P>
           <div className="mt-5"><P>{t.resultCopy}</P></div>
           <NumList items={t.result.map(([a, b]) => [a, b] as [string, string])} en={en} />
