@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { WheelEvent } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLanguage, type Language } from '../../components/language-context'
 import { portfolioWorks } from '../../lib/portfolio-data'
 
@@ -61,17 +61,17 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2023.07 – 2024.04',
         kind: 'project',
-        title: '智能互联功耗显示',
+        title: 'ALIVE 智能家电系统',
         subtitle: '独立作品',
-        description: '以智能排插为中心，连接微波/烤箱和热水壶：找到线材、看见功率、联动设备状态。',
+        description: '以插排为中心，连接微波/烤箱和热水壶：找到线材、看见功率、联动设备状态。',
         works: ['alive-energy-link'],
       },
       {
         period: '2024.04 – 2025.04',
         kind: 'project',
-        title: 'AI 图像生成烤箱',
+        title: 'AI 预测图像烤箱',
         subtitle: '独立作品',
-        description: '先看预测的烤制状态图选出想要的成品，得到参考时间，再微调时长预览细微变化；PS 搭建的界面概念。',
+        description: '先看成品预想图挑出想要的样子，得到参考时间，再微调时长看细微变化；用 PS 做了界面原型。',
         works: ['smart-oven-timing'],
       },
       {
@@ -95,7 +95,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論', note: '影像设计' },
           { name: '連携プロジェクト演習', note: '与地方、企业合作的项目实践' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',
@@ -107,7 +107,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         period: '2027.04',
         kind: 'future',
         title: '预计硕士毕业',
-        description: '寻找人机交互与产品体验设计方向的工作机会。',
+        description: '求职方向：产品经理 / 交互设计。',
       },
     ],
   },
@@ -146,7 +146,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2023.07 – 2024.04',
         kind: 'project',
-        title: 'スマート連携の消費電力表示',
+        title: 'ALIVE スマート家電システム',
         subtitle: '個人制作',
         description: 'スマート電源タップを中心に電子レンジ・オーブンと電気ケトルをつなぎ、配線探索・電力の可視化・機器の状態連携を扱う。',
         works: ['alive-energy-link'],
@@ -154,7 +154,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2024.04 – 2025.04',
         kind: 'project',
-        title: 'AI画像生成オーブン',
+        title: 'AI予測画像オーブン',
         subtitle: '個人制作',
         description: '予測された焼き上がり画像から仕上がりを選んで目安時間を得て、時間を微調整しながら変化を確認する。Photoshopで制作した画面構想。',
         works: ['smart-oven-timing'],
@@ -180,7 +180,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論' },
           { name: '連携プロジェクト演習', note: '地域・企業との連携プロジェクト' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',
@@ -192,7 +192,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         period: '2027.04',
         kind: 'future',
         title: '修士課程修了予定',
-        description: 'HCI・プロダクト体験デザイン分野での就職を目指しています。',
+        description: '志望：プロダクトマネージャー / インタラクションデザイン。',
       },
     ],
   },
@@ -231,7 +231,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2023.07 – 2024.04',
         kind: 'project',
-        title: 'Smart-Connected Power Display',
+        title: 'ALIVE Smart Appliance System',
         subtitle: 'Independent project',
         description: 'A smart power strip links a microwave/oven and a kettle: find the right cable, see the power draw, and connect device states.',
         works: ['alive-energy-link'],
@@ -239,7 +239,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2024.04 – 2025.04',
         kind: 'project',
-        title: 'AI Image-Generation Oven',
+        title: 'AI Prediction Oven',
         subtitle: 'Independent project',
         description: 'Pick the finish you want from predicted baking-state images to get a reference time, then fine-tune the duration to preview subtle changes. A Photoshop interface concept.',
         works: ['smart-oven-timing'],
@@ -265,7 +265,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論', note: 'Moving-image design' },
           { name: '連携プロジェクト演習', note: 'Collaborative projects with the city and companies' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',
@@ -277,7 +277,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         period: '2027.04',
         kind: 'future',
         title: 'Expected graduation',
-        description: 'Looking for roles in HCI and product experience design.',
+        description: 'Seeking product manager / interaction design roles.',
       },
     ],
   },
@@ -295,17 +295,24 @@ export default function TimelinePage() {
   const t = copy[language]
   const works = portfolioWorks[language]
 
-  const handleWheel = (event: WheelEvent<HTMLOListElement>) => {
-    const element = event.currentTarget
-    if (element.scrollWidth <= element.clientWidth) return
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-    const canLeft = element.scrollLeft > 0
-    const canRight = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
-    if ((event.deltaY < 0 && canLeft) || (event.deltaY > 0 && canRight)) {
-      event.preventDefault()
-      element.scrollLeft += event.deltaY
+  const railRef = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const element = railRef.current
+    if (!element) return
+    // React 的 onWheel 是被动监听，里面不能 preventDefault；这里用原生监听并声明 passive: false
+    const onWheel = (event: globalThis.WheelEvent) => {
+      if (element.scrollWidth <= element.clientWidth) return
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      const canLeft = element.scrollLeft > 0
+      const canRight = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+      if ((event.deltaY < 0 && canLeft) || (event.deltaY > 0 && canRight)) {
+        event.preventDefault()
+        element.scrollLeft += event.deltaY
+      }
     }
-  }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
 
   return (
     <main className="bg-transparent dark:bg-[#0F1013]">
@@ -317,7 +324,7 @@ export default function TimelinePage() {
       </section>
 
       <ol
-        onWheel={handleWheel}
+        ref={railRef}
         className="mx-auto flex max-w-6xl flex-col px-5 pb-16 pt-8 md:flex-row md:snap-x md:scroll-px-8 md:overflow-x-auto md:px-8 md:pb-20 md:pt-6"
       >
         {t.nodes.map((node, index) => {
@@ -401,7 +408,7 @@ export default function TimelinePage() {
                         className="group overflow-hidden rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl no-underline transition hover:border-[#A87A07] dark:border-white/10 dark:bg-neutral-900"
                       >
                         {work.image && (
-                          <img src={work.cover ?? work.image} alt="" loading="lazy" className="aspect-video w-full bg-[#14161B] object-cover transition duration-500 group-hover:scale-[1.03]" />
+                          <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full bg-[#F3F0EA] object-cover transition duration-500 group-hover:scale-[1.03]" />
                         )}
                         <span className="block px-2 py-1.5 text-xs font-medium leading-5 text-neutral-800 dark:text-neutral-200">{work.title}</span>
                       </Link>
