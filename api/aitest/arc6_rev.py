@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p21"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p22"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -562,6 +562,9 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, f"keep_not_verbatim:{keep[:16]}"
         if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep):
             return None, "keep_scene"   # 12/6 cmp_r1：面接の「…華が咲いた瞬間」を「ご希望」と呼んだ。過去の場面の描写は希望ではない
+        _at = flat.find(keep)
+        if _at >= 0 and re.search(r"[\u4e00-\u9fff]$", keep) and re.match(r"[ぁ-ゖ]", flat[_at + len(keep):_at + len(keep) + 1] or "x"):
+            return None, "keep_cut"   # 12/6 cmp_r5：「…華が咲」（「咲いた瞬間」の途中で切って場面の判定を避けた）。語の途中で切った引用は不可
         if iso:
             drop = ""
         elif not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
