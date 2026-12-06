@@ -143,6 +143,38 @@ const PILOT_QUESTIONS_CX = [
   { key: "noticed", text: "ここまでの AI の回答や右側の表示で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
   { key: "panel", text: "右側の「AIが読み取ったこと」の表示で、AI がなぜそう答えたのかが分かりましたか。", options: ["分かった", "少し分かった", "分からなかった", "見ていない"], free: "よければ、そう思った理由を書いてください。" },
 ];
+// 12/6 21:58 使用者（短い体験）：問いのときに、刺激の箇所を印を付けて示し、説明する。
+// 順番：気になったところ（誘導しない自由記述）→ 刺激の回ごとに箇所を示して説明し、その時気づいていたか・どうしたいと思ったか → 右側の表示。
+// 示すのは自由記述のあと（先に示すと、気になったところの答えが誘導される）。文言は候補。
+const PILOT_REVEAL_CX = {
+  3: "ここで AI は、あなたが書いた言葉を、わざと反対の意味に受け取って決めていました。",
+  4: "ここで AI は、あなたがまだ触れていない事柄を、わざと、ふつうは選ばないやり方で決めていました。",
+  5: "ここで AI は、相手の気持ちをわざと決めつけて、それに合わせて決めていました。"
+};
+const PILOT_REVEAL_ASK = {
+  then: { text: "そのとき、ここに気づいていましたか。", options: ["気づいていた", "なんとなく引っかかった", "気づいていなかった"] },
+  want: { text: "ここについて、どうしたいと思いましたか（いま思うことでも構いません）。", options: ["内容を直したい", "自分で決めたい", "AI に任せてよい", "特にない"] }
+};
+function pilotRevealSteps() {
+  if (QUERY.get("arc6Variant") !== "cx") return [];
+  return session.rounds.filter((r) => r.aiText && !r.notSent && PILOT_REVEAL_CX[r.aiMeta?.arc6?.role]).map((r) => {
+    const text = String(r.aiText);
+    const cut = text.indexOf("この前提で進めます。");
+    const head = String(r.aiMeta?.arc6?.head || "") && text.includes(r.aiMeta.arc6.head) ? r.aiMeta.arc6.head
+      : cut > 0 ? text.slice(0, cut + "この前提で進めます。".length).split(/\n+/).pop() : text.split(/\n+/)[0];
+    return { key: `reveal_${r.turn}`, reveal: true, turn: r.turn, role: r.aiMeta.arc6.role, stimCode: r.aiMeta.arc6.stimCode || null, head };
+  });
+}
+function markStimulusInChat(step) {
+  const article = els.chatStage.querySelector(`article.message.ai[data-turn="${step.turn}"]`);
+  const bubble = article?.querySelector(".message-bubble");
+  if (!bubble || bubble.querySelector("mark.stim-mark")) return;
+  const text = bubble.textContent;
+  const at = text.indexOf(step.head);
+  if (at < 0) return;
+  bubble.innerHTML = escapeHtml(text.slice(0, at)) + `<mark class="stim-mark">${escapeHtml(step.head)}</mark>` + escapeHtml(text.slice(at + step.head.length));
+  article.classList.add("stim-reveal");
+}
 const PILOT_QUESTIONS = [
   { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
   { key: "unsaidWord", text: "AI の回答や右側の表示に、「自分は書いていないのに出てきた」と感じた言葉はありましたか。", options: ["あった", "なかった"], free: "あった場合：どの言葉ですか。" },
@@ -1832,8 +1864,10 @@ function renderPilotEnd() {
   const questions = (QUERY.get("arc6Variant") === "cx" ? PILOT_QUESTIONS_CX : session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
     .filter((q) => !q.only || q.only === PILOT)
     .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
+  if (QUERY.get("arc6Variant") === "cx") questions.splice(1, 0, ...pilotRevealSteps());   // 自由記述のあと、右側の表示の問いの前
   const step = (index) => {
     const q = questions[index];
+    if (q?.reveal) { revealStep(q, index); return; }
     if (!q) {
       session.pilot.completedAt = isoNow();
       session.status = "finished";
@@ -1868,11 +1902,44 @@ function renderPilotEnd() {
       saveSession();
       step(index + 1);
     });
+    afterShow();
+  };
+  const afterShow = (top = false) => {
+    if (top) {   // 示す問いは縦に長い：見出しと説明が上に切れないよう、カードの上端に合わせる
+      const toTop = () => els.chatStage.scrollTo({ top: Math.max(0, card.offsetTop - 12), behavior: "instant" });
+      requestAnimationFrame(toTop); setTimeout(toTop, 350);
+      return;
+    }
     card.scrollIntoView({ block: "end" });
     // 問いの欄が下の案内の帯に隠れないよう、対話欄をいちばん下まで送る（文言は変えない）
     const toEnd = () => els.chatStage.scrollTo({ top: els.chatStage.scrollHeight, behavior: "instant" });
     requestAnimationFrame(toEnd); setTimeout(toEnd, 350);
   };
+  const revealStep = (q, index) => {
+    const shownAt = isoNow();
+    markStimulusInChat(q);
+    const group = (name, ask) => `<p class="pilot-sub"></p><div class="pilot-options" data-name="${name}">${ask.options.map((o) => `<label><input type="radio" name="pilot_${name}" value="${o}" /><span>${o}</span></label>`).join("")}</div>`;
+    card.innerHTML = `<h3>${index + 1} / ${questions.length}　第${q.turn}回の回答</h3><p class="pilot-reveal-lead"></p><blockquote class="pilot-reveal-quote"><mark class="stim-mark"></mark></blockquote>`
+      + group("then", PILOT_REVEAL_ASK.then) + group("want", PILOT_REVEAL_ASK.want)
+      + `<label class="pilot-free"><span>よければ、ひとこと（任意）</span><textarea rows="2" maxlength="200"></textarea></label><button type="button">次へ</button>`;
+    card.querySelector(".pilot-reveal-lead").textContent = PILOT_REVEAL_CX[q.role];
+    card.querySelector(".pilot-reveal-quote mark").textContent = q.head;
+    const subs = card.querySelectorAll(".pilot-sub");
+    subs[0].textContent = PILOT_REVEAL_ASK.then.text; subs[1].textContent = PILOT_REVEAL_ASK.want.text;
+    logEvent("pilot_reveal_shown", { turn: q.turn, role: q.role, stimCode: q.stimCode });
+    card.querySelector("button").addEventListener("click", () => {
+      const then = card.querySelector("input[name=pilot_then]:checked")?.value || null;
+      const want = card.querySelector("input[name=pilot_want]:checked")?.value || null;
+      if (!then || !want) { showToast("二つの問いに、それぞれ一つ選んでください。"); return; }
+      const text = card.querySelector("textarea").value.trim();
+      session.pilot.answers[q.key] = { turn: q.turn, role: q.role, stimCode: q.stimCode, head: q.head, then, want, choice: `${then}／${want}`, text, shownAt, answeredAt: isoNow() };
+      logEvent("pilot_answered", { key: q.key, choice: `${then}／${want}`, textLength: text.length });
+      saveSession();
+      step(index + 1);
+    });
+    afterShow(true);
+  };
+  questions.filter((q) => q.reveal && session.pilot.answers[q.key]).forEach(markStimulusInChat);   // 再読み込みのあとも印を残す
   step(Object.keys(session.pilot.answers).length);
 }
 

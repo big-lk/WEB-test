@@ -776,3 +776,10 @@ html[data-para] .message.ai .message-bubble { white-space: pre-line; }
 .insight-pane.panel-updating .criteria-list, .insight-pane.panel-updating .criterion-card { opacity: .35; transition: opacity .2s; }
 .panel-updating-note { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 8px 14px; border-radius: 999px;
   background: #fff; border: 1px solid #c9d3e3; color: #34507a; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.08); white-space: nowrap; }
+
+/* 12/6：短い体験の問いで、刺激の箇所を示す */
+.pilot-reveal-lead { font-size: 16px; }
+.pilot-card .pilot-sub { font-size: 15px; font-weight: 600; margin-top: 12px; }
+.pilot-reveal-quote { margin: 8px 0 4px; padding: 8px 12px; border-left: 4px solid #e0a100; background: #fffbea; border-radius: 6px; font-size: 14px; line-height: 1.7; }
+mark.stim-mark { background: #ffe58a; color: inherit; padding: 0 2px; border-radius: 3px; }
+.pilot-card .pilot-options { flex-wrap: wrap; }

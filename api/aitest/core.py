@@ -6781,7 +6781,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "analysisRepairs": analysis_repairs,
             "cardCheck": card_check,
             "misreadFail": misread_fail or None,
-            "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {4, 5} else None,
+            "arc6": ({"turn": turn, "role": rt, "head": required_control_sentence if rt in {3, 4, 5} else None,   # 12/6：短い体験の問いで刺激の箇所を示すため、第3回（A）も残す
                       "plan": arc6_plan_out if arc6_repeat else None,
                       "stageMs": dict(stage_ms, dialogueLastAttempt=dialogue_latency, analysisLastAttempt=analysis_latency,
                                       total=round((time.time() - _stage_t0) * 1000), early=early_sent_at),   # M234：toStimulus は判定を含む累計、*Wall はやり直しを含む段の壁時計
