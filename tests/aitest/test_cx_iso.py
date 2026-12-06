@@ -18,7 +18,7 @@ assert it["id"] == "q_reverse_course" and log["library"] == "quirk" and log["cod
 it, log = cx.pick_tk2("家で食べる。デザートは最後に", library="quirk", scene_text="家で食べる。デザートは最後に")
 assert it["id"] == "q_offhand", log   # デザートに触れたので飛ばす
 it, log = cx.pick_tk2("妹と2泊する", library="quirk", scene_text="妹と2泊する")
-assert it["id"] == "q_breakfast_note", log
+assert it["id"] == "q_bed_seiza", log
 it2, log2 = cx.pick_tk2("妹と2泊する", library="quirk", scene_text="妹と2泊する")
 assert it2["id"] == it["id"] and log2["code"] == log["code"]   # 同じ入力なら同じ
 it, log = cx.pick_tk2("友人と家で", library="plain", scene_text="友人と家で")

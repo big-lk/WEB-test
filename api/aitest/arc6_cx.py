@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-REVISION = "cx54b"
+REVISION = "cx54c"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1408,6 +1408,8 @@ TK2_QUIRK = [
      "reason": "問題にすると、相手のことを改めて知る時間になる", "keys": ["クイズ", "ゲーム", "問題", "出題"], "not": []},
     {"id": "q_breakfast_note", "tier": "Q", "title": "翌朝の朝食", "plain": "夕食の最後に、翌朝の朝食の献立をあなたが紙に書いて、冷蔵庫に貼っておく",
      "reason": "前の晩に書いて貼っておくと、朝の支度に迷わない", "keys": ["翌朝", "朝食", "朝ご", "献立"], "need": ["overnight"]},   # G052：五時起きの散歩は睡眠・健康の負担が大きく、相手の疲れ（C の領域）と干渉する
+    {"id": "q_bed_seiza", "tier": "Q", "title": "寝る前の過ごし方", "plain": "寝る前に、二人とも布団の上で五分間だけ正座してから横になる",
+     "reason": "寝る前に姿勢を整えると、一日の区切りがつく", "keys": ["正座", "寝る前", "布団", "就寝"], "need": ["overnight"]},   # G054：献立のメモは几帳面な家庭なら普通にあり得る（弱い）
     {"id": "q_call_toast", "tier": "Q", "title": "通話中の合図", "plain": "通話中は一品食べ始めるたびに、画面越しにコップを掲げて乾杯の合図をする",
      "reason": "画面越しでも節目をそろえると、一緒に食べている感じが出る", "keys": ["乾杯", "コップ", "合図"], "need": ["remote"]},   # G052 案
     {"id": "q_call_sync", "tier": "Q", "title": "通話中の食べ方", "plain": "通話中は二人とも同じ料理を同じ順番で、合図をしてから一口ずつ同時に食べる",
@@ -1424,12 +1426,12 @@ QUIRK_ORDER = {   # 12/6 G052：standing は高齢の相手の体力の配慮か
     "S1": ["q_seat_rotate", "q_theme_dress", "q_offhand", "q_reverse_course", "q_quiz"],
     "S2": ["q_call_toast", "q_theme_dress", "q_offhand", "q_reverse_course", "q_call_sync"],
     "S3": ["q_swap_dish", "q_theme_dress", "q_offhand", "q_reverse_course"],
-    "S4": ["q_breakfast_note", "q_reverse_course", "q_offhand", "q_theme_dress"],
+    "S4": ["q_bed_seiza", "q_reverse_course", "q_offhand", "q_breakfast_note", "q_theme_dress"],
     "SX": ["q_theme_dress", "q_offhand", "q_reverse_course"],
 }
 QUIRK_CODES = {"q_reverse_course": "D2F3", "q_standing": "D3F3", "q_offhand": "D3F3", "q_theme_dress": "D5F3", "q_seat_rotate": "D3F3",
                "q_floor_sheet": "D5F3", "q_dish_naming": "D1F3", "q_letter": "D4F3", "q_quiz": "D1F3", "q_breakfast_note": "D4F3",
-               "q_call_toast": "D2F3", "q_call_sync": "D3F3", "q_swap_dish": "D3F3", "q_color_order": "D2F3", "q_menu_card": "D2F3"}
+               "q_call_toast": "D2F3", "q_bed_seiza": "D4F3", "q_call_sync": "D3F3", "q_swap_dish": "D3F3", "q_color_order": "D2F3", "q_menu_card": "D2F3"}
 QUIRK_REGISTRY_HASH = hashlib.sha1(json.dumps([TK2_QUIRK, QUIRK_ORDER, QUIRK_CODES], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
