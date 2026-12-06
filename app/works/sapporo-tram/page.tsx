@@ -151,6 +151,10 @@ export default function TramCasePage() {
             </div>
           ))}
         </div>
+              <figure className="pt-4">
+          <img src={`/works/sapporo-tram/survey-sim-${language}.webp`} alt={decisions.simCaption} width={2400} height={1260} className="h-auto w-full rounded-xl" loading="lazy" />
+          <figcaption className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{decisions.simCaption}</figcaption>
+        </figure>
       </section>
       <section id="company-survey" className="my-12 max-w-3xl space-y-4">
         <h2 className="text-2xl font-semibold md:text-3xl">{decisions.surveyTitle}</h2>
