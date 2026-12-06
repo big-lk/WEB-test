@@ -806,6 +806,9 @@
   cx53w：回答を先に送る cx の版では、分析AI を回答と同時に始める（回答を見ずに入力と前のカードから。`cxSpecAnalysis: "off"`。`run_validated_stage(prefetched=…)`）。
   通し TEST-Z03（UI B、Haiku、16 時台）：回答→カードの秒数 第1回 17→32、第3回 50→86（cx53w の前）、第4回 26→38、第5回 12→29、第6回は先に出さず 57。B は自分で決めると言った事柄を避けた。
   視線：回答を先に出すと、回答の読み始めとカードの表示がずれる。TOI の区切り（aiResponseCompleteAt からの区間）は従来どおりカードがそろった時刻。
+- **12/6 16:25 使用者「直接上传」→ main と aitest-v1.7-stability へ push（2d050d4、main の作品・ブログの更新を取り込んだ合流）。** 3 つの Vercel の配置は成功。
+  公開版の health：`providerKeys.anthropic: false`（Vercel に ANTHROPIC_API_KEY が無い）。`&model=claude-haiku-5-5` は鍵を入れて再配置するまで使えない。
+  公開版で gpt-6-luna の第1回を 1 回だけ確かめた（TEST-Z04）：回答を先に出す流れは Vercel でも動く（回答 8 秒、カード 13 秒）。gpt-6-luna での第3〜5回の刺激は 12/3 以降の版で未確認。
 - 既知：tests の test_cx21_safety / test_cx23_display_pronouns / test_cx24_consistency_sources は core の一部を抜き出して動かす古いテストで、cx53g 以降 NameError（未修正）。
 
 ## 備え案：台本方式 `?script=a`（2026-11-29 深夜、ブランチ aitest-layout-side。**main には未反映**）
