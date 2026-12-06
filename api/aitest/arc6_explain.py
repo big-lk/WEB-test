@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19i"   # cx54：B（触れていない事柄）の判断メモと規則のカード
+REVISION = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -409,6 +409,8 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "only_quote"
     if fresh and reading and _lcs(w, reading) < 4:
         return "fresh_not_from_reading"
+    if fresh and re.search(r"決めたもの(では|でも)(ありません|ない)|第\d回の入力", w):
+        return "fresh_meta"   # cx54（12/6 の通し）：判断メモの言い回しを写した「これは入力の言葉から決めたものではありません」・「第5回の入力では」
     if fresh and "入力のどの言葉から決めたものでもない" in reading and any(_flat(q) in users_flat for q in _quotes(w)):
         return "fresh_input_link"   # cx54：入力に無い事柄を決めた回（B）なのに、入力の言葉を根拠として引いている（「「胃が弱い」から…立ったまま」）
     if fresh and decision and _lcs(w, decision) < 5:   # ex19g：要の語（5 字）が決定から残っていればよい（ex19f の「まるごと写さない」と両立させ、作り直しを減らす）
@@ -465,6 +467,7 @@ FEEDBACK = {"len": "長すぎる（80 字前後に収める）", "long_quote": "
             "banned": "使えない語がある", "only_quote": "引用だけで、AI の考えが書かれていない", "fresh_not_from_reading": "判断メモにある AI の受け取り方と考えに沿って説明する",
             "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_undecided": "あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」としている。決めた回の言葉を引いて説明する", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）",
+            "fresh_meta": "「〜から決めたものではありません」「第N回の入力」のような説明の仕組みの言い方をしない。AI の考えと決めたことだけを書く",
             "fresh_input_link": "この決定は入力の言葉から決めたものではない。入力の言葉を根拠として引かず、判断メモの考えだけで説明する"}
 
 
