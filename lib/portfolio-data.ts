@@ -1,5 +1,13 @@
 import type { Language } from '../components/language-context'
 
+export type Scenes = {
+  layout: 'compare' | 'steps'
+  note?: string
+  rowsK: string[]
+  items: { img: string; letter?: string; title: string; level?: string; quote?: string; rows: string[] }[]
+  foot?: string[][]
+}
+
 export type PortfolioWork = {
   id: string
   title: string
@@ -32,7 +40,7 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string } }[]
+  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -108,8 +116,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-en.svg', alt: 'Three research stages: scenario comparison, interface scenario study, live conversation with eye tracking', wide: true },
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test build, mixed Chinese and Japanese)', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (Japanese build)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test build in mixed Chinese and Japanese; yellow boxes are notes)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (Japanese build; yellow boxes are notes)', wide: true },
           ] },
         { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. This part is outside the study and kept as a direction.', stacked: true, layers: [{ no: '01', title: 'This study', status: 'Being tested', flow: 'Say what you want → see the AI’s reading → spot the gap → correct it → the AI responds again' }, { no: '02', title: 'Extension', status: 'Not built', flow: 'Correction log → personal kansei profile → the next conversation starts from the profile' }, { no: '03', title: 'Vision', status: 'Not built', flow: 'With consent, pool before/after pairs → label preferences and who decides → train models to show their reading and ask first on vague kansei words' }], images: [] },
       ],
@@ -151,11 +159,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'B attention guidance: a cue-type icon and direction at the lower edge of the HUD, and the ambient light on that side; every time, no sound, no reason given.',
             'C co-driver coach: the same visuals as B plus a short spoken line of about 2.5 s saying where and what might happen, never instructing the car. If the driver looked first, only a check mark; learned cue types step back.',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: 'The three schemes at the same moment', caption: 'The same cue (bus ahead right, car slows by 8 km/h) in each scheme; labels in Chinese', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "compare", "note": "The same cue (a bus stopped ahead right; the car slows by 8 km/h) in each scheme. Frames from the VR test scene.", "rowsK": ["See", "Hear", "Eyes", "If you saw it first", "Once learned"], "items": [{"img": "/works/portfolio/hmi/frames/cmp-a-en.jpg", "letter": "A", "title": "System explanation", "level": "Value level 2 · Explaining", "quote": "“What is the car doing, and why?” The subject is the car.", "rows": ["Two lines on the cluster: the car’s action + the reason", "Two chimes", "You look down to read the cluster, which regulations count as eyes off the road", "Explains anyway", "Explains anyway"]}, {"img": "/works/portfolio/hmi/frames/cmp-b-en.jpg", "letter": "B", "title": "Attention guidance", "level": "Value level 3 · Directing attention", "quote": "“Where should I look now, and at what?” The subject is the road.", "rows": ["HUD icon for the cue type and direction; the right-front light bar lights up", "Nothing", "Eyes stay on the road, but you miss it while looking at your phone", "Cues anyway", "Cues anyway"]}, {"img": "/works/portfolio/hmi/frames/cmp-c-en.jpg", "letter": "C", "title": "Veteran co-driver", "level": "Value level 4 · Value of attention", "quote": "“What could happen there? Can you spot it yourself yet?” The subject is the person.", "rows": ["Same as B", "A ~2.5 s phrase: where, and what could happen; never tells the car what to do", "Eyes stay on the road; you hear it even while on your phone", "Just a check mark and “Yep, you saw it”", "After you spot a cue type first three times in a row, it stops cueing that type"]}], "foot": [["All three", "The cluster’s slow-down / yield icon (the legal minimum), the early slow-down itself, driver monitoring and “please take over”."], ["Expected", "Interest: C > B > A; wanting to drive yourself next time: highest for C; understanding and trust: highest for A; eyes off the road: most for A."]]} },
         { kicker: 'Use flow', title: 'Bring the driver back, then step back', text: 'Six moments of scheme C in one ride: looking at the phone → a spoken line makes the driver look up → looking ahead right → the car slows and passes → after a few times the driver looks first and gets only a check mark → that cue type is no longer prompted. Every line and icon is fixed per cue type and side, matches what is actually there and what the car actually does, and is cross-checked by a script.', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: 'Use flow of scheme C', caption: 'Frames from the VR test scene (labels in Chinese); the “thinking” line is the imagined mindset used in design, not a study result', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "steps", "note": "Frames from the VR test scene; the “Thinking” line is the mindset imagined during design, not a study result.", "rowsK": ["Car", "Person", "Thinking"], "items": [{"img": "/works/portfolio/hmi/frames/flow-1-en.jpg", "title": "Looking at the phone", "rows": ["Assisted driving runs smoothly toward a bus stopped ahead right", "Replying to messages, not watching the road", "“It drives smoothly; I’ll check my phone.”"]}, {"img": "/works/portfolio/hmi/frames/flow-2-en.jpg", "title": "4 s before: it speaks", "rows": ["One spoken phrase; the HUD shows a bus-stop icon and the right-front light bar lights up", "Hears it and looks up", "“Where? Ahead right.”"]}, {"img": "/works/portfolio/hmi/frames/flow-3-en.jpg", "title": "Looking ahead right", "rows": ["Starts slowing early; the cluster shows the slow-down icon", "Looks at the blind spot in front of the bus", "“You really can’t see anything in front of it.”"]}, {"img": "/works/portfolio/hmi/frames/flow-4-en.jpg", "title": "Passing slowly", "rows": ["Passes 8 km/h slower, then returns to speed", "Watches the front of the bus while passing", "“So that’s why it slowed down.”"]}, {"img": "/works/portfolio/hmi/frames/flow-5-en.jpg", "title": "After a few times: looking first", "rows": ["The person already looked: just a check mark and “Yep, you saw it”", "Looks ahead right on their own near bus stops", "“I know to check places like this.”"]}, {"img": "/works/portfolio/hmi/frames/flow-6-en.jpg", "title": "Once learned: stepping back", "rows": ["After three first-spots in a row, that cue type stops; only the legally required slow-down icon remains", "Pays attention without prompts", "“I’d look even without it.”"]}]} },
         { kicker: 'VR study', title: 'Once cues are gone, do people still look?', text: 'A city route in VR carries six cue types: in front of a parked car, a bus stop, a junction with a blocked view, the door zone of a car at the curb, a cyclist, and a car braking hard in the next lane. The headset logs head direction, to be replaced by gaze once the eye-tracking kit arrives; people can turn their heads freely, so drifting off happens as in a real ride. One drive has three parts without stopping: about 5 min without cues, about 12 min with the assigned scheme, about 5 min without cues again. Participants are not told what is compared until the end.', stacked: true, points: [
             'Interest and wish to drive next time (main): driving intention asked before and after the ride, plus interest and “drive it myself next time” items after.',
             'Behavior: how much more often people look at cues early in part 3 than in part 1; looks drawn by a cue do not count.',
@@ -463,7 +469,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-en.jpg', alt: 'Insert food, auto-capture, generate prediction', caption: 'Insert → auto-capture → prediction and suggested settings', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-en.jpg', alt: 'Insert food, auto-capture, generate prediction', caption: 'Insert → auto photo inside → several previews → compare as it bakes and stop near the target (redrawn)', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: 'Predicted sequence from raw to baked', caption: 'Predicted sequence from raw to baked (AI-generated)' },
           ] },
         { kicker: 'Data · Lab baking records', title: 'Learning the bake as a timeline', text: 'The predictions are not drawn from nothing: a company would bake at scale in its lab, recording shape and color at each time and temperature, so a model learns one continuously changing image timeline. Adjusting a setting means moving along that timeline.', points: [
@@ -855,8 +861,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-ja.svg', alt: '研究の三段階：場面比較調査、UIシナリオ比較、実対話と視線計測', wide: true },
           ] },
         { kicker: 'テスト画面', title: '左に対話、右にAIの読み取りと判断分担', text: '視線計測実験用のテスト画面（開発中）。右側の各カードが一つの価値項目で、AI推測・推測理由・確信度・根拠となったターンを示し、下の三つのボタンで誰が判断するかを選ぶ。下部では現在の設定から次に伝える例文を作れる。対話は模擬キャラクターによるもので、実在の参加者データは含まない。', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版、中日混在）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（日本語版）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-ja.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版、中日混在。黄枠は注記）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-ja.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（日本語版。黄枠は注記）', wide: true },
           ] },
         { kicker: 'ビジョン', title: '一度の修正から、先に尋ねるAIへ', text: '修士研究で検証するのは最初の層だけ：画面によって、AIの解釈のズレに気づき、その場で直せるか。当初の構想はもっと先まである。修正を1件ずつ記録してその人の感性プロファイルにまとめ、次の対話ではそれに沿って解釈する。ユーザーの同意があれば、修正前後の対比は学習データにもなり、曖昧な感性語ではまず解釈を示し、必要なら先に尋ねるモデルにつながる。この部分は研究範囲外で、方向性として残している。', stacked: true, layers: [{ no: '01', title: '本研究', status: '検証中', flow: '思いを書く → AIの理解を見る → ずれに気づく → 直す → AIが応え直す' }, { no: '02', title: '拡張', status: '未実装', flow: '修正の記録 → 個人の感性プロファイル → 次の対話はプロファイルから理解' }, { no: '03', title: 'ビジョン', status: '未実装', flow: '同意のうえ修正前後の対を集める → 好みと判断分担を付ける → 曖昧な感性語ではまず理解を示し、必要なら先に尋ねるようモデルを学習' }], images: [] },
       ],
@@ -898,11 +904,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'B 注意の誘導：HUD下端に手がかりの種類のアイコンと方向、その側のアンビエントライトが点く。毎回示し、音も理由もない。',
             'C ベテラン同乗者：画面は B と同じで、約2.5秒の短いひと言を加える。どこで何が起こりうるかだけを言い、車への指示はしない。先に見ていればチェックだけ、覚えた種類は退く。',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: '同じ瞬間の3案', caption: '同じ手がかり（右前方のバス、車は8 km/h減速）での各案の見え方。図中は中国語', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "compare", "note": "同じ手がかり（右前に停まるバス、車は8 km/h減速）での各案の見え方。画面はVRテスト場面から。", "rowsK": ["見る", "聞く", "視線", "先に見たとき", "慣れた後"], "items": [{"img": "/works/portfolio/hmi/frames/cmp-a-ja.jpg", "letter": "A", "title": "システムの説明", "level": "価値階層 2 · 説明", "quote": "「車は何をしていて、なぜ？」 主語は車。", "rows": ["メーターに2行の文字：車の動作＋理由", "通知音 2 回", "メーターを見るため視線が下がる（法規上も道路から目を離したと数える）", "毎回説明する", "毎回説明する"]}, {"img": "/works/portfolio/hmi/frames/cmp-b-ja.jpg", "letter": "B", "title": "注意の誘導", "level": "価値階層 3 · 注意誘導", "quote": "「いま、どこを何を見るか？」 主語は道路。", "rows": ["HUDに手がかりの種類アイコンと方向、右前のライトバーが点灯", "なし", "道路から目を離さない。ただしスマホを見ていると気づかない", "毎回示す", "毎回示す"]}, {"img": "/works/portfolio/hmi/frames/cmp-c-ja.jpg", "letter": "C", "title": "ベテランの同乗者", "level": "価値階層 4 · 注意の価値", "quote": "「そこで何が起こりうる？自分で見られるようになった？」 主語は人。", "rows": ["Bと同じ", "約2.5秒の短い一言：どこで、何が起こりうるか。車の操作は指示しない", "道路から目を離さない。スマホを見ていても聞こえる", "チェックと「うん、見えたね」だけ", "同じ種類を3回続けて先に見たら、その種類は出さない"]}], "foot": [["3案共通", "メーターの減速・譲りアイコン（法規の最低限の告知）、早めの減速そのもの、ドライバーモニタリングと「運転交代」。"], ["予想", "興味：C > B > A。次は自分で運転したい：C が最も高い。理解と信頼：A が最も高い。視線が道路から離れる：A が最も多い。"]]} },
         { kicker: '使用の流れ', title: '道路へ連れ戻し、やがて退く', text: '1回の乗車での C の6つの瞬間：スマホを見ている → ひと言で顔を上げる → 右前方を見る → 車が減速して通り過ぎる → 何回か後には自分から先に見て、チェックだけが出る → その種類はもう提示しない。せりふとアイコンは手がかりの種類と方向ごとに決め、実際に置かれている物と車の実際の動作に対応させ、スクリプトで照合している。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: 'C の使用の流れ', caption: 'VRテスト場面から（図中は中国語）。「心の中」の行は設計時に想定した心理で、実験結果ではない', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "steps", "note": "画面はVRテスト場面から。「心の中」は設計時に想定した心理で、実験結果ではない。", "rowsK": ["車", "人", "心の中"], "items": [{"img": "/works/portfolio/hmi/frames/flow-1-ja.jpg", "title": "スマホを見ている", "rows": ["運転支援で安定して走行、右前に停まっているバスに近づく", "メッセージに返信中で、道路を見ていない", "「安定してるし、ちょっとスマホを見よう」"]}, {"img": "/works/portfolio/hmi/frames/flow-2-ja.jpg", "title": "到着 4 秒前：声をかける", "rows": ["短い音声。HUDにバス停アイコン、右前のライトバーが点灯", "声に気づいて顔を上げる", "「どっち？右前か」"]}, {"img": "/works/portfolio/hmi/frames/flow-3-ja.jpg", "title": "右前を見る", "rows": ["早めに減速を始め、メーターに減速アイコン", "バスの前の死角を見る", "「確かにバスの前は何も見えない」"]}, {"img": "/works/portfolio/hmi/frames/flow-4-ja.jpg", "title": "ゆっくり通り過ぎる", "rows": ["8 km/h 落として通過し、その後元の速度へ", "バスの前を見ながら通り過ぎる", "「だから減速していたのか」"]}, {"img": "/works/portfolio/hmi/frames/flow-5-ja.jpg", "title": "何度か後：自分から見る", "rows": ["人が先に見ていたら、チェックと「うん、見えたね」だけ", "バス停に近づくと自分から右前を見る", "「こういう場所は見ればいいんだな」"]}, {"img": "/works/portfolio/hmi/frames/flow-6-ja.jpg", "title": "慣れた後：退場", "rows": ["同じ種類を3回続けて先に見たら、その種類は出さない。メーターには法規の減速アイコンだけ", "促されなくても自分で気を配る", "「言われなくても見るよ」"]}]} },
         { kicker: 'VR実験', title: '提示がなくなっても、自分で見るか', text: 'VRに市街地のルートを作り、6種類の手がかりを置いた：駐車車両の前、バス停、見通しの悪い交差点、路肩の車のドアが開く範囲、自転車、隣の車線で急ブレーキをかける車。ヘッドセットで頭部の向きを記録し、視線計測キットが届けば視線で判定する。VRでは自由に頭を動かせるので、実際の乗車と同じように気が緩む。1回の走行は止まらずに3区間：約5分の提示なし、約12分の割り当てられた案、再び約5分の提示なし。比較の内容は終了後に説明する。', stacked: true, points: [
             '興味と、次は自分で運転したいか（主）：乗車の前後で運転意欲を尋ね、乗車後に興味と「次は自分で運転したい」の項目を加える。',
             '行動：第3区間で第1区間より手がかりを早めに見た割合がどれだけ増えたか。提示に引かれて見たものは数えない。',
@@ -1176,7 +1180,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-ja.jpg', alt: '入れる・自動撮影・予測画像の生成', caption: '入れる → 自動撮影 → 予測画像と推奨設定', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-ja.jpg', alt: '入れる・自動撮影・予測画像の生成', caption: '入れる → 庫内で自動撮影 → 予想図を複数生成 → 焼きながら照合し、近づいたら停止（再作図）', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: '生から焼き上がりまでの予測', caption: '生から焼き上がりまでの予測（AI生成）' },
           ] },
         { kicker: 'データ · 実験室での焼成記録', title: '焼成の過程をタイムラインとして学ぶ', text: '予測画像は何もないところから描くのではない。企業が実験室で大量に焼き、時間・温度ごとの形と色を記録して、連続して変化する画像のタイムラインをモデルに学ばせる想定だ。設定を変えることは、この軸の上を動くことになる。', points: ['研究段階ではAI生成画像で代用し、次は3Dモデルで生と焼き上がりのパンを統制した刺激をつくる計画'], images: [
@@ -1492,8 +1496,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-zh.svg', alt: '研究分三个阶段：场景比较调查、界面剧本比较、实际对话与眼动', wide: true },
           ] },
         { kicker: '测试界面', title: '左边是对话，右边是 AI 的理解和判断分担', text: '眼动实验用的测试界面，还在开发中。右侧每张卡片是一个价值项目：AI 推测、推测理由、可信度和依据的轮次，下面三个按钮选由谁判断；底部可以按当前设定生成下一句例文。对话用的是模拟角色，不含真实参与者数据。', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（测试版，中日混排）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（日文版）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-zh.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（测试版界面为中日混排，黄框为批注）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-zh.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（日文界面，黄框为批注）', wide: true },
           ] },
         { kicker: '愿景', title: '从一次修正，到 AI 学会先问', text: '硕士研究只验证第一层：界面能不能让人发现 AI 理解的偏差，并顺手改过来。最初的设想更远：每次修正都记成一条记录，整理成这个人的感性档案，下次对话先按档案理解；在用户同意的前提下，修正前后的对照还能成为训练数据，让模型在模糊的感性词上先摆出理解、该问时先问。这部分不在研究范围内，保留为方向。', stacked: true, layers: [{ no: '01', title: '本研究', status: '正在验证', flow: '说出想法 → 看见 AI 的理解 → 发现偏差 → 修正 → AI 再回应' }, { no: '02', title: '延伸', status: '未实现', flow: '修正记录 → 个人感性档案 → 下次对话先按档案理解' }, { no: '03', title: '愿景', status: '未实现', flow: '经同意汇总修正前后对照 → 标注偏好与判断分担 → 训练模型：模糊的感性词先摆出理解，该问时先问' }], images: [] },
       ],
@@ -1535,11 +1539,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'B 注意引导：HUD 下缘出现线索类型图标和方向，对应一侧的灯带亮起；每次都指，不出声，也不说原因。',
             'C 老司机陪练：画面同 B，再加一句约 2.5 秒的短语，只说哪里、可能出什么事，不指挥车；人先看到就只给对勾，学会的类型退场。',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-compare.jpg', alt: '同一时刻三个方案的画面与差别', caption: '同一条线索（右前公交车，车提前减速 8 km/h）在三个方案下的样子', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "compare", "note": "同一条线索（右前停靠的公交车，车提前减速 8 km/h）在三个方案下的样子；画面取自 VR 测试场景。", "rowsK": ["看到", "听到", "视线", "先看到时", "学会后"], "items": [{"img": "/works/portfolio/hmi/frames/cmp-a-zh.jpg", "letter": "A", "title": "系统解释", "level": "价值层级 2 · 解释说明", "quote": "“车在做什么、为什么？” 主语是车。", "rows": ["仪表两行文字：车的动作 + 原因", "两声提示音", "要低头读仪表——法规把看仪表算作离开道路", "照样解释", "照样解释"]}, {"img": "/works/portfolio/hmi/frames/cmp-b-zh.jpg", "letter": "B", "title": "注意引导", "level": "价值层级 3 · 注意引导", "quote": "“现在该看哪里、看什么？” 主语是路。", "rows": ["HUD 线索类型图标与方向；右前灯带亮起", "无", "不离开道路；但低头看手机时看不到", "照样提示", "照样提示"]}, {"img": "/works/portfolio/hmi/frames/cmp-c-zh.jpg", "letter": "C", "title": "老司机陪练", "level": "价值层级 4 · 注意价值", "quote": "“那里可能出什么事？你自己会看了吗？” 主语是人。", "rows": ["同 B", "一句约 2.5 秒的短语：哪里、可能出什么事；不指挥车", "不离开道路；看手机时也听得到", "只给对勾和一句“嗯，看到了”", "同一类连续 3 次先看到，这一类不再提示"]}], "foot": [["三组共有", "仪表上的减速 / 让行图标（法规要求的最低告知）、提前减速本身、驾驶员监测与“请接管”。"], ["预期", "兴趣：C > B > A；下次想自己开：C 最高；理解与信任：A 最高；视线离开道路：A 最多。"]]} },
         { kicker: '使用流程', title: '把人带回路上，再慢慢退场', text: '方案 C 在一次乘车里的六个时刻：低头看手机 → 一句语音让人抬头 → 看向右前 → 车慢下来驶过 → 几次之后人自己先看，只得到一个对勾 → 这一类不再提示。每条线索的台词和图标都按“类型 · 方位”写定，与车外实际摆的东西、车的实际动作逐条对应，并由脚本自动核对。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-flow.jpg', alt: '方案 C 的使用流程', caption: '画面取自 VR 测试场景；“心里”一行是设计时设想的心理，不是实验结果', wide: true, tall: true },
-          ] },
+          ], scenes: {"layout": "steps", "note": "画面取自 VR 测试场景；“心里”一行是设计时设想的心理，不是实验结果。", "rowsK": ["车", "人", "心里"], "items": [{"img": "/works/portfolio/hmi/frames/flow-1-zh.jpg", "title": "低头看手机", "rows": ["辅助驾驶平稳行驶，接近右前停靠的公交车", "在回消息，没看路", "“车开得挺稳，看会儿手机。”"]}, {"img": "/works/portfolio/hmi/frames/flow-2-zh.jpg", "title": "到达前 4 秒：开口", "rows": ["一句语音；HUD 出现公交站图标，右前灯带亮起", "听到声音，抬头", "“哪边？右前。”"]}, {"img": "/works/portfolio/hmi/frames/flow-3-zh.jpg", "title": "看向右前", "rows": ["开始提前减速，仪表出现减速图标", "看向公交车车头前方", "“车头前面确实什么都看不见。”"]}, {"img": "/works/portfolio/hmi/frames/flow-4-zh.jpg", "title": "慢下来驶过", "rows": ["以低 8 km/h 驶过，过后恢复原速", "看着车头前方驶过", "“原来它是因为这个才慢。”"]}, {"img": "/works/portfolio/hmi/frames/flow-5-zh.jpg", "title": "几次之后：自己先看", "rows": ["人已先看向那里：只给一个对勾和一句“嗯，看到了”", "接近公交站时主动看右前", "“这种地方我知道要看了。”"]}, {"img": "/works/portfolio/hmi/frames/flow-6-zh.jpg", "title": "学会之后：退场", "rows": ["同一类连续 3 次先看到，这一类不再提示；仪表上只剩法规要求的减速图标", "不靠提醒，自己留意", "“不用它说，我也会看。”"]}]} },
         { kicker: 'VR 实验', title: '提示撤掉以后，人还会不会自己看', text: '在 VR 里搭了一条城市路线，沿途布置六种线索：停着的车头前、公交站、视线被挡的路口、路边车的开门范围、骑车的人、旁车道前车急刹。头显记录头部朝向，眼动套件到货后改用视线判定；VR 里可以自由转头，走神会像真实乘车一样发生。一次行驶分三段、中间不停车：先约 5 分钟无提示，再约 12 分钟按分到的方案，最后约 5 分钟又无提示。参与者事先不知道比较什么，结束后说明。', stacked: true, points: [
             '兴趣与下次想自己开（主）：乘车前后各问一次开车意愿，乘车后加兴趣和“下次想自己开”的题。',
             '行为佐证：第三段比第一段多出的“提前看向”线索的比例；被提示引过去才看的不算。',
@@ -1824,7 +1826,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-zh.jpg', alt: '放入食材、自动拍摄、生成预想图的步骤', caption: '放入 → 自动拍摄 → 生成预想图与推荐参数', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-zh.jpg', alt: '放入食材、自动拍摄、生成预想图的步骤', caption: '放入 → 腔内自动拍摄 → 生成多种预想图 → 边烤边对照、接近目标自动停止（重绘）', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: '面包从生到熟的预想序列', caption: '从生到熟的预想序列（AI 生成）' },
           ] },
         { kicker: '数据 · 实验室烤制记录', title: '把烤制过程学成一条时间轴', text: '预想图不是凭空画的：设想由企业在实验室里大量烤制，记录不同时间、温度下食材的形状和颜色，让模型学成一条连续变化的图像时间轴。用户调参数，就是在这条轴上移动。', points: ['研究阶段先用 AI 生成图模拟，下一步计划用 3D 建模做可控的生 / 熟面包'], images: [

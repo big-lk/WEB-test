@@ -51,7 +51,6 @@ type CaseCopy = {
   result: [string, string][]
   nextTitle: string
   next: string[]
-  closing: string
   otherWorks: string
 }
 
@@ -129,7 +128,6 @@ const copy: Record<Language, CaseCopy> = {
     result: [['核心流程', '食物记录、日期更新、周期设置、周期列表与再次记录。'], ['个人节奏', '不同食物分别设置参考周期，并保留修改与忽略的权利。'], ['真实实现', '借助 AI 开发工具完成微信小程序，实现可实际操作的主要流程。']],
     nextTitle: '接下来要看什么',
     next: ['找 5–8 位真实用户做任务测试：第一次记录、找回旧味道、处理“该吃了”，看是否不用解释。', '7 天使用观察：首条记录完成率、回访和再次品尝。', '加大“凭感觉挑”里感觉的权重，再看推荐会不会跟着变。'],
-    closing: '“好久没吃”不替用户决定吃什么。它把多久没吃和个人周期摆在一起，让用户更容易判断今天是否值得再吃。',
     otherWorks: '查看其他作品',
   },
   en: {
@@ -194,7 +192,6 @@ const copy: Record<Language, CaseCopy> = {
     result: [['Core flow', 'Food records, date updates, interval settings, cycle lists, and repeat recording.'], ['Personal rhythm', 'Separate intervals for different foods, with options to adjust or ignore them.'], ['Working implementation', 'AI development tools helped build the WeChat mini program and its usable core flows.']],
     nextTitle: 'Next validation',
     next: ['Task tests with 5–8 real users: first record, finding an old flavor, handling the due list, without explanation.', 'A seven-day field test: first-record completion, return visits, and repeat tasting.', 'Raise the weight of feelings in “pick by feeling”, then check whether suggestions change.'],
-    closing: 'The app places days since a food was last eaten beside its personal interval, helping users judge whether to choose it again today.',
     otherWorks: 'View other works',
   },
   ja: {
@@ -259,7 +256,6 @@ const copy: Record<Language, CaseCopy> = {
     result: [['主要フロー', '食事記録、日付更新、周期設定、周期一覧、再記録。'], ['個人のリズム', '食べ物ごとに目安周期を設定し、変更や見送りを本人が選べる。'], ['実装', 'AI開発ツールを使ってWeChatミニプログラムを制作し、主要フローを操作できるようにした。']],
     nextTitle: '次の検証',
     next: ['実ユーザー5〜8名で、初回記録・久しぶりの味の検索・「そろそろ」一覧の扱いを説明なしでできるか確かめる。', '7日間の利用観察で、初回記録の完了率、再訪、再食を見る。', '「気分で選ぶ」で気分の重みを上げ、推薦が変わるかを確かめる。'],
-    closing: '前回からの日数と個人の周期を並べ、今日もう一度食べたいかを本人が判断しやすくする。',
     otherWorks: '他の作品を見る',
   },
 }
@@ -309,7 +305,7 @@ export default function TasteAgainCasePage() {
           <div className="mt-5"><P>{t.uiCopy}</P></div>
           <div className="mt-10 grid gap-14">
             {t.uiPoints.map((point, i) => (
-              <div key={point.title} className="grid items-center gap-8 sm:grid-cols-[minmax(0,1fr)_240px]">
+              <div key={point.title} className="grid items-center gap-8 sm:grid-cols-[minmax(0,560px)_220px] sm:gap-12">
                 <div>
                   <h3 className="flex gap-3 text-[18px] font-semibold leading-snug"><span className="font-mono text-[13px] leading-7 text-[#A87A07]">{i + 1}.</span>{point.title}</h3>
                   <div className="mt-3"><P>{point.copy}</P></div>
@@ -355,7 +351,6 @@ export default function TasteAgainCasePage() {
           <NumList items={t.result.map(([a, b]) => [a, b] as [string, string])} en={en} />
           <Sub>{t.nextTitle}</Sub>
           <Bullets items={t.next} mark="→" />
-          <div className="mt-10"><Quote>{t.closing}</Quote></div>
           <OtherWorks label={t.otherWorks} />
         </Chapter>
       </LongReadBody>

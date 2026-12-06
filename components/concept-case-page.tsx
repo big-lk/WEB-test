@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './language-context'
-import { portfolioWorks } from '../lib/portfolio-data'
+import { portfolioWorks, type Scenes } from '../lib/portfolio-data'
 import KanseiSignature from './kansei-signature'
 import { kansei } from '../lib/kansei'
 
@@ -210,6 +210,63 @@ const partLinks: Record<string, (number | null)[]> = {
   'alive-energy-link': [0, 1, 2, 3],
   'factory-planning': [0, 0, 1, 2],
   'fridge-timeline': [0, 1, 2, null],
+}
+
+function SceneCards({ s }: { s: Scenes }) {
+  const Rows = ({ rows, compact }: { rows: string[]; compact?: boolean }) => (
+    <dl className={`grid ${compact ? 'mt-3 gap-y-1.5' : 'gap-y-0 divide-y divide-black/[0.07] dark:divide-white/10'} grid-cols-[auto_1fr] gap-x-4 text-[14px] leading-6`}>
+      {rows.map((r, i) => (
+        <div key={i} className={`col-span-2 grid grid-cols-subgrid ${compact ? '' : 'py-2.5'}`}>
+          <dt className="whitespace-nowrap font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{s.rowsK[i]}</dt>
+          <dd className={compact && i === rows.length - 1 ? 'text-[#74777F]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  const Img = ({ src, alt }: { src: string; alt: string }) => (
+    <a href={src} onClick={(e) => openLightbox(e, src, alt)} className="block cursor-zoom-in overflow-hidden rounded-[12px] ring-1 ring-black/[0.06] dark:ring-white/10">
+      <img src={src} alt={alt} loading="lazy" decoding="async" className="block aspect-[700/393] w-full object-cover" />
+    </a>
+  )
+  if (s.layout === 'compare') {
+    return (
+      <div className="mt-8">
+        <div className="grid gap-10">
+          {s.items.map((it) => (
+            <section key={it.title} className={`border-t-2 pt-5 ${it.letter === 'C' ? 'border-[#EEAF1C]' : 'border-[#14161B] dark:border-white/70'}`}>
+              <h3 className="flex items-baseline gap-3 text-[20px] font-semibold"><span className="text-[30px] font-bold leading-none">{it.letter}</span>{it.title}</h3>
+              {it.level ? <p className="mt-1.5 text-[13px] font-semibold tracking-[0.04em] text-[#A87A07] dark:text-[#EEAF1C]">{it.level}</p> : null}
+              {it.quote ? <p className="mt-2 text-[15px] leading-7 text-[#3B3E46] dark:text-neutral-300">{it.quote}</p> : null}
+              <div className="mt-4 grid items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+                <Img src={it.img} alt={`${it.letter} ${it.title}`} />
+                <Rows rows={it.rows} />
+              </div>
+            </section>
+          ))}
+        </div>
+        {s.foot?.length ? (
+          <dl className="mt-8 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-black/[0.08] pt-4 text-[14px] leading-6 dark:border-white/10">
+            {s.foot.map(([k, v]) => (<div key={k} className="col-span-2 grid grid-cols-subgrid"><dt className="whitespace-nowrap font-semibold">{k}</dt><dd className="text-[#3B3E46] dark:text-neutral-300">{v}</dd></div>))}
+          </dl>
+        ) : null}
+        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+      </div>
+    )
+  }
+  return (
+    <div className="mt-8">
+      <ol className="grid gap-x-6 gap-y-10 sm:grid-cols-2">
+        {s.items.map((it, i) => (
+          <li key={it.title} className="min-w-0">
+            <Img src={it.img} alt={it.title} />
+            <h3 className="mt-3.5 flex items-center gap-2.5 text-[17px] font-semibold"><span className="grid size-6 flex-none place-items-center rounded-full bg-[#14161B] text-[12px] font-bold text-white dark:bg-white dark:text-[#14161B]">{i + 1}</span>{it.title}</h3>
+            <Rows rows={it.rows} compact />
+          </li>
+        ))}
+      </ol>
+      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+    </div>
+  )
 }
 
 function FigItem({ f }: { f: Fig }) {
@@ -441,6 +498,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   ))}
                 </ol>
               ) : null}
+              {m.scenes ? <SceneCards s={m.scenes} /> : null}
               <Figures items={m.images} video={m.video} />
             </Chapter>
           ))}
