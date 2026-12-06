@@ -1,0 +1,391 @@
+import type { Market } from '../components/market-table'
+
+/* 场景与同类做法（第 7 轮，2026-12-07）：FrameTrace 和札幌电车用独立长页，数据放这里。
+   其余案例的 market 写在 portfolio-data.ts。来源均为公开资料，未实际试用。 */
+
+type ByLang = { zh: Market; ja: Market; en: Market }
+
+export const frametraceMarket: ByLang = {
+  "zh": {
+    "title": "场景与同类做法",
+    "scene": "主场景：游客到了值得拍的地方，比如札幌钟楼或大通公园，想拍出一张好照片，却不知道站在哪、框多大、用哪颗镜头。现在的办法是举起手机一点点变焦去试，或者出发前在社交平台、机位地图上搜“机位”，到了现场再对着别人的照片猜位置。卡在两处：脑子里的画面，要先举起手机、反复变焦才能核对；别人的好照片只给出大概地点，站位、眼睛高度和焦段都得自己猜。想要的结果：手一比，就知道这一框能不能用原生镜头拍下；走到别人的机位，能站到同一个点上拍。",
+    "notDo": "影视前期的镜头规划；边走边看的路线导航；把私人旧照做成公共内容。",
+    "task": "在现场，把心里想拍的那一框，变成站位、方向和镜头。",
+    "columns": [
+      "做法",
+      "代表",
+      "能做到的",
+      "做不到的"
+    ],
+    "rows": [
+      [
+        "导演取景器 App",
+        "Cadrage 等",
+        "在手机上模拟各种专业相机和镜头的取景，可加画幅框、看太阳轨迹",
+        "要先举起手机；面向影视前期，不对照你手里这台手机的原生焦段"
+      ],
+      [
+        "机位地图",
+        "Locationscout 等",
+        "按坐标找拍摄点，附最佳时段、日出日落方向和拍摄建议",
+        "给的是地点，没有当时的眼睛高度、朝向和取景框，到了现场还要自己对"
+      ],
+      [
+        "今昔复拍 App",
+        "PastCam 等",
+        "把旧照片半透明叠在取景画面上，对齐后拍下“现在”",
+        "要先有那张旧照片；只在屏幕里对齐，不告诉你该站在哪"
+      ],
+      [
+        "头显开放相机画面",
+        "Meta Quest 3 / 3S 的 Passthrough Camera API（2025 年起可上架）",
+        "MR 应用可以读取头显前方的彩色画面",
+        "只是底层能力，没有面向拍照取景的交互"
+      ],
+      [
+        "FrameTrace",
+        "—",
+        "双手比框换算焦距并对照手机镜头；拍下后留下眼位、框和姿势，后来的人对齐复拍",
+        "还没有在真机和真实街道上测过"
+      ]
+    ],
+    "ours": "FrameTrace",
+    "gap": "取景器 App 回答“这一框长什么样”，机位地图回答“去哪拍”，复拍 App 回答“怎样和旧照对齐”。三件事分散在不同工具里，而且都要先举起手机。把双手当作取景器，再把框和眼位一起留在原地，这一段还没有现成的做法。",
+    "risk": "手比的框比手机取景粗；戴头显出门拍照的人还很少，所以近期更现实的形态可能是手机摄像头版（Web 原型已支持）。机位留在现场，也带来隐私和人群聚集的问题，因此新痕迹默认只有自己可见。",
+    "sources": [
+      [
+        "Cadrage Director’s Viewfinder（App Store）",
+        "https://apps.apple.com/us/app/id793232740"
+      ],
+      [
+        "Locationscout（App Store）",
+        "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "PastCam（App Store）",
+        "https://apps.apple.com/us/app/id1217068871"
+      ],
+      [
+        "Meta for Developers：Passthrough Camera API（2025-04）",
+        "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ]
+    ],
+    "checked": "查阅于 2026-12-07；均为公开资料调研，未实际试用"
+  },
+  "ja": {
+    "title": "場面と類似のやり方",
+    "scene": "主な場面：札幌市時計台や大通公園のような撮りがいのある場所で、良い一枚を撮りたいが、どこに立ち、どれくらいの枠で、どのレンズを使えばよいか分からない。今はスマートフォンを構えて少しずつズームして試すか、出発前に SNS や撮影スポットの地図で「撮影スポット」を調べ、現地で他人の写真を見ながら位置を推測している。つまずくのは二か所。頭の中の画面を確かめるには、まずスマートフォンを構えてズームを繰り返さなければならない。他人の良い写真からは大まかな場所しか分からず、立ち位置、目の高さ、焦点距離は自分で推測するしかない。望む結果は、手で枠を作れば、その枠がネイティブのレンズで撮れるかがすぐ分かること。そして他人が撮った位置に行けば、同じ点に立って撮れること。",
+    "notDo": "映像制作のプリプロダクションでのレンズ計画、歩きながら見る経路案内、個人の古い写真を公開コンテンツにすること。",
+    "task": "現地で、撮りたい一枠を、立ち位置・向き・レンズに置き換える。",
+    "columns": [
+      "やり方",
+      "例",
+      "できること",
+      "できないこと"
+    ],
+    "rows": [
+      [
+        "ディレクターズビューファインダーのアプリ",
+        "Cadrage など",
+        "各種のプロ用カメラとレンズの画角をスマートフォンで再現し、フレームラインや太陽の軌道も表示できる",
+        "まずスマートフォンを構える必要がある。映像の準備向けで、手元のスマートフォンのネイティブ焦点距離とは照合しない"
+      ],
+      [
+        "撮影スポットの地図",
+        "Locationscout など",
+        "座標で撮影地点を探せ、適した時間帯、日の出・日の入りの方向、撮影のこつも分かる",
+        "分かるのは場所だけで、撮影時の目の高さ、向き、枠はない。現地で自分で合わせる必要がある"
+      ],
+      [
+        "今昔の撮り直しアプリ",
+        "PastCam など",
+        "古い写真を半透明でカメラ画面に重ね、位置を合わせて「今」を撮れる",
+        "元の写真が必要。画面上で合わせるだけで、どこに立てばよいかは教えない"
+      ],
+      [
+        "ヘッドセットのカメラ映像の開放",
+        "Meta Quest 3 / 3S の Passthrough Camera API（2025 年からストア公開可）",
+        "MR アプリがヘッドセット前方のカラー映像を読める",
+        "基盤となる機能で、撮影の構図づくりのための操作はない"
+      ],
+      [
+        "FrameTrace",
+        "—",
+        "両手の枠を焦点距離に換算してスマートフォンのレンズと照合し、撮影後は目の位置・枠・姿勢を残して、後の人が合わせて撮り直せる",
+        "実機と実際の街ではまだ試していない"
+      ]
+    ],
+    "ours": "FrameTrace",
+    "gap": "ビューファインダーのアプリは「この枠がどう写るか」、撮影スポットの地図は「どこで撮るか」、撮り直しアプリは「古い写真とどう合わせるか」に答える。三つは別々の道具に分かれていて、どれもまずスマートフォンを構える必要がある。両手をファインダーにし、枠と目の位置を現地に残すところまでをつなぐやり方は、まだない。",
+    "risk": "手で作る枠はスマートフォンの画面より粗い。ヘッドセットを着けて撮影に出かける人はまだ少ないので、当面はスマートフォンのカメラで使う形（Web 試作で対応済み）の方が現実的かもしれない。撮影位置を現地に残すと、プライバシーや人の集中の問題も生じるため、新しい痕跡は初期設定で自分だけに表示する。",
+    "sources": [
+      [
+        "Cadrage Director’s Viewfinder（App Store）",
+        "https://apps.apple.com/us/app/id793232740"
+      ],
+      [
+        "Locationscout（App Store）",
+        "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "PastCam（App Store）",
+        "https://apps.apple.com/us/app/id1217068871"
+      ],
+      [
+        "Meta for Developers：Passthrough Camera API（2025-04）",
+        "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ]
+    ],
+    "checked": "2026-12-07 確認。いずれも公開資料による調査で、実際には使っていない"
+  },
+  "en": {
+    "title": "Use scene and alternatives",
+    "scene": "Main scene: at a place worth photographing, such as the Sapporo Clock Tower or Odori Park, a visitor wants a good shot but does not know where to stand, how wide to frame, or which lens to use. Today they raise the phone and zoom bit by bit, or search social media and photo-spot maps before the trip, then guess the position on site from someone else’s photo. Two things get in the way: checking the picture in their head means raising the phone and zooming again and again; and a good photo by someone else gives only a rough location, so the standing point, eye height and focal length are left to guesswork. What they want: frame with their hands and know at once whether a native lens can take it; walk to someone else’s spot and stand exactly where they stood.",
+    "notDo": "Lens planning for film pre-production; turn-by-turn navigation while walking; turning private old photos into public content.",
+    "task": "On site, turn the frame in your head into a standing point, a direction and a lens.",
+    "columns": [
+      "Approach",
+      "Example",
+      "What it does",
+      "What it cannot do"
+    ],
+    "rows": [
+      [
+        "Director’s viewfinder apps",
+        "Cadrage and others",
+        "Simulates the framing of professional camera and lens combinations on a phone, with framelines and the sun’s path",
+        "You still raise the phone first; built for film prep, it does not check against the native lenses of the phone in your hand"
+      ],
+      [
+        "Photo-spot maps",
+        "Locationscout and others",
+        "Finds spots by coordinates, with best times, sunrise and sunset directions and tips",
+        "Gives a place, not the eye height, direction or frame of the original shot; you still line it up yourself"
+      ],
+      [
+        "Then-and-now rephotography apps",
+        "PastCam and others",
+        "Overlays an old photo on the camera view so you can line up the “now” shot",
+        "You need the old photo first; it aligns on screen but does not tell you where to stand"
+      ],
+      [
+        "Headset camera access",
+        "Meta Quest 3 / 3S Passthrough Camera API (publishable on the store since 2025)",
+        "Mixed-reality apps can read the colour camera view in front of the headset",
+        "A platform capability, with no interaction designed for framing a photo"
+      ],
+      [
+        "FrameTrace",
+        "—",
+        "Turns a two-handed frame into a focal length matched to the phone’s lenses; after the shot, leaves the eye position, frame and pose so the next person can line up",
+        "Not yet tested on the headset or on a real street"
+      ]
+    ],
+    "ours": "FrameTrace",
+    "gap": "Viewfinder apps answer “what will this frame look like”, photo-spot maps answer “where to shoot”, rephotography apps answer “how to match an old photo”. The three live in separate tools, and all of them start with raising the phone. Using the hands as the viewfinder and leaving the frame and eye position on site is still open.",
+    "risk": "A hand-made frame is coarser than a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default.",
+    "sources": [
+      [
+        "Cadrage Director’s Viewfinder(App Store)",
+        "https://apps.apple.com/us/app/id793232740"
+      ],
+      [
+        "Locationscout(App Store)",
+        "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "PastCam(App Store)",
+        "https://apps.apple.com/us/app/id1217068871"
+      ],
+      [
+        "Meta for Developers: Passthrough Camera API(2025-04)",
+        "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ]
+    ],
+    "checked": "checked 2026-12-07; researched from public sources, not used hands-on"
+  }
+}
+
+export const tramMarket: ByLang = {
+  "zh": {
+    "title": "广告主的处境与同类做法",
+    "scene": "这件事有两方。企业一方：看不到自家广告放到新车上会是什么样，于是更倾向投旧车，或者不投（见上文）。路人一方：车身广告在街上一闪而过，很少有人停下来看，更少有人拍下来。",
+    "notDo": "车内广告和站台广告的设计；投放价格与排期。",
+    "task": "企业：看清自家的故事放到新车上是什么样，判断值不值得投。路人：在街上认出这家企业，并愿意多看一眼。",
+    "columns": [
+      "做法",
+      "先例",
+      "做到的",
+      "没有回答的"
+    ],
+    "rows": [
+      [
+        "单车车身全面广告",
+        "札幌市电等各地路面电车的常规做法；在札幌，全面广告要先经市里的广告顾问对设计和色彩提意见",
+        "在一辆车上大面积展示一家企业",
+        "新车可画的面积小，企业缺少可以参考的案例"
+      ],
+      [
+        "为新车办广告设计比赛",
+        "札幌市交通事业振兴公社：Sirius 单色涂装广告比赛（2025）、市电涂装设计比赛（2026）",
+        "公开展示新车上能做出什么效果",
+        "作品不是为某一家企业画的，企业仍要自己代入"
+      ],
+      [
+        "两辆车互换涂装的联名",
+        "JR 西日本 227 系 × 广岛电铁 5100 形（2024 年 9 月起运行）",
+        "两辆车一起成为话题，吸引人拍照",
+        "是两家交通企业之间的合作，不是同一家广告主讲自己的故事"
+      ],
+      [
+        "新旧车配对（本作）",
+        "—",
+        "旧车讲企业的来处，新车讲它的下一步；为每家受邀企业画自己的方案",
+        "路人的注意力和企业的投放意愿还没有测量"
+      ]
+    ],
+    "ours": "新旧车配对（本作）",
+    "gap": "公社在推新车广告，但比赛作品是通用的；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
+    "risk": "两辆车同时投放，成本高于单车；两辆车不一定同时出现在同一处，故事可能只被看到一半，所以每辆车单独看也要成立。路人和企业两方面的效果都还没有调查。",
+    "sources": [
+      [
+        "札幌市：車体利用広告",
+        "https://www.city.sapporo.jp/s080/12384.html"
+      ],
+      [
+        "北海道新聞：シリウスのモノクロラッピングコンテスト（2025-08）",
+        "https://www.hokkaido-np.co.jp/article/1205205/"
+      ],
+      [
+        "北海道新聞：市電ラッピングデザインコンテスト（2026-02）",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
+      ],
+      [
+        "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
+        "https://toyokeizai.net/articles/-/861651"
+      ]
+    ],
+    "checked": "查阅于 2026-12-07；两篇报纸报道正文为付费内容，只核对了公开部分"
+  },
+  "ja": {
+    "title": "広告主の状況と類似のやり方",
+    "scene": "関わるのは二者。企業の側：自社の広告が新型車に載るとどう見えるかを想像できず、旧型車を選ぶか、出稿を見送りがちになる（前述）。通行人の側：車体広告は街を一瞬で通り過ぎ、立ち止まって見る人は少なく、撮る人はさらに少ない。",
+    "notDo": "車内広告や停留場の広告のデザイン、出稿料金と期間。",
+    "task": "企業：自社の物語が新型車に載るとどうなるかを見て、出稿の価値を判断する。通行人：街でその企業に気づき、もう一度見たくなる。",
+    "columns": [
+      "やり方",
+      "先例",
+      "できたこと",
+      "答えていないこと"
+    ],
+    "rows": [
+      [
+        "1 両の車体全面広告",
+        "札幌市電など各地の路面電車の通常のやり方。札幌では全面広告の前に、市の広告アドバイザーがデザインと色彩について意見を述べる",
+        "1 両で一つの企業を大きく見せる",
+        "新型車は描ける面積が小さく、企業が参考にできる事例が少ない"
+      ],
+      [
+        "新型車の広告デザインコンテスト",
+        "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025）、市電ラッピングデザインコンテスト（2026）",
+        "新型車でどんな表現ができるかを広く見せる",
+        "作品は特定の企業のために描かれておらず、企業は自社に置き換えて考える必要がある"
+      ],
+      [
+        "2 両でデザインを交換するコラボ",
+        "JR 西日本 227 系 × 広島電鉄 5100 形（2024 年 9 月から運行）",
+        "2 両がそろって話題になり、撮影を誘う",
+        "交通事業者どうしの協力で、一つの広告主が自社の物語を語るものではない"
+      ],
+      [
+        "新旧車の組み合わせ（本作）",
+        "—",
+        "旧型車で企業の歩みを、新型車でこれからを描く。招待した企業ごとに自社の案を描いた",
+        "通行人の注目と企業の出稿意向はまだ測っていない"
+      ]
+    ],
+    "ours": "新旧車の組み合わせ（本作）",
+    "gap": "公社は新型車の広告を広めようとしているが、コンテストの作品は特定の企業向けではない。2 両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
+    "risk": "2 両同時の出稿は 1 両より費用がかかる。2 両が同じ時に同じ場所に現れるとは限らず、物語の半分しか見られないこともあるので、1 両だけで見ても成り立つ必要がある。通行人と企業のどちらの効果もまだ調べていない。",
+    "sources": [
+      [
+        "札幌市：車体利用広告",
+        "https://www.city.sapporo.jp/s080/12384.html"
+      ],
+      [
+        "北海道新聞：シリウスのモノクロラッピングコンテスト（2025-08）",
+        "https://www.hokkaido-np.co.jp/article/1205205/"
+      ],
+      [
+        "北海道新聞：市電ラッピングデザインコンテスト（2026-02）",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
+      ],
+      [
+        "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
+        "https://toyokeizai.net/articles/-/861651"
+      ]
+    ],
+    "checked": "2026-12-07 確認。新聞記事 2 本は本文が有料のため、公開部分のみ確認"
+  },
+  "en": {
+    "title": "The advertiser’s situation and alternatives",
+    "scene": "Two parties are involved. The company cannot picture its own ad on the new car, so it leans towards the older cars or does not advertise at all (see above). The passer-by sees a body ad flash past; few stop to look, and fewer take a photo.",
+    "notDo": "Design of in-car or stop advertising; ad prices and scheduling.",
+    "task": "Company: see what its own story looks like on the new car and judge whether it is worth buying. Passer-by: recognise the company on the street and want a second look.",
+    "columns": [
+      "Approach",
+      "Precedent",
+      "What it achieves",
+      "What it leaves open"
+    ],
+    "rows": [
+      [
+        "Single-car full wrap",
+        "Standard on Sapporo and other Japanese streetcars; in Sapporo, the city’s advertising advisers comment on design and colour before a full wrap is approved",
+        "Shows one company large on one car",
+        "Little paintable area on the new car, and few examples for companies to go by"
+      ],
+      [
+        "Design contests for the new car",
+        "Sapporo City Transportation Public Corporation: monochrome wrap contest for Sirius (2025), streetcar wrap design contest (2026)",
+        "Shows publicly what is possible on the new car",
+        "Entries are not drawn for any particular company, so companies still have to imagine their own"
+      ],
+      [
+        "Two vehicles swapping liveries",
+        "JR West 227 series × Hiroshima Electric Railway 5100 (running since September 2024)",
+        "The pair becomes news and invites photos",
+        "A collaboration between two transport operators, not one advertiser telling its own story"
+      ],
+      [
+        "Old–new pairing (this project)",
+        "—",
+        "The old car tells where the company comes from, the new car what it will do next; a proposal drawn for each invited company",
+        "Passer-by attention and companies’ willingness to buy are not yet measured"
+      ]
+    ],
+    "ours": "Old–new pairing (this project)",
+    "gap": "The operator is promoting ads on the new car, but contest entries are generic; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
+    "risk": "Two cars cost more than one, and they will not always appear together, so a viewer may see only half the story; each car has to work on its own. Neither the passer-by nor the company side has been surveyed yet.",
+    "sources": [
+      [
+        "札幌市: 車体利用広告",
+        "https://www.city.sapporo.jp/s080/12384.html"
+      ],
+      [
+        "北海道新聞: シリウスのモノクロラッピングコンテスト(2025-08)",
+        "https://www.hokkaido-np.co.jp/article/1205205/"
+      ],
+      [
+        "北海道新聞: 市電ラッピングデザインコンテスト(2026-02)",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
+      ],
+      [
+        "東洋経済: JR西日本×広島電鉄 ラッピングコラボ(2025-03)",
+        "https://toyokeizai.net/articles/-/861651"
+      ]
+    ],
+    "checked": "checked 2026-12-07; the two newspaper articles are paywalled, so only their public parts were checked"
+  }
+}
+

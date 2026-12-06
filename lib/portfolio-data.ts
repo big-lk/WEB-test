@@ -274,6 +274,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: a Chinese graduate student or employee in Japan whose turn comes to speak at a lab or team meeting. Reading and writing are fine, but halfway through a sentence the next word will not come, so they stall with “eto” or switch to something simpler. Today they write a script before the meeting and read it out, or practise textbook sentences in a speaking app after work. Two things get in the way: nobody helps during those few stuck seconds; and afterwards they only remember that it went badly, not where they got stuck, so next time they stall in the same kind of place. What they want: just enough of a hint at the moment they stall, and their own stuck sentences to practise after the meeting.", "notDo": "Exam preparation and pronunciation scores; meeting interpretation and captions; real-time ghost-speaking on the user’s behalf.", "task": "Practise what I am about to say until I can keep going even when I stall.", "columns": ["Approach", "Example", "What you practise", "When it helps", "What it cannot do"], "rows": [["Course-based AI speaking apps", "Speak, ELSA Speak and others", "Course phrases and role-play scenes", "Feedback on pronunciation and grammar during practice", "The material is not what you need to say; it never enters a real meeting"], ["Presentation and meeting coaches", "Microsoft Speaker Coach, Yoodli", "Real rehearsals or meetings", "Pace cues during rehearsal; a report on filler words and repetition afterwards", "Looks at speaking habits, not at getting past the stuck sentence; the Teams version supports English only"], ["Writing a script and reading it", "—", "Your own words", "Before the meeting", "Stalls as soon as you leave the script, and you do not know where"], ["Iiyodomi", "—", "What you need to say, plus sentences you stalled on in meetings", "At the moment you stall, hints step up with the length of the pause; after the meeting, stuck points become a practice script", "Rules tested only on simulated data; no tests with real people yet"]], "ours": "Iiyodomi", "gap": "Course apps train textbook material and meeting coaches watch habits; neither steps in during the stuck seconds. Practising your own words, hinting by pause length at the moment you stall, and bringing meeting stalls back into practice are not yet joined up anywhere, and meeting support for speaking Japanese is rare.", "risk": "A helper window open during a meeting can distract, and a hint can arrive at the wrong moment, so it waits for the user to think first and then steps up. False alarms and recognition lag in real meetings still need tests with real people.", "sources": [["Speak(App Store)", "https://apps.apple.com/us/app/-/id1286609883"], ["ELSA Speak(App Store)", "https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886"], ["Microsoft Support: Speaker Coach in Teams", "https://support.microsoft.com/teams/meetings-events/speaker-coach-in-microsoft-teams-meetings"], ["Microsoft Support: Suggestions from Speaker Coach", "https://support.microsoft.com/powerpoint/suggestions-from-speaker-coach"], ["Yoodli blog(2022-12)", "https://yoodli.ai/blog/how-to-speak-better-in-virtual-meetings-5-tips-for-improvement"]], "checked": "checked 2026-12-07; researched from public sources, not used hands-on; the Yoodli description comes from its 2022 blog and may be out of date"},
       title: 'Iiyodomi: Speaking Practice That Starts Where You Get Stuck',
       type: 'Web app / Speaking practice · AI',
       category: 'Web app / Speaking practice · AI',
@@ -334,21 +335,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/iiyodomi/impact-en.jpg', alt: 'Tree of design effects and outlook', caption: 'Three layers of what one stall leads to, and outlook', wide: true },
           ] },
       ],
-      comparison: {
-        title: 'How it differs from typical AI speaking apps',
-        intro: 'Typical AI speaking apps center on courses, role-play and pronunciation feedback. This project focuses on what the user needs to say and on the moment of getting stuck.',
-        columns: ['Iiyodomi', 'Typical AI speaking apps (ELSA Speak, Speak, etc.)'],
-        rows: [
-          ['What you practice', 'Your own words: narration turned into a script; sentences you stalled on in meetings', 'Courses and role-play scenarios'],
-          ['When it helps', 'At the moment you get stuck, stepping up with the pause', 'Feedback on pronunciation, grammar etc. after speaking'],
-          ['What it tracks', 'Stalls, pauses, expressions you actually said', 'Pronunciation accuracy, scores and progress'],
-          ['Real situations', 'Records your stalls during meetings and turns them into scripts', 'Simulated interviews, meetings and other scenes'],
-        ],
-        sources: [
-          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
-          ['Speak', 'https://www.speak.com/'],
-        ],
-      },
       href: '/works/iiyodomi',
     },
     {
@@ -490,6 +476,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: the power strip under a desk or on a kitchen counter is full of plugs. You want to unplug one appliance but cannot tell which cable leads where, and you cannot see which appliance is drawing power. Today people trace the cable by hand, label the plugs, or switch to a smart plug with energy monitoring and check on the phone. Two things get in the way: the information lives on the phone, which does not help while you stand at the strip; and every appliance has its own indicator lights that do not match each other. What they want: a glance at the strip shows which outlet is in use, how much it draws, and which appliance it belongs to.", "notDo": "Scheduling appliances by electricity price or switching them remotely; whole-home energy management.", "task": "At the strip, without the phone, tell which appliance each outlet feeds and how much power it is using.", "columns": ["Approach", "Example", "Where power use is shown", "Relation to other appliances"], "rows": [["Smart power strip with energy monitoring", "TP-Link Kasa HS300", "Per outlet, in the phone app", "Its own outlets only"], ["Strip with a light ring per outlet showing consumption", "Shelly Power Strip 4 Gen4 (announced 2025)", "A light ring around each outlet; public material does not say whether the colour changes with consumption", "Its own outlets only"], ["Appliance energy overview", "Samsung SmartThings Energy", "Monthly use and expected bill on the phone, with an alert above a target", "Connected appliances summed up in the app"], ["Smart-speaker light ring", "Amazon Echo", "Does not show power; colours show listening, notifications, mute and so on", "Each device has its own colours"], ["ALIVE", "—", "Outlet rings change colour with power, in the same colour and at the same time as the appliance’s own ring", "Strip, kettle and microwave share one light ring; tap the phone on the dial to send settings"]], "ours": "ALIVE", "gap": "Power information mostly stays on the phone. A production strip with per-outlet rings showing consumption appeared only in 2025, and it too stops at the strip. Matching the strip and the appliances by colour, and letting several machines’ lights change together, is still open. ALIVE was designed in 2023–2024.", "risk": "Every appliance needs a ring and a link to the others, which one brand alone can hardly cover across a home. Colour alone is hard for people with colour-vision deficiency, so brightness or length should carry the same information (the kettle already shows water level by ring length). This is an industrial-design concept with no working prototype.", "sources": [["Kasa HS300", "https://www.kasasmart.com/us/products/smart-plugs/kasa-smart-wi-fi-power-strip-hs300"], ["Notebookcheck: Shelly Power Strip 4 Gen4(2025-08)", "https://www.notebookcheck.net/Shelly-smart-Power-Strip-4-Gen4-on-the-way.1097157.0.html"], ["Samsung: SmartThings Energy", "https://www.samsung.com/ca/home-appliances/smartthings/energy"], ["PCWorld: Amazon Echo light meanings", "https://www.pcworld.com/article/578763/what-the-flashing-lights-on-your-amazon-echo-mean.html"]], "checked": "checked 2026-12-07; researched from public sources, not used hands-on"},
       motto: 'When people can see how much power their appliances draw, they care more about the environment.',
       title: 'ALIVE: Smart Appliances Linked by a Light Ring',
       type: 'Industrial design / Appliance system',
@@ -1022,6 +1009,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：日本の大学院で学ぶ人や日本で働く中国人が、ゼミや定例会議で自分の発言の番になる。読み書きは問題ないのに、話の途中で次の言葉が出てこず、「えーと」でつなぐか、もっと簡単な言い方に逃げてしまう。今は会議の前に話す内容を原稿にして読み上げるか、仕事の後に会話アプリで教材の文を練習している。つまずくのは二か所。詰まった数秒の間、助けてくれるものがない。会議の後には「うまく話せなかった」ことしか覚えておらず、どこで詰まったか思い出せないので、次も同じ種類の箇所で詰まる。望む結果は、詰まったときにちょうど足りるだけのヒントがもらえ、会議の後に自分が詰まった文で練習できること。", "notDo": "試験対策と発音の採点、会議の通訳や字幕、利用者の代わりにその場で話してしまう代弁。", "task": "自分がこれから話す内容を、詰まっても続けられるまで練習する。", "columns": ["やり方", "例", "何を練習するか", "いつ助けるか", "できないこと"], "rows": [["コース型の AI 会話アプリ", "Speak、ELSA Speak など", "教材の定型文とロールプレイの場面", "練習中に発音や文法をその場でフィードバック", "教材は自分が話す内容ではない。実際の会議には入らない"], ["プレゼン・会議のコーチ", "Microsoft の Speaker Coach、Yoodli", "実際のリハーサルや会議", "リハーサル中に話す速さを示し、終了後に口癖や繰り返しを報告", "見るのは話し方の癖で、詰まった一文を続ける手助けはしない。Teams 版は英語のみ"], ["会議の前に原稿を書いて読む", "—", "自分の言葉", "会議の前", "原稿を離れると詰まり、どこで詰まるかも分からない"], ["言い淀み", "—", "自分が話す内容と、会議で詰まった文", "詰まったその場で、間の長さに応じて段階的にヒント。会議の後に練習原稿にする", "規則は模擬データでしか確かめておらず、実際の人での試験はまだ"]], "ours": "言い淀み", "gap": "コース型のアプリは教材を、会議のコーチは話し方の癖を扱い、どちらも詰まったその数秒には手を出さない。自分の言葉で練習し、詰まったときに間の長さでヒントを出し、会議で詰まった箇所を練習に戻す。この三つをつなぐやり方はまだない。日本語の発言を支える会議の補助も少ない。", "risk": "会議中に補助の小窓を開いていると気が散ることがあり、ヒントの出るタイミングがずれることもある。そのため、まず本人が考える時間を待ち、段階的に出す。実際の会議での誤検出と認識の遅れは、人による試験で確かめる必要がある。", "sources": [["Speak（App Store）", "https://apps.apple.com/us/app/-/id1286609883"], ["ELSA Speak（App Store）", "https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886"], ["Microsoft Support：Speaker Coach in Teams", "https://support.microsoft.com/teams/meetings-events/speaker-coach-in-microsoft-teams-meetings"], ["Microsoft Support：Suggestions from Speaker Coach", "https://support.microsoft.com/powerpoint/suggestions-from-speaker-coach"], ["Yoodli blog（2022-12）", "https://yoodli.ai/blog/how-to-speak-better-in-virtual-meetings-5-tips-for-improvement"]], "checked": "2026-12-07 確認。いずれも公開資料による調査で、実際には使っていない。Yoodli の説明は 2022 年の公式ブログによるもので、機能は変わっている可能性がある"},
       title: '言い淀み：詰まった瞬間から始める話す練習',
       type: 'Web アプリ / スピーキング練習 · AI',
       category: 'Web アプリ / スピーキング練習 · AI',
@@ -1082,21 +1070,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/iiyodomi/impact-ja.jpg', alt: 'デザインの意味の樹形図と展望', caption: '一度の詰まりがもたらす三つの層と展望', wide: true },
           ] },
       ],
-      comparison: {
-        title: 'よくある AI 会話アプリとの違い',
-        intro: 'よくある AI 会話アプリは、コース、ロールプレイ、発音のフィードバックが中心。本作は、本人が話したいことと、詰まったその瞬間に重点を置いた。',
-        columns: ['言い淀み', 'よくある AI 会話アプリ（ELSA Speak、Speak など）'],
-        rows: [
-          ['何を練習するか', '自分が話したいこと：話した内容を原稿に整える。会議で詰まった文', 'コースとロールプレイの場面'],
-          ['いつ助けるか', '詰まったその瞬間、間の長さに応じて段階的に', '話した後に発音や文法などをフィードバック'],
-          ['何を見るか', '詰まり、間、自分で口にした表現', '発音の正確さ、点数、学習の進み具合'],
-          ['実際の場面', '会議中に自分の詰まりを記録し、後で練習原稿にする', '面接や会議などを模した会話'],
-        ],
-        sources: [
-          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
-          ['Speak', 'https://www.speak.com/'],
-        ],
-      },
       href: '/works/iiyodomi',
     },
     {
@@ -1215,6 +1188,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：机の下やキッチンカウンターの電源タップがプラグでいっぱいになり、ある家電のプラグを抜きたいのに、どのコードがどこにつながっているか分からない。家のどの家電が電気を使っているかも見えない。今はコードをたどる、プラグにラベルを貼る、あるいは電力量を測れるスマートプラグに替えてスマートフォンで確かめている。つまずくのは二か所。情報はスマートフォンの中にあり、タップの前に立ったときには役に立たない。家電ごとに表示ランプの決まりが違い、互いに対応しない。望む結果は、タップの前で一目見れば、どの口が使われていて、どれくらい使っていて、どの家電とつながっているかが分かること。", "notDo": "電気料金に合わせた家電の自動制御や遠隔操作、家全体のエネルギー管理。", "task": "タップの前でスマートフォンを出さずに、それぞれの口がどの家電につながり、どれだけ電気を使っているかを見分ける。", "columns": ["やり方", "例", "消費電力を表示する場所", "ほかの家電との関係"], "rows": [["電力量を測れるスマート電源タップ", "TP-Link Kasa HS300", "スマートフォンのアプリで口ごとに確認", "自分の口だけ"], ["口ごとのライトリングで消費電力を示すタップ", "Shelly Power Strip 4 Gen4（2025 年発表）", "各口の周りのライトリング。消費電力で色が変わるかは公開資料に記載がない", "自分の口だけ"], ["家電の電力使用の一覧", "Samsung SmartThings Energy", "スマートフォンで月々の使用量と予想電気代を表示し、目標を超えると通知", "つないだ家電をアプリで集計"], ["スマートスピーカーのライトリング", "Amazon Echo", "消費電力は示さない。色は聞き取り中、通知、ミュートなどの状態", "機器ごとに独自の色"], ["ALIVE", "—", "口のライトリングが消費電力で色を変え、対応する家電のリングと同じ色で同時に変わる", "タップ、電気ケトル、電子レンジが同じライトリングを使う。スマートフォンをつまみに当てて設定を送る"]], "ours": "ALIVE", "gap": "消費電力の情報はほとんどスマートフォンの中にある。口のライトリングで消費電力を示す量産のタップが出てきたのは 2025 年で、それもタップの中だけで完結している。タップと家電を同じ色で対応させ、複数の機器の光を一緒に変える部分は、まだ空いている。ALIVE の案は 2023〜2024 年に作った。", "risk": "すべての家電にライトリングと相互の通信が必要で、一つのブランドで家全体をそろえるのは難しい。色だけでの区別は色覚に多様性のある人にとって分かりにくく、明るさや長さでも同じ情報を示す必要がある（電気ケトルではリングの長さで水量を示している）。本作はインダストリアルデザインの構想で、動作する試作機は作っていない。", "sources": [["Kasa HS300", "https://www.kasasmart.com/us/products/smart-plugs/kasa-smart-wi-fi-power-strip-hs300"], ["Notebookcheck：Shelly Power Strip 4 Gen4（2025-08）", "https://www.notebookcheck.net/Shelly-smart-Power-Strip-4-Gen4-on-the-way.1097157.0.html"], ["Samsung：SmartThings Energy", "https://www.samsung.com/ca/home-appliances/smartthings/energy"], ["PCWorld：Amazon Echo light meanings", "https://www.pcworld.com/article/578763/what-the-flashing-lights-on-your-amazon-echo-mean.html"]], "checked": "2026-12-07 確認。いずれも公開資料による調査で、実際には使っていない"},
       motto: '電気製品の出力を目で感じ取れるようになると、人は環境に関心を持つようになる。',
       title: 'ALIVE：ライトリングでつながるスマート家電',
       type: 'インダストリアルデザイン / 家電システム',
@@ -1686,6 +1660,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'iiyodomi',
+      market: {"title": "场景与同类做法", "scene": "主场景：在日本读研或工作的中国人，组会、例会轮到自己发言。读写不差，说到一半下一个词却出不来，只好用「えーと」拖时间，或者换成更简单的说法。现在的办法是会前把要说的话写成稿照着念，或者下班后用口语 App 练课程里的句子。卡在两处：卡住的那几秒没人帮；会后只记得“没说好”，想不起卡在哪，下次还是卡在同一类地方。想要的结果：卡住时得到刚好够用的提示，会后拿自己卡过的句子来练。", "notDo": "考试备考和发音打分；会议同传与字幕；替用户把话说完的实时代答。", "task": "把自己接下来要说的话，练到卡住时也能接下去。", "columns": ["做法", "代表", "练的是什么", "什么时候帮", "做不到的"], "rows": [["课程型 AI 口语 App", "Speak、ELSA Speak 等", "课程里的常用句和角色扮演情境", "练习中实时给发音、语法反馈", "材料不是自己要说的话；不进入真实会议"], ["演讲与会议教练", "Microsoft 的 Speaker Coach、Yoodli", "真实的排练或会议", "排练时提示语速，结束后报告口头禅、重复用语等", "看的是表达习惯，不帮人把卡住的那句接下去；Teams 版只支持英语"], ["会前写稿照着念", "—", "自己的话", "会前", "离开稿子就卡，也不知道会卡在哪"], ["言い淀み", "—", "自己要说的话，和会议里卡过的句子", "卡住的当下按停顿时长逐级提示；会后做成练习稿", "规则只在模拟数据上检验过，还没有真人测试"]], "ours": "言い淀み", "gap": "课程型 App 练的是教材，会议教练看的是习惯，两者都不在卡住的那几秒出手。用自己的话练、卡住当下按停顿给提示、把会议里的卡点带回练习，这三步连在一起还没有现成的做法；面向日语发言的会议辅助也很少。", "risk": "开会时开着辅助窗口可能分心，提示也可能来得不是时候，所以先等用户自己想，再逐级给。真实会议里的误报和识别延迟，要靠真人测试确认。", "sources": [["Speak（App Store）", "https://apps.apple.com/us/app/-/id1286609883"], ["ELSA Speak（App Store）", "https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886"], ["Microsoft Support：Speaker Coach in Teams", "https://support.microsoft.com/teams/meetings-events/speaker-coach-in-microsoft-teams-meetings"], ["Microsoft Support：Suggestions from Speaker Coach", "https://support.microsoft.com/powerpoint/suggestions-from-speaker-coach"], ["Yoodli blog（2022-12）", "https://yoodli.ai/blog/how-to-speak-better-in-virtual-meetings-5-tips-for-improvement"]], "checked": "查阅于 2026-12-07；均为公开资料调研，未实际试用；Yoodli 的说明来自 2022 年的官方博客，功能可能已有变化"},
       title: '言い淀み：从卡住的那一刻开始练口语',
       type: 'Web 应用 / 口语练习 · AI',
       category: 'Web 应用 / 口语练习 · AI',
@@ -1746,21 +1721,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/iiyodomi/impact-zh.jpg', alt: '设计意义的树状图与展望', caption: '一次卡顿带来的三层作用，以及展望', wide: true },
           ] },
       ],
-      comparison: {
-        title: '和常见 AI 口语 App 的区别',
-        intro: '常见的 AI 口语 App 以课程、角色扮演和发音反馈为主。本作把重点放在用户自己要说的话，以及卡住的那一刻。',
-        columns: ['言い淀み', '常见 AI 口语 App（ELSA Speak、Speak 等）'],
-        rows: [
-          ['练什么', '自己要说的话：口述后整理成稿，会议里卡过的句子', '课程和角色扮演场景'],
-          ['什么时候帮', '卡住的当下，按停顿时长逐级给提示', '说完后给发音、语法等反馈'],
-          ['看什么', '卡点、停顿、自己说出口的表达', '发音准确度、分数和学习进度'],
-          ['真实场景', '在会议中记录自己的卡点，会后做成练习稿', '模拟面试、会议等场景对话'],
-        ],
-        sources: [
-          ['ELSA Speak（App Store）', 'https://apps.apple.com/us/app/elsa-learn-and-speak-english/id1083804886'],
-          ['Speak', 'https://www.speak.com/'],
-        ],
-      },
       href: '/works/iiyodomi',
     },
     {
@@ -1877,6 +1837,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      market: {"title": "场景与同类做法", "scene": "主场景：书桌下或厨房台面上的插排插满了插头，想拔掉某台电器，却分不清哪根线通到哪里；家里哪台电器在耗电也看不见。现在的办法是顺着线摸、给插头贴标签，或者换成带电量统计的智能插座，在手机里查。卡在两处：信息在手机里，人站在插排前时用不上；每台家电各有一套指示灯，彼此对不上号。想要的结果：站在插排前看一眼，就知道哪一路在用、用了多少，以及它和哪台电器是一对。", "notDo": "按电价自动调度家电、远程开关；整屋的能源管理。", "task": "站在插排前、不拿手机，就能认出每一路通向哪台电器、在用多少电。", "columns": ["做法", "代表", "功耗显示在哪", "和其他家电的关系"], "rows": [["带电量统计的智能插排", "TP-Link Kasa HS300", "手机 App 里逐个查看", "只管自己的插孔"], ["插孔灯环显示功耗的插排", "Shelly Power Strip 4 Gen4（2025 年发布）", "每个插孔外圈的灯环；公开资料没有说明是否按功耗变色", "只管自己的插孔"], ["家电能耗总览", "Samsung SmartThings Energy", "手机里看月度用电和预计电费，超出目标时提醒", "接入的家电汇总在 App 里"], ["智能音箱的灯环", "Amazon Echo", "不显示功耗；颜色表示聆听、通知、静音等状态", "每台设备用自己的一套颜色"], ["ALIVE", "—", "插孔灯环按功耗变色，并和对应电器的灯环同色、同步", "插排、热水壶、微波炉共用一种灯环；手机贴旋钮传设定"]], "ours": "ALIVE", "gap": "功耗信息大多留在手机里。直到 2025 年，才出现在插孔上用灯环显示功耗的量产插排，而且也只管插排自己。让插排和电器用同一种颜色对上号、几台机器的灯一起变化，这一块还空着。ALIVE 的方案做于 2023–2024 年。", "risk": "每台家电都要带灯环并能互相通信，单个品牌很难覆盖整个家。只靠颜色区分对色弱用户不友好，需要用亮度或长度做冗余（热水壶已用灯环长度表示水量）。本案是工业设计概念，没有做功能样机。", "sources": [["Kasa HS300", "https://www.kasasmart.com/us/products/smart-plugs/kasa-smart-wi-fi-power-strip-hs300"], ["Notebookcheck：Shelly Power Strip 4 Gen4（2025-08）", "https://www.notebookcheck.net/Shelly-smart-Power-Strip-4-Gen4-on-the-way.1097157.0.html"], ["Samsung：SmartThings Energy", "https://www.samsung.com/ca/home-appliances/smartthings/energy"], ["PCWorld：Amazon Echo light meanings", "https://www.pcworld.com/article/578763/what-the-flashing-lights-on-your-amazon-echo-mean.html"]], "checked": "查阅于 2026-12-07；均为公开资料调研，未实际试用"},
       motto: '当人能用眼睛看见电器在用多少电，就会更在意环境。',
       title: 'ALIVE：以灯环串联的智能家电系统',
       type: '工业设计 / 智能家电系统',

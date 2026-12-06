@@ -6,6 +6,8 @@ import { useLanguage } from '../../../components/language-context'
 import { tramCopy, tramCover } from '../../../lib/tram-case'
 
 import { tramDecisions } from '../../../lib/tram-decisions'
+import { tramMarket } from '../../../lib/case-markets'
+import { MarketBlock } from '../../../components/market-table'
 
 // Same ids as the exhibit's scene-data.js (No07 was not included in the web set).
 const caseIds = Array.from({ length: 50 }, (_, i) => `No${String(i + 1).padStart(2, '0')}`).filter((id) => id !== 'No07')
@@ -117,6 +119,10 @@ export default function TramCasePage() {
         <h2 className="text-2xl font-semibold md:text-3xl">{decisions.question}</h2>
         <p className="leading-8">{decisions.origin}</p>
         <p className="leading-8">{decisions.choice}</p>
+      </section>
+      <section id="market" className="my-12 scroll-mt-24 border-t pt-8">
+        <h2 className="mb-5 text-2xl font-semibold md:text-3xl">{tramMarket[language].title}</h2>
+        <MarketBlock m={tramMarket[language]} lang={language} />
       </section>
       <section id="paired-photography" className="my-12 scroll-mt-24 border-t pt-8">
         <h2 className="text-2xl font-semibold md:text-3xl">{decisions.pairTitle}</h2>

@@ -1,6 +1,8 @@
 'use client'
 
 import { useLanguage } from '../../../components/language-context'
+import { MarketBlock } from '../../../components/market-table'
+import { frametraceMarket } from '../../../lib/case-markets'
 import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, Stats, Sub, no } from '../../../components/long-read'
 
 /* 2026-12 版：以手势取景为核心，机位复现作为拍完之后的延伸。
@@ -324,7 +326,8 @@ export default function FrameTraceCasePage() {
   const t = copy[lang]
   const en = lang === 'en'
   const v2 = (name: string) => `/works/frametrace/v2/${name}.${lang}.jpg`
-  const chapters = (['concept', 'research', 'gesture', 'how', 'extend', 'prototype'] as const).map((id) => ({ id, title: t.ch[id] }))
+  const market = frametraceMarket[lang]
+  const chapters = (['concept', 'research', 'market', 'gesture', 'how', 'extend', 'prototype'] as const).map((id) => ({ id, title: id === 'market' ? market.title : t.ch[id] }))
   const n = (id: string) => no(chapters, id)
   const colon = en ? ': ' : '：'
 
@@ -348,6 +351,10 @@ export default function FrameTraceCasePage() {
           <Stats items={t.metrics.map(([v, l, d]) => [v, l, d] as [string, string, string])} />
           <Stats items={[[t.gestureScore[0], t.gestureScore[1], t.gestureScore[2]]]} />
           <div className="mt-6"><P>{t.decision}</P></div>
+        </Chapter>
+
+        <Chapter id="market" no={n('market')} title={market.title}>
+          <MarketBlock m={market} lang={lang} />
         </Chapter>
 
         <Chapter id="gesture" no={n('gesture')} title={t.ch.gesture}>
