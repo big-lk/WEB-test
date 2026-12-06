@@ -19,6 +19,7 @@ function countWord(language: 'zh' | 'ja' | 'en', n: number) {
 
 const labels = {
   en: {
+    mottoNote: 'Written in my 2024 portfolio',
     back: 'Back to works',
     problem: 'The problem',
     visual: 'Design visuals',
@@ -36,6 +37,7 @@ const labels = {
     other: 'View other works',
   },
   ja: {
+    mottoNote: '2024年のポートフォリオに書いた一文',
     back: '作品一覧へ戻る',
     problem: '課題',
     visual: '提案の図示',
@@ -53,6 +55,7 @@ const labels = {
     other: '他の作品を見る',
   },
   zh: {
+    mottoNote: '2024 年作品集里写下的一句',
     back: '返回作品',
     problem: '痛点与场景',
     visual: '方案图示',
@@ -367,6 +370,12 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{work.category}</p>
           <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{work.title}</h1>
           <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{work.description}</p>
+          {work.motto ? (
+            <blockquote className="mt-6 max-w-[680px] border-l-2 border-[#EEAF1C] pl-4">
+              <p className="text-[18px] leading-8 text-[#14161B] dark:text-white">{work.motto}</p>
+              <p className="mt-1 text-[12px] text-[#9A9CA3]">{t.mottoNote}</p>
+            </blockquote>
+          ) : null}
           <dl className="mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 sm:grid-cols-[1.2fr_1.2fr_0.8fr]">
             {[work.role, work.methods, work.period].map((v, i) => (
               <div key={i}>

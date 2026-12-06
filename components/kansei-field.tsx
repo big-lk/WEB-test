@@ -11,7 +11,7 @@ import { FIELD_IDS, FIELD_SHORT, kansei } from '../lib/kansei'
 import { LOGO_SVG } from '../lib/logo-paths'
 import { VERT, FRAG } from '../lib/field-shaders'
 
-type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; primary: string; secondary: string; status: string }
+type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; motto?: string; mottoNote?: string; primary: string; secondary: string; status: string }
 
 const FC: Record<Language, {
   stir: string; tags: string[]; rail: [string, string]; scroll: string
@@ -344,6 +344,12 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
               {hero.title !== 'KONG WEIPENG' ? <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#A4A6AD]">KONG WEIPENG</p> : null}
               <p className="mt-6 text-lg font-medium leading-relaxed md:text-xl">{hero.role}</p>
               <p className="mt-3 hidden max-w-md text-[14px] leading-7 text-[#50535C] dark:text-neutral-400 md:block">{hero.intro}</p>
+              {hero.motto ? (
+                <div className="mt-5 hidden border-l-2 border-[#EEAF1C] pl-3.5 md:block">
+                  <p className="text-[16px] leading-7 text-[#14161B] dark:text-white">“{hero.motto}”</p>
+                  <p className="mt-1 text-[11.5px] tracking-[0.04em] text-[#9A9CA3]">{hero.mottoNote}</p>
+                </div>
+              ) : null}
               <div className="mt-5 hidden flex-wrap gap-2 md:flex">
                 {c.tags.map((tag, i) => (
                   <span key={tag} className={`rounded-full border px-3 py-1.5 text-[11.5px] ${i < 2 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/12 text-[#7A5806] dark:text-[#EEAF1C]' : 'border-black/15 text-[#3B3E46] dark:border-white/15 dark:text-neutral-300'}`}>{tag}</span>

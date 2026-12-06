@@ -12,6 +12,9 @@ const copy = {
     title: 'KONG WEIPENG',
     role: 'I start from a concrete scenario, define the need, make the trade-offs, and build something people can try and test.',
     intro: 'Industrial design graduate, now an HCI master’s student at Sapporo City University. I shipped a WeChat mini program on my own; my research is an AI co-creation interface.',
+    motto: 'Let the machine handle the data; people only need to choose by feel.',
+    mottoNote: '2024 · from the last page of my first portfolio',
+    sign: 'This is not the end, only the beginning.',
     primary: 'View Works',
     secondary: 'Research Focus',
     status: 'Sapporo City University · Human Information Design',
@@ -47,6 +50,9 @@ const copy = {
     title: '孔 維鵬',
     role: '具体的な場面から要件を定め、取捨選択し、体験して確かめられるプロダクトにします。',
     intro: '工業デザインの学部を経て、札幌市立大学で HCI を研究中。WeChat ミニプログラムを一人で公開し、修士研究では AI 共創インターフェースを扱っています。',
+    motto: 'データは機械が考えるもの、人は感覚だけで選べばいい。',
+    mottoNote: '2024 · 最初のポートフォリオの最終ページより',
+    sign: 'これは終わりではない。始まりにすぎない。',
     primary: '作品を見る',
     secondary: '研究を見る',
     status: '札幌市立大学 · 人間情報デザイン',
@@ -82,6 +88,9 @@ const copy = {
     title: '孔维鹏',
     role: '从具体场景定义需求、做取舍，再做出能体验、能验证的产品。',
     intro: '工业设计本科，札幌市立大学人机交互硕士在读。独立上线了微信小程序，硕士研究做 AI 共创界面。',
+    motto: '数据交给机器去想，人只凭感觉去选。',
+    mottoNote: '2024 · 写在第一本作品集的最后一页',
+    sign: '这不是终点，只是开始。',
     primary: '看作品',
     secondary: '看研究课题',
     status: '札幌市立大学 · 人间情报设计（人机交互 HCI 方向）',
@@ -233,6 +242,10 @@ export default function Home() {
             <p className="text-[17px] leading-[1.95] text-[#3B3E46] dark:text-neutral-300">{t.contactText}</p>
             <a href={`mailto:${t.email}`} className="mt-6 inline-block text-[28px] font-semibold tracking-[-0.01em] text-[#14161B] dark:text-white md:text-[34px]">{t.email}</a>
             <p className="mt-3 text-[14px] text-[#74777F]">{t.phone} · lkdesigner.top</p>
+            <div className="mt-12">
+              <p className="text-[16px] text-[#3B3E46] dark:text-neutral-300">{t.sign}</p>
+              <p className="mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#9A9CA3]">MAKE PRODUCTS ALIVE</p>
+            </div>
           </div>
         </section>
       </div>

@@ -43,6 +43,7 @@ export type PortfolioWork = {
   videos?: { src: string; poster?: string; caption: string }[]
   modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
   market?: Market
+  motto?: string
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -352,6 +353,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: 'No need to memorize times and temperatures: pick what you want and follow the progress.',
       market: {"title": "Use scene and alternatives", "scene": "Main scene: someone who rarely bakes pictures “golden outside, soft inside”, but faces two numbers, time and temperature. Today they follow a recipe and try again if it comes out wrong.", "task": "Get the result you want without knowing the settings.", "columns": ["Approach", "Who decides the result", "What the user does", "Limit"], "rows": [["Knobs and buttons", "The user, converting in their head", "Set time and temperature", "Beginners learn by failing"], ["Preset menus", "The manufacturer", "Pick the type of food", "One food, one result"], ["In-oven camera recognition (Samsung Bespoke AI Oven)", "The machine", "Confirm the suggested settings", "It knows what the food is, not how you want it done"], ["This design", "The user, choosing by eye", "Adjust the predicted image until it looks right", "Prediction accuracy not yet tested"]], "ours": "This design", "gap": "Camera recognition answers “what is this and how should it cook”; the result is still defined by the manufacturer, and the finish the user wants has nowhere to go. Here image and settings map one to one, so changing either moves the other — the same idea as ALIVE’s light ring matching power use.", "risk": "In the survey, 18 people would finally choose the predicted image, 25 the classic knob and 19 the icon mode; 37 worried about getting used to a new interface and 25 wanted to know why a setting was suggested. It fits better as an extra way alongside the knob than as a replacement.", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "checked 2026-12-07"},
       title: 'AI Prediction Oven: Set Time and Heat by Watching the Result',
       type: 'Smart appliance interaction / Photoshop concept',
@@ -488,6 +490,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: 'When people can see how much power their appliances draw, they care more about the environment.',
       title: 'ALIVE: Smart Appliances Linked by a Light Ring',
       type: 'Industrial design / Appliance system',
       category: 'Industrial design / Smart home energy',
@@ -681,6 +684,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: 'You don’t need to remember where things are or when they expire.',
       title: 'Fridge Timeline: Tracking Dates and Places in the Fridge',
       type: 'Product system / Food management',
       category: 'Product system / Food management',
@@ -803,12 +807,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-en.jpg', alt: 'Survey on preferred fridge handles', caption: 'Survey in the thesis: most people preferred a hidden handle, so the guide light lives in its groove', wide: true },
           ] },
         { kicker: 'Interface · Door screen and phone', title: 'The phone is the main entry; the door screen shows only what is needed at the moment', text: 'The door screen stays an accessory to the phone. When idle it is a clock whose hands can be turned to set a timer, with a stack of expiry cards below: the item that expires first sits on top. When the scanner comes off, the screen switches to the flow: show what was just scanned and where it goes, then guide each item in with the two-step light, and take items out by dragging them to “Take out”. The phone does the same jobs in more depth: stock by shelf, find, light up, take out.', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-en.jpg', alt: 'Door screen: idle with expiry card, register, store, take out', caption: 'Door screen: idle → register → store → take out (redrawn in 2026 following the original flow)', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-en.jpg', alt: 'Phone: home, find, take out', caption: 'Phone: eat today → find and light up → take out', wide: true },
           ], stacked: true },
         { kicker: 'Prototype · 1/4 light model', title: 'A model where the guidance actually lights up', text: 'The body and doors were built at 1/4 scale from PVC board, with 5 V LED strips set into grooves in the doors. A breadboard and switches on the back light each strip separately, to show where the two-step guidance appears and how it looks.', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-en.jpg', alt: 'Concept sketches from the thesis', caption: '8 of the 15 concept sketches in the 2023 thesis', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-en.jpg', alt: 'Making the 1/4 model', caption: 'From PVC board to the finished light model (photos from the thesis)', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 fridge model with scanner', caption: 'Body and scanner' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door strips lit one by one' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: 'Light strips inside the model', caption: 'Shelf strips inside' },
@@ -1089,6 +1096,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: 'いちいち温度や時間を覚える必要はなく、欲しいものを選んで、進捗を見ながら進めればいい。',
       market: {"title": "場面と類似のやり方", "scene": "主な場面：あまりオーブンを使わない人が、頭では「表面はこんがり、中はふんわり」を思い描いているのに、目の前にあるのは時間と温度の二つの数字。今はレシピ通りに設定し、うまくいかなければやり直している。", "task": "パラメーターが分からなくても、思った通りに焼ける。", "columns": ["やり方", "結果を決めるのは誰か", "ユーザーがすること", "限界"], "rows": [["ダイヤルとボタン", "ユーザー（自分で換算）", "時間と温度を設定", "初心者は試行錯誤"], ["プリセットメニュー", "メーカー", "食材の種類を選ぶ", "一つの食材に一つの結果しかない"], ["庫内カメラによる認識（サムスン Bespoke AI オーブン）", "機械", "おすすめ設定を確認", "分かるのは「これが何か」で、どう焼き上げたいかは分からない"], ["本案", "ユーザー（目で選ぶ）", "予想画像を見ながら好みの状態に調整", "予測の正確さは未検証"]], "ours": "本案", "gap": "カメラ認識が答えるのは「これは何で、どう焼くか」で、仕上がりは今もメーカーが決めている。ユーザーが望む焼き上がりを伝える場所がない。本案は画像とパラメーターを一対一で対応させ、片方を変えるともう片方も変わる。ALIVE で灯りの色を消費電力に対応させたのと同じ考え方。", "risk": "アンケートで最終的に AI 予想画像を選んだのは 18 人、従来のダイヤルは 25 人、アイコン方式は 19 人。37 人が新しい画面に慣れる必要を心配し、25 人がおすすめの根拠を知りたいと答えた。ダイヤルに置き換えるより、ダイヤルに加えるもう一つの方法として向いている。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "2026-12-07 確認"},
       title: 'AI予測画像オーブン：仕上がりを見ながら時間と温度を決める',
       type: 'スマート家電インタラクション / Photoshop構想',
@@ -1202,6 +1210,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: '電気製品の出力を目で感じ取れるようになると、人は環境に関心を持つようになる。',
       title: 'ALIVE：ライトリングでつながるスマート家電',
       type: 'インダストリアルデザイン / 家電システム',
       category: 'インダストリアルデザイン / スマート家電',
@@ -1367,6 +1376,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: 'モノがどこにあるのか、モノの有効期間を、覚える必要はない。',
       title: 'Fridge Timeline：冷蔵庫の中身の日付と場所を管理する',
       type: 'プロダクトシステム / 食材管理',
       category: 'プロダクトシステム / 食材管理',
@@ -1449,12 +1459,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-ja.jpg', alt: '冷蔵庫の取っ手の好みアンケート', caption: '卒業論文のアンケート：隠し取っ手を好む人が多く、ライトをその溝に入れた', wide: true },
           ] },
         { kicker: '画面 · 扉の画面とスマホ', title: '主な入口はスマホ、扉の画面はその場で要る物だけ', text: '扉の画面はスマホの補助に徹する。待機中は針を回してタイマーを設定できる時計で、その下に期限カードを重ね、期限の近い物を一番上に置く。スキャナーを外すと流れの画面に切り替わり、いまスキャンした物と置き場所を示し、2段階のライトで一つずつ収納を案内する。取り出すときは「取り出す」へドラッグする。スマホは同じことをより詳しく行う：段ごとの在庫、検索、ライト、取り出し。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-ja.jpg', alt: '扉の画面：待機の期限カード・登録・収納・取り出し', caption: '扉の画面：待機 → 登録 → 収納 → 取り出し（元のフローに沿って2026年に描き直し）', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-ja.jpg', alt: 'スマホ：ホーム・探す・取り出し', caption: 'スマホ：今日食べる物 → 探してライト → 取り出し', wide: true },
           ], stacked: true },
         { kicker: '試作 · 1/4ライトモデル', title: '誘導が実際に光るモデル', text: 'PVC板で1/4の本体と扉をつくり、扉の溝に5 VのLEDテープを埋め込んだ。背面のブレッドボードとスイッチで1本ずつ点灯でき、2段階の誘導がどこにどう見えるかを示す。', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-ja.jpg', alt: '卒業論文の案スケッチ', caption: '2023年の卒業論文にある15枚の案スケッチから8枚', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-ja.jpg', alt: '1/4模型の制作', caption: 'PVC板から完成したライトモデルまで（卒業論文の写真）', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4冷蔵庫模型とスキャナー', caption: '本体とスキャナー' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを1本ずつ点灯' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部のライト', caption: '庫内の段のライト' },
@@ -1742,6 +1755,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: '不必一一记住温度和时间，选你想要的样子，看着进度往下走。',
       market: {"title": "场景与同类做法", "scene": "主场景：不常烤东西的人，心里想的是“外皮金黄、里面松软”，面前却是时间和温度两个数字。现在的办法是照食谱设，不对再试。", "task": "不懂参数，也能烤出想要的样子。", "columns": ["做法", "谁在定结果", "用户做什么", "局限"], "rows": [["旋钮与按键", "用户，自己换算", "设时间和温度", "新手靠试错"], ["预设菜单", "厂家", "选食物种类", "一种食物只有一种结果"], ["腔内摄像头识别（三星 Bespoke AI 烤箱）", "机器", "确认推荐的设置", "认出的是“这是什么”，不知道用户想烤成什么样"], ["本方案", "用户，用眼睛挑", "看着预想图调到想要的样子", "预测准不准还没有验证"]], "ours": "本方案", "gap": "摄像头识别回答的是“这是什么、该怎么烤”，结果仍由厂家定义；用户想要的成品样子没有地方表达。本方案让图像和参数一一对应，改一边另一边跟着变，和 ALIVE 里灯环颜色对应功耗是同一套思路。", "risk": "问卷里最终会选 AI 预测图像的 18 人，选传统旋钮的 25 人，选图标模式的 19 人；37 人担心要适应新界面，25 人想知道推荐依据。所以它更适合作为旋钮之外多出来的一种方式，而不是取代旋钮。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "查阅于 2026-12-07"},
       title: 'AI 预测图像烤箱：看着成品图调时间和温度',
       type: '智能家电交互 / PS 界面概念',
@@ -1853,6 +1867,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: '当人能用眼睛看见电器在用多少电，就会更在意环境。',
       title: 'ALIVE：以灯环串联的智能家电系统',
       type: '工业设计 / 智能家电系统',
       category: '工业设计 / 产品系统',
@@ -2012,6 +2027,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: '东西放在哪、什么时候过期，都不必记住。',
       title: 'Fridge Timeline：冰箱物品的日期与位置管理',
       type: '大学毕业设计 / 概念设计',
       category: '大学毕业设计 / 概念设计',
@@ -2091,12 +2107,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-zh.jpg', alt: '冰箱把手偏好问卷', caption: '毕业论文问卷：多数人更喜欢暗把手，所以提示灯条做在它的凹槽里', wide: true },
           ] },
         { kicker: '界面 · 门屏与手机', title: '手机是主入口，门屏只显示当下用得上的', text: '门屏只做手机的附属。待机时是一块可以拨指针定时的钟，下方叠着临期卡片，最先到期的排在最上面。取下扫描器后切换成流程界面：显示刚扫到的东西和该放的位置，再用两步灯光逐件引导放入；取出时把食材拖到“取出”。手机做同样的事，但更完整：按层看库存、搜索、亮灯、取出。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-zh.jpg', alt: '门屏：待机临期卡片、登记、放入、取出', caption: '门屏：待机 → 登记 → 放入 → 取出（2026 年按原操作流程重绘）', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-zh.jpg', alt: '手机：首页、找东西、取出', caption: '手机：今天要吃 → 找它亮灯 → 取出', wide: true },
           ], stacked: true },
         { kicker: '原型 · 1/4 灯光模型', title: '把两步指引做成能亮的模型', text: '用 PVC 板搭出 1/4 的机身和门板，在门上开槽嵌入 5 V LED 灯条，背部用面包板和开关接线，每根灯条可以单独点亮，用来演示门外、门内两步指引的位置和观感。', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-zh.jpg', alt: '毕业论文中的方案草图', caption: '2023 年毕业论文 15 张方案草图中的 8 张', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-zh.jpg', alt: '1/4 模型制作过程', caption: '从 PVC 板到完成的灯光模型（照片取自毕业论文）', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 冰箱模型与扫描终端', caption: '机身与扫描终端' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '门上灯条点亮', caption: '门上灯条单独点亮' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部灯条', caption: '内部层架灯条' },
