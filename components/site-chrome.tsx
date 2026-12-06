@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LanguageProvider, useLanguage } from './language-context'
 import LogoMark from './logo-mark'
+import { LightboxHost } from './lightbox'
+import { useEffect } from 'react'
 
 const navCopy = {
   en: {
@@ -67,7 +69,30 @@ function MoonIcon() {
   )
 }
 
+/* 标签页标题：服务器只输出中文，切换语言时在浏览器里换成对应语言 */
+const pageTitles: Record<string, { ja: string; en: string }> = {
+  '': { ja: '孔維鵬｜ヒューマンコンピュータインタラクションと製品体験デザイン', en: 'Kong Weipeng | HCI and Product Experience Design' },
+  '/timeline': { ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
+  '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Haojiu Meichi | A WeChat mini program for personal eating cycles | LKD' },
+  '/works/frametrace': { ja: 'FrameTrace｜MR で時間をまたぐ撮影 ｜ LKD', en: 'FrameTrace | MR photography across time | LKD' },
+  '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI predictive-image oven | Set time and temperature by the finished look | LKD' },
+}
+
+function useDocumentTitle() {
+  const { language } = useLanguage()
+  const pathname = usePathname() ?? '/'
+  useEffect(() => {
+    const key = pathname.replace(/\/$/, '')
+    const el = document.querySelector('title')
+    if (!el) return
+    if (!el.dataset.zh || el.dataset.path !== key) { el.dataset.zh = document.title; el.dataset.path = key }
+    const t = pageTitles[key] ?? pageTitles['']
+    document.title = language === 'zh' ? el.dataset.zh : t[language]
+  }, [language, pathname])
+}
+
 function SiteHeader() {
+  useDocumentTitle()
   const { language, setLanguage, theme, setTheme } = useLanguage()
   const pathname = usePathname()
   const copy = navCopy[language]
@@ -165,6 +190,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       <SiteHeader />
       {children}
       <SiteFooter />
+      <LightboxHost />
       <div className="paper-grain" aria-hidden="true" />
     </LanguageProvider>
   )

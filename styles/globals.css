@@ -88,3 +88,6 @@ a { @apply underline underline-offset-4 decoration-[#EEAF1C]/45 hover:decoration
 /* 列表里的短想法：字小一点，不出现大标题 */
 .blog-prose-note { font-size: 15.5px; line-height: 1.9; }
 .blog-prose-note h2, .blog-prose-note h3 { font-size: 17px; margin-top: 1.4em; }
+
+/* 标题均衡断行，避免单字孤行 */
+h1, h2, h3 { text-wrap: balance; }

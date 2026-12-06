@@ -1,13 +1,20 @@
 'use client'
 
 import Link from 'next/link'
+import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './language-context'
-import { portfolioWorks } from '../lib/portfolio-data'
+import { portfolioWorks, type Scenes } from '../lib/portfolio-data'
 import KanseiSignature from './kansei-signature'
 import { kansei } from '../lib/kansei'
 
 type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing' | 'iiyodomi'
+
+/** 条数写成文字：两条 / 二つ / two */
+function countWord(language: 'zh' | 'ja' | 'en', n: number) {
+  const words = { zh: ['零', '一', '两', '三', '四', '五', '六'], ja: ['〇', '一', '二', '三', '四', '五', '六'], en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six'] }
+  return words[language][n] ?? String(n)
+}
 
 const labels = {
   en: {
@@ -81,14 +88,14 @@ const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   },
 
   'fridge-timeline': {
-    en: 'This board is a 2026 AI-assisted reinterpretation of the concept, not the original 2023 design. In the original, the door cue was an angled light strip beside the handle (see the renders below and the 2023 animation).',
-    ja: 'この図は2026年にAIで再構成した方案図で、2023年の元の設計ではない。元の設計では、ドアの提示は取っ手横の斜めのライトだった（下のレンダリングと2023年の動画を参照）。',
-    zh: '此图为 2026 年借助 AI 二次创作的方案图，并非 2023 年原设计。原设计中门外提示是门把手旁呈角形的灯带，见下方渲染与 2023 年原始动画。',
+    en: 'One full put-away: take the scanner off the door → scan items one by one on the counter → lit zones inside the door → angled strip outside (frames from the 2023 C4D flow animation).',
+    ja: '一回の収納の流れ：スキャナーを扉から外す → 調理台で一つずつスキャン → 扉の内側の点灯ゾーン → 扉の外の斜めのライト（2023年のC4Dフロー動画から）。',
+    zh: '一次存入的完整过程：取下扫描终端 → 桌面逐个扫描 → 门内灯区指引 → 门外角形灯带（画面取自 2023 年 C4D 流程动画）。',
   },
   'alive-energy-link': {
     en: 'The smart power strip, kettle, and microwave/oven are three appliance nodes. Outlet lighting identifies connections, and each device communicates its own power or operating state.',
     ja: 'スマート電源タップ、ケトル、電子レンジ・オーブンを3つの家電ノードとして扱う。差込口のライトで接続を識別し、各製品の電力や動作状態を伝える。',
-    zh: '智能排插、热水壶和微波/烤箱是三个家电节点。排插灯光帮助辨认连接，各设备再呈现自身的功率或工作状态。',
+    zh: '插排、热水壶和微波/烤箱是三个家电节点。插排灯光帮助辨认连接，各设备再呈现自身的功率或工作状态。',
   },
   'factory-planning': {
     en: 'The renders separate production, storage, office, and service zones, and mark visitor routes and safety-related doors.',
@@ -187,22 +194,89 @@ function BarChart({ chart }: { chart: Chart }) {
 const isSketch = (src: string) => /sketch|ergonomics/.test(src)
 
 const chapterLabels = {
-  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案分成以下几部分，后文逐一展开：', findings: '调研让方案多了三条要求：', meta: ['角色', '方法', '时间'], contents: '目录' },
-  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案は次の要素からなり、以下で順に説明する：', findings: '調査から、提案に次の三つの条件が加わった：', meta: ['担当', '方法', '期間'], contents: '目次' },
-  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution has the following parts, each covered below:', findings: 'The research added three requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
+  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], contents: '目录' },
+  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], contents: '目次' },
+  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
 }
 
-type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean }
+type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }
 
 /** 文中插图：按图片实际比例排——横长图（宽高比 ≥ 1.45）独占一行，其余两张并排 */
+/** “方案包括”第 i 条对应的章节（modules 的下标）；没有对应章节则为 null，不加链接 */
+const partLinks: Record<string, (number | null)[]> = {
+  'transparent-driving-hud': [0, 1, 2, 3],
+  iiyodomi: [1, 2, 3, 4],
+  'smart-oven-timing': [1, 1, 2, 3],
+  'alive-energy-link': [0, 1, 2, 3],
+  'factory-planning': [0, 0, 1, 2],
+  'fridge-timeline': [0, 1, 2, null],
+}
+
+function SceneCards({ s }: { s: Scenes }) {
+  const Rows = ({ rows, compact }: { rows: string[]; compact?: boolean }) => (
+    <dl className={`grid ${compact ? 'mt-3 gap-y-1.5' : 'gap-y-0 divide-y divide-black/[0.07] dark:divide-white/10'} grid-cols-[auto_1fr] gap-x-4 text-[14px] leading-6`}>
+      {rows.map((r, i) => (
+        <div key={i} className={`col-span-2 grid grid-cols-subgrid ${compact ? '' : 'py-2.5'}`}>
+          <dt className="whitespace-nowrap font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{s.rowsK[i]}</dt>
+          <dd className={compact && i === rows.length - 1 ? 'text-[#74777F]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  const Img = ({ src, alt }: { src: string; alt: string }) => (
+    <a href={src} onClick={(e) => openLightbox(e, src, alt)} className="block cursor-zoom-in overflow-hidden rounded-[12px] ring-1 ring-black/[0.06] dark:ring-white/10">
+      <img src={src} alt={alt} loading="lazy" decoding="async" className="block aspect-[700/393] w-full object-cover" />
+    </a>
+  )
+  if (s.layout === 'compare') {
+    return (
+      <div className="mt-8">
+        <div className="grid gap-10">
+          {s.items.map((it) => (
+            <section key={it.title} className={`border-t-2 pt-5 ${it.letter === 'C' ? 'border-[#EEAF1C]' : 'border-[#14161B] dark:border-white/70'}`}>
+              <h3 className="flex items-baseline gap-3 text-[20px] font-semibold"><span className="text-[30px] font-bold leading-none">{it.letter}</span>{it.title}</h3>
+              {it.level ? <p className="mt-1.5 text-[13px] font-semibold tracking-[0.04em] text-[#A87A07] dark:text-[#EEAF1C]">{it.level}</p> : null}
+              {it.quote ? <p className="mt-2 text-[15px] leading-7 text-[#3B3E46] dark:text-neutral-300">{it.quote}</p> : null}
+              <div className="mt-4 grid items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+                <Img src={it.img} alt={`${it.letter} ${it.title}`} />
+                <Rows rows={it.rows} />
+              </div>
+            </section>
+          ))}
+        </div>
+        {s.foot?.length ? (
+          <dl className="mt-8 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-black/[0.08] pt-4 text-[14px] leading-6 dark:border-white/10">
+            {s.foot.map(([k, v]) => (<div key={k} className="col-span-2 grid grid-cols-subgrid"><dt className="whitespace-nowrap font-semibold">{k}</dt><dd className="text-[#3B3E46] dark:text-neutral-300">{v}</dd></div>))}
+          </dl>
+        ) : null}
+        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+      </div>
+    )
+  }
+  return (
+    <div className="mt-8">
+      <ol className="grid gap-x-6 gap-y-10 sm:grid-cols-2">
+        {s.items.map((it, i) => (
+          <li key={it.title} className="min-w-0">
+            <Img src={it.img} alt={it.title} />
+            <h3 className="mt-3.5 flex items-center gap-2.5 text-[17px] font-semibold"><span className="grid size-6 flex-none place-items-center rounded-full bg-[#14161B] text-[12px] font-bold text-white dark:bg-white dark:text-[#14161B]">{i + 1}</span>{it.title}</h3>
+            <Rows rows={it.rows} compact />
+          </li>
+        ))}
+      </ol>
+      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+    </div>
+  )
+}
+
 function FigItem({ f }: { f: Fig }) {
   const [wide, setWide] = useState(!!f.wide)
   const ref = useRef<HTMLImageElement>(null)
-  const check = () => { const im = ref.current; if (im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
+  const check = () => { const im = ref.current; if (!f.half && im && im.naturalWidth && im.naturalWidth / im.naturalHeight >= 1.45) setWide(true) }
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
     <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
-      <a href={f.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+      <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="relative block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
         <img
           src={f.src}
           alt={f.alt}
@@ -212,17 +286,23 @@ function FigItem({ f }: { f: Fig }) {
           onLoad={check}
           className={`mx-auto block h-auto w-full object-contain ${f.tall ? 'sm:max-w-[760px]' : wide ? 'max-h-[640px]' : 'max-h-[520px]'} ${isSketch(f.src) ? 'mix-blend-multiply dark:bg-white dark:mix-blend-normal' : ''}`}
         />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
       </a>
       {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{f.caption}</figcaption> : null}
     </figure>
   )
 }
 
-function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster?: string } }) {
+function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster?: string; caption?: string } }) {
   if (!items.length && !video) return null
   return (
     <div className="mt-8 grid items-start gap-x-6 gap-y-8 sm:grid-cols-2">
-      {video ? <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover sm:col-span-2" /> : null}
+      {video ? (
+        <figure className="min-w-0 sm:col-span-2">
+          <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
+          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{video.caption}</figcaption> : null}
+        </figure>
+      ) : null}
       {items.map((f, i) => <FigItem key={f.src} f={items.length === 1 ? { ...f, wide: true } : f} />)}
     </div>
   )
@@ -271,7 +351,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
     { id: 'solution', title: c.solution },
     ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
-    ...(work.comparison ? [{ id: 'compare', title: c.compare }] : []),
+    ...(work.comparison ? [{ id: 'compare', title: work.comparison.title }] : []),
     { id: 'end', title: c.end },
   ]
   const no = (cid: string) => String(chapters.findIndex((x) => x.id === cid) + 1).padStart(2, '0')
@@ -279,7 +359,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
   return (
     <main>
       {/* 页头 */}
-      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_260px] md:items-end md:px-8 md:pb-20 md:pt-14">
+      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-end md:px-8 md:pb-20 md:pt-14">
         <div>
           <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
           <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{work.category}</p>
@@ -294,12 +374,17 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             ))}
           </dl>
         </div>
-        {sig ? (
-          <figure className="hidden md:block">
-            <KanseiSignature v={sig.v} count={3200} className="aspect-square w-full" />
-            <figcaption className="text-center font-mono text-[10px] tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].join(' / ')}</figcaption>
-          </figure>
-        ) : null}
+        <figure className="mb-4 md:mb-0">
+          <div className="relative">
+            <img src={work.cover ?? work.image} alt={work.title} className="aspect-[16/10] w-full rounded-[16px] object-cover ring-1 ring-black/[0.06] dark:ring-white/10" />
+            {sig ? (
+              <div className="absolute -bottom-5 -right-2 h-[72px] w-[72px] md:-bottom-6 md:-right-6 md:h-[84px] md:w-[84px] rounded-full bg-[#F1EFEA]/90 p-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.06] backdrop-blur dark:bg-[#0F1013]/90 dark:ring-white/10">
+                <KanseiSignature v={sig.v} count={900} className="aspect-square w-full" />
+              </div>
+            ) : null}
+          </div>
+          {sig ? <figcaption className="mt-9 pr-24 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].join(' / ')}</figcaption> : null}
+        </figure>
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-24 md:grid-cols-[200px_minmax(0,1fr)] md:px-8">
@@ -340,7 +425,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               ) : null}
               {work.research.decisions.length ? (
                 <>
-                  <div className="mt-10"><P>{c.findings}</P></div>
+                  <div className="mt-10"><P>{c.findings.replace('{n}', countWord(language, work.research.decisions.length))}</P></div>
                   <ol className="mt-4 grid max-w-[680px] gap-4">
                     {work.research.decisions.map(([title, description], i) => (
                       <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
@@ -356,15 +441,18 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           <Chapter id="solution" no={no('solution')} title={c.solution}>
             <figure>
-              <a href={work.image} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] bg-[#14161B] no-underline">
+              <a href={work.image} onClick={(e) => openLightbox(e, work.image ?? '', work.title)} className="relative block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F3F0EA] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900">
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
               </a>
               <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
             </figure>
+            {work.hideParts ? null : (<>
             <div className="mt-10"><P>{c.parts}</P></div>
             <ol className="mt-4 grid max-w-[680px] gap-3">
               {work.process.map(([title, description], i) => {
-                const target = modules[i] ? `#part-${i + 1}` : undefined
+                const mi = partLinks[id]?.[i]
+                const target = mi != null && modules[mi] ? `#part-${mi + 1}` : undefined
                 return (
                   <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
                     <span className="font-mono text-[13px] leading-[1.9rem] text-[#A87A07]">{i + 1}.</span>
@@ -373,6 +461,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 )
               })}
             </ol>
+            </>)}
             {work.videos?.length ? (
               <div className={`mt-10 grid gap-6 ${work.videos.length > 1 ? 'sm:grid-cols-2' : ''}`}>
                 {work.videos.map((video, vi) => (
@@ -398,6 +487,18 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   ))}
                 </ul>
               ) : null}
+              {m.layers?.length ? (
+                <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+                  {m.layers.map((l, li) => (
+                    <li key={l.no} className={`rounded-[14px] border p-5 ${li === 0 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/[0.08]' : 'border-dashed border-black/15 dark:border-white/15'}`}>
+                      <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#A87A07] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#9A9CA3]">{l.status}</span></p>
+                      <p className="mt-2 text-[17px] font-semibold">{l.title}</p>
+                      <p className="mt-2 text-[14px] leading-7 text-[#3B3E46] dark:text-neutral-300">{l.flow}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              {m.scenes ? <SceneCards s={m.scenes} /> : null}
               <Figures items={m.images} video={m.video} />
             </Chapter>
           ))}
@@ -411,9 +512,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.comparison ? (
             <Chapter id="compare" no={no('compare')} title={work.comparison.title}>
               <P>{work.comparison.intro}</P>
-              <div className="mt-8 grid gap-6 md:hidden">
+              <div className="mt-8 grid gap-3 md:hidden">
                 {work.comparison.rows.map(([dimension, ours, theirs]) => (
-                  <div key={dimension} className="border-t border-black/[0.1] pt-4">
+                  <div key={dimension} className="rounded-[12px] bg-white/55 p-4 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10">
                     <h3 className="text-[15px] font-semibold">{dimension}</h3>
                     <p className="mt-2 text-[14px] leading-6"><span className="text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
                     <p className="mt-1 text-[14px] leading-6 text-[#74777F]">{work.comparison?.columns[1]}：{theirs}</p>

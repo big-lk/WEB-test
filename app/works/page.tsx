@@ -8,8 +8,8 @@ const copy = {
   en: {
     eyebrow: 'Portfolio',
     title: 'Selected Works',
-    intro: 'Ten projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then internship and coursework. Each one states how far it has gone.',
-    groups: [['Main cases', 'Product experience and AI: from defining the need to a prototype people can try.'], ['Explorations and early concepts', 'MR photography, driving HMI, and an early appliance system.'], ['Internship and coursework', 'B2B communication, brand, and identity.']],
+    intro: 'Eleven projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then collaboration, internship and coursework. Each one states how far it has gone.',
+    groups: [['Main cases', 'Product experience and AI: from defining the need to a prototype people can try.'], ['Explorations and early concepts', 'MR photography, driving HMI, and an early appliance system.'], ['University–city collaboration, internship and coursework', 'Vehicle advertising, B2B communication, brand and identity.']],
     timelineLink: 'View everything by date',
     detailLabels: { role: 'My contribution', method: 'Methods and tools', next: 'Current scope and next step' },
     processTitle: 'Process',
@@ -24,8 +24,8 @@ const copy = {
   ja: {
     eyebrow: 'ポートフォリオ',
     title: '作品',
-    intro: '10作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、インターンと課題の順です。各作品でどこまで進んだかを明記しています。',
-    groups: [['主な事例', '製品体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['企業インターンと課題', 'BtoB のコミュニケーション、ブランドと VI。']],
+    intro: '11作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、地域連携・インターン・課題の順です。各作品でどこまで進んだかを明記しています。',
+    groups: [['主な事例', '製品体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['地域連携・企業インターン・課題', '車体広告、BtoB のコミュニケーション、ブランドと VI。']],
     timelineLink: '時系列で見る',
     detailLabels: { role: '担当', method: '方法・ツール', next: '現在の範囲と次のステップ' },
     processTitle: 'プロセス',
@@ -40,8 +40,8 @@ const copy = {
   zh: {
     eyebrow: '作品集',
     title: '作品',
-    intro: '十个项目按求职方向排序：先是产品体验与 AI 的主案例，再是探索性概念和早期工业设计，最后是实习与课程。每个项目都写明做到了哪一步。',
-    groups: [['主案例', '产品体验与 AI：从需求判断到可体验的原型。'], ['探索与早期概念', 'MR 摄影、驾驶 HMI，以及早期的家电系统。'], ['企业实习与课程', 'B 端沟通、品牌与 VI。']],
+    intro: '十一个项目按求职方向排序：先是产品体验与 AI 的主案例，再是探索性概念和早期工业设计，最后是校地合作、实习与课程。每个项目都写明做到了哪一步。',
+    groups: [['主案例', '产品体验与 AI：从需求判断到可体验的原型。'], ['探索与早期概念', 'MR 摄影、驾驶 HMI，以及早期的家电系统。'], ['校地合作、企业实习与课程', '车身广告、B 端沟通、品牌与 VI。']],
     timelineLink: '按时间看全部作品',
     detailLabels: { role: '我的角色', method: '方法', next: '当前阶段' },
     processTitle: '我怎么推进',
@@ -76,26 +76,17 @@ export default function WorksPage() {
             <p className="text-sm text-neutral-600 dark:text-neutral-400">{t.groups[groupIndex][1]}</p>
           </div>
 
-      <div className="relative mt-8 space-y-10 before:absolute before:bottom-3 before:left-3 before:top-3 before:w-px before:bg-[#EEAF1C]/45 md:before:left-[12.25rem]">
-        {groupWorks.map((work) => (
-          <div key={work.id} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-4 md:grid-cols-[10rem_1.5rem_minmax(0,1fr)] md:gap-x-6">
-            <div className="hidden pt-5 text-right md:block">
-              <p className="text-lg font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</p>
-              <p className="mt-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{work.period}</p>
-            </div>
-            <div aria-hidden="true" className="relative col-start-1 row-start-1 flex justify-center md:col-start-2">
-              <span className="relative z-10 mt-6 size-3 rounded-full border-2 border-[#A87A07] bg-white/40 backdrop-blur-xl dark:border-[#EEAF1C] dark:bg-[#0F1013]" />
-            </div>
-            <article id={work.id} className="scroll-mt-24 col-start-2 row-start-1 overflow-hidden rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl dark:border-white/10 dark:bg-neutral-900 md:col-start-3">
-            <div className="border-b border-black/[0.08] px-6 py-4 md:hidden">
-              <p className="text-lg font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</p>
-              <p className="mt-1 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{work.period}</p>
-            </div>
-            <div>
+      <div className="mt-8 grid gap-6 md:grid-cols-2">
+        {groupWorks.map((work, wi) => {
+          const wide = wi === 0 && groupWorks.length % 2 === 1
+          return (
+          <div key={work.id} className={`flex ${wide ? 'md:col-span-2' : ''}`}>
+            <article id={work.id} className="scroll-mt-24 flex w-full flex-col overflow-hidden rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl dark:border-white/10 dark:bg-neutral-900">
+            <div className={`flex flex-1 flex-col ${wide ? 'md:flex-row' : ''}`}>
               {'image' in work && work.image ? (
-                <div className="grid place-items-center border-b border-black/[0.08] bg-[#14161B] p-2 md:p-4">
-                  <img src={work.cover ?? work.image} alt={work.title} loading="lazy" decoding="async" className="max-h-[360px] w-full object-contain md:max-h-[520px]" />
-                </div>
+                <Link href={work.href} className={`block overflow-hidden border-b border-black/[0.08] bg-[#F3F0EA] dark:border-white/10 dark:bg-[#0F1013] ${wide ? 'md:w-1/2 md:shrink-0 md:self-center md:border-b-0' : ''}`}>
+                  <img src={work.cover ?? work.image} alt={work.title} loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover transition duration-500 hover:scale-[1.02]" />
+                </Link>
               ) : (
                 <div className="grid min-h-[320px] place-items-center bg-[#F6ECD2] px-8 text-center dark:bg-[#0F1013]">
                   <div>
@@ -106,19 +97,20 @@ export default function WorksPage() {
                   </div>
                 </div>
               )}
-              <div className="p-6 md:p-8">
-                <div className="mb-4 flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.16em] font-mono text-neutral-500">
+              <div className="flex flex-1 flex-col p-6 md:p-7">
+                <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-[0.14em] font-mono text-neutral-500">
+                  <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>
-                <p className="mb-3 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
-                <h3 className="text-3xl font-semibold tracking-[-0.015em]">{work.title}</h3>
-                <p className="mt-4 leading-8 text-neutral-600 dark:text-neutral-300">{work.description}</p>
-                <dl className="mt-8 grid gap-4 text-sm">
+                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{work.title}</h3>
+                <p className="mt-2 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
+                <p className="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">{work.description}</p>
+                <dl className="mb-auto mt-6 grid gap-4 text-sm">
                   <div className="grid gap-1 border-t border-black/[0.08] pt-4 dark:border-white/10"><dt className="font-semibold text-neutral-950 dark:text-white">{t.detailLabels.role}</dt><dd className="text-neutral-600 dark:text-neutral-400">{work.role}</dd></div>
                   <div className="grid gap-1 border-t border-black/[0.08] pt-4 dark:border-white/10"><dt className="font-semibold text-neutral-950 dark:text-white">{t.detailLabels.next}</dt><dd className="text-neutral-600 dark:text-neutral-400">{work.next}</dd></div>
                 </dl>
                 {work.href.startsWith('/works/') ? (
-                  <Link href={work.href} className="mt-8 inline-flex rounded-2xl bg-[#EEAF1C] px-5 py-3 text-sm font-semibold text-black no-underline transition hover:bg-[#D99A12]">
+                  <Link href={work.href} className="mt-6 self-start inline-flex rounded-2xl bg-[#EEAF1C] px-5 py-3 text-sm font-semibold text-black no-underline transition hover:bg-[#D99A12]">
                     {t.viewCase} <span aria-hidden="true" className="ml-2">→</span>
                   </Link>
                 ) : null}
@@ -216,7 +208,8 @@ export default function WorksPage() {
             ) : null}
             </article>
           </div>
-        ))}
+          )
+        })}
       </div>
         </section>
         )

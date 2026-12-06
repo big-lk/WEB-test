@@ -21,7 +21,7 @@ const FC: Record<Language, {
   snd: { listen: string; off: string; loading: string; prep: string; now: string; cancel: string; credit: string }
 }> = {
   zh: {
-    stir: '试着搅动它', tags: ['产品经理', '交互设计', '感性工学', '智能硬件', '汽车 HMI'], rail: ['介绍', '感性场'], scroll: '滚动',
+    stir: '试着搅动它', tags: ['产品经理', '交互设计', '感性工学'], rail: ['介绍', '感性场'], scroll: '滚动',
     s1: ['01 / 映射', '感性工学，是把感受', '翻译', '成形状。', '同一团粒子散成 7 件作品，每件的形态都由它的感性向量算出来——不是画出来的。'],
     s2: ['02 / 潜在关系', '作品之间，有看不见的', '流', '。', '共享同一个感性词的作品之间有粒子流动：2022 年的冰箱和 2025 年的驾驶 HMI，在回应同一种「安心」。'],
     panelEyebrow: 'SD · 心印', panelTitle: '三尺量心', panelSub: '浮尘万点，循一法而聚，自成其形。',
@@ -32,7 +32,7 @@ const FC: Record<Language, {
     snd: { listen: '以声感之', off: '归于寂静', loading: '琴声渐醒…', prep: '{n} 秒后，琴音将起', now: '即刻聆之', cancel: '且慢', credit: '谱出 Mutopia（公有领域）· 琴音采自 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   ja: {
-    stir: 'かき混ぜてみて', tags: ['プロダクトマネージャー', 'インタラクションデザイン', '感性工学', 'スマートハードウェア', '車載 HMI'], rail: ['紹介', '感性場'], scroll: 'スクロール',
+    stir: 'かき混ぜてみて', tags: ['プロダクトマネージャー', 'インタラクションデザイン', '感性工学'], rail: ['紹介', '感性場'], scroll: 'スクロール',
     s1: ['01 / 写像', '感性工学とは、感じたことを', '形', 'に訳すこと。', '同じ粒子が 7 つの作品に分かれ、それぞれの形は感性ベクトルから計算されます。'],
     s2: ['02 / 潜在的な関係', '作品のあいだには、見えない', '流れ', 'がある。', '同じ感性語を共有する作品のあいだを粒子が流れます。'],
     panelEyebrow: 'SD · 心のしるし', panelTitle: '三つの尺で、心を測る', panelSub: '散る塵は一つの理に従い、やがてあなたの形を結ぶ。',
@@ -43,7 +43,7 @@ const FC: Record<Language, {
     snd: { listen: '音で感じる', off: '静けさへ', loading: 'ピアノが目覚めてゆく…', prep: '{n} 秒ののち、ピアノの音が立ちのぼる', now: 'いま聴く', cancel: 'しばし待つ', credit: '譜 Mutopia（パブリックドメイン）· 音 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   en: {
-    stir: 'Try stirring it', tags: ['Product Manager', 'Interaction Design', 'Kansei Engineering', 'Smart Hardware', 'Automotive HMI'], rail: ['Intro', 'Kansei field'], scroll: 'Scroll',
+    stir: 'Try stirring it', tags: ['Product Manager', 'Interaction Design', 'Kansei Engineering'], rail: ['Intro', 'Kansei field'], scroll: 'Scroll',
     s1: ['01 / Mapping', 'Kansei engineering ', 'translates', ' feeling into form.', 'One cloud of particles becomes 7 works — each shape computed from its kansei vector, not drawn.'],
     s2: ['02 / Latent links', 'Between the works runs an unseen ', 'flow', '.', 'Works that share a kansei word exchange particles: a 2022 fridge and a 2025 driving HMI answer the same need for reassurance.'],
     panelEyebrow: 'SD · The mark of a feeling', panelTitle: 'Three measures of the heart', panelSub: 'Scattered dust, bound by one grammar, gathers into a shape that is yours.',
@@ -205,8 +205,8 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         k0 = Math.min(1, m * 3); const ke = k0 * k0 * (3 - 2 * k0)
         U.uLogoOff.value.set(port ? 0 : (1 - ke) * 2.35, port ? (1 - ke) * -1.75 : 0, 0); U.uLogoS.value = port ? 0.85 + 0.15 * ke : 1
         const ringR = port ? 1.9 : 2.35
-        for (let i = 0; i < NW; i++) { const a = yaw + i / NW * Math.PI * 2 - Math.PI / 2; uC[i].set(Math.cos(a) * ringR, Math.sin(a) * ringR * 0.66 + (port ? 0.2 : 0), Math.sin(a) * 1.6) }
-        uC[7].set(0, port ? 0.2 : 0, 0)
+        for (let i = 0; i < NW; i++) { const a = yaw + i / NW * Math.PI * 2 - Math.PI / 2; uC[i].set(Math.cos(a) * ringR * (port ? 1 : 0.68) + (port ? 0 : 0.1), Math.sin(a) * ringR * 0.66 + (port ? 0.2 : 0), Math.sin(a) * 1.6) }
+        uC[7].set(port ? 0 : 0.1, port ? 0.2 : 0, 0)
         cmx += ((mouse.x > 5 ? 0 : mouse.x) - cmx) * 0.04; cmy += ((mouse.y > 5 ? 0 : mouse.y) - cmy) * 0.04
         camera.position.set(cmx * 0.9, cmy * 0.5 + 0.2, fitD); camera.lookAt(0, 0, 0)
         ray.setFromCamera(mouse, camera); if (ray.ray.intersectPlane(plane, hit)) U.uMouse.value.lerp(hit, 0.25)
@@ -341,7 +341,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
             <div className={`${morph > 0.12 ? 'pointer-events-none' : 'pointer-events-auto'} mt-[-30vh] max-w-[540px] md:mt-0`}>
               <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#74777F]">{hero.eyebrow}</p>
               <h1 className="mt-4 text-5xl font-semibold leading-none tracking-[-0.02em] md:mt-5 md:text-7xl">{hero.title}</h1>
-              <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#A4A6AD]">KONG WEIPENG</p>
+              {hero.title !== 'KONG WEIPENG' ? <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#A4A6AD]">KONG WEIPENG</p> : null}
               <p className="mt-6 text-lg font-medium leading-relaxed md:text-xl">{hero.role}</p>
               <p className="mt-3 hidden max-w-md text-[14px] leading-7 text-[#50535C] dark:text-neutral-400 md:block">{hero.intro}</p>
               <div className="mt-5 hidden flex-wrap gap-2 md:flex">

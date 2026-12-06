@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /* 长文排版：所有作品页共用。一张纸色背景、一栏正文、左侧跟随目录，图片按实际比例排。 */
@@ -75,7 +76,7 @@ function FigItem({ f }: { f: Fig }) {
   useEffect(() => { if (ref.current?.complete) check() }, [])
   return (
     <figure className={`min-w-0 ${wide ? 'sm:col-span-2' : ''}`}>
-      <a href={f.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
+      <a href={f.src} onClick={(e) => openLightbox(e, f.src, f.alt)} className="block cursor-zoom-in overflow-hidden rounded-[14px] bg-[#F7F4EE] no-underline ring-1 ring-black/[0.06] dark:bg-neutral-900 dark:ring-white/10">
         <img ref={ref} onLoad={check} src={f.src} alt={f.alt} loading="lazy" decoding="async"
           className={`mx-auto block h-auto w-full object-contain ${wide ? 'max-h-[640px]' : 'max-h-[560px]'} ${isSketch(f.src) ? 'mix-blend-multiply dark:bg-white dark:mix-blend-normal' : ''}`} />
       </a>
@@ -134,7 +135,7 @@ export function LongReadHeader({ back, backHref = '/works', eyebrow, title, lead
           </dl>
         ) : null}
       </div>
-      {aside ? <div className="hidden md:block">{aside}</div> : null}
+      {aside ? <div>{aside}</div> : null}
     </header>
   )
 }

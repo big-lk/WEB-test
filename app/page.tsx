@@ -8,32 +8,32 @@ import KanseiField from '../components/kansei-field'
 
 const copy = {
   en: {
-    eyebrow: 'Kansei Product Design / HCI',
+    eyebrow: 'Product Manager / Interaction Design · HCI',
     title: 'KONG WEIPENG',
-    role: 'I use human-centered research to turn subjective experience into product decisions.',
-    intro: 'With a background in kansei engineering and industrial design, I connect product form, hardware interaction, user evaluation, and working prototypes.',
+    role: 'I start from a concrete scenario, define the need, make the trade-offs, and build something people can try and test.',
+    intro: 'Industrial design graduate, now an HCI master’s student at Sapporo City University. I shipped a WeChat mini program on my own; my research is an AI co-creation interface.',
     primary: 'View Works',
     secondary: 'Research Focus',
     status: 'Sapporo City University · Human Information Design',
     heroNote: 'Design research, product meaning, and human-centered technology.',
     exploreTitle: 'Career Information',
-    exploreText: 'Industrial Design B.Eng. and Human Information Design master’s student, working across product experience, smart hardware, and mobility HMI.',
-    valueTitle: 'How I Turn a Problem into Design',
+    exploreText: 'Industrial Design B.Eng. and Human Information Design master’s student, seeking product manager / interaction design roles.',
+    valueTitle: 'How I Work',
     valueText: 'I locate the specific break in use, decide whether the interface should prompt, explain, record, or return the decision, then compare how attention and judgment change.',
     selectedWorks: 'Selected Work',
-    selectedWorksText: 'From a live eating-record mini program, AI co-creation, an AI predictive-image oven, and a fridge system to MR photography and driving HMI.',
-    researchLink: 'See five research topics',
+    selectedWorksText: 'Ordered by relevance to the roles I am applying for: product and AI cases first, then exploratory concepts, then internship and coursework.',
+    researchLink: 'See six research topics',
     about: 'Background and Skills',
-    aboutText: 'Industrial Design B.Eng.; currently studying Human Information Design (HCI) at Sapporo City University. My work spans appliance systems, factory planning (internship) and corporate VI, AI interaction, mobility HMI, and MR. I use Figma, Adobe tools, Blender, After Effects, and Codex to make concepts and prototypes.',
+    aboutText: 'Work includes a WeChat mini program taken from survey to release, AI co-creation research with an eye-tracking study under way, and concepts and prototypes for a fridge, home appliances, and a driving HMI. Tools: Figma, Adobe, C4D, Blender, After Effects.',
     contact: 'Contact',
     previousWork: 'Previous work',
     nextWork: 'Next work',
-    contactText: 'Available for portfolio review, design research conversations, and collaborative projects.',
+    contactText: 'Open to product manager and interaction design roles: experience, AI apps, smart hardware, and automotive HMI.',
     email: 'littlekeen@outlook.com',
     phone: 'Mobile / WeChat: +86 18475264028',
     explore: [
       ['Education', 'Industrial Design B.Eng. / Human Information Design master’s candidate', '/resume'],
-      ['Direction', 'Human-computer interaction and product experience design', '/works'],
+      ['Seeking', 'Product manager / interaction design', '/works'],
       ['Contact', 'Mobile and WeChat: +86 18475264028', '#contact'],
     ],
     process: [
@@ -43,32 +43,32 @@ const copy = {
     ],
   },
   ja: {
-    eyebrow: 'インダストリアルデザイン / HCI / 感性工学',
+    eyebrow: 'プロダクトマネージャー / インタラクションデザイン · HCI',
     title: '孔 維鵬',
-    role: 'AIとインターフェースが、人の判断・注意・行動をどう残せるかを研究しています。',
-    intro: '感性工学と工業デザインを背景に、製品の造形、ハードウェア操作、ユーザー評価を動くプロトタイプへつなげます。',
+    role: '具体的な場面から要件を定め、取捨選択し、体験して確かめられるプロダクトにします。',
+    intro: '工業デザインの学部を経て、札幌市立大学で HCI を研究中。WeChat ミニプログラムを一人で公開し、修士研究では AI 共創インターフェースを扱っています。',
     primary: '作品を見る',
     secondary: '研究を見る',
     status: '札幌市立大学 · 人間情報デザイン',
     heroNote: 'デザインリサーチ、プロダクトの意味、人間中心のテクノロジー。',
     exploreTitle: '応募情報',
-    exploreText: '工業デザイン学士、人間情報デザイン修士前期。プロダクト体験、スマートハードウェア、モビリティHMIを横断しています。',
-    valueTitle: '課題をデザインへ変える方法',
+    exploreText: '工業デザイン学士、人間情報デザイン修士前期。志望はプロダクトマネージャー / インタラクションデザイン。',
+    valueTitle: '仕事の進め方',
     valueText: '具体的な利用の断点を見つけ、UIが提示・説明・記録・本人の判断のどれを担うか決め、注意と判断の変化を比較します。',
     selectedWorks: '作品',
-    selectedWorksText: '公開中の食事記録ミニプログラム、AI 共創、AI 予測画像オーブン、冷蔵庫システムから、MR 撮影と運転 HMI まで。',
-    researchLink: '五つの研究テーマを見る',
+    selectedWorksText: '志望との関連順：プロダクト体験と AI の主な事例、探索的なコンセプト、インターンと授業課題。',
+    researchLink: '六つの研究テーマを見る',
     about: '背景とスキル',
-    aboutText: 'ハルビン理工大学で工業デザインを専攻し、現在は札幌市立大学で人間情報デザイン（HCI）を学んでいます。製品システム、工場計画（インターン）と企業VI、AI・モビリティ・MRの体験を設計。Figma、Adobe製品、Blender、After Effects、Codexでコンセプトやプロトタイプを制作します。',
+    aboutText: 'アンケートから公開まで行った WeChat ミニプログラム、視線計測実験を進めている AI 共創の研究、冷蔵庫・家電・運転 HMI のコンセプトとプロトタイプがあります。Figma、Adobe、C4D、Blender、After Effects を使います。',
     contact: '連絡',
     previousWork: '前の作品',
     nextWork: '次の作品',
-    contactText: 'ポートフォリオレビュー、デザインリサーチ、共同プロジェクトの相談を歓迎します。',
+    contactText: 'プロダクトマネージャー、インタラクションデザイン職（体験・AI アプリ・スマートハードウェア・車載 HMI）のご連絡をお待ちしています。',
     email: 'littlekeen@outlook.com',
     phone: '携帯 / WeChat（同一番号）：+86 18475264028',
     explore: [
       ['学歴', '工業デザイン（工学）/ 人間情報デザイン修士前期', '/resume'],
-      ['専門方向', 'HCIとプロダクト体験デザイン', '/works'],
+      ['志望', 'プロダクトマネージャー / インタラクションデザイン', '/works'],
       ['連絡', '携帯 / WeChat：+86 18475264028', '#contact'],
     ],
     process: [
@@ -78,32 +78,32 @@ const copy = {
     ],
   },
   zh: {
-    eyebrow: '感性工学产品设计 / HCI',
+    eyebrow: '产品经理 / 交互设计 · HCI',
     title: '孔维鹏',
-    role: '从用户研究出发定义需求，并把方案做成可体验原型的产品体验设计者。',
-    intro: '工业设计本科，札幌市立大学人机交互硕士在读。做过已上线的微信小程序、带电控的冰箱模型，以及 AI 交互研究。',
+    role: '从具体场景定义需求、做取舍，再做出能体验、能验证的产品。',
+    intro: '工业设计本科，札幌市立大学人机交互硕士在读。独立上线了微信小程序，硕士研究做 AI 共创界面。',
     primary: '看作品',
     secondary: '看研究课题',
     status: '札幌市立大学 · 人间情报设计（人机交互 HCI 方向）',
     heroNote: '前期做产品系统，后期研究人的判断与感受。',
     exploreTitle: '求职信息',
-    exploreText: '工业设计（工科）本科，人间情报设计（人机交互 HCI 方向）硕士研究生在读。专业方向为人机交互与产品体验设计。',
-    valueTitle: '我怎么把问题变成设计',
+    exploreText: '工业设计（工科）本科，人间情报设计（人机交互 HCI 方向）硕士在读。求职方向：产品经理 / 交互设计。',
+    valueTitle: '我的工作方法',
     valueText: '先在具体场景里找到用户卡住的那一刻，再定义要解决的需求，最后做成能被体验和比较的原型。',
     selectedWorks: '代表项目',
-    selectedWorksText: '从已上线的饮食记录小程序、AI 共创、AI 预测图像烤箱和冰箱系统，到 MR 摄影与驾驶 HMI。',
-    researchLink: '看五个研究课题',
+    selectedWorksText: '按求职相关度排序：先是产品体验与 AI 的主案例，再是探索性概念，最后是实习与课程。',
+    researchLink: '看六个研究课题',
     about: '背景与能力',
-    aboutText: '工业设计本科，现读札幌市立大学人间情报设计（HCI）。作品涵盖冰箱完整系统、智能插座、厂区规划（实习）与企业 VI 课程设计，以及 AI、驾驶和 MR 交互。使用 Figma、Adobe 工具、C4D、Blender、After Effects 与 Codex 制作概念和原型。',
+    aboutText: '做过从问卷到上线的微信小程序、正在做眼动实验的 AI 共创研究，也有冰箱、家电和驾驶 HMI 的概念与原型。用 Figma、Adobe、C4D、Blender 和 After Effects 做界面、模型与动画。',
     contact: '聊一聊',
     previousWork: '上一个作品',
     nextWork: '下一个作品',
-    contactText: '产品体验、智能硬件、汽车 HMI 与用户研究方向均可联系。',
+    contactText: '产品经理、交互设计相关岗位（体验型、AI 应用、智能硬件、汽车 HMI）均可联系。',
     email: 'littlekeen@outlook.com',
     phone: '手机 / 微信（同号）：+86 18475264028',
     explore: [
       ['教育', '工业设计（工科）本科 / 人间情报设计硕士在读', '/resume'],
-      ['专业方向', '人机交互与产品体验设计', '/works'],
+      ['求职方向', '产品经理 / 交互设计', '/works'],
       ['联系', '手机 / 微信同号：+86 18475264028', '#contact'],
     ],
     process: [
@@ -111,6 +111,49 @@ const copy = {
       ['再做界面', '把提示、记录、回看和决定权放到合适的位置。'],
       ['最后看行为', '用比较原型、选择任务或眼动追踪，看注意和判断有没有变化。'],
     ],
+  },
+}
+
+/** 首页“代表项目”列表用的一句话简介（完整简介在作品页，这里避免两行截断） */
+const homeTeasers: Record<string, Record<string, string>> = {
+  zh: {
+    'taste-again': '记下每种食物上次吃的日期和自己的周期，找回好久没吃的味道。',
+    iiyodomi: '为在日华人设计：卡住时按停顿逐级提示，会议卡点会后转成练习稿。',
+    'co-creative-ai-training': '先摆出 AI 对感性词的理解，用户逐项修正或决定由谁判断。',
+    'smart-oven-timing': '侧屏实时显示烤好后的预想图，看图调整，机器换算温度和时间。',
+    'fridge-timeline': '在桌面整理时顺手扫码登记，冰箱再用灯光指引放在哪、去哪拿。',
+    frametrace: '双手比框换算焦距并对照手机镜头，机位留给后来的人复拍。',
+    'transparent-driving-hud': '法规范围内用 VR 比较三种告知方案，看哪种让人学会自己看路。',
+    'alive-energy-link': '一圈灯环连起插排、热水壶和微波炉，颜色同步显示功耗与状态。',
+    'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计 Logo 与精简 VI。',
+    'sapporo-tram': '旧车讲企业的过去、新车讲下一步，为 50 家企业各画一对车身广告。',
+    'corporate-vi': '本科企业形象课程作业：图形标志与 43 页 VI 手册。',
+  },
+  ja: {
+    'taste-again': '食べ物ごとに前回の日付と自分の周期を記録し、久しぶりの味を思い出す。',
+    iiyodomi: '在日中国人向け。詰まると間に応じて段階的にヒント、会議の詰まりは練習原稿に。',
+    'co-creative-ai-training': '感性語を AI がどう理解したかを先に見せ、項目ごとに直す・判断を誰がするか決める。',
+    'smart-oven-timing': '横の画面に焼き上がりの予測画像。見ながら調整し、温度と時間は機械が換算。',
+    'fridge-timeline': '机で整理するついでにスキャン登録。冷蔵庫が光で置き場所と取り出し先を示す。',
+    frametrace: '両手の枠を換算焦点距離にしてスマホのレンズと照合。撮影位置は残り、次の人が撮り直せる。',
+    'transparent-driving-hud': '法規の範囲内で 3 つの通知方式を VR で比べ、自分で道路を見る力が育つかを見る。',
+    'alive-energy-link': '光のリングで電源タップ・電気ケトル・電子レンジをつなぎ、色で消費電力と状態を示す。',
+    'factory-planning': 'C4D の完成予想図で工場の計画をエンジニアとすり合わせ、ロゴと簡潔な VI も設計。',
+    'sapporo-tram': '旧型車に企業の歩み、新型車に次の一歩。50社それぞれに二両の車体広告を提案。',
+    'corporate-vi': '学部の CI 課題：シンボルマークと 43 ページの VI マニュアル。',
+  },
+  en: {
+    'taste-again': 'Log when you last ate each food and your own interval; find flavors you have missed.',
+    iiyodomi: 'For Chinese speakers in Japan: hints by pause length, and meeting stalls turned into practice scripts.',
+    'co-creative-ai-training': 'Show how the AI reads a vague word first; users correct it item by item or decide who judges.',
+    'smart-oven-timing': 'A side screen shows the predicted result; adjust by eye, the oven works out time and temperature.',
+    'fridge-timeline': 'Scan items while sorting at the counter; the fridge then lights up where to put and find them.',
+    frametrace: 'Hand-frame to equivalent focal length, checked against your phone; the spot stays for the next person.',
+    'transparent-driving-hud': 'Three compliant notice schemes compared in VR: which one helps people learn to watch the road?',
+    'alive-energy-link': 'One light ring links power strip, kettle and microwave; color shows power use and state.',
+    'factory-planning': 'C4D renderings to align factory planning with engineers, plus a company logo and compact VI.',
+    'sapporo-tram': 'The old car shows a company’s past, the new car its next step: paired wraps for 50 companies.',
+    'corporate-vi': 'Undergraduate CI coursework: a symbol mark and a 43-page VI manual.',
   },
 }
 
@@ -165,15 +208,15 @@ export default function Home() {
             <ol className="mt-8 border-t border-black/[0.12] dark:border-white/15">
               {works.map((work, i) => (
                 <li key={work.title} className="border-b border-black/[0.08] dark:border-white/10">
-                  <Link href={work.href} className="group grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
+                  <Link href={work.href} className="group grid grid-cols-[28px_minmax(0,1fr)_72px] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
                     <span className="font-mono text-[12px] tabular-nums text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
                     <span className="min-w-0">
                       <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
-                      <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-1">{work.description}</span>
+                      <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
                     </span>
                     <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
-                    <span className="hidden overflow-hidden rounded-[10px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:block dark:bg-neutral-900">
-                      {work.image ? <img src={work.cover ?? work.image} alt="" loading="lazy" className="aspect-[3/2] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
+                    <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
+                      {work.image ? <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
                     </span>
                   </Link>
                 </li>
