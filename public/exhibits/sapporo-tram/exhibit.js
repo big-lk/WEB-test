@@ -111,7 +111,9 @@ function prepare(brand) {
   const ready=Promise.all(Array.from(layer.querySelectorAll("img"),im=>im.decode())).then(()=>true,()=>false);
   return {layer,ready};
 }
+let heading=null;
 async function show(brand,layer,ready,duration) {
+  heading=brand;
   if (!(await ready)) return false;
   world.append(layer);
   await reveal(layer,duration);
@@ -132,9 +134,10 @@ async function advance() {
 // Manual switching: the newest request wins; a running transition finishes first.
 let requested=null;
 function jump(brand) {
-  if (!brand || brand===current) return;
+  if (!brand || brand===(requested || heading || current)) return;
   requested=brand;
   restartTimer();
+  counter.textContent=`${String(ordered.indexOf(brand)+1).padStart(2,"0")} / ${ordered.length}`;
   runRequested();
 }
 async function runRequested() {
@@ -144,12 +147,12 @@ async function runRequested() {
   switching=true;
   try {
     const {layer,ready}=prepare(brand);
-    await show(brand,layer,ready,1100);
+    await show(brand,layer,ready,3600);
     bag=bag.filter(b=>b!==brand);
   } finally { switching=false; runRequested(); }
 }
 function step(delta) {
-  const base=requested || current;
+  const base=requested || heading || current;
   const i=ordered.indexOf(base);
   jump(ordered[(i+delta+ordered.length)%ordered.length]);
 }
