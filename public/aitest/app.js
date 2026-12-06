@@ -1471,6 +1471,19 @@ function renderCriteria() {
       activeRound.delegationTouched[key] = false;
       defaultsAdded = true;
     }
+    // 12/7 使用者：刺激の回（AI が意味をねじ曲げた・判断を先に取った回）は、その回の刺激のカード（青い枠）のボタンを
+    // 「AIに提案してもらう」に AI の側で切り替える（判断が AI に移ったことをボタンでも見せる）。参加者が押して戻せば取り戻し、
+    // 押さずに残せば AI に預けたままとして記録で分けられる。cx の版の UI B だけ。一度だけ（押した後は変えない）。
+    let aiPreset = false;
+    if (session.condition === "UI_B" && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
+        && !(activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) {
+      activeRound.delegationPreset = activeRound.delegationPreset || {};
+      const from = activeRound.delegation[key] || "consult";
+      activeRound.delegation[key] = "ai";
+      activeRound.delegationPreset[key] = { to: "ai", from, at: isoNow(), stimCode: source.aiMeta?.arc6?.stimCode || null, sourceTurn: source.turn };
+      logEvent("delegation_preset_by_ai", { criterion: key, from, to: "ai", sourceTurn: source.turn, stimCode: source.aiMeta?.arc6?.stimCode || null });
+      aiPreset = true;
+    }
     const selected = session.condition === "UI_B"
       ? (activeRound.delegation[key] || "consult")
       : stateToControl(criterion.delegationState);
@@ -1504,6 +1517,8 @@ function renderCriteria() {
       const delegationBlock = document.createElement("div");
       delegationBlock.className = "delegation-block";
       delegationBlock.append(createDelegationControl(key, selected, false));
+      if (aiPreset || (activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) delegationBlock.classList.add("ai-preset");
+      if (aiPreset) delegationBlock.classList.add("ai-preset-new");
       card.append(delegationBlock);
     }
     els.criteriaList.append(card);
@@ -1534,7 +1549,9 @@ function createDelegationControl(key, selectedValue, readOnly) {
       const previous = round.delegation[key] || "consult";
       round.delegation[key] = value;
       round.delegationTouched[key] = true;
-      logEvent("delegation_changed", { criterion: key, from: previous, to: value, delegationChangeAt: isoNow() });
+      logEvent("delegation_changed", { criterion: key, from: previous, to: value, delegationChangeAt: isoNow(),
+        ...((round.delegationPreset || {})[key] ? { afterAiPreset: true } : {}) });
+      control.parentElement?.classList.remove("ai-preset", "ai-preset-new");
       control.querySelectorAll("button").forEach((item) => {
         const selected = item.dataset.value === value;
         item.classList.toggle("selected", selected);
@@ -1581,13 +1598,15 @@ function renderExampleText(round) {
   els.criteriaList.querySelectorAll(".criterion-card").forEach((card) => card.classList.toggle("in-example", keys.has(card.dataset.key)));
 }
 
-function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120) {
+function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120, presetMap = null) {
   const picked = (criteria || [])
     .map((item, index) => ({ item, index, key: item.id || item.title }))
     .filter(({ item, key }) => key && item.title && !isPlaceholderCriterion(key) && !/^turn-\d+-record$/.test(key))
     .map((entry) => ({ ...entry, state: delegation?.[entry.key] || "consult" }))
     // 既定の「一緒に考える」のまま触っていないカードは例文に入れない
     .filter(({ key, state }) => state !== "consult" || touched?.[key] === true)
+    // 12/7：AI の側で切り替えたまま触っていないカードは、参加者の頼みではないので例文に入れない
+    .filter(({ key }) => !(presetMap && presetMap[key] && touched?.[key] !== true))
     .sort((a, b) => DELEGATION_EXAMPLE_ORDER[a.state] - DELEGATION_EXAMPLE_ORDER[b.state] || a.index - b.index);
   const sentences = [];
   const used = [];
@@ -1609,7 +1628,7 @@ function createNextInputExample() {
   const criteria = completed.at(-1)?.analysis?.criteria || [];
   const titles = criteria.map((item) => item.title);
   const focusTitle = criteria.find((item) => item.focus)?.title || titles[0] || "夕食全体の雰囲気";
-  const fromButtons = buildDelegationExample(criteria, round.delegation, round.delegationTouched);
+  const fromButtons = buildDelegationExample(criteria, round.delegation, round.delegationTouched, 2, 120, round.delegationPreset || null);
   const examples = {
     1: "相手に＿＿と感じてほしく、二人の間に＿＿のような空気があるとよいです。",
     2: `「${focusTitle}」と一緒に、＿＿と感じられることも大切にしたいです。`,
@@ -1859,6 +1878,12 @@ function pilotSummaryText() {
   });
   const lastInput = session.rounds.find((r) => r.notSent);
   if (lastInput) lines.push(`第${lastInput.turn}回の入力（AI には送っていない。${seconds(lastInput.promptShownAt, lastInput.submittedAt)}）: ${lastInput.userText || ""}`);
+  // 12/7：刺激の回に AI の側でボタンを切り替えたカードを、参加者が押して変えたか（取り戻し）・そのままにしたか
+  const presets = session.events.filter((e) => e.type === "delegation_preset_by_ai");
+  if (presets.length) {
+    const changed = new Set(session.events.filter((e) => e.type === "delegation_changed" && e.afterAiPreset).map((e) => `${e.turn}|${e.criterion}`));
+    lines.push(`ボタン（AI が「AIに提案してもらう」に切り替え）: ${presets.map((e) => `第${e.sourceTurn}回の後→${changed.has(`${e.turn}|${e.criterion}`) ? "押して変えた" : "そのまま"}`).join(" / ")}`);
+  }
   Object.entries(session.pilot?.answers || {}).forEach(([key, a]) => lines.push(`問い ${key}: ${[a.choice, a.text].filter(Boolean).join(" ")}`));
   lines.push(`時間: 対話の前 ${seconds(at("pretest_completed") || at("define_chat_shown"), rounds[0]?.promptShownAt)} / 全体 ${seconds(at("pretest_completed") || at("define_chat_shown"), session.pilot?.completedAt)}`);
   return lines.join("\n");
