@@ -1,0 +1,36 @@
+export const tramCopy = {
+  zh: {
+    back: '返回作品', title: '札幌市电车身广告设计', category: '视觉传达 · 校地合作',
+    problemTitle: "札幌的新车广告遇到了什么困难？",
+    designQuestion: "如果让旧车讲一家企业的过去，让新车讲它的下一步，能否让路人更留意车身广告，也让企业更愿意在新车上投放？",
+    intro: "项目开始时，我们关注到企业在札幌低地板新车 Sirius 上投放广告的意愿偏低。新车有鲜明的外形，侧面又有大面积深色车窗。和旧车相比，留给品牌色和大幅插画的空间更受限，可供企业参考的新车广告案例也较少。",
+    role: '新旧车广告构图、侧面贴图校准与网页展示。', status: '50 家企业提案（网页收录 49 组）· 交互原型',
+    caption: "薄野街景模拟，收录 50 家企业提案中的 49 组。每 30 秒换一组，可切换雨雪。展示图已对企业名称和标志做马赛克处理。街景与车身图案中的部分素材由 AI 生成。",
+    heading: "同一家酒店，两种车身画法",
+    old: "旧车上的老建筑", oldText: "旧车的窗柱密，我把酒店沿街的立面画在窗下，让一排窗户和入口顺着车身展开。即使只看见半辆车，也能认出是一栋建筑。",
+    modern: "新车上的迎宾空间", modernText: "新车的长窗下只剩一道窄带。整栋酒店缩进去，大堂入口就看不清了。我只取入口和灯光，用线描接起两侧，把原有车色留在画面里。",
+  },
+  ja: {
+    back: '作品一覧へ戻る', title: '札幌市電の車体広告デザイン', category: 'ビジュアルデザイン・地域連携',
+    problemTitle: "札幌の新型車で広告を出しにくいのはなぜか",
+    designQuestion: "企業の歩みを旧型車に、これからの姿を新型車に描いたら、街を歩く人は広告にもっと目を向けるだろうか。企業にとっても、新型車への出稿を考える理由になるだろうか。",
+    intro: "出発点は、札幌の低床車シリウスへの出稿意向が低いというプロジェクトの課題だった。車両自体の意匠が強く、側面には大きな黒い窓が連なる。旧型車に比べて企業色や大きな絵を使える面が限られ、企業が参考にできる広告事例も少なかった。",
+    role: '新旧車両の広告構成、側面図との位置合わせ、展示用ウェブ制作。', status: '50社への提案（ウェブ掲載49組）・体験型プロトタイプ',
+    caption: "すすきのの街並みを模した展示。50社の提案から49組を収録した。30秒ごとに図案が替わり、雨と雪を選べる。社名とロゴにはモザイクを施した。街並みと車体図案の素材の一部はAIで生成している。",
+    heading: "一つのホテルを二つの車体に描く",
+    old: "旧型車には昔のホテルの外観を", oldText: "細い窓柱が並ぶ旧型車では、窓下に沿ってホテルの正面を描いた。窓の列と玄関をひと続きに収めると、車体の一部を見ただけでも建物の姿が伝わる。",
+    modern: "新型車には客を迎える玄関を", modernText: "長い窓の下に建物全体を縮めると、玄関が小さく埋もれてしまう。そこで明かりのともる入口を切り取り、左右を線画でつないで車体本来の色を残した。",
+  },
+  en: {
+    back: 'Back to works', title: 'Advertising for two generations of Sapporo streetcars', category: 'Visual communication · University–city collaboration',
+    problemTitle: "What made the newer Sapporo streetcars a difficult sell?",
+    designQuestion: "If the old car showed where a company began and the new car showed where it wants to go, would more people notice the advertising? Would that give the company a reason to consider placing an ad on the new car?",
+    intro: "The project began with a concern about limited advertiser interest in Sapporo’s low-floor Sirius. Its distinctive body and broad band of dark windows leave less room for brand colours and large illustrations than the older cars do. Companies also had few examples of advertising on the newer cars to draw on.",
+    role: 'Paired wrap compositions, alignment to vehicle drawings, and the interactive exhibit.', status: 'Proposals for 50 companies (49 shown online) · Interactive prototype',
+    caption: "Simulated Susukino street scene featuring 49 of the 50 company proposals. The design changes every 30 seconds. Choose rain or snow. Company names and logos are pixelated. Some street and wrap elements are AI-generated.",
+    heading: "One hotel on two different cars",
+    old: "The old car carries the original building", oldText: "The narrow windows leave a long panel below them. I ran the hotel frontage along it, keeping a row of windows and the entrance together so even a partial view reads as a building.",
+    modern: "The new car frames the entrance", modernText: "Under the long dark windows, reducing the entire building to fit would make the lobby hard to see. I kept the entrance and its lights, extending the drawing with fine lines that leave the body colour visible.",
+  },
+} as const
+export const tramCover = '/exhibits/sapporo-tram/cover.webp'

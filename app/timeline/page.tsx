@@ -95,7 +95,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論', note: '影像设计' },
           { name: '連携プロジェクト演習', note: '与地方、企业合作的项目实践' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',
@@ -180,7 +180,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論' },
           { name: '連携プロジェクト演習', note: '地域・企業との連携プロジェクト' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',
@@ -265,7 +265,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: '映像デザイン特論', note: 'Moving-image design' },
           { name: '連携プロジェクト演習', note: 'Collaborative projects with the city and companies' },
         ],
-        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi'],
+        works: ['co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again', 'iiyodomi', 'sapporo-tram'],
       },
       {
         period: '2025.12',

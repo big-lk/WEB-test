@@ -640,6 +640,33 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/corporate-vi',
     },
     {
+      id: 'sapporo-tram',
+      title: 'Sapporo Streetcar Ads: One Company, Two Generations of Cars',
+      type: 'University–city collaboration / Vehicle advertising',
+      category: 'Visual communication · University–city collaboration',
+      year: '2025-2026',
+      period: 'Graduate school · collaboration project',
+      status: 'Proposals for 50 companies (49 shown online) · Interactive prototype',
+      role: 'Paired wrap compositions, alignment to vehicle drawings, and the interactive exhibit',
+      methods: 'Old/new pairing concept, per-company proposals, company survey design (planned)',
+      next: 'Proposals made for 50 companies; questionnaire return rate, actual placement and viewer attention have not been measured yet.',
+      description: 'Few companies advertise on Sapporo’s new Sirius streetcar. The old car tells where a company began and the new car where it is going, so the two cars running on the same line become one story worth photographing together.',
+      question: 'The new low-floor car has a strong body design and broad dark windows, leaving little room for brand colours and large pictures, and companies have few examples to go by.',
+      process: [
+        ['Pair old and new', 'Give a company’s past to the old car and its next step to the new one.'],
+        ['A proposal per company', 'Draw each invited company its own pair, so the survey can be answered by looking at it.'],
+        ['Street exhibit', 'A simulated street where the wraps change every 30 seconds.'],
+      ],
+      outcomes: [
+        'The question to test: does the pair draw more attention and photos than one car, and does it make companies more willing to place ads on the new car?',
+        'Return rate, placement and attention have not been measured.',
+      ],
+      image: '/exhibits/sapporo-tram/paired-photography.webp',
+      cover: '/works/portfolio/covers/sapporo-tram.jpg',
+      gallery: [],
+      href: '/works/sapporo-tram',
+    },
+    {
       id: 'fridge-timeline',
       title: 'Fridge Timeline: Tracking Dates and Places in the Fridge',
       type: 'Product system / Food management',
@@ -1292,6 +1319,33 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/corporate-vi',
     },
     {
+      id: 'sapporo-tram',
+      title: '札幌市電の車体広告：一つの企業を新旧二両で描く',
+      type: '地域連携 / 車体広告',
+      category: 'ビジュアルデザイン・地域連携',
+      year: '2025-2026',
+      period: '大学院・連携プロジェクト',
+      status: '50社への提案（ウェブ掲載49組）・体験型プロトタイプ',
+      role: '新旧車両の広告構成、側面図との位置合わせ、展示用ウェブ制作',
+      methods: '新旧二両の組み合わせ、企業ごとの提案制作、企業アンケート設計（計画）',
+      next: '50社分の提案を制作。アンケート回収率、実際の出稿、広告への注目度はまだ測っていない。',
+      description: '札幌の新型低床車シリウスは出稿が少ない。企業の歩みを旧型車に、これからの姿を新型車に描き、同じ路線を走る二両を、並べて撮りたくなる一つの物語にする。',
+      question: '新型車は車体の意匠が強く、側面に大きな黒い窓が連なるため、企業色や大きな絵を使える面が限られ、参考になる広告事例も少ない。',
+      process: [
+        ['新旧で役割を分ける', '企業の歩みを旧型車に、次の一歩を新型車に。'],
+        ['企業ごとに提案を描く', '招待した各社に自社の二両案を描き、図を見ながら答えられるようにする。'],
+        ['街並みの展示', '30秒ごとに図案が替わる街並みのシミュレーション。'],
+      ],
+      outcomes: [
+        '検証したいこと：二両は一両より目を引き、撮影したくなるか。新型車への出稿を考える理由になるか。',
+        '回収率、出稿、注目度はまだ測っていない。',
+      ],
+      image: '/exhibits/sapporo-tram/paired-photography.webp',
+      cover: '/works/portfolio/covers/sapporo-tram.jpg',
+      gallery: [],
+      href: '/works/sapporo-tram',
+    },
+    {
       id: 'fridge-timeline',
       title: 'Fridge Timeline：冷蔵庫の中身の日付と場所を管理する',
       type: 'プロダクトシステム / 食材管理',
@@ -1903,6 +1957,33 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       href: '/works/corporate-vi',
     },
     {
+      id: 'sapporo-tram',
+      title: '札幌市电车身广告：一家企业，新旧两辆车',
+      type: '校地合作 / 车身广告',
+      category: '视觉传达 · 校地合作',
+      year: '2025-2026',
+      period: '研究生阶段 · 校地合作项目',
+      status: '50 家企业提案（网页收录 49 组）· 交互原型',
+      role: '新旧车广告构图、侧面贴图校准与网页展示',
+      methods: '新旧车配对构思、逐家企业提案、企业问卷设计（计划）',
+      next: '已为 50 家企业制作提案；问卷回收率、实际投放和广告注意力都还没有测量。',
+      description: '札幌低地板新车 Sirius 的广告投放意愿偏低。让旧车讲一家企业的过去、新车讲它的下一步，同一条线路上的两辆车就成了一个值得同框拍下的故事。',
+      question: '新车外形鲜明，侧面是大面积深色车窗，留给品牌色和大幅插画的空间有限，企业可参考的新车广告案例也少。',
+      process: [
+        ['新旧车分工', '企业的过去给旧车，下一步给新车。'],
+        ['逐家画提案', '为每家受邀企业画自己的双车方案，看着图就能作答。'],
+        ['街景演示', '模拟街景，车身图案每 30 秒换一组。'],
+      ],
+      outcomes: [
+        '想验证的是：双车是否比单车更引人注意、更想拍照；能否让企业更愿意在新车上投放。',
+        '回收率、投放和注意力都还没有测量。',
+      ],
+      image: '/exhibits/sapporo-tram/paired-photography.webp',
+      cover: '/works/portfolio/covers/sapporo-tram.jpg',
+      gallery: [],
+      href: '/works/sapporo-tram',
+    },
+    {
       id: 'fridge-timeline',
       title: 'Fridge Timeline：冰箱物品的日期与位置管理',
       type: '大学毕业设计 / 概念设计',
@@ -1999,7 +2080,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
 export const workGroups = [
   { key: 'main', ids: ['taste-again', 'iiyodomi', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
   { key: 'explore', ids: ['frametrace', 'transparent-driving-hud', 'alive-energy-link'] },
-  { key: 'other', ids: ['factory-planning', 'corporate-vi'] },
+  { key: 'other', ids: ['sapporo-tram', 'factory-planning', 'corporate-vi'] },
 ] as const
 const priorityWorkIds: string[] = workGroups.flatMap((group) => [...group.ids])
 const timelineWorkIds = [
@@ -2013,6 +2094,7 @@ const timelineWorkIds = [
   'fridge-timeline',
   'corporate-vi',
   'factory-planning',
+  'sapporo-tram',
 ]
 
 export function getTimelinePortfolioWorks(language: Language) {

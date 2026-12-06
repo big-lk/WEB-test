@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>札幌市电 · 车身设计</title>
+<link rel="stylesheet" href="studio.css">
+<style>
+html,body { margin:0; background:#111718 }
+body { min-height:100svh; display:grid; align-items:center }
+#exhibit { aspect-ratio:2048/645; width:100%; position:relative }
+#weather { position:absolute; top:clamp(4px,1vw,16px); right:clamp(4px,1vw,16px); display:flex; gap:2px; padding:3px; background:#131b1eea; border-radius:8px }
+#weather button { background:transparent; color:#eee; border:0; border-radius:5px; min-width:40px; min-height:34px; font-size:15px }
+#weather button[aria-pressed=true] { background:#eef1e6; color:#1e2923 }
+.edition { position:absolute; inset:0 }
+</style>
+<script defer src="assets/scene-data.js"></script>
+<script defer src="scene-render.js"></script>
+<script defer src="exhibit.js"></script>
+</head>
+<body><main id="exhibit" class="photo-frame photographic" aria-label="札幌新旧市电广告轮播">
+<div class="scene-world" aria-hidden="true"></div>
+<div id="weather" role="group" aria-label="天气"><button data-weather="snow">雪</button><button data-weather="rain">雨</button></div>
+</main></body></html>

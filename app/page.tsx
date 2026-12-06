@@ -126,6 +126,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     'transparent-driving-hud': '法规范围内用 VR 比较三种告知方案，看哪种让人学会自己看路。',
     'alive-energy-link': '一圈灯环连起插排、热水壶和微波炉，颜色同步显示功耗与状态。',
     'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计 Logo 与精简 VI。',
+    'sapporo-tram': '旧车讲企业的过去、新车讲下一步，为 50 家企业各画一对车身广告。',
     'corporate-vi': '本科企业形象课程作业：图形标志与 43 页 VI 手册。',
   },
   ja: {
@@ -138,6 +139,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     'transparent-driving-hud': '法規の範囲内で 3 つの通知方式を VR で比べ、自分で道路を見る力が育つかを見る。',
     'alive-energy-link': '光のリングで電源タップ・電気ケトル・電子レンジをつなぎ、色で消費電力と状態を示す。',
     'factory-planning': 'C4D の完成予想図で工場の計画をエンジニアとすり合わせ、ロゴと簡潔な VI も設計。',
+    'sapporo-tram': '旧型車に企業の歩み、新型車に次の一歩。50社それぞれに二両の車体広告を提案。',
     'corporate-vi': '学部の CI 課題：シンボルマークと 43 ページの VI マニュアル。',
   },
   en: {
@@ -150,6 +152,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     'transparent-driving-hud': 'Three compliant notice schemes compared in VR: which one helps people learn to watch the road?',
     'alive-energy-link': 'One light ring links power strip, kettle and microwave; color shows power use and state.',
     'factory-planning': 'C4D renderings to align factory planning with engineers, plus a company logo and compact VI.',
+    'sapporo-tram': 'The old car shows a company’s past, the new car its next step: paired wraps for 50 companies.',
     'corporate-vi': 'Undergraduate CI coursework: a symbol mark and a 43-page VI manual.',
   },
 }
