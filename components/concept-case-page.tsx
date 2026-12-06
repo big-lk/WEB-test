@@ -302,7 +302,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
   return (
     <main>
       {/* 页头 */}
-      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_260px] md:items-end md:px-8 md:pb-20 md:pt-14">
+      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-end md:px-8 md:pb-20 md:pt-14">
         <div>
           <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
           <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{work.category}</p>
@@ -317,12 +317,17 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             ))}
           </dl>
         </div>
-        {sig ? (
-          <figure className="hidden md:block">
-            <KanseiSignature v={sig.v} count={3200} className="aspect-square w-full" />
-            <figcaption className="text-center font-mono text-[10px] tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].join(' / ')}</figcaption>
-          </figure>
-        ) : null}
+        <figure className="hidden md:block">
+          <div className="relative">
+            <img src={work.cover ?? work.image} alt={work.title} className="aspect-[16/10] w-full rounded-[16px] object-cover ring-1 ring-black/[0.06] dark:ring-white/10" />
+            {sig ? (
+              <div className="absolute -bottom-6 -right-6 h-[84px] w-[84px] rounded-full bg-[#F1EFEA]/90 p-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.06] backdrop-blur dark:bg-[#0F1013]/90 dark:ring-white/10">
+                <KanseiSignature v={sig.v} count={900} className="aspect-square w-full" />
+              </div>
+            ) : null}
+          </div>
+          {sig ? <figcaption className="mt-9 pr-24 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].join(' / ')}</figcaption> : null}
+        </figure>
       </header>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-24 md:grid-cols-[200px_minmax(0,1fr)] md:px-8">

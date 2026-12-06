@@ -47,6 +47,7 @@ const copy = {
       inputs: [['Quest 3 头显', 'WebXR 手部追踪，每只手 25 个关节'], ['手机 / 电脑摄像头', 'MediaPipe 识别每只手 21 个点'], ['鼠标 / 触屏', '拖出两个对角，程序补出两只手']],
       inNote: '三种来源整理成同一种数据：两只手的关节＋眼睛的位置和朝向',
       solveTitle: '手势求解（三种输入共用）',
+      solveSummary: '每一帧从两只手解出框的中心、朝向、画幅和等效焦距。具体步骤见 04 实现。',
       solve: ['两只手都是 L 形吗', '两个虎口定出对角', '框面正对视线', '水平与画幅吸附', '换算等效焦距'],
       frame: '取景框',
       frameSub: '中心 · 朝向 · 宽高 · 距离 · 焦距 · 倾斜，每帧重算',
@@ -66,7 +67,7 @@ const copy = {
       ['两个虎口定出对角', '两只手一高一低，虎口连成对角线；倾斜角取四根手指方向的平均，单根手指抖动影响不大。'],
       ['框面正对视线', '框立在眼睛到框中心的连线上。太近、太远或在视野边上的不算，避免放下手时误触发；歪 3° 以内吸正，画幅吸到最近的常用比例。'],
       ['大小和远近换成焦距', '等效焦距 = 43.27 × 距离 ÷ 对角线。手伸到 35 cm 处，对角线 66 cm ≈ 23 mm，17 cm ≈ 91 mm。'],
-      ['拿焦距去对手机的镜头', '33 mm 落在两颗镜头之间：主摄裁切 33 ÷ 23 ≈ 1.43 倍，像素剩约 1/1.43²。把手再拉开一点到 23 mm，就不用裁。'],
+      ['拿焦距去对手机的镜头', '对照选定手机的原生焦段：落在 ±4% 以内亮绿灯并吸附，差 15% 以内提示把手拉开或收拢，其余显示裁切倍数和剩余像素。'],
       ['停住就拍，并留下痕迹', '框的四角按头部姿态投到相机画面上取出照片。框记成相对眼睛的位置，换个人走到同一眼位就能原样复现；由眼睛离地的高度还能推出当时是站是蹲。'],
     ],
     extendTitle: '拍下之后，这一框不会消失。',
@@ -75,11 +76,11 @@ const copy = {
     directionsTitle: '调查提出的设计假设',
     directions: [['主线：复现公共机位', '把寻找、行走、对齐、拍摄整理成一条路径。'], ['支线：回访私人旧照', '和公共痕迹分开，只作为个人记忆保留。'], ['说明机位出处', '告诉用户这个机位是谁、什么时候留下的。'], ['增加用户控制', '新痕迹默认私密，分享必须主动选择。']],
     directionNote: '其中“新痕迹默认私密”和“标出是谁、何时留下”已在 Web 原型中实现；以上都还没有经过用户验证。',
-    experienceTitle: '早期概念分镜：发现机位、跟随顺序、对齐拍摄',
+    experienceTitle: '行为示意：发现机位、跟随顺序、对齐拍摄',
     experience: [['01 · 发现', '在现场看到附近拍摄者的机位与方向。'], ['02 · 跟随', '沿着推荐顺序继续寻找角度和姿势。'], ['03 · 对齐', '站到推荐机位，与历史痕迹对齐后拍下自己的一张。']],
     memoryTitle: '回到一张私人旧照，但不把它变成公共数据。',
     memoryCopy: '自己或家人的旧照只对本人显示。回到附近后，只有用户主动选择时才打开过去的构图，并完成一次新的拍摄。',
-    memoryKicker: '私人记忆支线（概念图）',
+    memoryKicker: '私人记忆支线（行为示意，AI 生成；图中用相机表现拍摄动作）',
     prototypeTitle: '现在已经有什么，还差什么',
     mvpTitle: 'Quest 3 MVP（Unity）',
     mvp: ['Quest 3 手势取景', '稳定度、三分线与水平反馈', '焦距和移动建议', '本地 Photo Trace 保存', 'Pose Ghost 实验'],
@@ -128,6 +129,7 @@ const copy = {
       inputs: [['Quest 3', 'WebXR ハンドトラッキング、片手 25 関節'], ['スマホ／PC のカメラ', 'MediaPipe が片手 21 点を認識'], ['マウス／タッチ', '対角を2点ドラッグし、両手を補う']],
       inNote: '3つの入力を同じデータに揃える：両手の関節＋目の位置と向き',
       solveTitle: 'ジェスチャー解析（共通）',
+      solveSummary: '毎フレーム、両手から枠の中心・向き・画面比・換算焦点距離を求める。手順は 04 実装で説明する。',
       solve: ['両手が L 字か', '親指の付け根2点が対角', '枠を視線に正対', '水平と画面比を補正', '換算焦点距離を求める'],
       frame: '取景枠',
       frameSub: '中心・向き・幅高さ・距離・焦点距離・傾き、毎フレーム更新',
@@ -147,7 +149,7 @@ const copy = {
       ['二つの付け根で対角を決める', '両手を上下にずらし、付け根を結んで対角線にする。傾きは4本の指の向きの平均で、1本の揺れに強い。'],
       ['枠を視線に正対させる', '枠は目と枠の中心を結ぶ線上に立つ。近すぎ・遠すぎ・視野の端は無効にして、手を下ろした時の誤作動を防ぐ。3° 以内の傾きは水平に、画面比は近い比率に合わせる。'],
       ['大きさと距離を焦点距離に', '換算焦点距離 = 43.27 × 距離 ÷ 対角線。腕を 35 cm 伸ばした時、対角線 66 cm ≈ 23 mm、17 cm ≈ 91 mm。'],
-      ['焦点距離をレンズに照らす', '33 mm はレンズの間：メインで 33 ÷ 23 ≈ 1.43 倍クロップし、画素は約 1/1.43²。手をもう少し広げて 23 mm にすれば、クロップは要らない。'],
+      ['焦点距離をレンズに照らす', '選んだスマホの単焦点と照らし合わせる。±4% 以内なら緑に点灯して吸着、15% 以内なら手を広げるか狭めるよう促し、それ以外はクロップ倍率と残り画素数を表示する。'],
       ['止めたら撮り、トレースを残す', '頭の姿勢から枠の四隅をカメラ映像に投影して切り出す。枠は目に対する位置で記録するので、別の人が同じ目の位置に立てばそのまま再現できる。目の高さから、立っていたかしゃがんでいたかも分かる。'],
     ],
     extendTitle: '撮った後も、その枠は消えない。',
@@ -156,11 +158,11 @@ const copy = {
     directionsTitle: '調査から出た設計仮説',
     directions: [['主線：公共の撮影位置を再現', '探す・歩く・重ねる・撮るを一本の流れにする。'], ['支線：個人写真の再訪', '公共トレースとは分け、個人の記憶として残す。'], ['撮影位置の出どころを示す', '誰がいつ残した位置かを示す。'], ['本人の制御を増やす', '新しい記録は非公開、共有は本人が選ぶ。']],
     directionNote: 'このうち「新しい記録は非公開」と「誰がいつ残したかを示す」は Web プロトタイプで実装済み。いずれもユーザー検証はまだ。',
-    experienceTitle: '初期のコンセプト絵コンテ：撮影位置を発見し、順序に沿い、重ねて撮る',
+    experienceTitle: '行動のイメージ：撮影位置を発見し、順序に沿い、重ねて撮る',
     experience: [['01・発見', '現地で近くの撮影者の位置と方向を見る。'], ['02・探索', '提案された順序に沿って、角度やポーズをさらに探す。'], ['03・重ねる', '提案された位置に立ち、痕跡と重ねて自分の一枚を撮る。']],
     memoryTitle: '個人写真を公開データにせず、撮影場所へ戻る。',
     memoryCopy: '本人や家族の写真は所有者だけに表示する。場所を再訪した時、本人が選んだ場合だけ過去の構図を開き、もう一度撮影できる。',
-    memoryKicker: '個人記憶の支線（コンセプト画像）',
+    memoryKicker: '個人記憶の支線（行動のイメージ、AI 生成。撮影動作をカメラで表現）',
     prototypeTitle: '今あるもの、まだ足りないもの',
     mvpTitle: 'Quest 3 MVP（Unity）',
     mvp: ['Quest 3の手勢構図', '安定度、三分割、水平フィードバック', '焦点距離と移動の提案', 'ローカルPhoto Trace保存', 'Pose Ghost実験'],
@@ -209,6 +211,7 @@ const copy = {
       inputs: [['Quest 3 headset', 'WebXR hand tracking, 25 joints per hand'], ['Phone / laptop camera', 'MediaPipe finds 21 points per hand'], ['Mouse / touch', 'Drag two corners; the hands are filled in']],
       inNote: 'All three become the same data: joints of both hands plus eye position and heading',
       solveTitle: 'Gesture solver (shared)',
+      solveSummary: 'Every frame, the two hands are solved into the frame’s centre, orientation, aspect and equivalent focal length. The steps are in 04 Implementation.',
       solve: ['Are both hands L-shaped?', 'Two thumb webs set the diagonal', 'Face the frame to the gaze', 'Snap level and aspect', 'Compute the focal length'],
       frame: 'Frame',
       frameSub: 'Center · heading · size · distance · focal length · tilt, every frame',
@@ -228,7 +231,7 @@ const copy = {
       ['Two webs set the diagonal', 'One hand high, one low; the webs form the diagonal. Tilt is the average of four finger directions, so one shaky finger matters little.'],
       ['Face the frame to the gaze', 'The frame stands on the line from the eye to its center. Too close, too far, or at the edge of view does not count, so lowering the hands never triggers it. Tilt under 3° snaps level; aspect snaps to the nearest common ratio.'],
       ['Size and distance to focal length', 'Equivalent focal length = 43.27 × distance ÷ diagonal. At 35 cm from the eye, a 66 cm diagonal ≈ 23 mm and 17 cm ≈ 91 mm.'],
-      ['Check it against the phone', '33 mm falls between lenses: a 33 ÷ 23 ≈ 1.43× crop of the main camera keeps about 1/1.43² of the pixels. Spread the hands a little to reach 23 mm and no crop is needed.'],
+      ['Check it against the phone', 'Compare with the chosen phone’s native lenses: within ±4% the frame turns green and snaps; within 15% it suggests widening or narrowing your hands; otherwise it shows the crop factor and remaining pixels.'],
       ['Hold still, shoot, leave a trace', 'Using head pose, the frame’s corners are projected onto the camera image and the photo is cut out. The frame is stored relative to the eye, so anyone standing at the same eye position sees it reappear; eye height also tells whether the photographer stood or crouched.'],
     ],
     extendTitle: 'After the shot, the frame does not disappear.',
@@ -237,11 +240,11 @@ const copy = {
     directionsTitle: 'Design hypotheses from the survey',
     directions: [['Main path: recreate public viewpoints', 'Find, walk, align, and shoot as one path.'], ['Side path: revisit private photos', 'Kept apart from public traces, as personal memory only.'], ['Show where a viewpoint comes from', 'Tell users who left it, and when.'], ['More control', 'New traces are private; sharing is an explicit choice.']],
     directionNote: '“New traces are private” and “who left it, and when” are implemented in the web prototype. None of these has been tested with users yet.',
-    experienceTitle: 'Early concept storyboard: discover, follow, align and shoot',
+    experienceTitle: 'What the user does: discover, follow, align and shoot',
     experience: [['01 · Discover', 'See nearby photographers’ positions and directions in the scene.'], ['02 · Follow', 'Follow the suggested sequence to explore further angles and poses.'], ['03 · Align', 'Stand on the suggested spot, line up with the trace, and take your own shot.']],
     memoryTitle: 'Return to a private photo without turning it into public data.',
     memoryCopy: 'A personal or family photo remains visible only to its owner. When revisiting the place, the owner may choose to open the old frame and photograph the scene again.',
-    memoryKicker: 'Personal memory branch (concept image)',
+    memoryKicker: 'Personal memory branch (behaviour illustration, AI-generated; a camera stands in for the act of shooting)',
     prototypeTitle: 'What exists today, and what is still missing',
     mvpTitle: 'Quest 3 MVP (Unity)',
     mvp: ['Quest 3 hand framing', 'Composition stability, thirds, and level feedback', 'Focal-length and movement suggestions', 'Local Photo Trace saving', 'Pose Ghost experiments'],
@@ -295,13 +298,7 @@ function LogicMap({ t }: { t: (typeof copy)[Lang]['logic'] }) {
       {arrow}
       <div className="grid content-start gap-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A87A07]">02 · {t.solveTitle}</p>
-        <ol className="rounded-[10px] border border-black/[0.1] bg-white/60 px-3.5 py-1 dark:border-white/10 dark:bg-white/5">
-          {t.solve.map((s, i) => (
-            <li key={s} className="flex gap-2.5 border-b border-black/[0.06] py-2 text-[13px] leading-5 last:border-0 dark:border-white/10">
-              <span className="font-mono text-[11px] leading-5 text-[#A87A07]">{i + 1}</span><span>{s}</span>
-            </li>
-          ))}
-        </ol>
+        <p className="rounded-[10px] border border-black/[0.1] bg-white/60 px-3.5 py-3 text-[13px] leading-6 dark:border-white/10 dark:bg-white/5">{t.solveSummary}</p>
         <div className="rounded-[10px] border-l-[6px] border-[#EEAF1C] bg-[#14161B] px-3.5 py-3 text-white">
           <p className="text-[16px] font-semibold text-[#EEAF1C]">{t.frame}</p>
           <p className="mt-1 text-[12.5px] leading-5 text-neutral-300">{t.frameSub}</p>
