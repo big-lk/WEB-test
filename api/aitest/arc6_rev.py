@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p17"   # 12/6 iso：刺激を一つの操作に分ける（cxIso: "on"）
+REVISION = "rev17p18"   # 12/6 iso：刺激を一つの操作に分ける（cxIso: "on"）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -512,6 +512,7 @@ def norm_partner(partner: str) -> str:
     """相手の呼び名を整える（rev17p：従来の第5回の経路にも通す。「高校の友達さん」→「高校のご友人」）。"""
     p = re.sub(r"たちさん$", "さん", str(partner or "").strip())
     p = _PARTNER_MAP.get(p, p)
+    p = re.sub(r"(^|の)お(?=(友達|友だち|友人|友たち)さん$)", r"\1", p)   # 12/6 G052：「お友達さん」→「おご友人」になっていた
     p = re.sub(r"の?(友達|友だち|友人|友たち)さん$", lambda m: "のご友人" if m.group(0).startswith("の") else "ご友人", p)
     return p
 
@@ -578,7 +579,8 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, "plan_ai_actor"
         # rev14（Antigravity G024）：「これは〜ことだと受け取り」は壊れた日本語に読める。曲解は保ったまま、
         # 「〜ことが、この希望をいちばん生かす形だと受け取りました」（P008 の型）にする。
-        head = (f"「{keep}」とのことでしたので、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
+        _lead = ("とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")   # G053：名詞句の引用は「とのことでした」が硬い
+        head = (f"「{keep}」{_lead}、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
                 if iso else
                 f"「{keep}」を中心にすると決めました。{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}"
                 f"「{drop}」は、今回の計画では扱いません。この前提で進めます。")
@@ -844,6 +846,9 @@ def partner_from_interview(interview: list[str]) -> str:
     """cx53o（12/6 の通し：母との夕食で受け皿の第5回が「お相手は」になった）：最初の問い 1（相手）の短い答えから呼び名を作る。作れなければ「お相手」。"""
     a = re.sub(r"[。．\s]", "", str((interview or [""])[0] or ""))
     a = re.sub(r"^(?:私の|わたしの|自分の|うちの)", "", a)
+    if len(a) > 10:   # 12/6 G052：「25年前に…一つ下の学年の後輩」が「お相手」に戻っていた。長い答えは末尾の続柄の語だけを使う
+        m = re.search(r"(後輩|先輩|友人|友達|友だち|同僚|上司|恋人|彼氏|彼女|夫|妻|母|父|姉|妹|兄|弟|祖母|祖父|娘|息子|幼なじみ|親友)$", a)
+        a = m.group(1) if m else a
     if not (1 <= len(a) <= 10) or re.search(r"[、,／/・]|と|や", a):
         return "お相手"
     if a in {"同僚", "上司", "取引先"}:

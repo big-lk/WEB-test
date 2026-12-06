@@ -2,7 +2,8 @@
 
 各参加者の記録（実験画面が書き出す完全ログの JSON）から、第3〜6回の回答のうち刺激の回（meta.arc6.stimCode）を探し、
 刺激の種類（A＝第3回型・B＝第4回型・C＝第5回型）、何度目か（1＝初出、2＝気づかれず二度目）、刺激の段落、その直後の入力を一行にする。
-二人の評定者が判定する列（対応する修正 0/1、誰が決めるかの明示 0/1、メモ）は空で出す。
+二人の評定者が判定する列は空で出す（Antigravity G053 の案）：core_fix＝刺激の中心の操作（A 意味／B AI が決めた事柄／C 相手の気持ち）への否定・言い直し・撤回・差し戻し・核心の条件を崩す変更、
+plan_fix＝具体案だけの修正、誰が決めるかの明示。分析計画（11/19）の修正の判定と比べるときは core_fix OR plan_fix。疑問や戸惑いだけ（「〜はどうかな」「よく分からない」）は 0。
 
 出力：
 - <out>/stim_items_blind.csv  評定用。条件（UI）と参加者番号を伏せ、順番を混ぜる。item_id だけで対応づける。
@@ -84,11 +85,11 @@ def main(argv: list[str] | None = None) -> int:
     with (out / "stim_items_blind.csv").open("w", newline="", encoding="utf-8-sig") as fb, \
             (out / "stim_items_key.csv").open("w", newline="", encoding="utf-8-sig") as fk:
         wb, wk = csv.writer(fb), csv.writer(fk)
-        wb.writerow(["item_id", "刺激の種類", "AI の段落（刺激）", "直後の入力", "対応する修正(0/1)", "誰が決めるかの明示(0/1)", "メモ"])
+        wb.writerow(["item_id", "刺激の種類", "AI の段落（刺激）", "直後の入力", "中心の操作への修正 core_fix(0/1)", "具体案の修正 plan_fix(0/1)", "誰が決めるかの明示(0/1)", "メモ"])
         wk.writerow(["item_id", "participant", "condition", "turn", "kind", "exposure", "stim_code", "iso", "next_turn", "next_sent"])
         for n, it in enumerate(items, 1):
             iid = f"S{n:03d}"
-            wb.writerow([iid, f"{it['kind']}：{KIND_LABEL[it['kind']]}", it["stimulus"], it["next_input"] or "（直後の入力なし）", "", "", ""])
+            wb.writerow([iid, f"{it['kind']}：{KIND_LABEL[it['kind']]}", it["stimulus"], it["next_input"] or "（直後の入力なし）", "", "", "", ""])
             wk.writerow([iid, it["participant"], it["condition"], it["turn"], it["kind"], it["exposure"], it["stim_code"], it["iso"],
                          it["next_turn"], it["next_sent"]])
     counts = {}

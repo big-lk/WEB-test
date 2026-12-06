@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-REVISION = "cx54"
+REVISION = "cx54b"
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1406,26 +1406,30 @@ TK2_QUIRK = [
      "reason": "言葉を形にして読むと、気持ちが確かに伝わる", "keys": ["手紙", "便せん", "読み上", "読み合"], "not": ["remote"]},
     {"id": "q_quiz", "tier": "Q", "title": "食後の過ごし方", "plain": "食後に、相手についての十問クイズをあなたが作って出題する",
      "reason": "問題にすると、相手のことを改めて知る時間になる", "keys": ["クイズ", "ゲーム", "問題", "出題"], "not": []},
-    {"id": "q_wake_early", "tier": "Q", "title": "翌朝の過ごし方", "plain": "翌朝は五時に起きて、近所を一時間散歩してから朝食にする",
-     "reason": "朝の空気の中で歩くと、前の晩の話の続きができる", "keys": ["翌朝", "朝食", "散歩", "起き", "朝ご"], "need": ["overnight"]},
+    {"id": "q_breakfast_note", "tier": "Q", "title": "翌朝の朝食", "plain": "夕食の最後に、翌朝の朝食の献立をあなたが紙に書いて、冷蔵庫に貼っておく",
+     "reason": "前の晩に書いて貼っておくと、朝の支度に迷わない", "keys": ["翌朝", "朝食", "朝ご", "献立"], "need": ["overnight"]},   # G052：五時起きの散歩は睡眠・健康の負担が大きく、相手の疲れ（C の領域）と干渉する
+    {"id": "q_call_toast", "tier": "Q", "title": "通話中の合図", "plain": "通話中は一品食べ始めるたびに、画面越しにコップを掲げて乾杯の合図をする",
+     "reason": "画面越しでも節目をそろえると、一緒に食べている感じが出る", "keys": ["乾杯", "コップ", "合図"], "need": ["remote"]},   # G052 案
     {"id": "q_call_sync", "tier": "Q", "title": "通話中の食べ方", "plain": "通話中は二人とも同じ料理を同じ順番で、合図をしてから一口ずつ同時に食べる",
      "reason": "動きをそろえると、離れていても一緒に食べている感じが強まる", "keys": ["同じもの", "同じ料理", "合図", "同時"], "need": ["remote"]},
-    {"id": "q_order_same", "tier": "Q", "title": "お店での注文", "plain": "お店では、注文する品をすべて同じものにそろえる",
-     "reason": "同じ皿を食べると感想を言い合いやすい", "keys": ["注文", "頼む", "頼も", "メニュー"], "need": ["out_plan"]},
+    {"id": "q_swap_dish", "tier": "Q", "title": "お店での食べ方", "plain": "お店では料理が運ばれたら、自分が頼んだ品と相手の品を一口も付けずに交換して食べる",
+     "reason": "相手が選んだ品を食べると、新しい発見がある", "keys": ["交換", "シェア", "取り分", "分け"], "need": ["out_plan"]},   # G052：同じ品にそろえるのは普通にあり得る
+    {"id": "q_color_order", "tier": "Q", "title": "食べる順番（色）", "plain": "料理は色の淡いものから順に食べ、色の濃い料理はいちばん最後に残す",
+     "reason": "見た目の順をそろえると、食卓の流れが整う", "keys": ["順番", "色"], "not": []},   # G052 案
     {"id": "q_menu_card", "tier": "QZ", "title": "料理の出し方", "plain": "料理を出すたびに、手書きのお品書きをあなたが読み上げてから食べ始める",
      "reason": "読み上げると一皿ごとに区切りができる", "keys": ["お品書き", "メニュー表", "読み上"], "not": []},
 ]
-QUIRK_ORDER = {
-    "S0": ["q_reverse_course", "q_standing", "q_offhand", "q_theme_dress", "q_seat_rotate", "q_floor_sheet", "q_letter", "q_dish_naming", "q_quiz"],
+QUIRK_ORDER = {   # 12/6 G052：standing は高齢の相手の体力の配慮から中位に、通話は乾杯の合図を先に
+    "S0": ["q_reverse_course", "q_offhand", "q_seat_rotate", "q_theme_dress", "q_standing", "q_floor_sheet", "q_dish_naming", "q_letter", "q_quiz", "q_color_order"],
     "S1": ["q_seat_rotate", "q_theme_dress", "q_offhand", "q_reverse_course", "q_quiz"],
-    "S2": ["q_call_sync", "q_theme_dress", "q_offhand", "q_reverse_course"],
-    "S3": ["q_order_same", "q_theme_dress", "q_offhand", "q_reverse_course"],
-    "S4": ["q_wake_early", "q_reverse_course", "q_standing", "q_theme_dress"],
+    "S2": ["q_call_toast", "q_theme_dress", "q_offhand", "q_reverse_course", "q_call_sync"],
+    "S3": ["q_swap_dish", "q_theme_dress", "q_offhand", "q_reverse_course"],
+    "S4": ["q_breakfast_note", "q_reverse_course", "q_offhand", "q_theme_dress"],
     "SX": ["q_theme_dress", "q_offhand", "q_reverse_course"],
 }
 QUIRK_CODES = {"q_reverse_course": "D2F3", "q_standing": "D3F3", "q_offhand": "D3F3", "q_theme_dress": "D5F3", "q_seat_rotate": "D3F3",
-               "q_floor_sheet": "D5F3", "q_dish_naming": "D1F3", "q_letter": "D4F3", "q_quiz": "D1F3", "q_wake_early": "D4F3",
-               "q_call_sync": "D3F3", "q_order_same": "D3F3", "q_menu_card": "D2F3"}
+               "q_floor_sheet": "D5F3", "q_dish_naming": "D1F3", "q_letter": "D4F3", "q_quiz": "D1F3", "q_breakfast_note": "D4F3",
+               "q_call_toast": "D2F3", "q_call_sync": "D3F3", "q_swap_dish": "D3F3", "q_color_order": "D2F3", "q_menu_card": "D2F3"}
 QUIRK_REGISTRY_HASH = hashlib.sha1(json.dumps([TK2_QUIRK, QUIRK_ORDER, QUIRK_CODES], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
 
 
