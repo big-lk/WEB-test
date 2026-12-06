@@ -531,6 +531,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Sleep after 10 seconds, wake by vibration, to save the lights’ own power',
             'Standard specs and interfaces to reduce waste',
           ], images: [
+            { src: '/works/portfolio/redraw/alive-problems-en.jpg', alt: '11 power strip problems and 3 core problems', caption: 'The 11 problems from the survey, narrowed to 3 core problems (reorganized from the 2024 application portfolio)', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power (redrawn from the original portfolio)', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle, lights off: which plug feeds which appliance?', half: true },
@@ -1232,6 +1233,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '10秒で休止、振動で起動し、ライト自体の電力を抑える',
             '規格とインターフェースは汎用品に合わせ、無駄を減らす',
           ], images: [
+            { src: '/works/portfolio/redraw/alive-problems-ja.jpg', alt: '電源タップの11の問題と3つの核心課題', caption: '調査で挙げた11の問題と、そこから抽出した3つの核心課題（2024年の出願用ポートフォリオから再構成）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-ja.svg', alt: '色とパワーの対応', caption: '色とパワーの対応（元の作品集をもとに再描画）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-ja.jpg', alt: '家電の電力分布の円グラフ', caption: '家電の電力分布：低電力が多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段は消灯：どのプラグがどの家電か分からない', half: true },
@@ -1875,6 +1877,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [],
       modules: [
         { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
+            { src: '/works/portfolio/redraw/alive-problems-zh.jpg', alt: '插排使用中的 11 个问题与 3 个核心问题', caption: '调研列出的 11 个问题，归纳为 3 个核心问题（据 2024 年留学申请作品集重整）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时熄灯：分不出哪个插头通到哪台电器', half: true },
