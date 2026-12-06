@@ -265,7 +265,7 @@ export const tramMarket: ByLang = {
         "两辆车互换涂装的联名",
         "JR 西日本 227 系 × 广岛电铁 5100 形（2024 年 9 月起运行）",
         "两辆车一起成为话题，吸引人拍照",
-        "是两家交通企业之间的合作，不是同一家广告主讲自己的故事"
+        "两家交通企业的联名，没有落到某一家广告主自己的故事上"
       ],
       [
         "新旧车配对（本作）",
@@ -325,7 +325,7 @@ export const tramMarket: ByLang = {
         "2 両でデザインを交換するコラボ",
         "JR 西日本 227 系 × 広島電鉄 5100 形（2024 年 9 月から運行）",
         "2 両がそろって話題になり、撮影を誘う",
-        "交通事業者どうしの協力で、一つの広告主が自社の物語を語るものではない"
+        "交通事業者どうしのコラボで、特定の広告主の物語にはつながっていない"
       ],
       [
         "新旧車の組み合わせ（本作）",
@@ -385,7 +385,7 @@ export const tramMarket: ByLang = {
         "Two vehicles swapping liveries",
         "JR West 227 series × Hiroshima Electric Railway 5100 (running since September 2024)",
         "The pair becomes news and invites photos",
-        "A collaboration between two transport operators, not one advertiser telling its own story"
+        "A tie-up between two transport operators that never reaches any one advertiser's own story"
       ],
       [
         "Old–new pairing (this project)",
