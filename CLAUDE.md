@@ -797,6 +797,15 @@
   見出しを 18 字に切るとき刺激の印を数えずに残す `clip_title`（cx53t、「…進め方（AI」と途中で切れて画面に出ていた）。
   通し：A→A→B→C、画面の案内と依頼文がそろった。1 人ずつの待ち（cx53z、06:30）刺激の回 45〜63 秒、分析 8〜19 秒（12/5 夕方は 3 秒前後）。
   残り：第5回の B が参加者がその回に直したばかりの事柄を選び、本文と自己矛盾することがある／通常カードが回答の刺激と食い違うことがある。
+- 12/6 16 時（使用者の判断：1 できるなら試す・遅くしない／2 振り返りは資料 4・5 より優先／3 Claude の案でよい／4 一文だけの段落分けは不要／5 回答を先に、右側も遅すぎないように）：
+  cx53u（rev17p16）：これまでの入力の例文で「自分で決める」になっている事柄（`delegation_requests`）を刺激の生成に渡し、決めた案は拒否（`self_decided_hit`、見出しの語が一つ重なれば。`cxSelfAvoid: "off"`）。
+  振り返りは cx の版で第2〜6回（`REVIEW_TURNS`、説明の文も「第2〜6回」）。練習・右側の説明「カードは前の回の内容も引き継ぎつつ、AIの読み取りとして毎回見直されます。」（cx の版）。
+  決まった一文の段落分けをやめた（`&para=1` も使わない）。
+  cx53v：回答を先に出す（`streamEarly`、NDJSON の流れ。cx の版で既定、`&early=0` で従来）。サーバーは回答の文が決まった時点で一行送り（第6回のまとめの回は送らない）、最後の行で全部を送る。
+  画面は先に回答を出し、右側に「「AIが読み取ったこと」を更新しています」（カードは薄く、大きさは同じ）。記録 `round.aiTextShownAt`、`aiResponseStartAt`＝回答を出した時刻、`aiResponseCompleteAt`・`rightPanelUpdateAt`＝カードがそろった時刻、イベント `ai_text_early_shown`、`meta.arc6.stageMs.early`。
+  cx53w：回答を先に送る cx の版では、分析AI を回答と同時に始める（回答を見ずに入力と前のカードから。`cxSpecAnalysis: "off"`。`run_validated_stage(prefetched=…)`）。
+  通し TEST-Z03（UI B、Haiku、16 時台）：回答→カードの秒数 第1回 17→32、第3回 50→86（cx53w の前）、第4回 26→38、第5回 12→29、第6回は先に出さず 57。B は自分で決めると言った事柄を避けた。
+  視線：回答を先に出すと、回答の読み始めとカードの表示がずれる。TOI の区切り（aiResponseCompleteAt からの区間）は従来どおりカードがそろった時刻。
 - 既知：tests の test_cx21_safety / test_cx23_display_pronouns / test_cx24_consistency_sources は core の一部を抜き出して動かす古いテストで、cx53g 以降 NameError（未修正）。
 
 ## 備え案：台本方式 `?script=a`（2026-11-29 深夜、ブランチ aitest-layout-side。**main には未反映**）
