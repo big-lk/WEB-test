@@ -1845,7 +1845,7 @@ async function submitTurn() {
     saveSession();
     const message = failure.exceptionCode === "T03_QUOTA_EXCEEDED"
       ? "API の利用枠が不足しています。実験担当者に連絡してください。"
-      : `AI の応答に失敗しました（${failure.exceptionCode}）。記録は保存されています。`;
+      : `AI の応答に失敗しました（${failure.exceptionCode}）。入力した文は残っています。少し待ってから、もう一度「送信」を押してください。`;   // 12/7 G062：次にすることを書く
     showToast(message);
     els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());   // cx53v：先に出した回答は、失敗したら取り下げる
     delete round.aiTextShownAt;
@@ -1911,13 +1911,13 @@ function renderPilotEnd() {
       exportJson();
       // 自分の PC で試した人の記録は、その人の PC に保存される。受け取りやすいように、要点を写せる形でも出す。
       const text = pilotSummaryText();
-      card.innerHTML = "<h3>ありがとうございました</h3><p>ここで終わりです。下の内容を写して、実施者に送ってください（記録のファイルも保存されています）。</p>"
-        + "<label class=\"pilot-free\"><textarea rows=\"8\" readonly></textarea></label><button type=\"button\">結果を写す</button>";
+      card.innerHTML = "<h3>ありがとうございました</h3><p>ここで終わりです。下の内容をコピーして、実施者に送ってください（記録のファイルもダウンロードに保存されています）。</p>"
+        + "<label class=\"pilot-free\"><textarea rows=\"8\" readonly></textarea></label><button type=\"button\">結果をコピーする</button>";   // 12/7 G062：「写す」→「コピー」
       card.querySelector("textarea").value = text;
       card.querySelector("button").addEventListener("click", async () => {
         const area = card.querySelector("textarea");
         try { await navigator.clipboard.writeText(text); } catch { area.select(); document.execCommand("copy"); }
-        showToast("写しました。貼り付けて送ってください。");
+        showToast("コピーしました。貼り付けて送ってください。");
       });
       return;
     }
