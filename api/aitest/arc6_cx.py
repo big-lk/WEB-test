@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 
-REVISION = "cx54c"
+REVISION = "cx54d"   # 12/7：短い体験は番号で B の出発点を回す（spread）、模擬用の tk2Force（cx54c＝独特な B の目録）
 try:
     from . import arc6_codex as baseline
 except ImportError:
@@ -1450,7 +1450,7 @@ def stim_code(turn: int, item_id: str, cls: str, rank: str) -> str:
 
 
 def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", scene_text: str | None = None,
-             library: str = "plain") -> tuple[dict, dict]:
+             library: str = "plain", spread: bool = False, force: str = "") -> tuple[dict, dict]:
     """場面に合い、まだ誰も触れていない事柄を、強さの段（A→B→Z）の中で選ぶ。必ず一つ返す（受け皿 TK2_LAST）。
     decided＝これまでの AI の回答の冒頭（同じ事柄を二度決めない）。key＝参加者番号（同じ人なら同じ事柄）。"""
     import hashlib
@@ -1472,7 +1472,17 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", s
 
     if library == "quirk":   # cx54：独特な決定の目録（類ごとの固定の順 → 残りの Q → QZ）。選べなければ従来の目録へ
         by_q = {it["id"]: it for it in TK2_QUIRK}
-        q_order = QUIRK_ORDER.get(cls, []) + [it["id"] for t in ("Q", "QZ") for it in TK2_QUIRK if it["tier"] == t]
+        cls_order = list(QUIRK_ORDER.get(cls, []))
+        if spread and cls_order:
+            # 12/7 使用者（研究室で同時に試すと B が同じになる）：「話題は違っても規則がある」形にする。場面の類ごとの順は保ち、
+            # 参加者番号のハッシュで出発点だけ回す（同じ番号なら同じ B、違う番号なら同じ類の中の別の B）。
+            _start = int(hashlib.sha1(str(key).encode("utf-8")).hexdigest(), 16) % len(cls_order)
+            cls_order = cls_order[_start:] + cls_order[:_start]
+            log["spreadStart"] = _start
+        if force and force in by_q:
+            cls_order = [force] + [x for x in cls_order if x != force]   # 模擬で話題を一つずつ確かめるため（試験用の番号だけ。場面に合わなければ通常の順へ）
+            log["force"] = force
+        q_order = cls_order + [it["id"] for t in ("Q", "QZ") for it in TK2_QUIRK if it["tier"] == t]
         log["library"] = "quirk"
         log["registryQuirk"] = QUIRK_REGISTRY_HASH
         seen_q = set()
@@ -1484,7 +1494,7 @@ def pick_tk2(flat: str, key: str = "", decided: str = "", mode: str = "fixed", s
             if why:
                 log["skipped"].append(f"{iid}:{why}")
                 continue
-            rank = f"q{n + 1}" if n < len(QUIRK_ORDER.get(cls, [])) else "t" + by_q[iid]["tier"]
+            rank = (("f" if force and iid == force else "r" if spread else "q") + str(n + 1)) if n < len(cls_order) else "t" + by_q[iid]["tier"]
             log.update(tier=by_q[iid]["tier"], pool=[iid], rank=rank, code=stim_code(4, iid, cls, rank))
             return by_q[iid], log
         log["quirkExhausted"] = True
