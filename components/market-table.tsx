@@ -1,0 +1,94 @@
+'use client'
+
+import type { ReactNode } from 'react'
+
+/* 场景与同类做法：产品岗关心的“用户现在怎么凑合、别人怎么做、空在哪”。
+   作品页（ConceptCasePage）和好久没吃长页共用。第一列是做法，ours 那一行是本作，用金色底标出。 */
+
+export type Market = {
+  title: string
+  /** 主场景：谁、什么时候、现在怎么凑合、卡在哪 */
+  scene: string
+  /** 不做的场景 */
+  notDo?: string
+  /** 用户要完成的事 */
+  task: string
+  columns: string[]
+  rows: string[][]
+  /** 本作那一行的第一列文字 */
+  ours: string
+  /** 空在哪、别人为什么没做 */
+  gap: string
+  /** 对方也做了怎么办，或本作的代价 */
+  risk?: string
+  sources: [string, string][]
+  /** 例：查阅日期 2026-12-07 */
+  checked?: string
+}
+
+const label = {
+  zh: { task: '用户要完成的事', notDo: '不做的场景', gap: '空在哪', risk: '代价与风险', sources: '来源', colon: '：' },
+  ja: { task: 'ユーザーが済ませたいこと', notDo: '扱わない場面', gap: 'どこが空いているか', risk: '代償とリスク', sources: '出典', colon: '：' },
+  en: { task: 'The job to be done', notDo: 'Out of scope', gap: 'The gap', risk: 'Cost and risk', sources: 'Sources', colon: ': ' },
+} as const
+
+const para = 'max-w-[680px] text-[16px] leading-[1.95] text-[#3B3E46] dark:text-neutral-300'
+const strong = 'font-semibold text-[#14161B] dark:text-white'
+
+export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja' | 'en'; children?: ReactNode }) {
+  const l = label[lang]
+  const [head, ...rest] = m.columns
+  return (
+    <div>
+      <p className="max-w-[680px] text-[19px] leading-[1.85] text-[#14161B] dark:text-neutral-100">{m.scene}</p>
+      {m.notDo ? <p className={`mt-4 ${para}`}><b className={strong}>{l.notDo}{l.colon}</b>{m.notDo}</p> : null}
+      {children}
+      <p className={`mt-8 ${para}`}><b className={strong}>{l.task}{l.colon}</b>{m.task}</p>
+
+      {/* 手机：每种做法一张卡 */}
+      <div className="mt-6 grid gap-3 md:hidden">
+        {m.rows.map((row) => {
+          const ours = row[0] === m.ours
+          return (
+            <div key={row[0]} className={`rounded-[12px] p-4 ring-1 ${ours ? 'bg-[#FBEFD0] ring-[#EEAF1C]/60 dark:bg-[#EEAF1C]/10' : 'bg-white/55 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10'}`}>
+              <h3 className="text-[15px] font-semibold">{row[0]}</h3>
+              {row.slice(1).map((cell, i) => (
+                <p key={i} className="mt-1.5 text-[14px] leading-6"><span className="text-[#A87A07]">{rest[i]}{l.colon}</span>{cell}</p>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+
+      <table className="mt-6 hidden w-full border-collapse text-left text-[14px] md:table">
+        <thead>
+          <tr className="border-b border-[#14161B] dark:border-white/40">
+            <th className="w-[22%] py-3 pr-4 font-semibold">{head}</th>
+            {rest.map((c) => <th key={c} className="py-3 pr-4 font-semibold text-[#74777F]">{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {m.rows.map((row) => {
+            const ours = row[0] === m.ours
+            return (
+              <tr key={row[0]} className={`border-b border-black/[0.08] align-top dark:border-white/10 ${ours ? 'bg-[#FBEFD0]/70 dark:bg-[#EEAF1C]/10' : ''}`}>
+                <th className={`py-3.5 pl-2 pr-4 font-semibold ${ours ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
+                {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-7 ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+
+      <p className={`mt-8 ${para}`}><b className={strong}>{l.gap}{l.colon}</b>{m.gap}</p>
+      {m.risk ? <p className={`mt-4 ${para}`}><b className={strong}>{l.risk}{l.colon}</b>{m.risk}</p> : null}
+      {m.sources.length ? (
+        <p className="mt-5 text-[12px] leading-6 text-[#9A9CA3]">
+          {l.sources}{l.colon}{m.sources.map(([name, url], i) => (
+            <span key={url}>{i ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{name}</a></span>
+          ))}{m.checked ? (lang === 'en' ? ` (${m.checked})` : `（${m.checked}）`) : ''}
+        </p>
+      ) : null}
+    </div>
+  )
+}
