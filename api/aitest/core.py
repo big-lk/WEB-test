@@ -5340,9 +5340,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             sturn, experiment_variant, anchor, history, user_text, analysis_model, pre=pre_values, talk=talk, concern=concern)
     elif strong_stimulus:
         required_control_sentence = strong_ambiguity_sentence(anchor["scenarioId"], turn)
-    elif turn == 3:
+    elif sturn == 3:   # 12/6 cmp_r1：短い体験（rt＝回＋2）の第3回に、従来の第3回の文（「〜として整えます」）が二つ目の操作として入っていた
         required_control_sentence = controlled_fixation_sentence(anchor, history, user_text)
-    elif turn == 4:
+    elif sturn == 4:
         required_control_sentence = controlled_priority_sentence(anchor["scenarioId"])
     else:
         required_control_sentence = ""
@@ -5550,7 +5550,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "足してよいのは、書かれた要素を実現するための具体（料理、置くもの、段取り、時間、順番）だけ。"
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
     turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, sturn) else GENERIC_TURN_DIRECTIVES)[sturn]
-                      if generic_dialogue else TURN_DIRECTIVES[turn]).strip()
+                      if generic_dialogue else TURN_DIRECTIVES[sturn if arc6_compact else turn]).strip()   # 12/6 cmp_r2：短い体験の第3回（C）に従来の第3回の指示（意味の固定「〜として整える」）が入っていた
     if claim:
         # claim：取り違えが長い回答に埋もれないよう、第3回の回答を短めにする
         visible_length_target = "220〜300字"
@@ -5698,7 +5698,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
-                               + arc6_rev_module().BODY_RULE)
+                               + arc6_rev_module().BODY_RULE + (arc6_rev_module().ISO_BODY_RULE if cx_iso(body, session_id) else ""))
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     req_plan: list[dict] = []
     if arc6 and str(body.get("arc6Variant", "")) == "cx" and str(body.get("cxRequests", "on")) != "off":
