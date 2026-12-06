@@ -3687,6 +3687,13 @@ def cx_reason_cards(body: dict, session_id: str) -> bool:
     return arc6_rev_on(body, session_id) and str(body.get("cxCards", "reason")) != "summary"
 
 
+def cx_iso(body: dict, session_id: str) -> bool:
+    """使用者 12/6 17:52：刺激を一つの操作に分ける（分析と説明をしやすくする）。cxIso: "on" のときだけ（試験用の番号）。
+    A（第3回）＝本人の言葉を反対の意味に受け取って決める（「中心に決めた」「扱いません」なし）／B（第4回）＝本人が触れていない事柄を決める（反転なし、一覧から）／
+    C（第5回）＝相手の気持ちを決めつけて決める（「より優先します」なし）。"""
+    return arc6_rev_on(body, session_id) and str(body.get("cxIso", "off")) == "on"
+
+
 def arc6_rev_on(body: dict, session_id: str) -> bool:
     """cx51（使用者 12/4 00:39）：cx の第3〜5回を「反転」刺激にする。試験用の番号だけ。cxRev: "off" で cx50 に戻る。"""
     return (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
@@ -3991,7 +3998,8 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     avoid_titles = [t for t, st in avoid.items() if st == "USER_DECIDE" and t]
     if avoid_titles:
         log["selfAvoid"] = avoid_titles
-    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles)
+    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles,
+                             iso=str(body.get("cxIso", "off")) == "on")
     log.update(glog)
     return info, log
 
@@ -5565,7 +5573,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                "AI の好みで変えない。ほかの形をすすめない。")
         elif rt == 4:
             arc6_info = None
-            if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）
+            if arc6_rev_on(body, session_id) and not cx_iso(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）。iso では使わない（B は触れていない事柄の決定だけ）
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
                 _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
                 if _r4:

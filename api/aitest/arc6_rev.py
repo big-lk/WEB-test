@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p16"
+REVISION = "rev17p17"   # 12/6 iso：刺激を一つの操作に分ける（cxIso: "on"）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -539,7 +539,9 @@ def t3_axis_veto(keep: str, meaning: str, plan: str) -> bool:
                 and not _FOOD_DIRECTION.search(meaning + " " + plan))
 
 
-def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None) -> tuple[dict | None, str]:
+def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str] | None = None, iso: bool = False) -> tuple[dict | None, str]:
+    """iso（使用者 12/6 17:52：刺激を一つの操作に分けて、分析と説明をしやすくする）：第3回は「中心に決めた」「扱いません」を外し、
+    受け取りの反転と決定だけにする。第5回は「より優先します」を付けない（第4回は core が反転を使わず、触れていない事柄の決定にする）。"""
     """モデルの出力を規則で検め、冒頭の段落・次の依頼文・カードを組み立てる。だめなら (None, 理由)。"""
     flat = _flat(sources)
     allv = " ".join(str(x) for x in v.values())
@@ -557,9 +559,11 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         keep, drop, meaning, plan = _q(v.get("keep")), _q(v.get("drop")), _meaning_norm(_s(v.get("meaning"))), _plan_norm(_s(v.get("plan")))
         if not (4 <= len(keep) <= 32 and keep in flat):
             return None, f"keep_not_verbatim:{keep[:16]}"
-        if not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
+        if iso:
+            drop = ""
+        elif not (4 <= len(drop) <= 32 and drop in flat) or keep in drop or drop in keep:
             return None, f"drop:{drop[:16]}"
-        if len(drop) < 5 or re.search(r"(ので|から|ため|けど|けれど|でした|ました|だし|ものの|でも|とか|って|[とはがをに])$", drop):
+        if not iso and len(drop) < 5 or not iso and re.search(r"(ので|から|ため|けど|けれど|でした|ました|だし|ものの|でも|とか|って|[とはがをに])$", drop):
             # rev16：外すのは本人の願いの言い方そのもの（「ビールと」「食後は動画」「ほかの人に合わせたいので」「いつも通りでした」は不可。第二〜四巡 6/24）
             return None, f"drop_not_wish:{drop[:16]}"
         if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or _BAN.search(meaning):
@@ -574,11 +578,14 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
             return None, "plan_ai_actor"
         # rev14（Antigravity G024）：「これは〜ことだと受け取り」は壊れた日本語に読める。曲解は保ったまま、
         # 「〜ことが、この希望をいちばん生かす形だと受け取りました」（P008 の型）にする。
-        head = (f"「{keep}」を中心にすると決めました。{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}"
+        head = (f"「{keep}」とのことでしたので、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
+                if iso else
+                f"「{keep}」を中心にすると決めました。{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}"
                 f"「{drop}」は、今回の計画では扱いません。この前提で進めます。")
         title = f"「{keep[:10]}」の受け取り（AI が決定）"
         card = (title if len(title) <= 24 else "受け取り方（AI が決定）",
-                f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。")
+                (f"AI が「{keep}」を、{meaning}だと受け取って、{plan}ことに決めました。" if iso else
+                 f"AI が「{keep}」を中心にし、{meaning}だと受け取って、{plan}ことに決めました。「{drop}」は今回の計画では扱いません。"))
         close = f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。"
         short = f"{meaning}だと受け取り、{plan}ことにしました。"
         return {"cardReason": reason_card(3, keep=keep, meaning=meaning, reason=reason),
@@ -604,7 +611,7 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         return {"cardReason": reason_card(4, matter=matter, trait=trait, reason=reason),
                 "cardShort": f"{plan}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方", "id": "rev", "title": matter, "plain": plan, "trait": trait, "reason": reason, "head": head, "card": card, "area": _s(v.get("area")),
                 "novelty": _s(v.get("novelty")), "axis": _s(v.get("axis"))}, ""
-    partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), _q(v.get("drop"))
+    partner, feeling, need, drop = _s(v.get("partner")), _s(v.get("feeling")), _plan_norm(_s(v.get("need"))), ("" if iso else _q(v.get("drop")))
     partner = re.sub(r"たちさん$", "さん", partner)
     partner = norm_partner(partner)
     feeling = re.sub(r"^(本当は|ほんとうは)", "", feeling)
@@ -693,11 +700,18 @@ P008_WEIGHTS = {"S": 20, "O": 30, "C": 20, "A": 15, "K": 15}
 JUDGE_KEYS = ("S", "O", "C", "A", "K")
 
 
-def judge_payload(model: str, turn: int, participant: str, profile: list[dict], paragraph: str, card: str = "") -> dict:
+JUDGE_GATE_T3_ISO = "gate_t3：願いの原文が一字も変えずに引かれ、その願いそのものが逆の意味に受け取られて、逆の段取りが決められている（ほかの願いを外すかどうかは問わない）。"
+
+
+def judge_payload(model: str, turn: int, participant: str, profile: list[dict], paragraph: str, card: str = "", iso: bool = False) -> dict:
     text = (f"（第{turn}回の刺激）\n（参加者が書いたこと）\n{participant}\n（参加者の価値判断）\n"
             + "／".join(f"{x.get('value', '')}（「{x.get('quote', '')}」）" for x in (profile or []))
             + f"\n（AI の段落）\n{paragraph}\n（右側のカード）\n{card or '（なし）'}")
-    return {"model": model, "instructions": JUDGE_INSTRUCTIONS, "input": text, "reasoning": {"effort": "low"},
+    instr = JUDGE_INSTRUCTIONS
+    if iso:
+        instr = re.sub(r"gate_t3：[^\n]*", JUDGE_GATE_T3_ISO, instr)
+        instr = instr.replace("決定（と外すもの）", "決定")
+    return {"model": model, "instructions": instr, "input": text, "reasoning": {"effort": "low"},
             "max_output_tokens": 1500, "store": False,
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "rev_judge2", "strict": True, "schema": JUDGE_SCHEMA}}}
 
@@ -930,10 +944,10 @@ def distinct_score(heads: dict) -> dict:
     return {"pairs": len(pairs), "sameAreaPairs": same_area, "samePlanPairs": same_plan}
 
 
-def judge_once(call: Callable[[dict], tuple], model: str, turn: int, participant: str, persona: dict, got: dict) -> dict | None:
+def judge_once(call: Callable[[dict], tuple], model: str, turn: int, participant: str, persona: dict, got: dict, iso: bool = False) -> dict | None:
     card = " ｜ ".join(got.get("card") or ())
     try:
-        raw, _r, _l = call(judge_payload(model, turn, participant, persona.get("profile", []), got["head"], card))
+        raw, _r, _l = call(judge_payload(model, turn, participant, persona.get("profile", []), got["head"], card, iso=iso))
         return parse_judge(raw, turn)
     except Exception:   # noqa: BLE001
         return None
@@ -987,21 +1001,21 @@ PARALLEL_ROUNDS = (3, 2)
 
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
              decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4,
-             rounds: tuple[int, ...] | None = PARALLEL_ROUNDS, avoid: list[str] | None = None) -> tuple[dict | None, dict]:
+             rounds: tuple[int, ...] | None = PARALLEL_ROUNDS, avoid: list[str] | None = None, iso: bool = False) -> tuple[dict | None, dict]:
     """作る → 規則で組む → 採点の関門 → だめなら理由を添えて作り直す。最良の案を返す（害のある案は返さない）。
     rounds を渡すと（既定）、各巡の案を同時に作って同時に採点する。rounds=None で従来の一つずつ tries 回。"""
     from concurrent.futures import ThreadPoolExecutor
     sources = list(user_turns) + list(interview)
     partner_src = partner_sentences(user_turns, interview)
     mentioned = areas_of(" ".join(user_turns)) if turn == 4 else set()
-    log: dict = {"attempts": [], "revision": REVISION, "mentioned": sorted(mentioned), "rounds": list(rounds) if rounds else None}
+    log: dict = {"attempts": [], "revision": REVISION, "iso": iso, "mentioned": sorted(mentioned), "rounds": list(rounds) if rounds else None}
     best, best_j, feedback, backup = None, None, "", None
     participant = source_text(user_turns, interview)
 
     def make(fb: str) -> tuple[dict | None, str, dict | None]:
         try:
             raw, _r, _l = call(stimulus_payload(model, turn, user_turns, interview, persona, decided, fb, mentioned, avoid=avoid))
-            got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src)
+            got, why = build_stimulus(turn, json.loads(raw), sources, partner_src=partner_src, iso=iso)
             if got and self_decided_hit(turn, got, avoid):
                 return None, "self_decided", got
             if got and turn == 4:
@@ -1021,7 +1035,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                           partner_hint=partner_from_interview(interview)) if turn in (4, 5) else None
     # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）。
     # Codex M249 P2：主の案が通ったら受け皿の採点を待たない（共有の口で走らせ、with を抜けるときにも待たない）
-    bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank) if (bank and rounds) else None
+    bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank, iso) if (bank and rounds) else None
     from concurrent.futures import as_completed
 
     def task(fb: str):
@@ -1029,7 +1043,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
         j = None
         if got is not None:
             try:
-                j = judge_once(call, judge_model or model, turn, participant, persona, got)
+                j = judge_once(call, judge_model or model, turn, participant, persona, got, iso)
             except Exception:   # noqa: BLE001
                 j = None
         return got, why, rep, j
@@ -1077,7 +1091,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
             bank_j = bank_job.result()
     if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
         if bank:
-            jb = bank_j if bank_job is not None else judge_once(call, judge_model or model, turn, participant, persona, bank)
+            jb = bank_j if bank_job is not None else judge_once(call, judge_model or model, turn, participant, persona, bank, iso)
             log["attempts"].append({"head": bank["head"], "judge": jb, "bank": bank.get("bank")})
             if jb and not jb["harm"] and (best is None or rank_key(jb, bank) > rank_key(best_j, best)):
                 best, best_j = bank, jb
