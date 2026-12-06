@@ -1226,8 +1226,14 @@ async function prepareInterviewOnce(talk) {
   try {
     const response = await fetch(API_TURN_URL, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ prepare: "define", sessionId: session.sessionId, ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
-        pretaskAnchor: session.pretaskAnchor, stimulusRule: "define", defineTalk: { where: "interview", interview: talk.interview } }) });
+        pretaskAnchor: session.pretaskAnchor, stimulusRule: "define", defineTalk: { where: "interview", interview: talk.interview },
+        ...(cxRequestOptions(session.sessionId).cxCompact === "on" ? { cxPrePersona: "compact" } : {}) }) });
     const result = await response.json();
+    // 短い体験：第1回の A に使う反対の役を、面接の答えだけで先に作っておく（第1回の待ちを短くする）
+    if (response.ok && result?.meta?.arc6?.revPersona && !session.arc6RevPersona && !session.rounds[0].requestStartedAt) {
+      session.arc6RevPersona = result.meta.arc6.revPersona;
+      logEvent("rev_persona_prepared", {});
+    }
     const ex = result?.meta?.defineInterview;
     if (response.ok && ex && !session.defineTalk.extract && session.defineTalk === talk && !session.rounds[0].requestStartedAt) {
       Object.assign(talk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase], ...(result.meta.definePlan && !talk.plan ? { plan: result.meta.definePlan } : {}) });

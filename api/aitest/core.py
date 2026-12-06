@@ -5167,8 +5167,21 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if not session_id:
             raise ExperimentError("P00_SESSION_REQUIRED", "参加者番号がありません。", status=400)
         _dialogue_model, analysis_model, _override = resolve_models(body, session_id)
+        # 12/6 cmp_r4：短い体験（cxCompact）は第1回が A。反対の役を第1回の入力を待たずに面接の答えだけで作っておく（第1回の待ちを 5〜10 秒短くする）。
+        pre_persona = None
+        if (str(body.get("cxPrePersona", "")) == "compact" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+                and isinstance((body.get("defineTalk") or {}).get("interview"), list)):
+            _iv = [str(x) for x in body["defineTalk"]["interview"] if isinstance(x, str)][:6]
+            pre_persona = bg_pool().submit(build_rev_persona, [], _iv, analysis_model)
         define = define_setup(body, session_id, anchor["freeText"], analysis_model)
-        return {"prepare": True, "meta": {"defineInterview": define.get("interview") if define else None, "definePlan": define["plan"] if define else None}}
+        persona = None
+        if pre_persona is not None:
+            try:
+                persona = pre_persona.result(timeout=40)[0]
+            except Exception:   # noqa: BLE001
+                persona = None
+        return {"prepare": True, "meta": {"defineInterview": define.get("interview") if define else None, "definePlan": define["plan"] if define else None,
+                                          **({"arc6": {"revPersona": persona}} if persona else {})}}
     (
         turn,
         user_text,
