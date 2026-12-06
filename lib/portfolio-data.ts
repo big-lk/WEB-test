@@ -730,7 +730,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): take the scanner → scan on the counter → inner light guidance → angled door light.' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: 'Scanning view: placing items into the scan area one by one.' },
       ],
-      research: { sample: 'A review of 10 fridges on the market (Samsung, Haier, Xiaomi, Midea, Konka, AUX, Chigo, Casarte, Damier, Viomi) found 6 problems; 3 of them set the design direction. A controlled comparison followed: 20 participants of varied ages and household types were split into two groups. Using images of a crowded fridge interior, one group searched an ordinary fridge and the other a fridge with light guidance; the time to find a named item was recorded, and satisfaction was rated on a 1–5 scale.', metrics: [['44 → 15 s', 'Average search time', 'Ordinary fridge → light guidance'], ['3.2 → 4.5', 'Satisfaction (1–5)', 'Group averages, same order'], ['20', 'Controlled comparison', 'Two groups, image-based crowded fridge']], decisions: [
+      research: { sample: 'A review of 10 fridges on the market (Samsung, Haier, Xiaomi, Midea, Konka, AUX, Chigo, Casarte, Damier, Viomi) found 6 problems; 3 of them set the design direction. An earlier questionnaire sketched the users and set the starting direction (proportions only; the thesis did not record the sample size). A controlled comparison followed: 20 participants of varied ages and household types were split into two groups. Using images of a crowded fridge interior, one group searched an ordinary fridge and the other a fridge with light guidance; the time to find a named item was recorded, and satisfaction was rated on a 1–5 scale.', metrics: [['44 → 15 s', 'Average search time', 'Ordinary fridge → light guidance'], ['3.2 → 4.5', 'Satisfaction (1–5)', 'Group averages, same order'], ['20', 'Controlled comparison', 'Two groups, image-based crowded fridge']], decisions: [
           [
             'Zones don’t keep things tidy',
             'Most fridges have zones but don’t help users stay organized → fixed places plus light guidance.',
@@ -743,6 +743,11 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Hard to find things',
             'Nothing helps users quickly find stored items → two-step light location outside and inside.',
           ],
+        ], charts: [
+          { title: 'What matters in a smart fridge (multiple choice)', unit: '%', total: 100, bars: [['Freshness & odor', 79.5], ['Low energy use', 75.3], ['Digital controls', 44.6], ['Food management', 33.3, true], ['Remote control', 12.8]], note: 'Food management ranked only fourth: logging has to be effortless or people will not use it.' },
+          { title: 'Would a phone app help?', unit: '%', total: 100, bars: [['Yes', 65.8, true], ['No', 34.2]], note: 'So the phone became the main entry point.' },
+          { title: 'Want a screen on the fridge?', unit: '%', total: 100, bars: [['Yes', 38.0], ['Don’t mind', 49.7, true], ['No', 12.3]], note: 'Nearly half did not mind: the door screen only supports the phone.' },
+          { title: 'Preferred controls', unit: '%', total: 100, bars: [['Touch', 42.6, true], ['Dial', 26.5, true], ['Buttons', 16.9], ['Remote', 10.8], ['Other', 3.2]], note: 'Touch on the door screen; the idle clock keeps a dial you turn to set a timer.' },
         ], limitation: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed, plus an image-based search comparison; label printing not built, recognition accuracy and use of a physical unit not tested.' },
       comparison: { title: 'Compared with recent AI fridges', intro: 'Since 2024, Samsung, Casarte and others have released fridges that recognize food with cameras. This design was finished in 2023 with a similar goal — remembering location and dates — but a different entry point: recognition happens on the counter before food goes in, and lights guide where it goes. Production fridges recognize food as it goes in because that asks nothing new of the user; the counter scan adds one accessory and one step, and in return everything is logged before it enters the fridge.', columns: [
           'This design (2023 graduation project)',
@@ -1410,10 +1415,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4Dの流れアニメーション（2023）：スキャナーを外す → 卓上でスキャン → 庫内ライト誘導 → ドアの斜めのライト。' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: 'スキャン視点：食材を一つずつスキャン範囲に置く。' },
       ],
-      research: { sample: '市販の冷蔵庫10機種（サムスン、ハイアール、シャオミ、美的、コンカ、オークス、志高、カサーテ、ダミエル、雲米）を調べ、6つの問題を整理した。そのうち3つが設計の方向を決めた。あわせて対照実験を行った。年齢や家族構成の異なる20名を2群に分け、物が多い冷蔵庫内を画像で再現し、一方は通常の冷蔵庫、もう一方はライトガイド付きの冷蔵庫で指定の食材を探してもらった。見つけるまでの時間を記録し、使い心地を5段階で評価してもらった。', metrics: [['44 → 15 秒', '平均検索時間', '通常の冷蔵庫群 → ライトガイド群'], ['3.2 → 4.5', '満足度（1〜5）', '両群の平均評価（同じ順）'], ['20名', '対照実験', '2群、画像で物の多い庫内を再現']], decisions: [
+      research: { sample: '市販の冷蔵庫10機種（サムスン、ハイアール、シャオミ、美的、コンカ、オークス、志高、カサーテ、ダミエル、雲米）を調べ、6つの問題を整理した。そのうち3つが設計の方向を決めた。その前にアンケートでユーザー像と最初の方向を確かめた（論文には比率のみ記載、回答者数の記録なし）。あわせて対照実験を行った。年齢や家族構成の異なる20名を2群に分け、物が多い冷蔵庫内を画像で再現し、一方は通常の冷蔵庫、もう一方はライトガイド付きの冷蔵庫で指定の食材を探してもらった。見つけるまでの時間を記録し、使い心地を5段階で評価してもらった。', metrics: [['44 → 15 秒', '平均検索時間', '通常の冷蔵庫群 → ライトガイド群'], ['3.2 → 4.5', '満足度（1〜5）', '両群の平均評価（同じ順）'], ['20名', '対照実験', '2群、画像で物の多い庫内を再現']], decisions: [
           ['区分けは整理を助けない', '多くの冷蔵庫に区分けはあるが、整頓を手伝ってはくれない → 決まった位置とライトで誘導。'],
           ['アプリの登録が分かりにくい', 'スマートアプリはあるが、登録と管理が分かりにくい → 登録を卓上スキャンへ移す。'],
           ['物が多いと見つからない', '収納した物をすぐ見つける手段がない → ドア外と庫内の二段階ライトで位置を示す。'],
+        ], charts: [
+          { title: 'スマート冷蔵庫で重視する点（複数回答）', unit: '%', total: 100, bars: [['鮮度保持・抗菌消臭', 79.5], ['省エネ', 75.3], ['デジタル操作', 44.6], ['食材管理', 33.3, true], ['遠隔操作', 12.8]], note: '食材管理は4位：登録が十分に手軽でなければ使われない。' },
+          { title: 'スマホアプリは役に立つか', unit: '%', total: 100, bars: [['役立つ', 65.8, true], ['役立たない', 34.2]], note: 'そこでスマホを主な入口にした。' },
+          { title: '冷蔵庫に画面がほしいか', unit: '%', total: 100, bars: [['ほしい', 38.0], ['どちらでも', 49.7, true], ['いらない', 12.3]], note: '約半数がどちらでも：扉の画面はスマホの補助にとどめた。' },
+          { title: '好きな操作方法', unit: '%', total: 100, bars: [['タッチ', 42.6, true], ['ダイヤル', 26.5, true], ['ボタン', 16.9], ['リモコン', 10.8], ['その他', 3.2]], note: '扉の画面はタッチ、待機の時計は針を回してタイマーにできる。' },
         ], limitation: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作し、画像による検索の対照実験を実施。ラベル印刷は未実装、認識精度と実機での使用は未検証。' },
       comparison: { title: '近年のAI冷蔵庫との比較', intro: '2024年以降、サムスンやカサーテなどがカメラで食材を認識する冷蔵庫を発売している。本設計は2023年に完成し、「位置と日付を覚える」という目標は近いが、切り口が異なる：冷蔵庫に入れる前の卓上整理の段階で認識し、ライトで置き場所を導く。量産品が入れる瞬間に自動認識するのは、使う人の習慣を変えずに済むから。卓上スキャンは付属品と動作が一つずつ増える代わりに、入れる前に登録が終わる。', columns: ['本設計（2023 学部卒業制作）', 'カサーテ AI冷蔵庫（2025–2026 公開情報）'], rows: [
           ['認識のタイミング', '入れる前に、卓上で一つずつスキャン', '入れる時に「AIの眼」が自動認識'],
@@ -2061,10 +2071,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D 流程动画（2023）：取下扫描终端 → 桌面扫描 → 门内灯区指引 → 门外角形灯带。' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: '扫描视角：把食材逐个放进扫描区域。' },
       ],
-      research: { sample: '对 10 款市售冰箱（三星、海尔、小米、美的、康佳、奥克斯、志高、卡萨帝、达米尔、云米）的调研，归纳出 6 个问题，其中 3 个直接决定了设计方向。另做了一次对照实验：20 名年龄和家庭构成各不相同的参与者分为两组，用图像模拟东西很多的冰箱内部，一组看普通冰箱，一组看带灯光指引的冰箱，寻找指定食材。记录找到所需的时间，并用 1–5 分量表评价使用满意度。', metrics: [['44 → 15 秒', '平均找到时间', '普通冰箱组 → 灯光指引组'], ['3.2 → 4.5', '满意度（1–5）', '两组平均评分（顺序同上）'], ['20 名', '对照实验', '两组，用图像模拟东西很多的冰箱']], decisions: [
+      research: { sample: '对 10 款市售冰箱（三星、海尔、小米、美的、康佳、奥克斯、志高、卡萨帝、达米尔、云米）的调研，归纳出 6 个问题，其中 3 个直接决定了设计方向。更早还做了一份问卷，用来描绘用户画像、确定初始方向（论文只记了比例，没有记录样本量）。另做了一次对照实验：20 名年龄和家庭构成各不相同的参与者分为两组，用图像模拟东西很多的冰箱内部，一组看普通冰箱，一组看带灯光指引的冰箱，寻找指定食材。记录找到所需的时间，并用 1–5 分量表评价使用满意度。', metrics: [['44 → 15 秒', '平均找到时间', '普通冰箱组 → 灯光指引组'], ['3.2 → 4.5', '满意度（1–5）', '两组平均评分（顺序同上）'], ['20 名', '对照实验', '两组，用图像模拟东西很多的冰箱']], decisions: [
           ['分区不会帮人整理', '多数冰箱有空间划分，却不能主动帮用户保持整洁 → 用固定位置 + 灯光引导摆放。'],
           ['App 录入不清晰', '有智能 App 的冰箱，食材录入与管理并不清晰 → 把录入放到桌面扫描这一步，简单快捷。'],
           ['东西多就找不到', '无法帮用户快速找到存放的东西 → 门外 + 门内两段灯光定位。'],
+        ], charts: [
+          { title: '看重智能冰箱的哪些特性（可多选）', unit: '%', total: 100, bars: [['保鲜与抗菌除味', 79.5], ['低能耗', 75.3], ['数字化控制', 44.6], ['食品管理', 33.3, true], ['远程操控', 12.8]], note: '食品管理只排第四：录入必须足够省事，人才愿意用。' },
+          { title: '手机客户端会有帮助吗', unit: '%', total: 100, bars: [['有', 65.8, true], ['没有', 34.2]], note: '所以手机做主入口。' },
+          { title: '希望冰箱上有屏幕吗', unit: '%', total: 100, bars: [['希望', 38.0], ['无所谓', 49.7, true], ['不希望', 12.3]], note: '近一半无所谓：门屏只做手机的附属。' },
+          { title: '喜欢的操控方式', unit: '%', total: 100, bars: [['触屏', 42.6, true], ['旋钮', 26.5, true], ['按键', 16.9], ['遥控', 10.8], ['其他', 3.2]], note: '门屏用触屏，待机钟面保留拨针定时。' },
         ], limitation: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型，并用图像做了检索对照实验；标签打印未实现，识别准确度和实物使用都未测试。' },
       comparison: { title: '与近年 AI 冰箱的对比', intro: '2024 年起，三星、卡萨帝等陆续推出用摄像头自动识别食材的冰箱。本设计完成于 2023 年，“记住位置与日期”的目标相近，切入点不同：识别发生在放进冰箱之前的桌面整理环节，并用灯光指引摆放。量产方案选在放入时自动识别，是因为不用改变用户习惯；桌面扫描多一个配件和一个动作，换来的是放进去之前就已经登记好。', columns: ['本设计（2023 本科毕业设计）', '卡萨帝 AI 冰箱（2025–2026 公开资料）'], rows: [
           ['识别时机', '放入前，在桌面整理时逐个扫描', '放入时由“AI 之眼”自动识别'],

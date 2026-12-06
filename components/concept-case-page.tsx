@@ -166,15 +166,16 @@ type Chart = { title: string; unit: string; total: number; bars: [string, number
 
 function BarChart({ chart }: { chart: Chart }) {
   const max = Math.max(...chart.bars.map(([, v]) => v))
+  const pctOnly = chart.unit === '%'
   return (
     <figure className="rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl p-5 dark:border-white/10 dark:bg-neutral-900">
       <figcaption className="text-sm font-semibold leading-6 text-neutral-900 dark:text-neutral-100">{chart.title}</figcaption>
-      <p className="text-xs text-neutral-500">N = {chart.total}</p>
+      {pctOnly ? null : <p className="text-xs text-neutral-500">N = {chart.total}</p>}
       <div className="mt-4 grid gap-3">
         {chart.bars.map(([label, value, highlight]) => {
-          const pct = Math.round((value / chart.total) * 100)
+          const pct = pctOnly ? value : Math.round((value / chart.total) * 100)
           return (
-            <div key={label} className="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3" title={`${label}：${value} ${chart.unit}（${pct}%）`}>
+            <div key={label} className="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3" title={pctOnly ? `${label}：${value}%` : `${label}：${value} ${chart.unit}（${pct}%）`}>
               <span className="truncate text-xs text-neutral-600 dark:text-neutral-300">{label}</span>
               <div className="flex items-center gap-2">
                 <div className="h-3 flex-1 rounded-r bg-neutral-100 dark:bg-neutral-800">
@@ -183,7 +184,7 @@ function BarChart({ chart }: { chart: Chart }) {
                     style={{ width: `${(value / max) * 100}%` }}
                   />
                 </div>
-                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-neutral-700 dark:text-neutral-200">{value} · {pct}%</span>
+                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-neutral-700 dark:text-neutral-200">{pctOnly ? `${value.toFixed(1)}%` : `${value} · ${pct}%`}</span>
               </div>
             </div>
           )
