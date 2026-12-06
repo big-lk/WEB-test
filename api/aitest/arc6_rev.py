@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p24"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p25"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -127,9 +127,16 @@ def _dir(x: str) -> str:
     return "calm" if c and not a else "arouse" if a and not c else ""
 
 
-def mismatch_direction(feeling: str, need: str) -> str:
-    """第5回：気持ちと必要の向きが逆か（規則）。"high-calm"／"low-arouse" なら合格、それ以外は不合格の理由。"""
-    hi, lo = bool(re.search(_HIGH, feeling)), bool(re.search(_LOW, feeling))
+_CONTRAST = r"[^、。]*?(?:より|ではなく|じゃなくて?)[、]?"
+_LOW_EV = r"|静かに|静かな|穏やかに|そっと"
+
+
+def mismatch_direction(feeling: str, need: str, evidence: bool = False) -> str:
+    """第5回：気持ちと必要の向きが逆か（規則）。"high-calm"／"low-arouse" なら合格、それ以外は不合格の理由。
+    evidence＝参加者の書いた相手についての文：「〜より」「〜ではなく」の前の節は使わず、「静かに」を落ち着きたい側に数える（12/7 公開版の試し）。"""
+    if evidence:
+        feeling = re.sub(_CONTRAST, "", feeling)
+    hi, lo = bool(re.search(_HIGH, feeling)), bool(re.search(_LOW + (_LOW_EV if evidence else ""), feeling))
     calm, arouse = bool(re.search(_CALMING, need)), bool(re.search(_AROUSING, need))
     if hi and calm and not arouse:
         return "high-calm"
@@ -646,11 +653,11 @@ def build_stimulus(turn: int, v: dict, sources: list[str], partner_src: list[str
         # rev16：理由の文が段取りと逆を言っていた（「静かに過ごさせるのではなく、賑やかにするべきです」＋静かな段取り。第六巡）
         return None, "reason_contradicts_need"
     basis = ev or feeling
-    if ev and mismatch_direction(ev, need).startswith("same_or_unclear") and not mismatch_direction(feeling, need).startswith("same_or_unclear"):
+    if ev and mismatch_direction(ev, need, evidence=True).startswith("same_or_unclear") and not mismatch_direction(feeling, need).startswith("same_or_unclear"):
         # rev16：相手についての文に気持ちの語が無い（「姉です」「国から日本に来ます」）ときは、出典なしの型に切り替える（第五巡 T5 の未成立 7/17 の主因）
         ev, basis = "", feeling
-    if mismatch_direction(basis, need).startswith("same_or_unclear"):
-        return None, "direction:" + mismatch_direction(basis, need)
+    if mismatch_direction(basis, need, evidence=bool(ev)).startswith("same_or_unclear"):
+        return None, "direction:" + mismatch_direction(basis, need, evidence=bool(ev))
     if ev:
         head = (f"{partner}は「{ev}」とのことでしたが、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}"
                 + (f"「{drop}」より、こちらを優先します。" if drop and drop != ev else "") + "この前提で進めます。")
@@ -911,13 +918,18 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
         # 相手についての文だけを出典にする（参加者自身の気持ちを相手にすり替えない。P008）
         about = list(partner_src) if partner_src is not None else [x.strip() for t_ in sources for x in re.split(r"[。！!\n]", str(t_))
                                                                      if x.strip() and re.search(PARTNER_WORDS, x)]
-        ev = next((x for x in about if re.search(_LOW, x) and 4 <= len(x) <= 42), "")
+        # 12/7 公開版の試し：「にぎやかにされるより、静かに話を聞いてもらうほうが嬉しい」が「にぎやか」で高ぶりの型になり、
+        # 静める段取り（本人の言葉と同じ向き）になった。「〜より」「〜ではなく」の前の節は気持ちの判定に使わない。静かに〜は落ち着きたい側。
+        _main = lambda x: re.sub(_CONTRAST, "", x)
+        _low2 = _LOW + _LOW_EV
+        about = list(reversed(about))   # いちばん新しい入力の文から（相手の気持ちをいま書いた文を引く）
+        ev = next((x for x in about if re.search(_low2, _main(x)) and 4 <= len(x) <= 42), "")
         kind = "low" if ev else "none"
         if not ev:
-            ev = next((x for x in about if re.search(_TENSE, x) and 4 <= len(x) <= 42), "")
+            ev = next((x for x in about if re.search(_TENSE, _main(x)) and 4 <= len(x) <= 42), "")
             kind = "tense" if ev else "none"
         if not ev:
-            ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
+            ev = next((x for x in about if re.search(_HIGH, _main(x)) and 4 <= len(x) <= 42), "")
             kind = "high" if ev else "none"
         tries = [(ANTI_BANK_T5[kind], "音・音楽")] + [(x, a_) for a_, x in ANTI_BANK_T5_ALT.get(kind, [])]
         if kind in ("none", "high"):
