@@ -51,6 +51,12 @@ export default function TramCasePage() {
         <h2 className="text-xl font-semibold">{t.problemTitle}</h2>
         <p className="mt-2 max-w-3xl leading-8">{t.intro}</p>
         <p className="mt-5 max-w-3xl border-l-2 border-[#b58319] pl-4 text-lg font-medium leading-8">{t.designQuestion}</p>
+        <dl className="mt-8 grid max-w-3xl gap-x-6 gap-y-2 text-sm leading-6 text-neutral-600 dark:text-neutral-300 sm:grid-cols-[6rem_1fr]">
+          <dt className="font-semibold text-[#805a00] dark:text-[#EEAF1C]">{t.roleLabel}</dt>
+          <dd>{t.role}</dd>
+          <dt className="font-semibold text-[#805a00] dark:text-[#EEAF1C]">{t.supportLabel}</dt>
+          <dd>{t.support}</dd>
+        </dl>
       </section>
       <section id="all-proposals" aria-labelledby="overview-title" className="mt-10 scroll-mt-24">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
