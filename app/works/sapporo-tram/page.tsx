@@ -1,15 +1,37 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../../components/language-context'
 import { tramCopy, tramCover } from '../../../lib/tram-case'
 
 import { tramDecisions } from '../../../lib/tram-decisions'
 
+// Same ids as the exhibit's scene-data.js (No07 was not included in the web set).
+const caseIds = Array.from({ length: 50 }, (_, i) => `No${String(i + 1).padStart(2, '0')}`).filter((id) => id !== 'No07')
+const previewCount = 8
+
 export default function TramCasePage() {
   const { language } = useLanguage()
   const t = tramCopy[language]
   const decisions = tramDecisions[language]
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return
+      if (e.data?.type === 'tram:case') setCurrentId(e.data.id)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+  const showCase = (id: string) => {
+    frameRef.current?.contentWindow?.postMessage({ type: 'tram:show', id }, window.location.origin)
+    setCurrentId(id)
+    frameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  const shown = expanded ? caseIds : caseIds.slice(0, previewCount)
   return (
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
       <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
@@ -21,9 +43,43 @@ export default function TramCasePage() {
         <p className="mt-5 max-w-3xl border-l-2 border-[#b58319] pl-4 text-lg font-medium leading-8">{t.designQuestion}</p>
       </header>
       <figure>
-        <iframe title={t.title} src={`/exhibits/sapporo-tram/index.html?lang=${language}`} className="block aspect-[2048/645] w-full rounded-xl border-0 bg-neutral-900" />
+        <iframe ref={frameRef} title={t.title} src={`/exhibits/sapporo-tram/index.html?lang=${language}`} allow="fullscreen" allowFullScreen className="block aspect-[2048/760] w-full sm:aspect-[2048/645] rounded-xl border-0 bg-neutral-900" />
         <figcaption className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{t.caption}</figcaption>
       </figure>
+      <section id="all-proposals" aria-labelledby="overview-title" className="mt-10 scroll-mt-24">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 id="overview-title" className="text-xl font-semibold">{t.overviewTitle}</h2>
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">{t.overviewNote}</p>
+        </div>
+        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {shown.map((id) => {
+            const n = caseIds.indexOf(id) + 1
+            const label = t.overviewItem.replace('{n}', String(n))
+            const active = id === currentId
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => showCase(id)}
+                  aria-pressed={active}
+                  className={`group block w-full overflow-hidden rounded-lg bg-neutral-900 text-left ring-offset-2 ring-offset-[#F1EFEA] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b58319] dark:ring-offset-[#0F1013] ${active ? 'ring-2 ring-[#b58319]' : ''}`}
+                >
+                  <img src={`/exhibits/sapporo-tram/thumbs/${id.toLowerCase()}.webp`} alt={label} width={800} height={172} loading="lazy" className="block h-auto w-full transition duration-300 group-hover:scale-[1.03]" />
+                </button>
+                <p className={`mt-1 font-mono text-xs ${active ? 'text-[#886100] dark:text-[#EEAF1C]' : 'text-neutral-500'}`}>{String(n).padStart(2, '0')}</p>
+              </li>
+            )
+          })}
+        </ul>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="mt-4 rounded-full border border-current px-4 py-1.5 text-sm text-[#805a00] hover:bg-[#b58319]/10 dark:text-[#EEAF1C]"
+        >
+          {expanded ? t.overviewLess : t.overviewMore}
+        </button>
+      </section>
       <section id="design-highlights" aria-labelledby="highlights-title" className="my-12 scroll-mt-24 border-y py-8 md:py-10">
         <h2 id="highlights-title" className="mb-7 text-3xl font-semibold tracking-tight md:text-4xl">{decisions.highlights}</h2>
         <div className="grid gap-8 md:grid-cols-3">
