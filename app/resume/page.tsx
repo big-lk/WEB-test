@@ -161,7 +161,7 @@ export default function ResumePage() {
           </header>
 
           <div className="mt-8 grid gap-10 lg:grid-cols-[0.72fr_1.28fr]">
-            <aside className="grid content-start gap-8">
+            <aside className="grid content-start gap-8 lg:sticky lg:bottom-8 lg:self-end">
               <section>
                 <h2 className="text-lg font-semibold">{t.sections.education}</h2>
                 <div className="mt-4 grid gap-5">
