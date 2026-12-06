@@ -1,5 +1,6 @@
 'use client'
 
+import { MarketBlock } from './market-table'
 import Link from 'next/link'
 import { openLightbox } from './lightbox'
 import { useEffect, useRef, useState } from 'react'
@@ -18,6 +19,7 @@ function countWord(language: 'zh' | 'ja' | 'en', n: number) {
 
 const labels = {
   en: {
+    mottoNote: 'Written in my 2024 portfolio',
     back: 'Back to works',
     problem: 'The problem',
     visual: 'Design visuals',
@@ -35,6 +37,7 @@ const labels = {
     other: 'View other works',
   },
   ja: {
+    mottoNote: '2024年のポートフォリオに書いた一文',
     back: '作品一覧へ戻る',
     problem: '課題',
     visual: '提案の図示',
@@ -52,6 +55,7 @@ const labels = {
     other: '他の作品を見る',
   },
   zh: {
+    mottoNote: '2024 年作品集里写下的一句',
     back: '返回作品',
     problem: '痛点与场景',
     visual: '方案图示',
@@ -162,15 +166,16 @@ type Chart = { title: string; unit: string; total: number; bars: [string, number
 
 function BarChart({ chart }: { chart: Chart }) {
   const max = Math.max(...chart.bars.map(([, v]) => v))
+  const pctOnly = chart.unit === '%'
   return (
     <figure className="rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl p-5 dark:border-white/10 dark:bg-neutral-900">
       <figcaption className="text-sm font-semibold leading-6 text-neutral-900 dark:text-neutral-100">{chart.title}</figcaption>
-      <p className="text-xs text-neutral-500">N = {chart.total}</p>
+      {pctOnly ? null : <p className="text-xs text-neutral-500">N = {chart.total}</p>}
       <div className="mt-4 grid gap-3">
         {chart.bars.map(([label, value, highlight]) => {
-          const pct = Math.round((value / chart.total) * 100)
+          const pct = pctOnly ? value : Math.round((value / chart.total) * 100)
           return (
-            <div key={label} className="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3" title={`${label}：${value} ${chart.unit}（${pct}%）`}>
+            <div key={label} className="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3" title={pctOnly ? `${label}：${value}%` : `${label}：${value} ${chart.unit}（${pct}%）`}>
               <span className="truncate text-xs text-neutral-600 dark:text-neutral-300">{label}</span>
               <div className="flex items-center gap-2">
                 <div className="h-3 flex-1 rounded-r bg-neutral-100 dark:bg-neutral-800">
@@ -179,7 +184,7 @@ function BarChart({ chart }: { chart: Chart }) {
                     style={{ width: `${(value / max) * 100}%` }}
                   />
                 </div>
-                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-neutral-700 dark:text-neutral-200">{value} · {pct}%</span>
+                <span className="w-16 shrink-0 text-right text-xs tabular-nums text-neutral-700 dark:text-neutral-200">{pctOnly ? `${value.toFixed(1)}%` : `${value} · ${pct}%`}</span>
               </div>
             </div>
           )
@@ -351,6 +356,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
     { id: 'solution', title: c.solution },
     ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
+    ...(work.market ? [{ id: 'market', title: work.market.title }] : []),
     ...(work.comparison ? [{ id: 'compare', title: work.comparison.title }] : []),
     { id: 'end', title: c.end },
   ]
@@ -365,6 +371,12 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{work.category}</p>
           <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{work.title}</h1>
           <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{work.description}</p>
+          {work.motto ? (
+            <blockquote className="mt-6 max-w-[680px] border-l-2 border-[#EEAF1C] pl-4">
+              <p className="text-[18px] leading-8 text-[#14161B] dark:text-white">{work.motto}</p>
+              <p className="mt-1 text-[12px] text-[#9A9CA3]">{t.mottoNote}</p>
+            </blockquote>
+          ) : null}
           <dl className="mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 sm:grid-cols-[1.2fr_1.2fr_0.8fr]">
             {[work.role, work.methods, work.period].map((v, i) => (
               <div key={i}>
@@ -506,6 +518,12 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.gallery?.length ? (
             <Chapter id="gallery" no={no('gallery')} title={c.gallery}>
               <Figures items={work.gallery.map((g) => ({ src: g.image, alt: g.alt, caption: g.caption, wide: g.wide }))} />
+            </Chapter>
+          ) : null}
+
+          {work.market ? (
+            <Chapter id="market" no={no('market')} title={work.market.title}>
+              <MarketBlock m={work.market} lang={language} />
             </Chapter>
           ) : null}
 

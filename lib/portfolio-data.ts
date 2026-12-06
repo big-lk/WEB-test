@@ -1,3 +1,4 @@
+import type { Market } from '../components/market-table'
 import type { Language } from '../components/language-context'
 
 export type Scenes = {
@@ -41,6 +42,8 @@ export type PortfolioWork = {
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
   modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
+  market?: Market
+  motto?: string
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -49,6 +52,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   en: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: asking an AI to plan something with words like “premium” or “a bit special”; the study uses a dinner plan. Today people rewrite the prompt again and again, or accept what the AI gives. The sticking point is not seeing what the AI took the word to mean or what it put first. What they want is a result closer to their own idea without deciding every detail.", "notDo": "Tasks with a right answer, such as looking things up or fixing typos.", "task": "Get the AI to generate from my understanding, not the general one.", "columns": ["Approach", "Where preferences come from", "Can you see how the AI read this wording?", "What you can correct"], "rows": [["Long-term memory and custom instructions (ChatGPT)", "Written in advance or built up from past chats", "A memory summary, but not a reading of this sentence", "A whole memory"], ["Learning taste from choices (Midjourney personalization)", "Rating and choosing images builds a style profile", "No", "Switch profiles or adjust strength"], ["The AI asks back (most chat products)", "Answers on the spot", "Only what it chose to ask", "One question at a time"], ["This design", "Added on the spot, against the understanding the AI writes out", "Yes: meaning, reason and priority for each value item", "Each item separately"]], "ours": "This design", "gap": "The first two make the AI understand you better next time; how it read a vague word this time stays hidden. Asking back only covers uncertainty the AI is aware of; a misreading it does not notice never becomes a question.", "risk": "The understanding panel adds reading. Stage 2 compares exactly this load across three interfaces.", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "checked 2026-12-07"},
       hideParts: true,
       title: 'AI Co-Creation Interface That Draws Out Personal Judgment',
       type: 'AI interaction / Master’s research',
@@ -125,6 +129,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "Alternatives and precedents", "scene": "Main scene: after a while on L2 assistance with calm traffic, the driver starts looking at the phone or drifting off. Today driver monitoring warns once the eyes have been off the road long enough; the warning is timed and ignores whether anything risky is on the road right now. What the driver needs is to know, before being warned, whether and where to look.", "task": "Bring your eyes back to the right place when the road needs it.", "columns": ["Approach", "Precedent", "Difference from this design"], "rows": [["Timed driver-monitoring warnings", "Standard in production cars; UN R171 requires a warning within 5 s of eyes off road", "Measures how long the eyes were away, not whether the road is risky now"], ["Ambient light showing direction", "Mercedes-Benz Active Blind Spot Assist: cabin ambient light joins the warning", "Used at the moment of warning; only left or right"], ["Display at the bottom of the windshield", "BMW Panoramic Vision (in production with the Neue Klasse, 2025)", "Similar position; shows speed, navigation and other routine information"], ["AR-HUD marking objects", "Huawei AR-HUD (13°×5° field of view)", "Limited field, strict alignment and latency; this design uses only icons and direction at the lower edge"], ["Light-strip take-over requests (research)", "Borojeni et al., AutomotiveUI 2016", "For take-over in highly automated driving, not preventive cues in L2"], ["Context-dependent monitoring (research)", "AttenD2.0 (Ahlström et al., 2021)", "Decided in the background; the driver never sees why"], ["This design", "—", "Shows where to look when there is no urgent risk; scheme C checks whether you already looked and steps back once learned"]], "ours": "This design", "gap": "Production systems either appear at the moment of warning or show routine information; context judgments in research stay in the background. Telling the driver where to look before any warning, and changing with whether they already looked, is still open.", "risk": "More cues can distract in their own right. So cues appear only when the car is already slowing or yielding, and learned cue types stop; whether it works is for the VR study to show.", "sources": [["Mercedes-Benz owner’s manual: Active Blind Spot Assist", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "checked 2026-12-07"},
       title: 'Driving HMI That Keeps Eyes on the Road',
       type: 'Intelligent driving / HMI concept and prototype',
       category: 'Intelligent driving / HMI concept and prototype',
@@ -348,6 +353,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: 'No need to memorize times and temperatures: pick what you want and follow the progress.',
+      market: {"title": "Use scene and alternatives", "scene": "Main scene: someone who rarely bakes pictures “golden outside, soft inside”, but faces two numbers, time and temperature. Today they follow a recipe and try again if it comes out wrong.", "task": "Get the result you want without knowing the settings.", "columns": ["Approach", "Who decides the result", "What the user does", "Limit"], "rows": [["Knobs and buttons", "The user, converting in their head", "Set time and temperature", "Beginners learn by failing"], ["Preset menus", "The manufacturer", "Pick the type of food", "One food, one result"], ["In-oven camera recognition (Samsung Bespoke AI Oven)", "The machine", "Confirm the suggested settings", "It knows what the food is, not how you want it done"], ["This design", "The user, choosing by eye", "Adjust the predicted image until it looks right", "Prediction accuracy not yet tested"]], "ours": "This design", "gap": "Camera recognition answers “what is this and how should it cook”; the result is still defined by the manufacturer, and the finish the user wants has nowhere to go. Here image and settings map one to one, so changing either moves the other — the same idea as ALIVE’s light ring matching power use.", "risk": "In the survey, 18 people would finally choose the predicted image, 25 the classic knob and 19 the icon mode; 37 worried about getting used to a new interface and 25 wanted to know why a setting was suggested. It fits better as an extra way alongside the knob than as a replacement.", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "checked 2026-12-07"},
       title: 'AI Prediction Oven: Set Time and Heat by Watching the Result',
       type: 'Smart appliance interaction / Photoshop concept',
       category: 'Oven interaction / State preview and time selection',
@@ -466,6 +473,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese)' },
+            { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a slider, with temperature and time recalculated', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible.', images: [
@@ -482,6 +490,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: 'When people can see how much power their appliances draw, they care more about the environment.',
       title: 'ALIVE: Smart Appliances Linked by a Light Ring',
       type: 'Industrial design / Appliance system',
       category: 'Industrial design / Smart home energy',
@@ -525,6 +534,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Sleep after 10 seconds, wake by vibration, to save the lights’ own power',
             'Standard specs and interfaces to reduce waste',
           ], images: [
+            { src: '/works/portfolio/redraw/alive-problems-en.jpg', alt: '11 power strip problems and 3 core problems', caption: 'The 11 problems from the survey, narrowed to 3 core problems (reorganized from the 2024 application portfolio)', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power (redrawn from the original portfolio)', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle, lights off: which plug feeds which appliance?', half: true },
@@ -674,6 +684,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: 'You don’t need to remember where things are or when they expire.',
       title: 'Fridge Timeline: Tracking Dates and Places in the Fridge',
       type: 'Product system / Food management',
       category: 'Product system / Food management',
@@ -681,8 +692,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: 'Undergraduate graduation project · Product system',
       status: 'University graduation project',
       role: 'Solo: competitor review, problem definition, behavior flow, form and CMF, light interaction, C4D animation, 1/4 light model',
-      methods: 'Review of 10 fridges, behavior-flow analysis, anthropometric sizing, C4D modeling and animation, 1/4 light model',
-      next: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed; label printing not built, recognition accuracy and real use not tested.',
+      methods: 'Review of 10 fridges, behavior-flow analysis, anthropometric sizing, C4D modeling and animation, 1/4 light model, image-based controlled search comparison',
+      next: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed, plus an image-based search comparison; label printing not built, recognition accuracy and use of a physical unit not tested.',
       description: 'Connects the whole path food takes into the home: scan items while sorting them on the counter next to the fridge, then lights guide where to store them and where to find them later.',
       question: 'Busy two- or three-person households often push groceries into the fridge bag and all. Once it fills up, things get lost, items in the corners are forgotten, and food expires. The 10 fridges reviewed had zones and apps, but logging was tedious and none helped people find things quickly.',
       process: [
@@ -713,13 +724,13 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): take the scanner → scan on the counter → inner light guidance → angled door light.' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: 'Scanning view: placing items into the scan area one by one.' },
       ],
-      research: { sample: 'A review of 10 fridges on the market (Samsung, Haier, Xiaomi, Midea, Konka, AUX, Chigo, Casarte, Damier, Viomi) found 6 problems; 3 of them set the design direction.', metrics: [], decisions: [
+      research: { sample: 'A review of 10 fridges on the market (Samsung, Haier, Xiaomi, Midea, Konka, AUX, Chigo, Casarte, Damier, Viomi) found 6 problems; 3 of them set the design direction. An earlier questionnaire sketched the users and set the starting direction (proportions only; the thesis did not record the sample size). A controlled comparison followed: 20 participants of varied ages and household types were split into two groups. Using images of a crowded fridge interior, one group searched an ordinary fridge and the other a fridge with light guidance; the time to find a named item was recorded, and satisfaction was rated on a 1–5 scale.', metrics: [['44 → 15 s', 'Average search time', 'Ordinary fridge → light guidance'], ['3.2 → 4.5', 'Satisfaction (1–5)', 'Group averages, same order'], ['20', 'Controlled comparison', 'Two groups, image-based crowded fridge']], decisions: [
           [
             'Zones don’t keep things tidy',
             'Most fridges have zones but don’t help users stay organized → fixed places plus light guidance.',
@@ -732,8 +743,13 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Hard to find things',
             'Nothing helps users quickly find stored items → two-step light location outside and inside.',
           ],
-        ], limitation: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed; label printing not built, recognition accuracy and real use not tested.' },
-      comparison: { title: 'Compared with recent AI fridges', intro: 'Since 2024, Samsung, Casarte and others have released fridges that recognize food with cameras. This design was finished in 2023 with a similar goal — remembering location and dates — but a different entry point: recognition happens on the counter before food goes in, and lights guide where it goes.', columns: [
+        ], charts: [
+          { title: 'What matters in a smart fridge (multiple choice)', unit: '%', total: 100, bars: [['Freshness & odor', 79.5], ['Low energy use', 75.3], ['Digital controls', 44.6], ['Food management', 33.3, true], ['Remote control', 12.8]], note: 'Food management ranked only fourth: logging has to be effortless or people will not use it.' },
+          { title: 'Would a phone app help?', unit: '%', total: 100, bars: [['Yes', 65.8, true], ['No', 34.2]], note: 'So the phone became the main entry point.' },
+          { title: 'Want a screen on the fridge?', unit: '%', total: 100, bars: [['Yes', 38.0], ['Don’t mind', 49.7, true], ['No', 12.3]], note: 'Nearly half did not mind: the door screen only supports the phone.' },
+          { title: 'Preferred controls', unit: '%', total: 100, bars: [['Touch', 42.6, true], ['Dial', 26.5, true], ['Buttons', 16.9], ['Remote', 10.8], ['Other', 3.2]], note: 'Touch on the door screen; the idle clock keeps a dial you turn to set a timer.' },
+        ], limitation: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed, plus an image-based search comparison; label printing not built, recognition accuracy and use of a physical unit not tested.' },
+      comparison: { title: 'Compared with recent AI fridges', intro: 'Since 2024, Samsung, Casarte and others have released fridges that recognize food with cameras. This design was finished in 2023 with a similar goal — remembering location and dates — but a different entry point: recognition happens on the counter before food goes in, and lights guide where it goes. Production fridges recognize food as it goes in because that asks nothing new of the user; the counter scan adds one accessory and one step, and in return everything is logged before it enters the fridge.', columns: [
           'This design (2023 graduation project)',
           'Casarte AI fridge (public info 2025–2026)',
         ], rows: [
@@ -796,12 +812,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-en.jpg', alt: 'Survey on preferred fridge handles', caption: 'Survey in the thesis: most people preferred a hidden handle, so the guide light lives in its groove', wide: true },
           ] },
         { kicker: 'Interface · Door screen and phone', title: 'The phone is the main entry; the door screen shows only what is needed at the moment', text: 'The door screen stays an accessory to the phone. When idle it is a clock whose hands can be turned to set a timer, with a stack of expiry cards below: the item that expires first sits on top. When the scanner comes off, the screen switches to the flow: show what was just scanned and where it goes, then guide each item in with the two-step light, and take items out by dragging them to “Take out”. The phone does the same jobs in more depth: stock by shelf, find, light up, take out.', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-en.jpg', alt: 'Door screen: idle with expiry card, register, store, take out', caption: 'Door screen: idle → register → store → take out (redrawn in 2026 following the original flow)', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-en.jpg', alt: 'Phone: home, find, take out', caption: 'Phone: eat today → find and light up → take out', wide: true },
           ], stacked: true },
         { kicker: 'Prototype · 1/4 light model', title: 'A model where the guidance actually lights up', text: 'The body and doors were built at 1/4 scale from PVC board, with 5 V LED strips set into grooves in the doors. A breadboard and switches on the back light each strip separately, to show where the two-step guidance appears and how it looks.', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-en.jpg', alt: 'Concept sketches from the thesis', caption: '8 of the 15 concept sketches in the 2023 thesis', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-en.jpg', alt: 'Making the 1/4 model', caption: 'From PVC board to the finished light model (photos from the thesis)', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 fridge model with scanner', caption: 'Body and scanner' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door strips lit one by one' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: 'Light strips inside the model', caption: 'Shelf strips inside' },
@@ -814,6 +833,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   ja: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：「高級感」「ちょっと特別に」といった言葉で AI に構想を頼むとき。研究では夕食の計画を使った。今はプロンプトを何度も直すか、AI の案をそのまま受け入れている。つまずくのは、AI がその言葉をどう受け取り、何を優先したかが見えないこと。望んでいるのは、細部まで自分で決めなくても、自分の考えに近い結果になること。", "notDo": "調べものや誤字直しなど、正解が決まっているタスク。", "task": "世間一般の理解ではなく、自分の理解に沿って AI に作ってもらう。", "columns": ["やり方", "好みの出どころ", "今回の言葉を AI がどう受け取ったか見えるか", "直せる単位"], "rows": [["長期メモリーとカスタム指示（ChatGPT）", "事前に書く、または過去の会話から蓄積", "メモリーの要約は見られるが、この一言の解釈ではない", "メモリー全体"], ["選択から好みを学ぶ（Midjourney のパーソナライズ）", "画像の評価・選択から美的プロファイルを学習", "見えない", "プロファイルの切り替えや強さの調整"], ["AI が聞き返す（各社の対話製品）", "その場で答える", "AI が質問した部分だけ", "一問一答"], ["本案", "AI が書き出した理解を見ながらその場で補う", "見える：価値項目ごとの意味・理由・優先順位", "項目ごとに直せる"]], "ours": "本案", "gap": "前の二つが解くのは「次はもっと分かってくれる」こと。今回 AI があいまいな言葉をどう受け取ったかは、やはり見えない。聞き返しは AI が自覚した不確かさしか拾えず、自覚していないずれは質問にならない。", "risk": "理解パネルの分だけ読む量が増える。第 2 段階で比べているのは、まさに三つの画面それぞれの負担。", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "2026-12-07 確認"},
       hideParts: true,
       title: '個人ならではの判断を引き出すAI共創インターフェース',
       type: 'AIインタラクション / 修士研究',
@@ -870,6 +890,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "類似のやり方と先例", "scene": "主な場面：L2 運転支援でしばらく走り、道路が落ち着いていると、運転者はスマホを見たりぼんやりしたりし始める。今はドライバーモニタリングが、視線が十分長く外れたあとで注意する。注意は時間で決まり、その瞬間の道路にリスクがあるかは見ていない。望むのは、注意される前に、道路を見るべきか、どちらを見るかが分かること。", "task": "道路が必要とするときに、自分で視線を見るべき所へ戻す。", "columns": ["やり方", "先例", "本案との違い"], "rows": [["時間で注意するドライバーモニタリング", "量産車の一般的なやり方。UN R171 は視線が外れて 5 秒以内の注意を求める", "外れていた時間だけを見て、その瞬間の道路のリスクは見ない"], ["アンビエントライトで方向を示す", "メルセデス・ベンツのアクティブブラインドスポットアシスト：警告時に車内のアンビエントライトも点灯", "警告の瞬間に使い、方向は左右だけ"], ["フロントガラス下端の表示", "BMW Panoramic Vision（2025 年 Neue Klasse で量産）", "位置は近いが、内容は速度やナビなどの通常情報"], ["AR-HUD で対象に重ねる", "ファーウェイ AR-HUD（視野 13°×5°）", "視野が限られ、位置合わせと遅延の要求が高い。本案は下端のアイコンと方向だけ"], ["ライトバーで運転交代を求める（研究）", "Borojeni ら、AutomotiveUI 2016", "高度自動運転での交代の瞬間が対象で、L2 の予防的な提示ではない"], ["状況に応じて監視を調整（研究）", "AttenD2.0（Ahlström ら、2021）", "裏側で判断し、運転者には理由が見えない"], ["本案", "—", "緊急のリスクがない瞬間にどこを見るかを示す。案 C は先に見たかを判断し、覚えたら退く"]], "ours": "本案", "gap": "量産のやり方は警告の瞬間に出るか、通常情報を出すだけ。研究での状況判断は裏側にとどまる。警告の前にどこを見るかを伝え、運転者がすでに見たかどうかで変わる、という部分はまだ空いている。", "risk": "提示が多ければ、それ自体が注意をそらす。そのため提示は車がすでに減速・譲りをしている瞬間に限り、覚えた種類は出さない。効果は VR 実験で確かめる。", "sources": [["メルセデス・ベンツ取扱説明書：アクティブブラインドスポットアシスト", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "2026-12-07 確認"},
       title: '道路を見続けるための運転支援HMI',
       type: '知能運転 / HMIコンセプトと試作',
       category: '知能運転 / HMIコンセプトと試作',
@@ -1080,6 +1101,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: 'いちいち温度や時間を覚える必要はなく、欲しいものを選んで、進捗を見ながら進めればいい。',
+      market: {"title": "場面と類似のやり方", "scene": "主な場面：あまりオーブンを使わない人が、頭では「表面はこんがり、中はふんわり」を思い描いているのに、目の前にあるのは時間と温度の二つの数字。今はレシピ通りに設定し、うまくいかなければやり直している。", "task": "パラメーターが分からなくても、思った通りに焼ける。", "columns": ["やり方", "結果を決めるのは誰か", "ユーザーがすること", "限界"], "rows": [["ダイヤルとボタン", "ユーザー（自分で換算）", "時間と温度を設定", "初心者は試行錯誤"], ["プリセットメニュー", "メーカー", "食材の種類を選ぶ", "一つの食材に一つの結果しかない"], ["庫内カメラによる認識（サムスン Bespoke AI オーブン）", "機械", "おすすめ設定を確認", "分かるのは「これが何か」で、どう焼き上げたいかは分からない"], ["本案", "ユーザー（目で選ぶ）", "予想画像を見ながら好みの状態に調整", "予測の正確さは未検証"]], "ours": "本案", "gap": "カメラ認識が答えるのは「これは何で、どう焼くか」で、仕上がりは今もメーカーが決めている。ユーザーが望む焼き上がりを伝える場所がない。本案は画像とパラメーターを一対一で対応させ、片方を変えるともう片方も変わる。ALIVE で灯りの色を消費電力に対応させたのと同じ考え方。", "risk": "アンケートで最終的に AI 予想画像を選んだのは 18 人、従来のダイヤルは 25 人、アイコン方式は 19 人。37 人が新しい画面に慣れる必要を心配し、25 人がおすすめの根拠を知りたいと答えた。ダイヤルに置き換えるより、ダイヤルに加えるもう一つの方法として向いている。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "2026-12-07 確認"},
       title: 'AI予測画像オーブン：仕上がりを見ながら時間と温度を決める',
       type: 'スマート家電インタラクション / Photoshop構想',
       category: 'オーブン操作 / 状態プレビューと時間選択',
@@ -1177,6 +1200,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'AIは柔らかい〜硬い、白い〜焼き色の濃いまで複数の結果を同時に示し、それぞれに時間と温度が付く',
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動' },
+            { src: '/works/portfolio/2026/oven-dryness-ja.jpg', alt: '乾燥度スライダーのコンセプト画面', caption: 'ポートフォリオ整理時に追加したコンセプト画面：乾燥度をスライダーにし、温度と時間を自動換算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。', images: [
@@ -1191,6 +1215,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: '電気製品の出力を目で感じ取れるようになると、人は環境に関心を持つようになる。',
       title: 'ALIVE：ライトリングでつながるスマート家電',
       type: 'インダストリアルデザイン / 家電システム',
       category: 'インダストリアルデザイン / スマート家電',
@@ -1222,6 +1247,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '10秒で休止、振動で起動し、ライト自体の電力を抑える',
             '規格とインターフェースは汎用品に合わせ、無駄を減らす',
           ], images: [
+            { src: '/works/portfolio/redraw/alive-problems-ja.jpg', alt: '電源タップの11の問題と3つの核心課題', caption: '調査で挙げた11の問題と、そこから抽出した3つの核心課題（2024年の出願用ポートフォリオから再構成）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-ja.svg', alt: '色とパワーの対応', caption: '色とパワーの対応（元の作品集をもとに再描画）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-ja.jpg', alt: '家電の電力分布の円グラフ', caption: '家電の電力分布：低電力が多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '消灯時の絡んだコード', caption: '普段は消灯：どのプラグがどの家電か分からない', half: true },
@@ -1355,6 +1381,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: 'モノがどこにあるのか、モノの有効期間を、覚える必要はない。',
       title: 'Fridge Timeline：冷蔵庫の中身の日付と場所を管理する',
       type: 'プロダクトシステム / 食材管理',
       category: 'プロダクトシステム / 食材管理',
@@ -1362,8 +1389,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '学部卒業制作・プロダクトシステム',
       status: '大学卒業制作',
       role: '個人制作：市場調査、課題定義、行動フロー、造形とCMF、ライトのインタラクション、C4Dアニメーション、1/4ライトモデル',
-      methods: '冷蔵庫10機種の調査、行動フロー分析、人体寸法による検討、C4Dモデリングとアニメーション、1/4ライトモデル',
-      next: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作。ラベル印刷は未実装、認識精度と実際の使用は未検証。',
+      methods: '冷蔵庫10機種の調査、行動フロー分析、人体寸法による検討、C4Dモデリングとアニメーション、1/4ライトモデル、画像による検索の対照実験',
+      next: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作し、画像による検索の対照実験を実施。ラベル印刷は未実装、認識精度と実機での使用は未検証。',
       description: '食材が家に入ってから冷蔵庫に収まるまでをつなぐ：冷蔵庫横の台で整理しながらスキャンし、ライトがどこに入れるか、後でどこから取るかを順に示す。',
       question: '忙しい2〜3人の家庭では、買い物袋ごと冷蔵庫に押し込みがち。物が増えると見つからず、隅の物ほど忘れられ、期限切れで捨てることになる。調べた市販の冷蔵庫10機種はゾーン分けやアプリがあるものの、登録が面倒で、物をすぐ見つける助けにはならない。',
       process: [
@@ -1382,18 +1409,23 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）。図中は中国語', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）。図中は中国語', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4Dの流れアニメーション（2023）：スキャナーを外す → 卓上でスキャン → 庫内ライト誘導 → ドアの斜めのライト。' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: 'スキャン視点：食材を一つずつスキャン範囲に置く。' },
       ],
-      research: { sample: '市販の冷蔵庫10機種（サムスン、ハイアール、シャオミ、美的、コンカ、オークス、志高、カサーテ、ダミエル、雲米）を調べ、6つの問題を整理した。そのうち3つが設計の方向を決めた。', metrics: [], decisions: [
+      research: { sample: '市販の冷蔵庫10機種（サムスン、ハイアール、シャオミ、美的、コンカ、オークス、志高、カサーテ、ダミエル、雲米）を調べ、6つの問題を整理した。そのうち3つが設計の方向を決めた。その前にアンケートでユーザー像と最初の方向を確かめた（論文には比率のみ記載、回答者数の記録なし）。あわせて対照実験を行った。年齢や家族構成の異なる20名を2群に分け、物が多い冷蔵庫内を画像で再現し、一方は通常の冷蔵庫、もう一方はライトガイド付きの冷蔵庫で指定の食材を探してもらった。見つけるまでの時間を記録し、使い心地を5段階で評価してもらった。', metrics: [['44 → 15 秒', '平均検索時間', '通常の冷蔵庫群 → ライトガイド群'], ['3.2 → 4.5', '満足度（1〜5）', '両群の平均評価（同じ順）'], ['20名', '対照実験', '2群、画像で物の多い庫内を再現']], decisions: [
           ['区分けは整理を助けない', '多くの冷蔵庫に区分けはあるが、整頓を手伝ってはくれない → 決まった位置とライトで誘導。'],
           ['アプリの登録が分かりにくい', 'スマートアプリはあるが、登録と管理が分かりにくい → 登録を卓上スキャンへ移す。'],
           ['物が多いと見つからない', '収納した物をすぐ見つける手段がない → ドア外と庫内の二段階ライトで位置を示す。'],
-        ], limitation: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作。ラベル印刷は未実装、認識精度と実際の使用は未検証。' },
-      comparison: { title: '近年のAI冷蔵庫との比較', intro: '2024年以降、サムスンやカサーテなどがカメラで食材を認識する冷蔵庫を発売している。本設計は2023年に完成し、「位置と日付を覚える」という目標は近いが、切り口が異なる：冷蔵庫に入れる前の卓上整理の段階で認識し、ライトで置き場所を導く。', columns: ['本設計（2023 学部卒業制作）', 'カサーテ AI冷蔵庫（2025–2026 公開情報）'], rows: [
+        ], charts: [
+          { title: 'スマート冷蔵庫で重視する点（複数回答）', unit: '%', total: 100, bars: [['鮮度保持・抗菌消臭', 79.5], ['省エネ', 75.3], ['デジタル操作', 44.6], ['食材管理', 33.3, true], ['遠隔操作', 12.8]], note: '食材管理は4位：登録が十分に手軽でなければ使われない。' },
+          { title: 'スマホアプリは役に立つか', unit: '%', total: 100, bars: [['役立つ', 65.8, true], ['役立たない', 34.2]], note: 'そこでスマホを主な入口にした。' },
+          { title: '冷蔵庫に画面がほしいか', unit: '%', total: 100, bars: [['ほしい', 38.0], ['どちらでも', 49.7, true], ['いらない', 12.3]], note: '約半数がどちらでも：扉の画面はスマホの補助にとどめた。' },
+          { title: '好きな操作方法', unit: '%', total: 100, bars: [['タッチ', 42.6, true], ['ダイヤル', 26.5, true], ['ボタン', 16.9], ['リモコン', 10.8], ['その他', 3.2]], note: '扉の画面はタッチ、待機の時計は針を回してタイマーにできる。' },
+        ], limitation: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作し、画像による検索の対照実験を実施。ラベル印刷は未実装、認識精度と実機での使用は未検証。' },
+      comparison: { title: '近年のAI冷蔵庫との比較', intro: '2024年以降、サムスンやカサーテなどがカメラで食材を認識する冷蔵庫を発売している。本設計は2023年に完成し、「位置と日付を覚える」という目標は近いが、切り口が異なる：冷蔵庫に入れる前の卓上整理の段階で認識し、ライトで置き場所を導く。量産品が入れる瞬間に自動認識するのは、使う人の習慣を変えずに済むから。卓上スキャンは付属品と動作が一つずつ増える代わりに、入れる前に登録が終わる。', columns: ['本設計（2023 学部卒業制作）', 'カサーテ AI冷蔵庫（2025–2026 公開情報）'], rows: [
           ['認識のタイミング', '入れる前に、卓上で一つずつスキャン', '入れる時に「AIの眼」が自動認識'],
           ['認識方法', 'バーコード＋画像認識（構想）', '2025年発表時は210種類以上、2026年の報道では2000種類以上'],
           ['位置の誘導', 'ドアの斜めのライト＋庫内の段ライトで二段階に誘導', '公開情報では言及なし'],
@@ -1437,12 +1469,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-ja.jpg', alt: '冷蔵庫の取っ手の好みアンケート', caption: '卒業論文のアンケート：隠し取っ手を好む人が多く、ライトをその溝に入れた', wide: true },
           ] },
         { kicker: '画面 · 扉の画面とスマホ', title: '主な入口はスマホ、扉の画面はその場で要る物だけ', text: '扉の画面はスマホの補助に徹する。待機中は針を回してタイマーを設定できる時計で、その下に期限カードを重ね、期限の近い物を一番上に置く。スキャナーを外すと流れの画面に切り替わり、いまスキャンした物と置き場所を示し、2段階のライトで一つずつ収納を案内する。取り出すときは「取り出す」へドラッグする。スマホは同じことをより詳しく行う：段ごとの在庫、検索、ライト、取り出し。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-ja.jpg', alt: '扉の画面：待機の期限カード・登録・収納・取り出し', caption: '扉の画面：待機 → 登録 → 収納 → 取り出し（元のフローに沿って2026年に描き直し）', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-ja.jpg', alt: 'スマホ：ホーム・探す・取り出し', caption: 'スマホ：今日食べる物 → 探してライト → 取り出し', wide: true },
           ], stacked: true },
         { kicker: '試作 · 1/4ライトモデル', title: '誘導が実際に光るモデル', text: 'PVC板で1/4の本体と扉をつくり、扉の溝に5 VのLEDテープを埋め込んだ。背面のブレッドボードとスイッチで1本ずつ点灯でき、2段階の誘導がどこにどう見えるかを示す。', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-ja.jpg', alt: '卒業論文の案スケッチ', caption: '2023年の卒業論文にある15枚の案スケッチから8枚', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-ja.jpg', alt: '1/4模型の制作', caption: 'PVC板から完成したライトモデルまで（卒業論文の写真）', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4冷蔵庫模型とスキャナー', caption: '本体とスキャナー' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを1本ずつ点灯' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部のライト', caption: '庫内の段のライト' },
@@ -1455,6 +1490,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
   zh: [
     {
       id: 'co-creative-ai-training',
+      market: {"title": "场景与同类做法", "scene": "主场景：用“高级感”“特别一点”这类词请 AI 帮忙构想，研究里用的是晚餐计划。现在的办法是反复改提示词，或者接受 AI 给的版本。卡在看不到 AI 把这个词理解成了什么、把哪件事排在了前面。想要的是结果更像自己想的，又不用每个细节都自己定。", "notDo": "有标准答案的任务，比如查资料、改错字。", "task": "让 AI 按我的理解，而不是按大众的理解来生成。", "columns": ["做法", "个人偏好从哪来", "能否看到 AI 对这一次用词的理解", "修正的粒度"], "rows": [["长期记忆与自定义指令（ChatGPT）", "事先写好，或从过往对话里积累", "能看记忆摘要，但不是对这句话的解释", "整条记忆"], ["从选择里学口味（Midjourney 个性化档案）", "给图片打分、做选择，学出审美档案", "看不到", "换档案或调强度"], ["AI 反问（各家对话产品）", "当场回答", "只看到它问出口的那部分", "一问一答"], ["本方案", "当场对着 AI 写出的理解补充", "能：每个价值项目的意思、理由和先后", "每个项目单独改"]], "ours": "本方案", "gap": "前两种解决的是“下次更懂我”；这一次 AI 把模糊的词理解成了什么，用户还是看不到。反问只覆盖 AI 自己意识到的不确定，它没意识到的偏差不会被问出来。", "risk": "理解面板会增加阅读量。第 2 阶段比较的正是三种界面各自的负担。", "sources": [["OpenAI Help Center: Memory FAQ", "https://help.openai.com/en/articles/8590148-memory-faq"], ["Midjourney Docs: Personalization", "https://docs.midjourney.com/docs/personalization"]], "checked": "查阅于 2026-12-07"},
       hideParts: true,
       title: '引导用户输入独特判断的 AI 共创界面',
       type: 'AI 交互 / 硕士研究',
@@ -1505,6 +1541,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'transparent-driving-hud',
+      market: {"title": "同类做法与先例", "scene": "主场景：L2 辅助驾驶开了一段，路况平稳，驾驶者开始看手机或走神。现在靠驾驶员监测在视线离开够久之后提醒；提醒按时间触发，不看路上此刻有没有风险。想要的是在被提醒之前，就知道该不该看路、看哪边。", "task": "在路况需要的时候，自己把视线放回该看的地方。", "columns": ["做法", "先例", "和本方案的区别"], "rows": [["按时长提醒的驾驶员监测", "量产车的通行做法；UN R171 要求视线离开 5 秒内提醒", "只看离开了多久，不看此刻路上有没有风险"], ["氛围灯提示方向", "奔驰主动盲区辅助：报警时车内氛围灯同步亮起", "用在报警时刻，方向只分左右"], ["风挡下缘显示", "宝马 Panoramic Vision（2025 年随 Neue Klasse 量产）", "位置相近，内容是车速、导航等常规信息"], ["AR-HUD 标注对象", "华为 AR-HUD（视场 13°×5°）", "视场有限，对位和延迟要求高；本方案只用下缘图标和方向"], ["灯带发接管请求（研究）", "Borojeni 等，AutomotiveUI 2016", "针对高度自动驾驶的接管时刻，不是 L2 的预防提示"], ["按情境调整监测（研究）", "AttenD2.0（Ahlström 等，2021）", "在后台判断，驾驶者看不到原因"], ["本方案", "—", "在没有紧急风险的时刻提示看哪里；方案 C 先判断你有没有看到，学会了就退场"]], "ours": "本方案", "gap": "量产做法要么在报警时刻才出现，要么只显示常规信息；研究里的情境判断留在后台。在报警之前告诉驾驶者看哪里，并随他是否已经看到而变化，这一块还空着。", "risk": "提示多了本身也会分心。所以提示只在车已经减速或让行的时刻出现，学会的种类不再提示；效果要靠 VR 实验检验。", "sources": [["Mercedes-Benz 车主手册：Active Blind Spot Assist", "https://moba.i.mercedes-benz.com/baix/cars/223.9_mbux_2021_a/en_GB/page/ID_680f413b4fde9a2b354ae36578d07aff-2bd0ae761c91654fac190d2b48da110e-en-GB.html"], ["BMW Group PressClub: BMW Panoramic Vision", "https://www.press.bmwgroup.com/global/article/detail/T0410802EN/the-bmw-panoramic-vision:-new-head-up-display-across-the-entire-width-of-the-windscreen-will-be-in-series-production-in-2025"], ["Huawei: AR-HUD at IAA Mobility 2021", "https://www.huawei.com/en/news/2021/9/huawei-ar-hud-iaa-mobility-2021"], ["Borojeni et al., AutomotiveUI 2016", "https://dblp.org/rec/conf/automotiveUI/BorojeniCHB16.html"], ["Ahlström et al., AttenD2.0 (IEEE T-ITS 2021)", "https://www.saferresearch.com/node/2781"]], "checked": "查阅于 2026-12-07"},
       title: '让驾驶者继续看路的辅助驾驶 HMI',
       type: '智能驾驶 / HMI 概念与原型',
       category: '智能驾驶 / HMI 概念与原型',
@@ -1728,6 +1765,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'smart-oven-timing',
+      motto: '不必一一记住温度和时间，选你想要的样子，看着进度往下走。',
+      market: {"title": "场景与同类做法", "scene": "主场景：不常烤东西的人，心里想的是“外皮金黄、里面松软”，面前却是时间和温度两个数字。现在的办法是照食谱设，不对再试。", "task": "不懂参数，也能烤出想要的样子。", "columns": ["做法", "谁在定结果", "用户做什么", "局限"], "rows": [["旋钮与按键", "用户，自己换算", "设时间和温度", "新手靠试错"], ["预设菜单", "厂家", "选食物种类", "一种食物只有一种结果"], ["腔内摄像头识别（三星 Bespoke AI 烤箱）", "机器", "确认推荐的设置", "认出的是“这是什么”，不知道用户想烤成什么样"], ["本方案", "用户，用眼睛挑", "看着预想图调到想要的样子", "预测准不准还没有验证"]], "ours": "本方案", "gap": "摄像头识别回答的是“这是什么、该怎么烤”，结果仍由厂家定义；用户想要的成品样子没有地方表达。本方案让图像和参数一一对应，改一边另一边跟着变，和 ALIVE 里灯环颜色对应功耗是同一套思路。", "risk": "问卷里最终会选 AI 预测图像的 18 人，选传统旋钮的 25 人，选图标模式的 19 人；37 人担心要适应新界面，25 人想知道推荐依据。所以它更适合作为旋钮之外多出来的一种方式，而不是取代旋钮。", "sources": [["Samsung UK Newsroom: Series 7 Bespoke AI Oven", "https://news.samsung.com/uk/samsung-launches-new-series-7-bespoke-ai-oven"]], "checked": "查阅于 2026-12-07"},
       title: 'AI 预测图像烤箱：看着成品图调时间和温度',
       type: '智能家电交互 / PS 界面概念',
       category: '烤箱交互 / 时间选择与状态预览',
@@ -1823,6 +1862,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面）' },
+            { src: '/works/portfolio/2026/oven-dryness-zh.jpg', alt: '干燥度进度条概念界面', caption: '整理作品集时补做的概念界面：干燥度做成进度条，温度和时间自动换算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到。', images: [
@@ -1837,6 +1877,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'alive-energy-link',
+      motto: '当人能用眼睛看见电器在用多少电，就会更在意环境。',
       title: 'ALIVE：以灯环串联的智能家电系统',
       type: '工业设计 / 智能家电系统',
       category: '工业设计 / 产品系统',
@@ -1861,6 +1902,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [],
       modules: [
         { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
+            { src: '/works/portfolio/redraw/alive-problems-zh.jpg', alt: '插排使用中的 11 个问题与 3 个核心问题', caption: '调研列出的 11 个问题，归纳为 3 个核心问题（据 2024 年留学申请作品集重整）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时熄灯：分不出哪个插头通到哪台电器', half: true },
@@ -1995,6 +2037,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
     },
     {
       id: 'fridge-timeline',
+      motto: '东西放在哪、什么时候过期，都不必记住。',
       title: 'Fridge Timeline：冰箱物品的日期与位置管理',
       type: '大学毕业设计 / 概念设计',
       category: '大学毕业设计 / 概念设计',
@@ -2002,8 +2045,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '本科毕业设计 · 冰箱产品系统',
       status: '大学毕业设计',
       role: '独立完成：竞品调研、问题定义、行为流程、造型与 CMF、灯光交互、C4D 动画、1/4 灯光模型',
-      methods: '10 款冰箱竞品调研、行为流程分析、人机尺寸推算、C4D 建模与动画、1/4 灯光模型',
-      next: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型；标签打印未实现，识别准确度和用户使用都未测试。',
+      methods: '10 款冰箱竞品调研、行为流程分析、人机尺寸推算、C4D 建模与动画、1/4 灯光模型、图像检索对照实验',
+      next: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型，并用图像做了检索对照实验；标签打印未实现，识别准确度和实物使用都未测试。',
       description: '把“食材进家门”的整段过程串起来：在冰箱旁的桌面整理时顺手扫描登记，冰箱再用灯光一步步指引放到哪里、之后去哪里拿。',
       question: '忙碌的两三口之家买菜回来，常常连袋子一起塞进冰箱；东西一多就找不到，放在角落的更容易忘，最后过期丢掉。调研的 10 款市售冰箱虽有分区和 App，但录入麻烦，也不能帮人快速找到东西。',
       process: [
@@ -2022,18 +2065,23 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', caption: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', caption: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D 流程动画（2023）：取下扫描终端 → 桌面扫描 → 门内灯区指引 → 门外角形灯带。' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: '扫描视角：把食材逐个放进扫描区域。' },
       ],
-      research: { sample: '对 10 款市售冰箱（三星、海尔、小米、美的、康佳、奥克斯、志高、卡萨帝、达米尔、云米）的调研，归纳出 6 个问题，其中 3 个直接决定了设计方向。', metrics: [], decisions: [
+      research: { sample: '对 10 款市售冰箱（三星、海尔、小米、美的、康佳、奥克斯、志高、卡萨帝、达米尔、云米）的调研，归纳出 6 个问题，其中 3 个直接决定了设计方向。更早还做了一份问卷，用来描绘用户画像、确定初始方向（论文只记了比例，没有记录样本量）。另做了一次对照实验：20 名年龄和家庭构成各不相同的参与者分为两组，用图像模拟东西很多的冰箱内部，一组看普通冰箱，一组看带灯光指引的冰箱，寻找指定食材。记录找到所需的时间，并用 1–5 分量表评价使用满意度。', metrics: [['44 → 15 秒', '平均找到时间', '普通冰箱组 → 灯光指引组'], ['3.2 → 4.5', '满意度（1–5）', '两组平均评分（顺序同上）'], ['20 名', '对照实验', '两组，用图像模拟东西很多的冰箱']], decisions: [
           ['分区不会帮人整理', '多数冰箱有空间划分，却不能主动帮用户保持整洁 → 用固定位置 + 灯光引导摆放。'],
           ['App 录入不清晰', '有智能 App 的冰箱，食材录入与管理并不清晰 → 把录入放到桌面扫描这一步，简单快捷。'],
           ['东西多就找不到', '无法帮用户快速找到存放的东西 → 门外 + 门内两段灯光定位。'],
-        ], limitation: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型；标签打印未实现，识别准确度和用户使用都未测试。' },
-      comparison: { title: '与近年 AI 冰箱的对比', intro: '2024 年起，三星、卡萨帝等陆续推出用摄像头自动识别食材的冰箱。本设计完成于 2023 年，“记住位置与日期”的目标相近，切入点不同：识别发生在放进冰箱之前的桌面整理环节，并用灯光指引摆放。', columns: ['本设计（2023 本科毕业设计）', '卡萨帝 AI 冰箱（2025–2026 公开资料）'], rows: [
+        ], charts: [
+          { title: '看重智能冰箱的哪些特性（可多选）', unit: '%', total: 100, bars: [['保鲜与抗菌除味', 79.5], ['低能耗', 75.3], ['数字化控制', 44.6], ['食品管理', 33.3, true], ['远程操控', 12.8]], note: '食品管理只排第四：录入必须足够省事，人才愿意用。' },
+          { title: '手机客户端会有帮助吗', unit: '%', total: 100, bars: [['有', 65.8, true], ['没有', 34.2]], note: '所以手机做主入口。' },
+          { title: '希望冰箱上有屏幕吗', unit: '%', total: 100, bars: [['希望', 38.0], ['无所谓', 49.7, true], ['不希望', 12.3]], note: '近一半无所谓：门屏只做手机的附属。' },
+          { title: '喜欢的操控方式', unit: '%', total: 100, bars: [['触屏', 42.6, true], ['旋钮', 26.5, true], ['按键', 16.9], ['遥控', 10.8], ['其他', 3.2]], note: '门屏用触屏，待机钟面保留拨针定时。' },
+        ], limitation: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型，并用图像做了检索对照实验；标签打印未实现，识别准确度和实物使用都未测试。' },
+      comparison: { title: '与近年 AI 冰箱的对比', intro: '2024 年起，三星、卡萨帝等陆续推出用摄像头自动识别食材的冰箱。本设计完成于 2023 年，“记住位置与日期”的目标相近，切入点不同：识别发生在放进冰箱之前的桌面整理环节，并用灯光指引摆放。量产方案选在放入时自动识别，是因为不用改变用户习惯；桌面扫描多一个配件和一个动作，换来的是放进去之前就已经登记好。', columns: ['本设计（2023 本科毕业设计）', '卡萨帝 AI 冰箱（2025–2026 公开资料）'], rows: [
           ['识别时机', '放入前，在桌面整理时逐个扫描', '放入时由“AI 之眼”自动识别'],
           ['识别方式', '红外扫码 + 图像识物（概念）', '2025 年发布时称可识别 210 多种食材，2026 年报道称 2000 多种'],
           ['位置指引', '门外角形灯带 + 门内层架灯区，两步指引放哪里、去哪拿', '公开资料未提及'],
@@ -2074,12 +2122,15 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-zh.jpg', alt: '冰箱把手偏好问卷', caption: '毕业论文问卷：多数人更喜欢暗把手，所以提示灯条做在它的凹槽里', wide: true },
           ] },
         { kicker: '界面 · 门屏与手机', title: '手机是主入口，门屏只显示当下用得上的', text: '门屏只做手机的附属。待机时是一块可以拨指针定时的钟，下方叠着临期卡片，最先到期的排在最上面。取下扫描器后切换成流程界面：显示刚扫到的东西和该放的位置，再用两步灯光逐件引导放入；取出时把食材拖到“取出”。手机做同样的事，但更完整：按层看库存、搜索、亮灯、取出。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-zh.jpg', alt: '门屏：待机临期卡片、登记、放入、取出', caption: '门屏：待机 → 登记 → 放入 → 取出（2026 年按原操作流程重绘）', wide: true },
             { src: '/works/portfolio/2026/fridge-ui-phone-zh.jpg', alt: '手机：首页、找东西、取出', caption: '手机：今天要吃 → 找它亮灯 → 取出', wide: true },
           ], stacked: true },
         { kicker: '原型 · 1/4 灯光模型', title: '把两步指引做成能亮的模型', text: '用 PVC 板搭出 1/4 的机身和门板，在门上开槽嵌入 5 V LED 灯条，背部用面包板和开关接线，每根灯条可以单独点亮，用来演示门外、门内两步指引的位置和观感。', images: [
+            { src: '/works/portfolio/redraw/fridge-sketches-zh.jpg', alt: '毕业论文中的方案草图', caption: '2023 年毕业论文 15 张方案草图中的 8 张', wide: true },
+            { src: '/works/portfolio/redraw/fridge-model-process-zh.jpg', alt: '1/4 模型制作过程', caption: '从 PVC 板到完成的灯光模型（照片取自毕业论文）', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 冰箱模型与扫描终端', caption: '机身与扫描终端' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '门上灯条点亮', caption: '门上灯条单独点亮' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部灯条', caption: '内部层架灯条' },

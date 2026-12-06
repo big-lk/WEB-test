@@ -340,7 +340,7 @@ ITEMS = [
         ],
         "bottom": "核心体验：让临期被看见、被注意，并把日期管理习惯拆进日常开门和取用动作。",
         "tags": ["临期可见", "注意触发", "习惯形成"],
-        "image": "/works/portfolio/fridge-timeline-system.png",
+        "image": "/works/portfolio/fridge-timeline-system.jpg",
     },
 ]
 
