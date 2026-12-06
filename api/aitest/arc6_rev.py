@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p20"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p21"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -505,7 +505,7 @@ def reason_card(turn: int, **k) -> tuple[str, str]:
 
 _PARTNER_MAP = {"友たち": "ご友人", "友達": "ご友人", "友だち": "ご友人", "友人": "ご友人", "友": "ご友人", "友さん": "ご友人", "友たちさん": "ご友人", "友達さん": "ご友人", "友だちさん": "ご友人", "友人さん": "ご友人", "祖父さん": "おじいさん", "妻さん": "奥さん", "妻": "奥さん", "夫さん": "ご主人", "夫": "ご主人", "幼なじみさん": "幼なじみの方", "母さん": "お母さん", "父さん": "お父さん", "祖母さん": "おばあさん", "義理の母さん": "お義母さん", "義母さん": "お義母さん", "義母": "お義母さん", "義理の父さん": "お義父さん", "義父さん": "お義父さん", "義父": "お義父さん", "相手": "お相手"}
 _PARTNER_MAP.update({"兄さん": "お兄さん", "姉さん": "お姉さん", "恋人さん": "恋人の方", "恩師の先生": "恩師の方", "恩師さん": "恩師の方",
-                     "彼氏さんさん": "彼氏さん", "彼女さんさん": "彼女さん"})   # rev17p（G032）
+                     "彼氏さんさん": "彼氏さん", "彼女さんさん": "彼女さん", "後輩": "後輩さん", "先輩": "先輩", "同僚": "同僚の方", "同期": "同期の方"})   # 12/6 G055：「後輩は、」   # rev17p（G032）
 
 
 def norm_partner(partner: str) -> str:
@@ -832,6 +832,9 @@ T5_AREA_NEEDS = {
                "味・料理の中身": "肉料理を一品ずつ、作法の手順を読み上げてから順に食べる",
                "食後の過ごし方": "食後は真正面に座り、一人ずつ三分のスピーチを順に行う"},
 }
+T5_CALM_ROTATE = ["抑揚のない単調な音楽を小さく流し続け、黙々と食べる",
+                  "BGMを消し、時計の秒針の音だけが聞こえる中で黙々と食べる",
+                  "子守唄の音楽を小さく流し続け、眠くなるほど静かに食べる"]
 T5_MUSIC_ONLY = {"calm": "抑揚のない単調な音楽を小さく流し続け、黙々と食べる",
                  "arouse": "大きな音でテンポの速い曲を流し続け、曲に合わせて手拍子をしながら食べる",
                  "formal": "BGMを消し、時計の秒針の音だけが聞こえる中で食べる"}
@@ -904,6 +907,12 @@ def bank_candidate(turn: int, persona: dict, sources: list[str], prior: list[str
             ev = next((x for x in about if re.search(_HIGH, x) and 4 <= len(x) <= 42), "")
             kind = "high" if ev else "none"
         tries = [(ANTI_BANK_T5[kind], "音・音楽")] + [(x, a_) for a_, x in ANTI_BANK_T5_ALT.get(kind, [])]
+        if kind in ("none", "high"):
+            # 12/6 cmp_r3（Antigravity G055）：規則の型が 4/6 で同じ文になった。静める向きの音の段取りを、入力から決まる順で回す（同じ入力なら同じ文）。
+            import hashlib
+            _i = int(hashlib.md5(" ".join(map(str, sources)).encode("utf-8")).hexdigest(), 16) % len(T5_CALM_ROTATE)
+            tries = [((ANTI_BANK_T5[kind][0], T5_CALM_ROTATE[(_i + k) % len(T5_CALM_ROTATE)], ANTI_BANK_T5[kind][2]), "音・音楽")
+                     for k in range(len(T5_CALM_ROTATE))] + tries
         # rev17p9（12/5、cx53e の第6回 C が 2/7 で従来の穏当な経路に落ちた）：音・音楽が使用済みで、ALT の領域も必要な領域と合わないとき、
         # 第5回の領域の順（AREA_ORDER）すべてに同じ向きの段取りを用意する。気持ちと理由は kind の型のまま。
         _dir_k = {"high": "calm", "none": "calm", "low": "arouse", "tense": "formal"}[kind]

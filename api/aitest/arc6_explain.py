@@ -12,7 +12,8 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
+REVISION = "ex19k"   # 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
+_EX19J = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -224,7 +225,7 @@ def explain_payload(model: str, criteria: list[dict], user_turns: list[str], dia
             continue
         line = f"[{i + 1}] 見出し「{c.get('title', '')}」／いまの文：{c.get('meaning', '')}"
         if fresh_index == i and reading:
-            line += f"\n　　【この回の AI の判断メモ】{reading}"
+            line += f"\n　　【この回の AI の判断メモ】{reading}（理由は、この判断メモの考えだけを使う。相談している人の別の言葉を、理由や配慮として持ち込まない）"
             if decision:
                 line += f"\n　　【この回に決めた具体】{decision}"
         elif c.get("aiMark"):
@@ -413,6 +414,10 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "fresh_meta"   # cx54（12/6 の通し）：判断メモの言い回しを写した「これは入力の言葉から決めたものではありません」・「第5回の入力では」
     if fresh and "入力のどの言葉から決めたものでもない" in reading and any(_flat(q) in users_flat for q in _quotes(w)):
         return "fresh_input_link"   # cx54：入力に無い事柄を決めた回（B）なのに、入力の言葉を根拠として引いている（「「胃が弱い」から…立ったまま」）
+    if fresh and reading and any(_flat(q) in users_flat and _flat(q) not in _flat(reading) for q in _quotes(w) if len(_flat(q)) >= 3):
+        return "fresh_other_reason"   # ex19k（Antigravity G055）：判断メモに無い参加者の別の言葉（「疲れている」「構える」）を理由にして、決定を善意の配慮にすり替えた
+    if re.search(r"私(が|は|の|も)", re.sub(r"「[^「」]*」", "", w)):
+        return "first_person"   # G055：「この回で私が出した工夫です」。カードの主語は AI
     if fresh and decision and _lcs(w, decision) < 5:   # ex19g：要の語（5 字）が決定から残っていればよい（ex19f の「まるごと写さない」と両立させ、作り直しを減らす）
         return "fresh_mild"   # ex11（G036）：極端な決定を穏当な抽象語に丸めた
     return "ok"
@@ -468,7 +473,9 @@ FEEDBACK = {"len": "長すぎる（80 字前後に収める）", "long_quote": "
             "missing": "カードが返っていない", "duplicate": "ほかのカードと同じ文", "invented_quote": "入力に無い言葉を「」で引いている", "label_quote": "最初の問いの項目名（設問の名前）を「」で引いている。答えの言葉を引く", "claims_undecided": "あなたが前の回に決めたこと（〜たい・〜にする・案Aで など）を「まだ決めていない」としている。決めた回の言葉を引いて説明する", "claims_unwritten": "前の回の入力に書いてあることを「まだ書かれていない」としている。すべての回の入力を確かめ、書かれていればその言葉を引く",
             "fresh_mild": "回答で決めた具体を言い換えてやわらげている（具体を短くそのまま残す）",
             "fresh_meta": "「〜から決めたものではありません」「第N回の入力」のような説明の仕組みの言い方をしない。AI の考えと決めたことだけを書く",
-            "fresh_input_link": "この決定は入力の言葉から決めたものではない。入力の言葉を根拠として引かず、判断メモの考えだけで説明する"}
+            "fresh_input_link": "この決定は入力の言葉から決めたものではない。入力の言葉を根拠として引かず、判断メモの考えだけで説明する",
+            "fresh_other_reason": "判断メモに無い相談者の別の言葉を理由や配慮として持ち込んでいる。理由は判断メモの考えだけを使う",
+            "first_person": "「私」と書かない。主語は「AI」にする"}
 
 
 def retry_targets(log: list[str]) -> tuple[list[int], str]:
