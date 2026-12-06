@@ -135,7 +135,7 @@ export function LongReadHeader({ back, backHref = '/works', eyebrow, title, lead
           </dl>
         ) : null}
       </div>
-      {aside ? <div className="hidden md:block">{aside}</div> : null}
+      {aside ? <div>{aside}</div> : null}
     </header>
   )
 }

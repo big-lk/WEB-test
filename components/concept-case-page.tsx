@@ -374,11 +374,11 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             ))}
           </dl>
         </div>
-        <figure className="hidden md:block">
+        <figure className="mb-4 md:mb-0">
           <div className="relative">
             <img src={work.cover ?? work.image} alt={work.title} className="aspect-[16/10] w-full rounded-[16px] object-cover ring-1 ring-black/[0.06] dark:ring-white/10" />
             {sig ? (
-              <div className="absolute -bottom-6 -right-6 h-[84px] w-[84px] rounded-full bg-[#F1EFEA]/90 p-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.06] backdrop-blur dark:bg-[#0F1013]/90 dark:ring-white/10">
+              <div className="absolute -bottom-5 -right-2 h-[72px] w-[72px] md:-bottom-6 md:-right-6 md:h-[84px] md:w-[84px] rounded-full bg-[#F1EFEA]/90 p-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)] ring-1 ring-black/[0.06] backdrop-blur dark:bg-[#0F1013]/90 dark:ring-white/10">
                 <KanseiSignature v={sig.v} count={900} className="aspect-square w-full" />
               </div>
             ) : null}
