@@ -10,7 +10,7 @@ export const frametraceMarket: ByLang = {
     "title": "场景与同类做法",
     "scene": "主场景：游客到了值得拍的地方，比如札幌钟楼或大通公园，想拍出一张好照片，却不知道站在哪、框多大、用哪颗镜头。现在的办法是举起手机一点点变焦去试，或者出发前在社交平台、机位地图上搜“机位”，到了现场再对着别人的照片猜位置。卡在两处：脑子里的画面，要先举起手机、反复变焦才能核对；别人的好照片只给出大概地点，站位、眼睛高度和焦段都得自己猜。想要的结果：手一比，就知道这一框能不能用原生镜头拍下；走到别人的机位，能站到同一个点上拍。",
     "notDo": "影视前期的镜头规划；边走边看的路线导航；把私人旧照做成公共内容。",
-    "task": "在现场，把心里想拍的那一框，变成站位、方向和镜头。",
+    "task": "到了现场不用反复试拍、猜位置，就能找到想要那一框的站位、方向和镜头。",
     "columns": [
       "做法",
       "代表",
@@ -57,7 +57,7 @@ export const frametraceMarket: ByLang = {
     ],
     "ours": "FrameTrace",
     "gap": "取景器 App 回答“这一框长什么样”，机位地图回答“去哪拍”，复拍 App 回答“怎样和旧照对齐”。三件事分散在不同工具里，而且都要先举起手机。把双手当作取景器，再把框和眼位一起留在原地，这一段还没有现成的做法。",
-    "risk": "手比的框比手机取景粗；戴头显出门拍照的人还很少，所以近期更现实的形态可能是手机摄像头版（Web 原型已支持）。机位留在现场，也带来隐私和人群聚集的问题，因此新痕迹默认只有自己可见。",
+    "risk": "手比的框比手机取景粗；戴头显出门拍照的人还很少，所以近期更现实的形态可能是手机摄像头版（Web 原型已支持）。机位留在现场，也带来隐私和人群聚集的问题，因此新痕迹默认只有自己可见。室外定位漂移、暗处手部追踪出错，也还没在实地测过。",
     "sources": [
       [
         "Cadrage Director’s Viewfinder（App Store）",
@@ -86,7 +86,7 @@ export const frametraceMarket: ByLang = {
     "title": "場面と類似のやり方",
     "scene": "主な場面：札幌市時計台や大通公園のような撮りがいのある場所で、良い一枚を撮りたいが、どこに立ち、どれくらいの枠で、どのレンズを使えばよいか分からない。今はスマートフォンを構えて少しずつズームして試すか、出発前に SNS や撮影スポットの地図で「撮影スポット」を調べ、現地で他人の写真を見ながら位置を推測している。つまずくのは二か所。頭の中の画面を確かめるには、まずスマートフォンを構えてズームを繰り返さなければならない。他人の良い写真からは大まかな場所しか分からず、立ち位置、目の高さ、焦点距離は自分で推測するしかない。望む結果は、手で枠を作れば、その枠がネイティブのレンズで撮れるかがすぐ分かること。そして他人が撮った位置に行けば、同じ点に立って撮れること。",
     "notDo": "映像制作のプリプロダクションでのレンズ計画、歩きながら見る経路案内、個人の古い写真を公開コンテンツにすること。",
-    "task": "現地で、撮りたい一枠を、立ち位置・向き・レンズに置き換える。",
+    "task": "現地で試し撮りや当て推量を繰り返さずに、撮りたい一枠の立ち位置・向き・レンズが分かる。",
     "columns": [
       "やり方",
       "例",
@@ -133,7 +133,7 @@ export const frametraceMarket: ByLang = {
     ],
     "ours": "FrameTrace",
     "gap": "ビューファインダーのアプリは「この枠がどう写るか」、撮影スポットの地図は「どこで撮るか」、撮り直しアプリは「古い写真とどう合わせるか」に答える。三つは別々の道具に分かれていて、どれもまずスマートフォンを構える必要がある。両手をファインダーにし、枠と目の位置を現地に残すところまでをつなぐやり方は、まだない。",
-    "risk": "手で作る枠はスマートフォンの画面より粗い。ヘッドセットを着けて撮影に出かける人はまだ少ないので、当面はスマートフォンのカメラで使う形（Web 試作で対応済み）の方が現実的かもしれない。撮影位置を現地に残すと、プライバシーや人の集中の問題も生じるため、新しい痕跡は初期設定で自分だけに表示する。",
+    "risk": "手で作る枠はスマートフォンの画面より粗い。ヘッドセットを着けて撮影に出かける人はまだ少ないので、当面はスマートフォンのカメラで使う形（Web 試作で対応済み）の方が現実的かもしれない。撮影位置を現地に残すと、プライバシーや人の集中の問題も生じるため、新しい痕跡は初期設定で自分だけに表示する。屋外での位置のずれや、暗い場所での手の追跡の誤りも、まだ現地で試していない。",
     "sources": [
       [
         "Cadrage Director’s Viewfinder（App Store）",
@@ -162,7 +162,7 @@ export const frametraceMarket: ByLang = {
     "title": "Use scene and alternatives",
     "scene": "Main scene: at a place worth photographing, such as the Sapporo Clock Tower or Odori Park, a visitor wants a good shot but does not know where to stand, how wide to frame, or which lens to use. Today they raise the phone and zoom bit by bit, or search social media and photo-spot maps before the trip, then guess the position on site from someone else’s photo. Two things get in the way: checking the picture in their head means raising the phone and zooming again and again; and a good photo by someone else gives only a rough location, so the standing point, eye height and focal length are left to guesswork. What they want: frame with their hands and know at once whether a native lens can take it; walk to someone else’s spot and stand exactly where they stood.",
     "notDo": "Lens planning for film pre-production; turn-by-turn navigation while walking; turning private old photos into public content.",
-    "task": "On site, turn the frame in your head into a standing point, a direction and a lens.",
+    "task": "On site, find the standing point, direction and lens for the frame you want, without repeated test shots or guessing.",
     "columns": [
       "Approach",
       "Example",
@@ -209,7 +209,7 @@ export const frametraceMarket: ByLang = {
     ],
     "ours": "FrameTrace",
     "gap": "Viewfinder apps answer “what will this frame look like”, photo-spot maps answer “where to shoot”, rephotography apps answer “how to match an old photo”. The three live in separate tools, and all of them start with raising the phone. Using the hands as the viewfinder and leaving the frame and eye position on site is still open.",
-    "risk": "A hand-made frame is coarser than a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default.",
+    "risk": "A hand-made frame is coarser than a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default. Position drift outdoors and hand-tracking errors in low light have not been tested on site either.",
     "sources": [
       [
         "Cadrage Director’s Viewfinder(App Store)",
@@ -258,8 +258,8 @@ export const tramMarket: ByLang = {
       [
         "为新车办广告设计比赛",
         "札幌市交通事业振兴公社：Sirius 单色涂装广告比赛（2025）、市电涂装设计比赛（2026）",
-        "公开展示新车上能做出什么效果",
-        "作品不是为某一家企业画的，企业仍要自己代入"
+        "公开展示新车上能做出什么效果；2025 年最优秀作品以留寿都的一家酒店为题，在一辆 Sirius 上运行一年",
+        "一次只有一件作品落到一辆车上，其他企业仍要自己代入"
       ],
       [
         "两辆车互换涂装的联名",
@@ -275,7 +275,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧车配对（本作）",
-    "gap": "公社在推新车广告，但比赛作品是通用的；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
+    "gap": "公社在推新车广告，但比赛每次只有一件作品落到一辆车上，其他企业仍没有为自己画的方案；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
     "risk": "两辆车同时投放，成本高于单车；两辆车不一定同时出现在同一处，故事可能只被看到一半，所以每辆车单独看也要成立。路人和企业两方面的效果都还没有调查。",
     "sources": [
       [
@@ -318,8 +318,8 @@ export const tramMarket: ByLang = {
       [
         "新型車の広告デザインコンテスト",
         "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025）、市電ラッピングデザインコンテスト（2026）",
-        "新型車でどんな表現ができるかを広く見せる",
-        "作品は特定の企業のために描かれておらず、企業は自社に置き換えて考える必要がある"
+        "新型車でどんな表現ができるかを広く見せる。2025 年の最優秀作品は留寿都のホテルを題材にし、シリウス 1 両で 1 年間走る",
+        "車両に載るのは一度に 1 作品・1 両だけで、ほかの企業は自社に置き換えて考える必要がある"
       ],
       [
         "2 両でデザインを交換するコラボ",
@@ -335,7 +335,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧車の組み合わせ（本作）",
-    "gap": "公社は新型車の広告を広めようとしているが、コンテストの作品は特定の企業向けではない。2 両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
+    "gap": "公社は新型車の広告を広めようとしているが、コンテストで車両に載るのは一度に 1 作品だけで、ほかの企業には自社向けの案がない。2 両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
     "risk": "2 両同時の出稿は 1 両より費用がかかる。2 両が同じ時に同じ場所に現れるとは限らず、物語の半分しか見られないこともあるので、1 両だけで見ても成り立つ必要がある。通行人と企業のどちらの効果もまだ調べていない。",
     "sources": [
       [
@@ -378,8 +378,8 @@ export const tramMarket: ByLang = {
       [
         "Design contests for the new car",
         "Sapporo City Transportation Public Corporation: monochrome wrap contest for Sirius (2025), streetcar wrap design contest (2026)",
-        "Shows publicly what is possible on the new car",
-        "Entries are not drawn for any particular company, so companies still have to imagine their own"
+        "Shows publicly what is possible on the new car; the 2025 winner, themed on a hotel in Rusutsu, runs on one Sirius car for a year",
+        "Only one entry reaches one car each time, so other companies still have to imagine their own"
       ],
       [
         "Two vehicles swapping liveries",
@@ -395,7 +395,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "Old–new pairing (this project)",
-    "gap": "The operator is promoting ads on the new car, but contest entries are generic; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
+    "gap": "The operator is promoting ads on the new car, but each contest puts only one entry on one car, so other companies still have no proposal drawn for them; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
     "risk": "Two cars cost more than one, and they will not always appear together, so a viewer may see only half the story; each car has to work on its own. Neither the passer-by nor the company side has been surveyed yet.",
     "sources": [
       [
