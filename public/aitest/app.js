@@ -56,7 +56,9 @@ function cxRequestOptions(sessionId, query = QUERY) {
     ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
     // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
-    cxIso: query.get("iso") === "0" ? "off" : "on" };
+    cxIso: query.get("iso") === "0" ? "off" : "on",
+    // 12/6 20:45 使用者：短い体験（?pilot=cx）は三回の中で三つの刺激をすべて出す（第1回 A・第2回 B・第3回 C）
+    ...(query.get("compact") === "1" ? { cxCompact: "on" } : {}) };
 }
 
 
@@ -80,7 +82,7 @@ function cxTurnPrompt(sessionId, turn, query = QUERY) {
 // = 面接 → 第1〜3回（第3回に刺激 A）→ 第4回の入力は書くだけで送らない → 問い二つ → 記録を保存。cx の版・Haiku・UI B。
 if (QUERY.get("pilot") === "cx") {
   QUERY.set("pilot", "3");
-  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"], ["iv", "key"]]) {
+  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"], ["iv", "key"], ["compact", "1"]]) {
     if (!QUERY.has(key)) QUERY.set(key, value);
   }
 }
@@ -1718,7 +1720,7 @@ async function submitTurn() {
       logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
     }
     // cx53p（12/6 の通し：刺激をもう一度出した回の後、画面の案内と AI の依頼文がずれた）：次の回の案内は、この回の役（rt）の次の案内にする
-    if (Number.isInteger(result.meta?.arc6?.role) && cxRequestOptions(session.sessionId).cxRepeat) {
+    if (Number.isInteger(result.meta?.arc6?.role) && (cxRequestOptions(session.sessionId).cxRepeat || cxRequestOptions(session.sessionId).cxCompact)) {
       session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Math.min(6, result.meta.arc6.role + 1) };
     }
     // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）

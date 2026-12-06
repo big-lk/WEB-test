@@ -5247,6 +5247,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
+    # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
+    # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
+    arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat
+                    and str(body.get("cxCompact", "off")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+    if arc6_compact:
+        rt = min(turn + 2, 6)
+        sturn = rt
     # cx53g：第3回の反対の役を、第2回のあいだに（第2回の回答と同時に）作っておく。第3回でその分（5〜10 秒）待たずに済む。cxPrePersona: "off" で従来。
     persona_future = None
     if (turn == 2 and arc6_rev_on(body, session_id) and not body.get("arc6RevPersona")
@@ -5486,7 +5493,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         visible_length_target = {1: "320〜460字", 2: "320〜460字", 3: "340〜480字", 4: "340〜480字", 5: "240〜360字", 6: "280〜420字"}[turn]
         # 「案を出さない」のは第1回だけにする：第2回以降の短い入力（「和食がいい」など）は、短くても具体的な希望であることが多く、
         # 案をまったく出さないと応答していないように見えた（実際の出力、台本 C：3 回続けて「…が分かると案を具体的にできます」）。
-        if input_chars < 8 and turn == 1:
+        if input_chars < 8 and turn == 1 and sturn == 1:   # 短い体験の詰めた版では第1回が刺激 A なので当てない
             input_level = "very_thin"
             visible_length_target = "120〜200字"
             thin_directive = ((
