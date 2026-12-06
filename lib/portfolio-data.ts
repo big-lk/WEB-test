@@ -57,8 +57,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: 'Graduate study · HCI and AI experience',
       status: 'Master’s research in progress',
       role: 'Solo: research design, survey and study plans, interaction concept, test interface',
-      methods: 'Scenario comparison survey (47 people), interface scenario study, live conversation + eye tracking (planned)',
-      next: 'Stage 1 survey done (47 people) · stage 2 interface study in progress · stage 3 eye-tracking study planned.',
+      methods: 'Scenario comparison survey, interface scenario study, live conversation + eye tracking (planned)',
+      next: 'Stage 1 survey done · stage 2 interface study in progress · stage 3 eye-tracking study planned.',
       description: 'People understand a word like “premium” differently, but AI generates from the common reading, leaving a gap between the person and the AI. The interface first shows how the AI reads the word, then prompts the user to enter their own judgment; the AI adjusts to it, and the co-created result gets closer to what they meant.',
       question: 'Users type kansei words like “premium” or “cozy”, and AI tends to generate the average reading, so results become ordinary. Users also cannot see how the AI understood them, so they cannot correct it.',
       process: [
@@ -152,7 +152,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: 'Positioning', title: 'How far a notice can go', text: 'Regulation requires system-initiated maneuvers to be reported to the driver; every car has to do this. The difference is where the notice stops. Explaining what the car is doing earns understanding and trust, but the driver stays a bystander. Pointing to where to look gets people to follow instructions, which may leave nothing behind once cues stop. Only when attention itself is rewarded — looking finds something, looking first is confirmed, learned cues step back — do people want to look on their own.', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes (labels in Chinese); the impact tree below is a design hypothesis to be tested', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder-en.jpg', alt: 'Value levels and impact tree', caption: 'Value levels and the matching schemes; the impact tree below is a design hypothesis to be tested', wide: true, tall: true },
           ] },
         { kicker: 'Three schemes', title: 'One moment, three answers', text: 'The car slows for the same thing: a bus stopped ahead right, where someone may step out in front of it. All three schemes appear 1 s before the maneuver, and all keep the slow-down icon on the cluster that regulation requires.', stacked: true, points: [
             'A system explanation: two lines on the cluster, “The car slows early / Bus ahead right blocks the view”, plus a two-tone chime, every time. Reading means looking down, which regulation counts as eyes off the road.',
@@ -168,10 +168,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Cost: share of time eyes are off the road while a cue is shown, workload, trust and understanding of the system.',
             'The regulated part stays fixed: driver monitoring, reminders, warnings and the take-over request are identical in all three groups.',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: 'Timeline of one cue', caption: 'Whether the driver looked first is judged at the cue moment, so only scheme C changes with the driver; labels in Chinese', wide: true },
+            { src: '/works/portfolio/hmi/hmi-timeline-en.jpg', alt: 'Timeline of one cue', caption: 'Whether the driver looked first is judged at the cue moment, so only scheme C changes with the driver', wide: true },
           ] },
         { kicker: 'Early exploration', title: 'It started with showing what the AI worries about', text: 'The first concept drew the AI’s attention on the windshield: one framed object, a face and a short phrase. Under L2 display limits, text competes for attention, so the concept moved to icon, color and direction, and three positions were compared — a HUD direction band, an AR ground ring and a top view on the center screen. Later, out-of-car AR markers and navigation-style cards were tried: production HUDs cannot cover the first, and the second looked no different from navigation. The result is today’s HUD icon, side ambient light and voice.', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: 'Early demo comparing three display positions: HUD direction band / AR ground ring / center-screen top view' }, images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Early idea, later dropped (AI-generated illustration): the car “may change lanes”, the child “may run into the road”', half: true }, { src: '/works/portfolio/hmi/attribute.jpg', alt: 'Early visual language', caption: 'Early visual language (labels in Chinese): pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
+            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Early idea, later dropped (AI-generated illustration): the car “may change lanes”, the child “may run into the road”', half: true }, { src: '/works/portfolio/hmi/attribute-en.jpg', alt: 'Early visual language', caption: 'Early visual language: pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
           ] },
       ],
       comparison: { title: 'Regulation and trade-offs', intro: 'Regulation decides that the driver must watch the road, that the system must inform and warn, and what may appear on the windshield; all three schemes stay inside those limits. UN R171 was checked against the original text; the Chinese standards are based on official announcements and published commentary, not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this design'], rows: [
@@ -248,7 +248,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'Released WeChat MVP',
       role: 'Independent product definition, research, UX/UI, and mini-program implementation',
       methods: 'Formative survey, behavior-loop design, information architecture, and mobile prototyping',
-      next: 'A formative concept survey involved 57 people. The working WeChat mini program was then built with AI development tools and released.',
+      next: 'After a formative concept survey, the working WeChat mini program was then built with AI development tools and released.',
       description: 'Records when each food was last eaten and lets you set your own interval for it. The log builds up and can be searched any time, so when you can’t decide what to eat, the flavors you haven’t had in a while come back.',
       question: 'What have I not eaten in a while, how long has it been, and is it worth choosing again today?',
       process: [
@@ -261,7 +261,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: [
         '“Haven’t had it in a while” becomes a number of days you can compare with your own interval, and the growing log is always searchable.',
         'Coffee can be daily and a favorite restaurant weekly; each interval is set by the user, with no one-size reminder.',
-        'After a 57-person concept survey, built and released the WeChat mini program with AI development tools.',
+        'After a concept survey, built and released the WeChat mini program with AI development tools.',
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       cover: '/works/portfolio/covers/taste-again.jpg',
@@ -353,9 +353,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: 'Oven interaction / State preview and time selection',
       year: '2024-2025',
       period: 'Interaction design exploration · Oven-state previews',
-      status: 'Concept + 66-person survey · presented at JSKE',
+      status: 'Concept + survey · presented at JSKE',
       role: 'Solo: concept, interface design, AI image generation, survey design and analysis',
-      methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, survey revised three times (final version: 66 respondents)',
+      methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, survey revised three times',
       next: 'Concept and survey stage · prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.',
       description: 'A screen beside the oven shows, in real time, how the food will look at the current time, temperature and dryness. People adjust while watching, judge by eye when it looks right, and the oven gets the settings it needs.',
       question: 'Ovens are set by time and temperature, but people think in results such as “golden outside, soft inside”. Beginners struggle to turn the texture they want into numbers and end up guessing.',
@@ -458,8 +458,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: 'Trial and error · A year of changing direction', title: 'From “set by image” to “adjust while watching”', stacked: true, text: 'It started with the ALIVE microwave in 2023: tap a phone image card to the knob to send settings. Next came translating taste, warmth and texture into color, shape and firmness, and a detour into scoring cooking steps, before coming back to one idea: let people set the oven by watching the finished result. The survey went through three revisions.', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-en.svg', alt: 'Iteration timeline of the AI oven', caption: 'Iteration timeline (from the progress reports)', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-en.jpg', alt: 'Visualizing temperature and texture', caption: '2024.11: colors and textures for warm, cold and crispy' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-en.jpg', alt: 'Shapes and colors of the five tastes', caption: '2024.11: shapes and colors of the five tastes' },
+            { src: '/works/portfolio/redraw/oven-texture-color-en.jpg', alt: 'Visualizing temperature and texture', caption: '2024.11 mapping: colors and textures for warm, cold and crispy (redrawn for this portfolio)' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-en.jpg', alt: 'Shapes and colors of the five tastes', caption: '2024.11 mapping: shapes and colors of the five tastes (redrawn for this portfolio)' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-en.jpg', alt: 'Simulation test plan', caption: 'Simulation plan: compare 4 displays on a virtual microwave' },
           ] },
         { kicker: 'Interaction · Adjust while watching', title: 'People judge by eye, the oven keeps the numbers', text: 'The predicted image sits above the temperature and time controls. Change a value and the image follows; or pick a feature such as heat, firmness or browning and press + / − to have the values recalculated. Feelings like dryness also become adjustable sliders. Press start when it looks right.', points: [
@@ -599,7 +599,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: 'Upper-floor plant planning render', caption: 'Upper floor: production, visitor route and offices', wide: true },
           ] },
         { kicker: 'Brand upgrade · From “Jinxin” to “Xinfeng”', title: 'The mark finally matches the company name', text: 'Before, the company used a rotating hook mark that read “Jinxin”, with green-and-gold business cards: the name did not match, the thin lines blurred at nameplate size, and the colors felt like a trading firm or jeweler. In the new mark three sectors stand for the three 金 of 鑫 with 丰 below; a deep red with a touch of black, alongside ink black and steel gray, reads as an industrial equipment maker.', images: [
-            { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: 'Before and after (VI applications extended while preparing this portfolio; same below)', caption: 'Before and after (VI applications extended while preparing this portfolio; same below)', wide: true },
+            { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: 'Before and after (VI applications extended while preparing this portfolio; same below)', caption: 'Before and after (VI applications extended while preparing this portfolio; same below). Boards are in Chinese, as designed for a Chinese client', wide: true },
           ] },
         { kicker: 'Brand planning · One master brand', title: 'Set the rules, then carry them to the machine and every touchpoint', stacked: true, text: 'The originals already paired the mark with “Xinfeng Chemical” and “Xinfeng Metallurgy”; I made that a rule: one mark, only the name changes. Equipment is coded by category (EL electrolysis, IN casting, EX extraction), with consumables as support. On the same electrolysis unit I compared three stages: old mark, logo swapped only, and unified identity. Only the last tells people which Xinfeng category and which unit it is. Fixing rules first and staying consistent later carried into product planning.', points: [
             'Machine: mark fixed at top left, category and model at right, divided by a red rule',
@@ -713,7 +713,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.png', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): take the scanner → scan on the counter → inner light guidance → angled door light.' },
@@ -822,8 +822,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '大学院期・HCIとAI体験',
       status: '修士研究進行中',
       role: '単独担当：研究設計、調査・実験計画、インタラクション構想、テスト画面',
-      methods: '対話条件の場面比較調査（47名）、UIシナリオ比較調査、実対話＋視線計測（計画）',
-      next: '第1段階の調査完了（47名）・第2段階のUI比較調査を実施中・第3段階の視線計測実験を計画中。',
+      methods: '対話条件の場面比較調査、UIシナリオ比較調査、実対話＋視線計測（計画）',
+      next: '第1段階の調査完了・第2段階のUI比較調査を実施中・第3段階の視線計測実験を計画中。',
       description: '「高級感」のような言葉の受け取り方は人それぞれだが、AIは一般的な解釈で生成するため、両者の理解にずれが生じる。画面でまずAIの解釈を示し、ユーザー独自の判断を入力するよう促し、AIがそれに合わせて調整する。共創の結果が本人の意図に近づく。',
       question: '「高級感」「温かみ」などの感性語を入れると、AIは一般的な解釈で生成しがちで、結果がありきたりになる。ユーザーにはAIの理解が見えず、直すこともできない。',
       process: [
@@ -897,7 +897,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '位置づけ', title: '知らせ方はどこまで行けるか', text: 'システムが始めた動作を運転者に知らせることは法規の要件で、どの車も行う。違いは知らせ方がどの段階で止まるかにある。車が何をしているかの説明は理解と信頼を生むが、運転者は傍観者のまま。見る場所の指示は指示に従わせるだけで、提示がなくなれば何も残らないかもしれない。注意そのものに手応えがあるとき――見れば何かがあり、先に見れば確かめられ、覚えれば提示が退くとき――人は自分から見たくなる。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応（図中は中国語）。下の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder-ja.jpg', alt: '価値の階層と影響の木', caption: '価値の階層と各案の対応。下の影響の木は設計上の仮説で、実験で確かめる', wide: true, tall: true },
           ] },
         { kicker: '3つの案', title: '同じ瞬間、3つの答え', text: '車は同じことのために減速する。右前方に停車中のバスがあり、その前から人が出てくるかもしれない。3案とも動作の1秒前に出て、法規が求めるメーターの減速アイコンはどの案にもある。', stacked: true, points: [
             'A システムの説明：メーターに2行「車両が早めに減速 / 右前方のバスで視界が遮られている」と2音のチャイム。毎回説明する。読むには視線を下げる必要があり、法規ではメーターを見ることは道路から目を離すことに数えられる。',
@@ -913,10 +913,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'コスト：提示中に視線が道路を離れた割合、負担、信頼とシステムの理解。',
             '法規に関わる部分は変えない：ドライバーモニター、注意、警告、運転交代の要求は3群で同じ。',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者に応じて変わるのは C だけ。図中は中国語', wide: true },
+            { src: '/works/portfolio/hmi/hmi-timeline-ja.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者に応じて変わるのは C だけ', wide: true },
           ] },
         { kicker: '初期の検討', title: '「AIが何を気にしているかを見せる」から始まった', text: '最初のコンセプトは、AIの注意をフロントガラスに描くものだった。最も気にしている対象を一つ囲み、表情と短い言葉を添える。L2の表示制約の中では文字が注意を奪うため、図形・色・方向で表すことにし、HUDの方向バー、ARの路面リング、センター画面の俯瞰の3つの位置を比べた。その後、車外のARマーカーとナビ風のカードも試したが、前者は量産HUDの視野で届かず、後者はナビと変わらなかった。こうして今のHUDアイコン、方向のアンビエントライト、音声にまとまった。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '初期の比較デモ：HUDの方向帯／AR路面リング／センター画面の俯瞰' }, images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: '初期に見送った構想（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」', half: true }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '初期の図形言語', caption: '初期の図形言語（図中は中国語）：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
+            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: '初期に見送った構想（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」', half: true }, { src: '/works/portfolio/hmi/attribute-ja.jpg', alt: '初期の図形言語', caption: '初期の図形言語：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
           ] },
       ],
       comparison: { title: '法規と取捨', intro: '法規が定めるのは「運転者は道路を見続ける」「システムは知らせ、警告する」「フロントガラスに何を出せるか」で、3案ともその範囲に収めている。UN R171 は原文を確認した。中国の規格は公表資料と解説に基づき、条文ごとの確認はしていない。', columns: ['要件（要約）', 'この設計での取捨'], rows: [
@@ -984,7 +984,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'WeChat MVP公開済み',
       role: 'プロダクト定義、調査、UX/UI、ミニプログラム実装を独立制作',
       methods: '形成的調査、行動ループ設計、情報設計、モバイルプロトタイピング',
-      next: '57人の形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。',
+      next: '形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。',
       description: '食べ物ごとに前回いつ食べたかを記録し、自分の目安周期を決める。記録はたまっていつでも探せ、何を食べるか迷った時に久しぶりの味を思い出せる。',
       question: 'しばらく食べていないものを選びたい。何を、どれくらい食べていなくて、今日また食べたいか。',
       process: [
@@ -994,7 +994,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ['もう一度記録', '食べた後に日付を更新し、目安周期を個人の実際の行動につなげる。'],
       ],
       processIcons: ['edit', 'calendar', 'list', 'check'],
-      outcomes: ['前回からの日数と個人の目安周期を一つの判断で見られ、長期の記録もいつでも探せる。', '食べ物ごとに異なるリズムと目安周期を設定できる。', '57人の概念調査後、AI開発ツールでWeChatミニプログラムを完成・公開した。'],
+      outcomes: ['前回からの日数と個人の目安周期を一つの判断で見られ、長期の記録もいつでも探せる。', '食べ物ごとに異なるリズムと目安周期を設定できる。', '概念調査後、AI開発ツールでWeChatミニプログラムを完成・公開した。'],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       cover: '/works/portfolio/covers/taste-again.jpg',
       href: '/works/taste-again',
@@ -1085,9 +1085,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: 'オーブン操作 / 状態プレビューと時間選択',
       year: '2024-2025',
       period: 'インタラクション探索期・オーブン状態プレビュー',
-      status: 'コンセプト＋66名調査・日本感性工学会で発表',
+      status: 'コンセプト＋アンケート調査・日本感性工学会で発表',
       role: '個人制作：コンセプト、インターフェースデザイン、AI画像生成、アンケート設計と分析',
-      methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケートを3回改訂（最終版は66名が回答）',
+      methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケートを3回改訂',
       next: 'コンセプトとアンケートの段階 · 予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。',
       description: 'オーブンの横に画像画面があり、いまの時間・温度・乾燥度で焼いたときの様子をリアルタイムに生成する。見ながら調整し「これだ」と感覚で判断すれば、機械は必要な設定値を得る。',
       question: 'オーブンは時間と温度で設定するが、人が思い描くのは「外はきつね色、中はふんわり」という結果。初心者は欲しい食感を数値に置き換えられず、試行錯誤を繰り返す。',
@@ -1169,8 +1169,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: '試行錯誤 · 1年で何度も方向転換', title: '「画像で設定」から「見ながら調整」へ', stacked: true, text: '出発点は2023年のALIVEの電子レンジ。スマホの画像カードをつまみにかざして設定を送る案だった。その後、味・温かさ・触感を色・形・硬さに置き換える試みや、調理工程を採点する寄り道を経て、一つの考えに戻った。仕上がりを見ながらオーブンを設定すること。アンケートは3回改訂した。', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-ja.svg', alt: 'AIオーブン案の変遷', caption: '変遷のタイムライン（各回の報告から整理）', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-ja.jpg', alt: '温度と触感の表現', caption: '2024.11：温かい・冷たい・サクサクを色と質感で表す' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-ja.jpg', alt: '五味の形と色', caption: '2024.11：五味の形と色' },
+            { src: '/works/portfolio/redraw/oven-texture-color-ja.jpg', alt: '温度と触感の表現', caption: '2024.11 の設定：温かい・冷たい・サクサクを色と質感で表す（ポートフォリオ用に描き直し）' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-ja.jpg', alt: '五味の形と色', caption: '2024.11 の設定：五味の形と色（ポートフォリオ用に描き直し）' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-ja.jpg', alt: '模擬実験の計画', caption: '模擬実験の計画：仮想の電子レンジで4種類の表示を比較' },
           ] },
         { kicker: '操作 · 見ながら調整', title: '人は感覚で判断し、数値は機械が覚える', text: '画面の上に予測画像、下に温度と時間。数値を変えれば画像が変わり、逆に「火加減」「硬さ」「焼き色」などの特徴を選んで + / − を押せば数値が換算される。乾燥度のような感覚も調整バーにした。欲しい姿になったらスタート。', points: [
@@ -1280,7 +1280,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: '工場2階の計画レンダリング', caption: '2階：生産エリア、見学動線、事務所', wide: true },
           ] },
         { kicker: 'ブランド刷新 · 「金鑫」から「鑫豊」へ', title: 'マークと社名がようやく一致した', text: '以前は「金鑫」と読める回転する鉤形のマークと、緑地に金文字の名刺を使っていた。社名と一致せず、細い線は銘板サイズでつぶれ、配色も商社や宝飾店のよう。新しいマークは三つの扇形が「鑫」の三つの「金」を表し、下に「丰」を置く。黒みのある赤に墨黒と鋼グレーを合わせ、設備メーカーらしい印象にした。', images: [
-            { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）', caption: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）', wide: true },
+            { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）', caption: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）。中国の企業向けの VI のため、ボードは中国語のまま', wide: true },
           ] },
         { kicker: 'ブランド計画 · 一つのマスターブランド', title: '先にルールを決め、機械とすべての接点に展開する', stacked: true, text: '原稿にはすでに「鑫豊化工／鑫豊冶金」の組み合わせがあり、それをルールにした。マークは同じで名称だけを替える。設備はカテゴリーで番号を振り（EL 電解、IN 溶解、EX 抽出）、消耗品は周辺に位置づける。同じ電解設備で三段階を比べた：旧マーク、ロゴだけ差し替え、統一した識別。最後の段階で初めて「鑫豊のどの種類の、どの一台か」が分かる。先にルールを決めて一貫させる考え方は、後の製品計画にも生きている。', points: [
             '機体：マークは左上に固定、カテゴリーと型番は右、赤い線で区切る',
@@ -1382,7 +1382,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
-        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', wide: true },
+        { image: '/works/portfolio/fridge-timeline-system.png', alt: '2026年にAIで再構成した方案図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した方案図（2023年の元の設計ではない）。図中は中国語', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4Dの流れアニメーション（2023）：スキャナーを外す → 卓上でスキャン → 庫内ライト誘導 → ドアの斜めのライト。' },
@@ -1463,8 +1463,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '研究生阶段 · 人机交互与 AI 体验',
       status: '硕士研究进行中',
       role: '独立完成：研究设计、调查与实验方案、交互概念、测试界面',
-      methods: '场景比较调查（47 人）、界面剧本比较、实际对话 + 眼动追踪（计划）',
-      next: '第 1 阶段调查已完成（47 人）· 第 2 阶段界面比较调查进行中 · 第 3 阶段眼动实验计划中。',
+      methods: '场景比较调查、界面剧本比较、实际对话 + 眼动追踪（计划）',
+      next: '第 1 阶段调查已完成 · 第 2 阶段界面比较调查进行中 · 第 3 阶段眼动实验计划中。',
       description: '每个人对“高级感”这类词的理解都不一样，AI 却按大众理解来生成，两边的理解有隔阂。界面先把 AI 的理解摆出来，引导用户输入自己独特的判断，AI 再据此调整，共创的结果更接近本人想要的。',
       question: '用户输入“高级感”“温馨”等感性词，AI 往往按大众理解生成，结果趋于平庸；用户也看不到 AI 是怎么理解的，无从纠正。',
       process: [
@@ -1532,7 +1532,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/driving-hmi.jpg',
       modules: [
         { kicker: '定位', title: '告知能做到哪一层', text: '法规要求系统发起的动作必须告知驾驶员，这一层每辆车都要做。差别在告知停在哪一层：说明车在做什么，换来的是理解和信任，人仍是旁观者；指出该看哪里，人跟着指令走，提示撤掉后不一定留下什么；只有让注意本身有回报——看了有发现，先看到被确认，学会了就退场——人才会自己想看。', stacked: true, images: [
-            { src: '/works/portfolio/hmi/hmi-ladder.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；下方的影响树是设计假设，需由实验检验', wide: true, tall: true },
+            { src: '/works/portfolio/hmi/hmi-ladder-zh.jpg', alt: '价值层级与影响树', caption: '价值层级与三个方案的对应；下方的影响树是设计假设，需由实验检验', wide: true, tall: true },
           ] },
         { kicker: '三个方案', title: '同一时刻，三种回答', text: '车为同一件事减速：右前方停靠的公交车，车头前可能有人穿出。三个方案都在动作前 1 秒出现，仪表上法规要求的减速图标三组都有。', stacked: true, points: [
             'A 系统解释：仪表两行文字“车辆提前减速 / 右前公交车挡住视线”，加两声提示音，每次都解释。读字要低头，法规也把看仪表算作视线离开道路。',
@@ -1548,10 +1548,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '代价：线索出现时视线离开道路的比例、负荷、信任与对系统的理解。',
             '法规要求的部分不动：驾驶员监测、提醒、警告和「请接管」三组完全相同。',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-timeline.jpg', alt: '一条线索的时间线', caption: '是否先看到在提示时刻判定，所以只有方案 C 会随人的表现变化', wide: true },
+            { src: '/works/portfolio/hmi/hmi-timeline-zh.jpg', alt: '一条线索的时间线', caption: '是否先看到在提示时刻判定，所以只有方案 C 会随人的表现变化', wide: true },
           ] },
         { kicker: '早期探索', title: '从“让人看见 AI 在担心什么”开始', text: '最初的概念把 AI 的关注画到风挡上：只框出它最在意的对象，配一个表情和一句短语。放进 L2 的显示约束后，文字会分走注意力，改由图形、颜色和方位表达，并比较了 HUD 方位光带、AR 贴地光圈和中控屏鸟瞰三个位置。之后试过车外 AR 标注和导航式卡片：前者量产 HUD 的视场做不到，后者和导航没有区别。最终收敛为现在的 HUD 图标、方位氛围灯和语音。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '早期三种显示位置的对比演示：HUD 方位光带 / AR 贴地光圈 / 中控屏鸟瞰' }, images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: '概念图：邻车与儿童的风险提示', caption: '早期弃用构想（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”', half: true }, { src: '/works/portfolio/hmi/attribute.jpg', alt: '早期图形语言', caption: '早期图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红' },
+            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: '概念图：邻车与儿童的风险提示', caption: '早期弃用构想（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”', half: true }, { src: '/works/portfolio/hmi/attribute-zh.jpg', alt: '早期图形语言', caption: '早期图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红' },
           ] },
       ],
       comparison: { title: '法规与取舍', intro: '法规管的是“驾驶员必须盯路、系统必须告知和提醒、风挡上能放什么”，三个方案都在这些边界之内。UN R171 已核对原文；国内标准依据公开发布与解读，未逐条核对原文。', columns: ['法规要求（摘要）', '本方案的取舍'], rows: [
@@ -1627,7 +1627,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '研究生阶段 · 产品体验与小程序',
       status: '微信小程序 MVP 已上线',
       role: '独立完成：需求定义、调研、UX/UI，借助 AI 开发工具实现并上线',
-      methods: '57 人概念问卷、行为流程设计、微信小程序开发',
+      methods: '概念问卷、行为流程设计、微信小程序开发',
       next: '已上线 MVP · 尚未开展用户测试与使用数据分析。',
       description: '记下每种食物上次是什么时候吃的，再给它设一个自己的周期。记录攒久了随时能查，纠结今天吃什么时，能把好久没吃的味道找回来。',
       question: '决定吃什么时，人往往只想得起最近吃过的几样，喜欢的味道就这样被遗忘；而每种食物多久想吃一次因人而异，统一的提醒并不适用。',
@@ -1641,7 +1641,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       outcomes: [
         '“好久没吃”有了具体天数，还能和自己的周期对照；记录越攒越多，随时能查。',
         '咖啡可以天天喝，有的店一周去一次，周期各自设定，不用统一提醒。',
-        '57 人概念问卷后，借助 AI 开发工具完成小程序并上线。',
+        '概念问卷后，借助 AI 开发工具完成小程序并上线。',
       ],
       image: '/works/haojiu-meichi/ui/cover-v11.jpg',
       cover: '/works/portfolio/covers/taste-again.jpg',
@@ -1733,9 +1733,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       category: '烤箱交互 / 时间选择与状态预览',
       year: '2024-2025',
       period: '本科毕业后 · AI 家电交互探索',
-      status: '概念方案 + 66 人调研 · 日本感性工学会发表',
+      status: '概念方案 + 问卷调研 · 日本感性工学会发表',
       role: '独立完成：概念提出、界面设计、AI 图像生成、问卷设计与分析',
-      methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、问卷改过三版（最终 66 人回答）',
+      methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、问卷改过三版',
       next: '概念与问卷阶段 · 预测准确性、高温腔内摄像和实际烤制效果都还没有用真实设备测试。',
       description: '烤箱侧边是一块图像屏：按当前设定的时间、温度和干燥度，实时生成烤好后的样子。用户边调边看，凭直觉判断“就是这个”，机器随之得到合适的参数。',
       question: '烤箱要用时间和温度来设定，但人心里想的是“外皮金黄、里面松软”这样的结果。新手很难把想要的口感换算成参数，只能反复试错。',
@@ -1817,8 +1817,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       modules: [
         { kicker: '试错 · 一年里换了几次方向', title: '从“用图像设定”到“看着图调参数”', stacked: true, text: '起点是 2023 年 ALIVE 的微波炉：手机上的图像卡片贴到旋钮上传参数。之后先试着把味道、温度、触感翻译成颜色、形状和软硬，也走过“给做菜过程打分”的岔路，最后收回到一件事：让人看着成品图来设定烤箱。问卷前后改了三轮。', images: [
             { src: '/works/portfolio/oven-state-timing/iteration-timeline-zh.svg', alt: 'AI 烤箱方案的迭代时间线', caption: '迭代时间线（根据各次报告整理）', wide: true },
-            { src: '/works/portfolio/redraw/oven-texture-color-zh.jpg', alt: '温度与触感的视觉表现', caption: '2024.11：温暖、冰凉、酥脆分别对应什么颜色和纹理' },
-            { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11：五种味道的形状与颜色' },
+            { src: '/works/portfolio/redraw/oven-texture-color-zh.jpg', alt: '温度与触感的视觉表现', caption: '2024.11 的设定：温暖、冰凉、酥脆分别对应什么颜色和纹理（整理作品集时重绘）' },
+            { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11 的设定：五种味道的形状与颜色（整理作品集时重绘）' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [

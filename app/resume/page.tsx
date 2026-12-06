@@ -22,6 +22,8 @@ const resumeCopy = {
       'I can explain technical principles and research results to engineering, product, design, and content colleagues, and turn research findings and user feedback into interaction flows and design notes.',
     ],
     contact: ['Sapporo, Japan', 'Mobile / WeChat: +86 18475264028', 'Japanese JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    languagesTitle: "Languages",
+    languages: [["Japanese", "JLPT N1 (passed, Sep 2024)"], ["English", "TOEIC Listening & Reading IP Test (online): 785 (May 2024)"], ["Chinese", "Native"]],
     sections: {
       profile: 'Profile',
       education: 'Education',
@@ -58,6 +60,8 @@ const resumeCopy = {
       '技術の原理や研究結果をエンジニア、企画、デザイン、コンテンツの担当者に説明でき、調査結果やユーザーの声をインタラクションフローと設計メモにまとめられます。',
     ],
     contact: ['札幌、日本', '携帯 / WeChat：+86 18475264028', '日本語能力試験 N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    languagesTitle: "語学",
+    languages: [["日本語", "日本語能力試験（JLPT）N1 合格（2024年9月）"], ["英語", "TOEIC Listening & Reading IPテスト（オンライン）785点（2024年5月）"], ["中国語", "母語"]],
     sections: {
       profile: 'プロフィール',
       education: '学歴',
@@ -94,6 +98,8 @@ const resumeCopy = {
       '能把技术原理和研究结果讲给工程、产品、设计同事听，也能把调研发现和用户反馈整理成交互流程和设计说明。',
     ],
     contact: ['日本札幌', '手机 / 微信（同号）：+86 18475264028', '日语 JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    languagesTitle: "语言",
+    languages: [["日语", "日本语能力测试（JLPT）N1 合格（2024 年 9 月）"], ["英语", "TOEIC Listening & Reading IP 考试（线上）785 分（2024 年 5 月）"], ["中文", "母语"]],
     sections: {
       profile: '个人简介',
       education: '教育经历',
@@ -155,7 +161,7 @@ export default function ResumePage() {
           </header>
 
           <div className="mt-8 grid gap-10 lg:grid-cols-[0.72fr_1.28fr]">
-            <aside className="grid content-start gap-8">
+            <aside className="grid content-start gap-8 lg:sticky lg:bottom-8 lg:self-end">
               <section>
                 <h2 className="text-lg font-semibold">{t.sections.education}</h2>
                 <div className="mt-4 grid gap-5">
@@ -167,6 +173,18 @@ export default function ResumePage() {
                     </div>
                   ))}
                 </div>
+              </section>
+
+              <section>
+                <h2 className="text-lg font-semibold">{t.languagesTitle}</h2>
+                <dl className="mt-4 grid gap-2 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                  {t.languages.map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[4.5rem_1fr] gap-3 border-t border-black/[0.08] pt-2">
+                      <dt className="font-semibold text-neutral-900 dark:text-neutral-100">{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
               </section>
 
               <section>

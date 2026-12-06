@@ -205,8 +205,8 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         k0 = Math.min(1, m * 3); const ke = k0 * k0 * (3 - 2 * k0)
         U.uLogoOff.value.set(port ? 0 : (1 - ke) * 2.35, port ? (1 - ke) * -1.75 : 0, 0); U.uLogoS.value = port ? 0.85 + 0.15 * ke : 1
         const ringR = port ? 1.9 : 2.35
-        for (let i = 0; i < NW; i++) { const a = yaw + i / NW * Math.PI * 2 - Math.PI / 2; uC[i].set(Math.cos(a) * ringR, Math.sin(a) * ringR * 0.66 + (port ? 0.2 : 0), Math.sin(a) * 1.6) }
-        uC[7].set(0, port ? 0.2 : 0, 0)
+        for (let i = 0; i < NW; i++) { const a = yaw + i / NW * Math.PI * 2 - Math.PI / 2; uC[i].set(Math.cos(a) * ringR * (port ? 1 : 0.68) + (port ? 0 : 0.1), Math.sin(a) * ringR * 0.66 + (port ? 0.2 : 0), Math.sin(a) * 1.6) }
+        uC[7].set(port ? 0 : 0.1, port ? 0.2 : 0, 0)
         cmx += ((mouse.x > 5 ? 0 : mouse.x) - cmx) * 0.04; cmy += ((mouse.y > 5 ? 0 : mouse.y) - cmy) * 0.04
         camera.position.set(cmx * 0.9, cmy * 0.5 + 0.2, fitD); camera.lookAt(0, 0, 0)
         ray.setFromCamera(mouse, camera); if (ray.ray.intersectPlane(plane, hit)) U.uMouse.value.lerp(hit, 0.25)

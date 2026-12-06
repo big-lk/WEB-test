@@ -63,7 +63,7 @@ export default function TramCasePage() {
           <h2 id="overview-title" className="text-xl font-semibold">{t.overviewTitle}</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-300">{t.overviewNote}</p>
         </div>
-        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {shown.map((id) => {
             const n = caseIds.indexOf(id) + 1
             const label = t.overviewItem.replace('{n}', String(n))
