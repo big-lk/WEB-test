@@ -35,7 +35,7 @@ const resumeCopy = {
       { school: 'Harbin University of Science and Technology', detail: 'Industrial Design / Bachelor of Engineering', meta: 'Graduated Jul 2023' },
     ],
     skills: ['User scenario analysis', 'Competitor analysis', 'Survey design and analysis', 'Requirement definition and trade-offs', 'Regulations and standards review', 'Interaction flow and UI design', 'Built and released a WeChat mini program with AI', 'VR / MR prototyping (Quest 3)', 'Product form and CMF', 'C4D modeling and rendering', 'Figma / Adobe / Blender / After Effects'],
-    methods: ['Surveys and group comparison (47 / 57 / 66 / 106 people)', 'Scenario comparison study', 'Behavior-flow breakdown', 'Prototype comparison', 'Simulated walkthroughs', 'Eye-tracking study and gaze-metric design (in progress)', 'Head-direction logging in VR scenes (study program runs; not yet tested with people)'],
+    methods: ['Questionnaire surveys and statistical analysis (4 studies, n = 47–106)', 'Scenario-based comparative survey', 'Task-flow analysis', 'Comparative prototype evaluation', 'Cognitive walkthrough', 'Eye-tracking experiment (in progress)', 'VR driving-simulation experiment (program built, recruiting next)'],
     focus: [
       'Breaking vague impressions like “premium” or “reassuring” into variables I can design and compare.',
       'With AI, sorting out which judgments the system can take and which the user should add.',
@@ -71,7 +71,7 @@ const resumeCopy = {
       { school: 'ハルビン理工大学', detail: '工業デザイン（工学）/ 学士', meta: '2023.07 卒業' },
     ],
     skills: ['利用シーン分析', '競合分析', 'アンケート設計と分析', '要件定義と取捨選択', '法規・規格の整理', 'インタラクションフローとUI設計', 'AIを活用したWeChatミニプログラムの開発・公開', 'VR / MRプロトタイプ（Quest 3）', '製品造形とCMF', 'C4Dモデリング・レンダリング', 'Figma / Adobe / Blender / After Effects'],
-    methods: ['アンケートとグループ比較（47 / 57 / 66 / 106人）', 'シナリオ比較調査', '行動フローの分解', '比較プロトタイプ', 'シミュレーションによるウォークスルー', '視線計測実験と指標設計（進行中）', 'VR場面での頭部方向の記録（実験プログラムは動作確認済み、人での実験はこれから）'],
+    methods: ['アンケート調査と統計分析（4件、47〜106名）', 'シナリオ比較調査', 'タスクフロー分析', 'プロトタイプ比較評価', '認知的ウォークスルー', '視線計測実験（実施中）', 'VR運転シミュレーション実験（プログラム完成、参加者募集前）'],
     focus: [
       '「高級感」「安心感」のような曖昧な印象を、デザインして比べられる変数に分ける。',
       'AIと一緒に作るとき、どの判断をシステムに任せ、どこをユーザーが補うかを整理する。',
@@ -107,7 +107,7 @@ const resumeCopy = {
       { school: '哈尔滨理工大学', detail: '工业设计（工科）/ 本科', meta: '2023.07 毕业' },
     ],
     skills: ['用户场景分析', '竞品分析', '问卷设计与分析', '需求定义与取舍', '法规与标准梳理', '交互流程与界面设计', 'AI 辅助开发并上线微信小程序', 'VR / MR 原型（Quest 3）', '产品造型与 CMF', 'C4D 建模渲染', 'Figma / Adobe / Blender / After Effects'],
-    methods: ['问卷与分组比较（47 / 57 / 66 / 106 人）', '场景比较调查', '行为流程拆解', '比较原型', '模拟走查', '眼动实验与视线指标设计（进行中）', 'VR 场景中的头部朝向记录（实验程序已跑通，待真人测试）'],
+    methods: ['问卷调查与统计分析（4 项，47–106 人）', '情境比较调查', '任务流程分析', '原型对比评估', '认知走查', '眼动追踪实验（进行中）', 'VR 驾驶模拟实验（程序已完成，待招募被试）'],
     focus: [
       '和 AI 一起做事时，先分清哪些判断可以交给系统，哪些要用户自己补上。',
       '做提醒和辅助界面，最在意帮助什么时候出现、出现到什么程度、怎么关掉。',
