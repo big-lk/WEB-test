@@ -24,6 +24,8 @@ export type Market = {
   sources: [string, string][]
   /** 例：查阅日期 2026-12-07 */
   checked?: string
+  /** 场景图（放在主场景文字上方）。AI 生成的示意图在 note 里注明 */
+  sceneImage?: { src: string; alt: string; note?: string }
 }
 
 const label = {
@@ -40,6 +42,12 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
   const [head, ...rest] = m.columns
   return (
     <div>
+      {m.sceneImage ? (
+        <figure className="mb-8">
+          <img src={m.sceneImage.src} alt={m.sceneImage.alt} loading="lazy" className="w-full rounded-[14px] object-cover" />
+          {m.sceneImage.note ? <figcaption className="mt-2 text-[13px] text-[#74777F]">{m.sceneImage.note}</figcaption> : null}
+        </figure>
+      ) : null}
       <p className="max-w-[680px] text-[19px] leading-[1.85] text-[#14161B] dark:text-neutral-100">{m.scene}</p>
       {m.notDo ? <p className={`mt-4 ${para}`}><b className={strong}>{l.notDo}{l.colon}</b>{m.notDo}</p> : null}
       {children}
