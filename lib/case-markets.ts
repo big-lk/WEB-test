@@ -31,6 +31,12 @@ export const frametraceMarket: ByLang = {
         "给的是地点，没有当时的眼睛高度、朝向和取景框，到了现场还要自己对"
       ],
       [
+        "社交平台的机位笔记",
+        "小红书等（2024 年起有地图搜索）",
+        "看到别人在附近拍的照片和文字说明，按地点找到笔记",
+        "地点是景点或店铺一级；站位、高度、焦段只能靠文字和照片去猜"
+      ],
+      [
         "今昔复拍 App",
         "PastCam 等",
         "把旧照片半透明叠在取景画面上，对齐后拍下“现在”",
@@ -60,6 +66,10 @@ export const frametraceMarket: ByLang = {
       [
         "Locationscout（App Store）",
         "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "人人都是产品经理：小红书推出地图功能（2024-03）",
+        "https://www.woshipm.com/it/6003451.html"
       ],
       [
         "PastCam（App Store）",
@@ -97,6 +107,12 @@ export const frametraceMarket: ByLang = {
         "分かるのは場所だけで、撮影時の目の高さ、向き、枠はない。現地で自分で合わせる必要がある"
       ],
       [
+        "SNS の撮影スポット投稿",
+        "小紅書（RED）など（2024 年から地図検索あり）",
+        "近くで撮られた写真と説明を見られ、場所から投稿を探せる",
+        "場所は観光地や店の単位。立ち位置、高さ、焦点距離は文章と写真から推測するしかない"
+      ],
+      [
         "今昔の撮り直しアプリ",
         "PastCam など",
         "古い写真を半透明でカメラ画面に重ね、位置を合わせて「今」を撮れる",
@@ -126,6 +142,10 @@ export const frametraceMarket: ByLang = {
       [
         "Locationscout（App Store）",
         "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "人人都是产品经理：小紅書の地図機能（中国語、2024年3月）",
+        "https://www.woshipm.com/it/6003451.html"
       ],
       [
         "PastCam（App Store）",
@@ -163,6 +183,12 @@ export const frametraceMarket: ByLang = {
         "Gives a place, not the eye height, direction or frame of the original shot; you still line it up yourself"
       ],
       [
+        "Photo-spot posts on social media",
+        "Xiaohongshu (RED) and others (map search since 2024)",
+        "See photos taken nearby with notes, and find posts by place",
+        "Places are at landmark or shop level; standing point, height and focal length are left to text and guesswork"
+      ],
+      [
         "Then-and-now rephotography apps",
         "PastCam and others",
         "Overlays an old photo on the camera view so you can line up the “now” shot",
@@ -192,6 +218,10 @@ export const frametraceMarket: ByLang = {
       [
         "Locationscout(App Store)",
         "https://apps.apple.com/us/app/id1474484447"
+      ],
+      [
+        "Woshipm: Xiaohongshu launches map search (Chinese, Mar 2024)",
+        "https://www.woshipm.com/it/6003451.html"
       ],
       [
         "PastCam(App Store)",
