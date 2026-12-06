@@ -5623,6 +5623,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                               if any(k in _only_ai for k in it["keys"]) and not any(k in " ".join(_uin + _iv + _ai_used) for k in it["keys"])][:8]
                 if _it is not None:
                     arc6_info = {"id": _it["id"], "title": _it["title"], "head": _avm.tk2_head(_it), "tk2": _tk2log, "stimCode": _tk2log.get("code"),
+                                 "plain": _it["plain"], "reason": _it["reason"],   # cx54：説明のカードの判断メモに使う（入力に無い事柄を AI が決めた）
                                  "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
                 else:   # cx45：一覧に選べる事柄が無い → モデルに触れていない事柄を作らせ、規則で検査（失敗すれば従来の層へ）
                     _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]

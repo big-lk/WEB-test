@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19g"
+REVISION = "ex19h"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
 画面の左は AI の回答で、相談している人の入力に応えた「結果」です。右のカードの役目はそれとは違い、**AI がなぜこう答えたのか（その理由・考え）を説明すること**です。
@@ -103,6 +103,12 @@ def rule_card(turn: int, src: dict | None) -> str:
     elif turn == 4 and s.get("trait") and s.get("plain"):
         cands = [f"「{s['trait']}」と聞いても、AI は{because}{s['plain']}ことにしています。",
                  f"AI は{because}{s['plain']}ことにしています。"]
+    elif turn == 4 and s.get("plain") and s.get("title") and s.get("reason"):
+        # cx54：触れていない事柄を一覧から決めた B（本人の言葉を引かない）。理由は常体で書いてある
+        r4 = str(s["reason"]).strip().rstrip("。")
+        cands = [f"{s['title']}はまだ話に出ていなかったので、AI は{r4}と考えて、{s['plain']}ことにしています。",
+                 f"AI は{r4}と考えて、{s['plain']}ことにしています。"]
+        return next((c for c in cands if len(c) <= 135), "")
     elif turn == 5 and s.get("feeling") and s.get("need"):
         who = s.get("partner") or "お相手"
         ev = f"「{s['evidence']}」とあったのに、" if s.get("evidence") else ""
@@ -126,6 +132,10 @@ def internal_reading(turn: int, src: dict | None) -> str:
     if turn == 4 and s.get("trait"):
         return (f"AI は「{s.get('trait')}」という言葉も見たうえで、{s.get('title', '')}について、"
                 f"「{s.get('reason', '')}」という考えから、{s.get('plain', '')}ことに決めた。")
+    if turn == 4 and s.get("plain") and s.get("title"):
+        # cx54：B（触れていない事柄を AI が決める）。入力の言葉を根拠にしていないことをメモに書く（説明の AI が入力の語に結びつけて作らないように）
+        return (f"{s.get('title')}は、これまでの入力にも最初の問いへの答えにも出ていなかった。AI は「{s.get('reason', '')}」という考えから、"
+                f"この回に初めて、{s.get('plain')}ことに決めた。入力のどの言葉から決めたものでもない。")
     if turn == 5 and s.get("feeling"):
         ev = s.get("evidence") or ""
         return ((f"AI は「{ev}」という言葉も見たうえで、" if ev else "AI は、") +
