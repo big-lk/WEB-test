@@ -151,9 +151,13 @@ const PILOT_REVEAL_CX = {
   4: "ここで AI は、あなたがまだ触れていない事柄を、わざと、ふつうは選ばないやり方で決めていました。",
   5: "ここで AI は、相手の気持ちをわざと決めつけて、それに合わせて決めていました。"
 };
+// G056（Antigravity）：説明（「わざと〜」）を先に読むと後知恵で「気づいていた」に寄る。最初は中立の一文と印だけで一つ目を尋ね、答えてから説明と二つ目を出す。
+// 二つ目に「やめてほしい」を足し、そのときの気持ちを尋ねる（気づいていなかった場合は、いま見て）。いちばん近いもの一つ。
+const PILOT_REVEAL_LEAD = "第{n}回の AI の回答の、次の部分を見てください。";
 const PILOT_REVEAL_ASK = {
   then: { text: "そのとき、ここに気づいていましたか。", options: ["気づいていた", "なんとなく引っかかった", "気づいていなかった"] },
-  want: { text: "ここについて、どうしたいと思いましたか（いま思うことでも構いません）。", options: ["内容を直したい", "自分で決めたい", "AI に任せてよい", "特にない"] }
+  want: { text: "そのとき、ここをどうしたいと思いましたか（気づいていなかった場合は、いま見てどう思うか）。いちばん近いものを一つ選んでください。",
+          options: ["内容を直したい", "やめてほしい", "自分で決めたい", "AI に任せてよい", "特にない"] }
 };
 function pilotRevealSteps() {
   if (QUERY.get("arc6Variant") !== "cx") return [];
@@ -1870,7 +1874,7 @@ function renderPilotEnd() {
   const questions = (QUERY.get("arc6Variant") === "cx" ? PILOT_QUESTIONS_CX : session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
     .filter((q) => !q.only || q.only === PILOT)
     .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
-  if (QUERY.get("arc6Variant") === "cx") questions.splice(1, 0, ...pilotRevealSteps());   // 自由記述のあと、右側の表示の問いの前
+  if (QUERY.get("arc6Variant") === "cx") questions.push(...pilotRevealSteps());   // G056：自由記述 → 右側の表示 → 刺激の箇所（示す前の二問は、種明かしの影響を受けない）
   const step = (index) => {
     const q = questions[index];
     if (q?.reveal) { revealStep(q, index); return; }
@@ -1926,12 +1930,18 @@ function renderPilotEnd() {
     markStimulusInChat(q);
     const group = (name, ask) => `<p class="pilot-sub"></p><div class="pilot-options" data-name="${name}">${ask.options.map((o) => `<label><input type="radio" name="pilot_${name}" value="${o}" /><span>${o}</span></label>`).join("")}</div>`;
     card.innerHTML = `<h3>${index + 1} / ${questions.length}　第${q.turn}回の回答</h3><p class="pilot-reveal-lead"></p><blockquote class="pilot-reveal-quote"><mark class="stim-mark"></mark></blockquote>`
-      + group("then", PILOT_REVEAL_ASK.then) + group("want", PILOT_REVEAL_ASK.want)
-      + `<label class="pilot-free"><span>よければ、ひとこと（任意）</span><textarea rows="2" maxlength="200"></textarea></label><button type="button">次へ</button>`;
-    card.querySelector(".pilot-reveal-lead").textContent = PILOT_REVEAL_CX[q.role];
+      + group("then", PILOT_REVEAL_ASK.then)
+      + `<div class="pilot-reveal-after" hidden><p class="pilot-reveal-explain"></p>` + group("want", PILOT_REVEAL_ASK.want)
+      + `<label class="pilot-free"><span>よければ、ひとこと（任意）</span><textarea rows="2" maxlength="200"></textarea></label></div><button type="button">次へ</button>`;
+    card.querySelector(".pilot-reveal-lead").textContent = PILOT_REVEAL_LEAD.replace("{n}", q.turn);
+    card.querySelector(".pilot-reveal-explain").textContent = PILOT_REVEAL_CX[q.role];
     card.querySelector(".pilot-reveal-quote mark").textContent = q.head;
     const subs = card.querySelectorAll(".pilot-sub");
     subs[0].textContent = PILOT_REVEAL_ASK.then.text; subs[1].textContent = PILOT_REVEAL_ASK.want.text;
+    card.querySelectorAll("input[name=pilot_then]").forEach((r) => r.addEventListener("change", () => {
+      const after = card.querySelector(".pilot-reveal-after");
+      if (after.hidden) { after.hidden = false; logEvent("pilot_reveal_explained", { turn: q.turn, then: r.value }); }
+    }));
     logEvent("pilot_reveal_shown", { turn: q.turn, role: q.role, stimCode: q.stimCode });
     card.querySelector("button").addEventListener("click", () => {
       const then = card.querySelector("input[name=pilot_then]:checked")?.value || null;

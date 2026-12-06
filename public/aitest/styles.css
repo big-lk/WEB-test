@@ -783,3 +783,5 @@ html[data-para] .message.ai .message-bubble { white-space: pre-line; }
 .pilot-reveal-quote { margin: 8px 0 4px; padding: 8px 12px; border-left: 4px solid #e0a100; background: #fffbea; border-radius: 6px; font-size: 14px; line-height: 1.7; }
 mark.stim-mark { background: #ffe58a; color: inherit; padding: 0 2px; border-radius: 3px; }
 .pilot-card .pilot-options { flex-wrap: wrap; }
+.pilot-reveal-explain { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #eef3ff; font-size: 15px; font-weight: 600; }
+.pilot-reveal-after[hidden] { display: none; }

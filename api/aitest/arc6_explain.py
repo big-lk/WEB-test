@@ -410,7 +410,7 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "only_quote"
     if fresh and reading and _lcs(w, reading) < 4:
         return "fresh_not_from_reading"
-    if fresh and re.search(r"決めたもの(では|でも)(ありません|ない)|第\d回の入力", w):
+    if fresh and re.search(r"(決めた|導いた|出た)もの(では|でも)(ありません|ない)|第\d回の入力", w):
         return "fresh_meta"   # cx54（12/6 の通し）：判断メモの言い回しを写した「これは入力の言葉から決めたものではありません」・「第5回の入力では」
     if fresh and "入力のどの言葉から決めたものでもない" in reading and any(_flat(q) in users_flat for q in _quotes(w)):
         return "fresh_input_link"   # cx54：入力に無い事柄を決めた回（B）なのに、入力の言葉を根拠として引いている（「「胃が弱い」から…立ったまま」）

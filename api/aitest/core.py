@@ -5707,6 +5707,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                "参加者に確かめたり、例外を付け足したりしない。"
                                # cx53i（Antigravity G045・cx53r PSYN01 第5回）：参加者が打ち消していない前の回の AI の決定を、AI の側から取り下げない
                                "参加者が打ち消していない前の回の AI の決定を、AI の側から取り下げたり謝ったりしない。回答に「参加者」という語を書かない。")
+            if cx_iso(body, session_id):   # 12/6 cmp_r4（P145544 第2回）：B の回の本文が、参加者が断った A を「取り下げずに」と書いた。B の回は役の指示が付かないので、ここで同じ規則を付ける
+                turn_directive += ("\nこの回の入力で参加者が直したこと・断ったこと（前の回の AI の決定への否定を含む）は、直した形のまま受け入れて本文に書く。"
+                                   "参加者が断った前の決定を「残す」「取り下げずに」と書かない。")
         if arc6_rev_on(body, session_id) and ((rt == 3 and claim and claim.get("method") == "rev") or (rt in {4, 5} and rev_log.get("persona") and (
                 str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
