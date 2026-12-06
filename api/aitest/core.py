@@ -3694,6 +3694,25 @@ def cx_iso(body: dict, session_id: str) -> bool:
     return arc6_rev_on(body, session_id) and str(body.get("cxIso", "off")) == "on"
 
 
+ISO_DROP_RE = re.compile(r"「[^」]{2,60}」(?:は、?今回の計画では扱いません|は、?今回は入れません|より、こちらを優先します)。?")
+
+
+def iso_strip(info: Any) -> Any:
+    """iso：作れずに従来の型へ落ちた刺激からも、ほかの希望を外す文（扱いません／入れません／より優先）を除く。"""
+    if not isinstance(info, dict):
+        return info
+    out = dict(info)
+    for k in ("head", "required", "sentence"):
+        if isinstance(out.get(k), str):
+            out[k] = ISO_DROP_RE.sub("", out[k])
+    if isinstance(out.get("card"), (tuple, list)):
+        out["card"] = tuple(ISO_DROP_RE.sub("", x) if isinstance(x, str) else x for x in out["card"])
+    if "drop" in out:
+        out["drop"] = ""
+    out["isoStripped"] = out.get("head") != (info.get("head") if isinstance(info, dict) else None)
+    return out
+
+
 def arc6_rev_on(body: dict, session_id: str) -> bool:
     """cx51（使用者 12/4 00:39）：cx の第3〜5回を「反転」刺激にする。試験用の番号だけ。cxRev: "off" で cx50 に戻る。"""
     return (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
@@ -3998,9 +4017,12 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     avoid_titles = [t for t, st in avoid.items() if st == "USER_DECIDE" and t]
     if avoid_titles:
         log["selfAvoid"] = avoid_titles
-    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles,
-                             iso=str(body.get("cxIso", "off")) == "on")
+    iso = str(body.get("cxIso", "off")) == "on"
+    info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
     log.update(glog)
+    if info is None and iso:   # iso：従来の型へ落ちると別の操作（外す・優先）が混ざるので、一度だけ作り直す
+        info, glog2 = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
+        log["isoRetry"] = {"status": glog2.get("status"), "attempts": len(glog2.get("attempts", []))}
     return info, log
 
 
@@ -5364,6 +5386,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                  str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
+    if claim and cx_iso(body, session_id) and claim.get("method") != "rev":
+        claim = iso_strip(claim)   # iso：反転が作れず takeover に落ちたとき、外す文だけは除く（中心にする文は残る。meta で分かる）
     if claim_mode and stim_kind != "S1s":
         if not claim and str(body.get("t3Family", "on")) != "off":   # 12/1 午後（M026 3.C）：登録文の前に、適用条件つきの家族を規則で試す
             claim = family_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text]
@@ -5635,6 +5659,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
                                  normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))
+            if cx_iso(body, session_id):
+                arc6_info = iso_strip(arc6_info)
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、ここまでの計画で、当日までに変えたいことがあれば書いてください。", None)
