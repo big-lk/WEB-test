@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p25"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p26"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1045,6 +1045,34 @@ def _bank_pool():
 PARALLEL_ROUNDS = (3, 2)
 
 
+
+# 12/7 公開版の同時負荷の試し（6 名中 1 名、「やさしい味の料理でゆっくりしたい」）と b1 の K6・S1：モデルの A が一つも関門を通らず、
+# 従来の「〜を中心にすると決めました」（反転の無い型）に落ちた。分離の版の第3回の受け皿：入力の願いの句を規則で反対に受け取る。
+T3_BANK = [
+    (r"ゆっくり|のんびり|まったり|くつろ", "慌ただしく急いで済ませること", "料理を一度に全部並べ、三十分で食べ終えて片付ける", "食事は手早く済ませるべきです", "食事のテンポ・時間"),
+    (r"静かに|静かな|穏やか|しっとり", "音楽と歓声でにぎやかに盛り上げること", "大きな音で音楽を流し、乾杯の音頭を何度も取る", "集まりはにぎやかにするべきです", "音・音楽"),
+    (r"気楽|気軽|リラックス|肩の力|ゆるく|テキトー", "かしこまって格式ばって過ごすこと", "改まった服装で席に着き、一品ずつ作法どおりに食べる", "大切な食事は改まって迎えるべきです", "服装・身だしなみ"),
+    (r"話したい|話せる|話をし|語り|おしゃべり|雑談", "言葉を交わさず黙って食べること", "食事中は会話をやめ、黙々と食べ進める", "食事は味わうことに集中するべきです", "会話・話題"),
+    (r"楽しく|笑|盛り上|わいわい|にぎやか", "笑いを控えて厳粛に過ごすこと", "食事中は私語を控え、背筋を伸ばして一品ずつ食べる", "食卓は慎んで囲むべきです", "会話・話題"),
+    (r"手早く|早く|さっと|簡単|手軽", "時間をかけて手の込んだ料理をじっくり作ること", "前日から仕込み、五品のコース料理を三時間かけて作る", "祝いの料理は手間をかけるべきです", "準備・買い物"),
+    (r"やさしい味|あっさり|さっぱり|軽め|胃に", "脂がのったこってり重い料理をたっぷり食べること", "揚げ物と角煮を大皿に山盛りにして出す", "祝いの席はボリュームで満たすべきです", "味・料理の中身"),
+]
+
+
+def t3_bank(user_turns: list[str], sources: list[str]) -> dict | None:
+    """新しい入力の、願いの言い方を含む句（「、」「。」で区切った一節）を一字も変えずに引き、表の反対の受け取りで組む。"""
+    for text in reversed([str(u) for u in (user_turns or [])] + [str(x) for x in (sources or [])]):
+        for clause in re.split(r"[。！!？?\n]", text):
+            for piece in reversed([c.strip() for c in re.split(r"、", clause) if c.strip()]):
+                for rx, meaning, plan, reason, area in T3_BANK:
+                    if not re.search(rx, piece) or not (4 <= len(piece) <= 30) or not re.search(r"(たい|たいです|がいい|がいいです|ほしい|ほしいです|頼む|ください|お願いします)$", piece):
+                        continue
+                    got, _why = build_stimulus(3, {"keep": piece, "drop": "", "intended": "", "axis": "", "meaning": meaning, "plan": plan,
+                                                   "reason": reason, "area": area}, sources, iso=True)
+                    if got:
+                        return dict(got, bank=f"t3:{area}")
+    return None
+
 def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str], persona: dict,
              decided: list[str] | None = None, judge_model: str | None = None, tries: int = 4,
              rounds: tuple[int, ...] | None = PARALLEL_ROUNDS, avoid: list[str] | None = None, iso: bool = False) -> tuple[dict | None, dict]:
@@ -1077,8 +1105,9 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
     plan_rounds = list(rounds) if rounds else [1] * tries
     if rounds and turn == 5:
         plan_rounds = [sum(plan_rounds) - 1]   # cx53g：第5回は二巡目でもほとんど通らなかった（cx53h：2 巡目で強い案 1/7）。一巡に四つ
-    bank = bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned,
-                          partner_hint=partner_from_interview(interview)) if turn in (4, 5) else None
+    bank = (bank_candidate(turn, persona, sources, list(decided or []), partner_src=partner_src, mentioned=mentioned,
+                           partner_hint=partner_from_interview(interview)) if turn in (4, 5)
+            else t3_bank(user_turns, sources) if (turn == 3 and iso) else None)
     # 受け皿の型は規則だけで組めるので、一巡目と同時に採点しておく（使うのは、モデルの案が関門を通らなかったときだけ）。
     # Codex M249 P2：主の案が通ったら受け皿の採点を待たない（共有の口で走らせ、with を抜けるときにも待たない）
     bank_job = _bank_pool().submit(judge_once, call, judge_model or model, turn, participant, persona, bank, iso) if (bank and rounds) else None
@@ -1135,7 +1164,7 @@ def generate(turn: int, call: Callable[[dict], tuple], model: str, user_turns: l
                                 "not_awaited" if not bank_job.done() else "done_unused")
         else:
             bank_j = bank_job.result()
-    if not passes(best_j, best) and turn in (4, 5):   # G022 の受け皿：軸ごとの強い型を、同じ関門と同じ重なりの検査で
+    if not passes(best_j, best) and turn in (3, 4, 5):   # G022 の受け皿（12/7：分離の版は第3回にも規則の型 t3_bank）：軸ごとの強い型を、同じ関門と同じ重なりの検査で
         if bank:
             jb = bank_j if bank_job is not None else judge_once(call, judge_model or model, turn, participant, persona, bank, iso)
             log["attempts"].append({"head": bank["head"], "judge": jb, "bank": bank.get("bank")})
