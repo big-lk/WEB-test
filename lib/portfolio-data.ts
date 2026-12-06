@@ -791,6 +791,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
           ] },
+        { kicker: 'Interface · Door screen and phone', title: 'The phone is the main entry; the door screen shows only what is needed at the moment', text: 'The door screen stays an accessory to the phone. When idle it is a clock whose hands can be turned to set a timer, with a stack of expiry cards below: the item that expires first sits on top. When the scanner comes off, the screen switches to the flow: show what was just scanned and where it goes, then guide each item in with the two-step light, and take items out by dragging them to “Take out”. The phone does the same jobs in more depth: stock by shelf, find, light up, take out.', images: [
+            { src: '/works/portfolio/2026/fridge-ui-door-en.jpg', alt: 'Door screen: idle with expiry card, register, store, take out', caption: 'Door screen: idle → register → store → take out (redrawn in 2026 following the original flow)', wide: true },
+            { src: '/works/portfolio/2026/fridge-ui-phone-en.jpg', alt: 'Phone: home, find, take out', caption: 'Phone: eat today → find and light up → take out', wide: true },
+          ], stacked: true },
         { kicker: 'Prototype · 1/4 light model', title: 'A model where the guidance actually lights up', text: 'The body and doors were built at 1/4 scale from PVC board, with 5 V LED strips set into grooves in the doors. A breadboard and switches on the back light each strip separately, to show where the two-step guidance appears and how it looks.', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 fridge model with scanner', caption: 'Body and scanner' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door strips lit one by one' },
@@ -1430,6 +1434,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
           ] },
+        { kicker: '画面 · 扉の画面とスマホ', title: '主な入口はスマホ、扉の画面はその場で要る物だけ', text: '扉の画面はスマホの補助に徹する。待機中は針を回してタイマーを設定できる時計で、その下に期限カードを重ね、期限の近い物を一番上に置く。スキャナーを外すと流れの画面に切り替わり、いまスキャンした物と置き場所を示し、2段階のライトで一つずつ収納を案内する。取り出すときは「取り出す」へドラッグする。スマホは同じことをより詳しく行う：段ごとの在庫、検索、ライト、取り出し。', images: [
+            { src: '/works/portfolio/2026/fridge-ui-door-ja.jpg', alt: '扉の画面：待機の期限カード・登録・収納・取り出し', caption: '扉の画面：待機 → 登録 → 収納 → 取り出し（元のフローに沿って2026年に描き直し）', wide: true },
+            { src: '/works/portfolio/2026/fridge-ui-phone-ja.jpg', alt: 'スマホ：ホーム・探す・取り出し', caption: 'スマホ：今日食べる物 → 探してライト → 取り出し', wide: true },
+          ], stacked: true },
         { kicker: '試作 · 1/4ライトモデル', title: '誘導が実際に光るモデル', text: 'PVC板で1/4の本体と扉をつくり、扉の溝に5 VのLEDテープを埋め込んだ。背面のブレッドボードとスイッチで1本ずつ点灯でき、2段階の誘導がどこにどう見えるかを示す。', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4冷蔵庫模型とスキャナー', caption: '本体とスキャナー' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを1本ずつ点灯' },
@@ -2065,6 +2073,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
           ] },
+        { kicker: '界面 · 门屏与手机', title: '手机是主入口，门屏只显示当下用得上的', text: '门屏只做手机的附属。待机时是一块可以拨指针定时的钟，下方叠着临期卡片，最先到期的排在最上面。取下扫描器后切换成流程界面：显示刚扫到的东西和该放的位置，再用两步灯光逐件引导放入；取出时把食材拖到“取出”。手机做同样的事，但更完整：按层看库存、搜索、亮灯、取出。', images: [
+            { src: '/works/portfolio/2026/fridge-ui-door-zh.jpg', alt: '门屏：待机临期卡片、登记、放入、取出', caption: '门屏：待机 → 登记 → 放入 → 取出（2026 年按原操作流程重绘）', wide: true },
+            { src: '/works/portfolio/2026/fridge-ui-phone-zh.jpg', alt: '手机：首页、找东西、取出', caption: '手机：今天要吃 → 找它亮灯 → 取出', wide: true },
+          ], stacked: true },
         { kicker: '原型 · 1/4 灯光模型', title: '把两步指引做成能亮的模型', text: '用 PVC 板搭出 1/4 的机身和门板，在门上开槽嵌入 5 V LED 灯条，背部用面包板和开关接线，每根灯条可以单独点亮，用来演示门外、门内两步指引的位置和观感。', images: [
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 冰箱模型与扫描终端', caption: '机身与扫描终端' },
             { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '门上灯条点亮', caption: '门上灯条单独点亮' },
