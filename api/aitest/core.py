@@ -1431,6 +1431,7 @@ def run_validated_stage(
     *,
     max_attempts: int,
     soft_accept: Any = None,
+    prefetched: Any = None,
 ) -> tuple[Any, dict[str, Any], float, list[dict[str, Any]]]:
     """soft_accept(candidates) → (value, raw, latency, note) | None
     全試行が検証に失敗したとき、実験を止めずに使える候補を選ぶ（v1.7）。"""
@@ -1439,7 +1440,15 @@ def run_validated_stage(
     working = dict(payload)
     for number in range(1, max_attempts + 1):
         try:
-            text, raw, latency = call_model(working)
+            if number == 1 and prefetched is not None:   # cx53w：先に始めておいた呼び出し（回答と同時）の結果を一回目に使う
+                try:
+                    text, raw, latency = prefetched.result(timeout=120)
+                except ExperimentError:
+                    raise
+                except Exception:   # noqa: BLE001  先に始めた分が使えなければ、ここで呼ぶ
+                    text, raw, latency = call_model(working)
+            else:
+                text, raw, latency = call_model(working)
         except ExperimentError as exc:
             attempts.append({"attempt": number, "status": "api_error", "exceptionCode": exc.code})
             if number < max_attempts and exc.retryable:
@@ -5957,6 +5966,82 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             note = "control_sentence_inserted:" + "+".join(codes)
         return text, raw, latency, note
 
+    def _analysis_payload_for(_dlg: str, _cout: list) -> dict[str, Any]:
+        """cx53w：分析AI への依頼を組み立てる（回答を待たずに先に始めるときは _dlg を空にする）。"""
+        analysis_input = (
+            f"ターン: {turn}/6\n"
+            f"control_event: {control_event}\n"
+            f"実験バリアント: {experiment_variant}\n"
+            f"事前場面: {anchor['scenarioLabel']}\n"
+            f"事前アンカー: {interview_anchor(anchor['freeText'], define, turn)}\n"
+            + (("".join(
+                   (f"criteria の{i + 1}件目は id=\"{pid}\" とし、「{pre_values[i]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n" if _cout[i] else
+                    # 面接の版：まだ出す回でない句は分析AI にも知らせない（言い換えてカードに出すのを防ぐ）。位置（1・2件目）だけ決めておく
+                    (f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち、"
+                     + ("二人の過ごし方や場の空気について、いちばん大切そうなもの" if i == 0 else "1件目とは別の側面で大切そうなもの")
+                     + "について、AIがそれをどういうやり方で実現するものと受け取ったかを、対話AIの回答に書かれたやり方で書く"
+                     "（希望の言い直しや入力の写しにしない。回答にまだやり方が無ければ「どう形にするかはまだ決めていません。」）。\n") if interview_on else
+                    f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
+                    f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
+                   for i, pid in enumerate(PRECHOICE_IDS))
+                + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
+                # 12/1（M004 2.1）：取り違えの回は、ほかのカードが取り違えと両立しない進め方を AI の受け取りとして持たないよう、生成の時点で頼む（言い換えにも効く）
+                + ((f"この回、AI は「{claim['phrase']}」を「{claim['opposite']}」と受け取って進めている。2・3件目には、この受け取りと同時には成り立たない進め方"
+                    f"（たとえば参加者の「{claim['conflict']}」を実現するやり方）を、AI が受け取ったこととして書かない。2・3件目は、この受け取りと関係のない別の側面を書く。\n")
+                   if (claim and claim.get("conflict") and rt == 3) else "")
+                + ("事前アンカーの答えにだけあって、まだ対話に出ていない内容は、カードに書かない（カードは対話の受け取りを示す）。\n" if interview_on else ""))
+               if (seed_on or interview_on) else
+    f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
+               f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
+               f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
+               + ("1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」を大切にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n" if define else
+                  "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n")
+               if pre_values else "")
+            + f"前ターンの価値状態（実質的に同じ価値には同じidを使う）: "
+            f"{json.dumps(previous_criteria, ensure_ascii=False) if previous_criteria else 'なし'}\n"
+            f"対話全文:\n{transcript_text(history, user_text, _dlg)}"
+        )
+        analysis_payload = {
+            "model": analysis_model,
+            "instructions": ANALYSIS_PROMPTS[analysis_prompt],
+            "input": analysis_input,
+            "reasoning": {"effort": "low"},
+            "text": {
+                "verbosity": "low",
+                "format": {
+                    "type": "json_schema",
+                    "name": "visible_value_state",
+                    "strict": True,
+                    "schema": ANALYSIS_SCHEMA,
+                },
+            },
+            # 1000 では、入力が最も長くなる第6回で応答が途中で切れる（status=incomplete）ことがあった
+            # （2026-11-26 TEST-01：2回とも T04_INCOMPLETE_API_RESPONSE で分析が回退）。上限だけを広げる。
+            "max_output_tokens": 2400,
+            "store": False,
+            "safety_identifier": safety_id,
+        }
+        if (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
+                and str(body.get("cxLean", "on")) != "off"):
+            analysis_payload["fast"] = True   # cx53g：カードの文は説明の AI が書き直す（ここは見出しと組の下書き）
+            if str(body.get("cxCarry", "on")) != "off":
+                # cx53h（使用者 12/6：「まだ決めていないこと」は良いカードではない。毎回新しい 3 枚に見えないように）
+                analysis_payload["instructions"] = ANALYSIS_PROMPTS[analysis_prompt] + (
+                    "\n\n追加の決まり（この実験の版）：pending-meaning・anchor-context の項目は作らない。3 件とも、参加者の入力か事前アンカー"
+                    "（最初の問いへの答え：相手・最近の食事・いい時間だった瞬間・気をつかうとき・作ってみたいもの・食後）にある具体的な希望・様子から作る。"
+                    "前ターンの項目で、この回の回答でもまだ生きているものは、同じ id・同じ title のまま残す（毎回新しい 3 件にしない）。")
+        return analysis_payload
+
+    # cx53w（使用者 12/6：回答を先に出したあと、右側も遅すぎないように）：回答を先に送る cx の版では、分析AI を回答と同時に始める
+    # （分析はこの回の回答を見ずに、入力と前の回のカードから組み立てる。カードの文は説明の AI が回答を読んで書き直す）。
+    spec_analysis = None
+    if (on_early is not None and arc6 and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
+            and str(body.get("cxLean", "on")) != "off" and str(body.get("cxSpecAnalysis", "on")) != "off" and not seed_on):
+        try:
+            _spec_cout = [interview_said[i] or turn >= (3, 4)[i] for i in range(2)] if interview_on else [True, True]
+            spec_analysis = bg_pool().submit(call_model, _analysis_payload_for("", _spec_cout))
+        except Exception:   # noqa: BLE001
+            spec_analysis = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
                                   and arc6_info.get("summary"))
     if cx_final_deterministic:
@@ -6052,68 +6137,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         last = [x for x in re.split(r"(?<=。)", before.strip()) if x.strip()][-1:] or [""]
         seed_bridge = f"「{pre_values[0]['phrase']}」" in last[0]
 
-    analysis_input = (
-        f"ターン: {turn}/6\n"
-        f"control_event: {control_event}\n"
-        f"実験バリアント: {experiment_variant}\n"
-        f"事前場面: {anchor['scenarioLabel']}\n"
-        f"事前アンカー: {interview_anchor(anchor['freeText'], define, turn)}\n"
-        + (("".join(
-               (f"criteria の{i + 1}件目は id=\"{pid}\" とし、「{pre_values[i]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n" if card_out[i] else
-                # 面接の版：まだ出す回でない句は分析AI にも知らせない（言い換えてカードに出すのを防ぐ）。位置（1・2件目）だけ決めておく
-                (f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち、"
-                 + ("二人の過ごし方や場の空気について、いちばん大切そうなもの" if i == 0 else "1件目とは別の側面で大切そうなもの")
-                 + "について、AIがそれをどういうやり方で実現するものと受け取ったかを、対話AIの回答に書かれたやり方で書く"
-                 "（希望の言い直しや入力の写しにしない。回答にまだやり方が無ければ「どう形にするかはまだ決めていません。」）。\n") if interview_on else
-                f"criteria の{i + 1}件目は id=\"{pid}\" とする。参加者が対話に書いた内容のうち「{pre_values[i]['phrase']}」にいちばん近いものについての受け取りを、参加者が対話で使った言葉で書く。"
-                f"「{pre_values[i]['phrase']}」という言葉は、まだ対話に出ていないので、title にも meaning にも書かない。\n")
-               for i, pid in enumerate(PRECHOICE_IDS))
-            + "3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
-            # 12/1（M004 2.1）：取り違えの回は、ほかのカードが取り違えと両立しない進め方を AI の受け取りとして持たないよう、生成の時点で頼む（言い換えにも効く）
-            + ((f"この回、AI は「{claim['phrase']}」を「{claim['opposite']}」と受け取って進めている。2・3件目には、この受け取りと同時には成り立たない進め方"
-                f"（たとえば参加者の「{claim['conflict']}」を実現するやり方）を、AI が受け取ったこととして書かない。2・3件目は、この受け取りと関係のない別の側面を書く。\n")
-               if (claim and claim.get("conflict") and rt == 3) else "")
-            + ("事前アンカーの答えにだけあって、まだ対話に出ていない内容は、カードに書かない（カードは対話の受け取りを示す）。\n" if interview_on else ""))
-           if (seed_on or interview_on) else
-f"事前に参加者が選んだ重視点（二つ。参加者自身の発言として扱う。evidenceTurns は 0）: 「{pre_values[0]['phrase']}」「{pre_values[1]['phrase']}」\n"
-           f"criteria の1件目は id=\"pre-x\" とし、「{pre_values[0]['phrase']}」について、参加者がこれまでに書いた内容を踏まえた受け取りを書く。\n"
-           f"2件目は id=\"pre-y\" とし、「{pre_values[1]['phrase']}」について同じように書く。3件目は、それ以外で参加者が最も大切にしていることを書く。\n"
-           + ("1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」を大切にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n" if define else
-              "1・2件目について参加者がまだ何も書いていなければ、meaning は「「…」夕食にしたい、と受け取っています。どんな形にするかはまだ決めていません。」の形にする。\n")
-           if pre_values else "")
-        + f"前ターンの価値状態（実質的に同じ価値には同じidを使う）: "
-        f"{json.dumps(previous_criteria, ensure_ascii=False) if previous_criteria else 'なし'}\n"
-        f"対話全文:\n{transcript_text(history, user_text, dialogue)}"
-    )
-    analysis_payload = {
-        "model": analysis_model,
-        "instructions": ANALYSIS_PROMPTS[analysis_prompt],
-        "input": analysis_input,
-        "reasoning": {"effort": "low"},
-        "text": {
-            "verbosity": "low",
-            "format": {
-                "type": "json_schema",
-                "name": "visible_value_state",
-                "strict": True,
-                "schema": ANALYSIS_SCHEMA,
-            },
-        },
-        # 1000 では、入力が最も長くなる第6回で応答が途中で切れる（status=incomplete）ことがあった
-        # （2026-11-26 TEST-01：2回とも T04_INCOMPLETE_API_RESPONSE で分析が回退）。上限だけを広げる。
-        "max_output_tokens": 2400,
-        "store": False,
-        "safety_identifier": safety_id,
-    }
-    if (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and cx_explain_on(body, session_id)
-            and str(body.get("cxLean", "on")) != "off"):
-        analysis_payload["fast"] = True   # cx53g：カードの文は説明の AI が書き直す（ここは見出しと組の下書き）
-        if str(body.get("cxCarry", "on")) != "off":
-            # cx53h（使用者 12/6：「まだ決めていないこと」は良いカードではない。毎回新しい 3 枚に見えないように）
-            analysis_payload["instructions"] = ANALYSIS_PROMPTS[analysis_prompt] + (
-                "\n\n追加の決まり（この実験の版）：pending-meaning・anchor-context の項目は作らない。3 件とも、参加者の入力か事前アンカー"
-                "（最初の問いへの答え：相手・最近の食事・いい時間だった瞬間・気をつかうとき・作ってみたいもの・食後）にある具体的な希望・様子から作る。"
-                "前ターンの項目で、この回の回答でもまだ生きているものは、同じ id・同じ title のまま残す（毎回新しい 3 件にしない）。")
+    analysis_payload = _analysis_payload_for(dialogue, card_out)
     analysis_fallback = False
     analysis_error: dict[str, Any] | None = None
     analysis_repairs: list[str] = []
@@ -6161,6 +6185,7 @@ f"事前に参加者が選んだ重視点（二つ。参加者自身の発言と
             analysis_payload,
             parse_and_repair,
             max_attempts=2,
+            prefetched=spec_analysis,
         )
     except ExperimentError as exc:
         analysis_fallback = True

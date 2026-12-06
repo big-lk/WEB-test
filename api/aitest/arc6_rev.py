@@ -359,7 +359,8 @@ def _bigrams(x: str) -> set[str]:
     return {x[k:k + 2] for k in range(len(x) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", x[k:k + 2])}
 
 
-_GENERIC_BG = {"希望", "時間", "気持", "大切", "流れ", "場面", "食事", "夕食", "二人", "感じ", "相手", "自分", "生か"}
+_GENERIC_BG = {"希望", "時間", "気持", "大切", "流れ", "場面", "食事", "夕食", "二人", "感じ", "相手", "自分", "生か", "食後", "料理", "会話",
+               "準備", "進め", "最初", "最後", "一緒", "当日", "雰囲気"}
 
 
 def self_decided_hit(turn: int, got: dict, avoid: list[str] | None) -> str:
@@ -372,7 +373,7 @@ def self_decided_hit(turn: int, got: dict, avoid: list[str] | None) -> str:
     tb = _bigrams(text)
     for t in avoid:
         b = _bigrams(t) - _GENERIC_BG
-        if b and len(b & tb) >= min(2, len(b)):
+        if b and b & tb:   # 通し TEST-Z03：「昔の部活話で笑い合える場」の「部活」だけ重なる案（昔話を避ける）を通していた。一つでも重なれば拒否
             return t
     return ""
 
