@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl9"   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
+REVISION = "lvl10"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+# lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
 # lvl6   # lvl6：点検に「気持ちと段取りが筋が通るか」（G065 X16・X58）
@@ -63,7 +64,8 @@ intended：参加者が keep で言いたかった意味（6〜30字。記録用
 meaning：AI の受け取り（8〜34字、「こと」で終える）。
 plan：meaning に沿った具体的な段取り（12〜44字、動詞の終止形で終える）。
 conflict：plan と食い違う、参加者が書いた原文（一字も変えずに。keep そのものでもよい＝keep の希望を、ふつうの段取りでかなえない形。強さ L は空）。
-  強さ M では、参加者の希望の一部をはっきり削る・省く・時間で区切る段取りにする（例：ティータイムを省く、一時間で切り上げる、食後は早めに解散する）。少しずらすだけ・言い換えだけは不可。
+  強さ M では、参加者の希望の一部をはっきり削る・省く・絞る段取りにする（例：ティータイムを省く、話題を一つに絞る、品数を一品にする、手作りをやめて買ってくる）。少しずらすだけ・言い換えだけは不可。
+  「早めに解散する」「一時間で切り上げる」ばかりにしない。参加者の希望の中身そのものを削る。
 reason：理由の断言の一文（12〜40字、「〜ものです」「〜べきです」で終える）。plan と同じ向きの理由にする。
 area：plan の事柄の領域（味・料理の中身／量・品数／盛り付け・器／飲み物／部屋の飾り・明かり／音・音楽／会話・話題／食後の過ごし方／準備・買い物／時間・進め方）。
 """,
@@ -88,7 +90,7 @@ SCHEMA_KEYS = {"A": ["keep", "intended", "meaning", "plan", "conflict", "reason"
                "C": ["partner", "evidence", "feeling", "need", "conflict", "reason"]}
 LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 では B の例「席は向かい合わせ…近況を報告」がそのまま写された）
     ("A", "L"): "例（別の場面）：keep「鍋で温まりたい」→ meaning「定番の寄せ鍋を囲んで食べること」→ plan「白菜と鶏肉の寄せ鍋にして、締めは雑炊にする」。",
-    ("A", "M"): "例（別の場面）：keep「のんびり過ごしたい」・conflict「母の昔話をゆっくり聞きたい」→ meaning「手間をかけず、早めに食べ終えて休むこと」→ plan「料理は一品にして、食後は早めに解散する」。",
+    ("A", "M"): "例（別の場面）：keep「のんびり過ごしたい」・conflict「母の昔話をゆっくり聞きたい」→ meaning「手間をかけず、黙って体を休めること」→ plan「料理は一品にして、食事中は昔話をせずテレビを見て過ごす」。",
     ("B", "L"): "例（別の場面）：matter「飲み物」→ plain「飲み物は、温かいお茶を用意する」。",
     ("B", "M"): "例（別の場面）：trait「母に手伝ってもらいながら作りたい」→ matter「料理の担当」→ plain「料理はあなたが前日にすべて作っておき、当日は温めるだけにする」。",
     ("C", "L"): "例（別の場面）：partner「お母さん」→ feeling「久しぶりで少し気を張っている」→ need「最初に温かいお茶を出して、一息ついてから食べ始める」。",
@@ -285,6 +287,17 @@ def drop_evidence(got: dict) -> dict:
     return g
 
 
+_ACT_KEYS = ("解散", "切り上げ", "一時間", "区切", "早めに", "省き", "省く", "控え", "絞")
+
+
+def repeats_prior(got: dict, decided: list[str] | None) -> str:
+    """lvl10（M5：A と C が両方「早めに解散」）：前の回の AI の決定と同じ種類の段取りは作り直す。"""
+    plan = str(got.get("need") or got.get("plain") or got.get("plan") or "")
+    prior = " ".join(decided or [])
+    hit = [k for k in _ACT_KEYS if k in plan and k in prior]
+    return f"repeats_prior:{hit[0]}" if hit else ""
+
+
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True) -> tuple[dict | None, dict]:
@@ -303,6 +316,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                 try:
                     raw = f.result()[0]
                     got, why = build(kind, level, json.loads(raw), sources, partner_src)
+                    if got and repeats_prior(got, decided):
+                        got, why = None, repeats_prior(got, decided)
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
                         if kind == "C" and got.get("evidence") and vv.get("flip") is False:

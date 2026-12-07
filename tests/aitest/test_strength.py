@@ -71,4 +71,6 @@ got, why = lv.build("C", "M", dict(vC, feeling="最近仕事で疲れている�
 assert got is None and why == "feeling_echoes_evidence", why
 got, why = lv.build("C", "M", dict(vC, feeling="相手は勤め先の話をしたがっている"), SRC, PS)
 assert got is None and why == "feeling_self_ref", why
+assert lv.repeats_prior({"need": "食後は早めに解散する"}, ["食後は早めに解散することにします。この前提で進めます。"]).startswith("repeats_prior")
+assert lv.repeats_prior({"need": "音楽を流さず話す"}, ["食後は早めに解散することにします。"]) == ""
 print("OK strength")
