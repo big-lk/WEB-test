@@ -1075,6 +1075,8 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
         payload['instructions'] += (f'\n- 前の草案は{len(previous.strip())}字で長すぎました。今回は340字前後を目安に460字以内へ収める。原文の引用と条件を残し、冒頭の説明、重複する経緯、情景描写から短くする。')
     elif reason.startswith('length:') and len(previous.strip()) < 150:
         payload['instructions'] += '\n- 前の草案は短すぎました。関連する具体的な対象と返答を省略せず、340字前後の自然な文章にまとめる。新しい提案は足さない。'
+    elif reason == 'ai_as_user':
+        payload['instructions'] += '\n- 前の草案は、AI が先に決めた段取りの文を「あなたの「…」という希望」と書いていました。AI が決めた段取りは「AI が先に決めた「…」」と書き、あなたが受け入れた場合は「AI の案「…」を、あなたが受け入れた」と書く。'
     payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
     payload['instructions'] += "\n- 前の草案で不足した内容を含めて全体を書き直す。単に末尾へ列挙せず、関連する決定と同じ段落へ入れる。条件や未確認という留保を落とさない。"
     return payload
@@ -1102,6 +1104,13 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     missing = missing_final_sources(t, states or [])
     if missing:
         return f"source_missing:{missing[0]['label']}"
+    # 12/7 夜（長い版 P843174）：AI が決めた段取りを「あなたの「…」という希望」と書いた。AI の決定の文から引いた引用を「あなたの」で呼ばない
+    for q in re.findall(r"あなたの「([^「」]{8,})」", t):
+        qn = re.sub(r"\s", "", q)
+        for st in states or []:
+            dn = re.sub(r"\s", "", str(st.get("decision", "")))
+            if dn and _longest_common(qn, dn) >= min(12, len(qn)):
+                return "ai_as_user"
     return None
 
 
