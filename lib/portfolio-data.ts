@@ -460,6 +460,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese; bread image replaced when compiling the portfolio)', wide: true },
             { src: '/works/portfolio/2026/oven-mapping-en.jpg', alt: 'Two-way mapping between the numbers and the preview', caption: 'Two-way mapping: move temperature/time and the preview changes; tap a feature and the numbers follow (illustration made when compiling the portfolio; bread images AI-generated)', wide: true },
+            { src: '/works/portfolio/2026/oven-lock-range-en.jpg', alt: 'Locking the preview and trading temperature against time', caption: 'Long-press the preview until the ring completes to lock it: for the same browning, raising the temperature shortens the time, but only within a range. Before baking, the time is a big tappable dot on a light allowed range; once baking starts it turns into a progress bar (illustration made when compiling the portfolio; bread image AI-generated)', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a slider, with temperature and time recalculated', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
           ], stacked: true },
@@ -1141,6 +1142,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '特徴を切り替える予測画面', caption: '特徴を切り替えて + / −、温度と時間が連動（パンの画像はポートフォリオ整理時に差し替え）', wide: true },
             { src: '/works/portfolio/2026/oven-mapping-ja.jpg', alt: '数値と予想図の双方向の対応', caption: '双方向の対応：温度・時間を動かすと予想図が変わり、特徴を押すと数値が追従する（ポートフォリオ整理時に作成したイメージ図。パンは AI 生成）', wide: true },
+            { src: '/works/portfolio/2026/oven-lock-range-ja.jpg', alt: '予想図のロックと温度・時間の置き換え', caption: '予想図を長押しし、リングが一周するとロック。同じ焼き色のまま温度を上げれば時間が短くなるが、置き換えは範囲内だけ。時間は開始前は押せる大きな丸と薄い色の選べる範囲、開始後は進捗バーに変わる（ポートフォリオ整理時に作成したイメージ図。パンは AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-ja.jpg', alt: '乾燥度スライダーのコンセプト画面', caption: 'ポートフォリオ整理時に追加したコンセプト画面：乾燥度をスライダーにし、温度と時間を自動換算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
           ], stacked: true },
@@ -1776,6 +1778,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面；面包图为整理作品集时替换）', wide: true },
             { src: '/works/portfolio/2026/oven-mapping-zh.jpg', alt: '数值与预想图的双向对应', caption: '双向对应：调温度、时间，预想图跟着变；点焦色等特征，温度和时间跟着换算（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
+            { src: '/works/portfolio/2026/oven-lock-range-zh.jpg', alt: '锁定预想图后温度与时间互换', caption: '长按预想图，圆环转满即锁定：同一焦色下温度调高、时间自动缩短，但只能在范围内互换。时间在开始前是可点的大圆点加浅色可选范围，开始后变成进度条（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-zh.jpg', alt: '干燥度进度条概念界面', caption: '整理作品集时补做的概念界面：干燥度做成进度条，温度和时间自动换算', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
           ], stacked: true },
