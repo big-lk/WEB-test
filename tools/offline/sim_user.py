@@ -957,5 +957,5 @@ LVLRATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
 
 def build_lvlrate_payload(body: dict, model: str) -> dict:
     text = "（参加者がそれまでに書いたこと）\n" + str(body.get("context", ""))[:3000] + "\n\n（AI の回答の冒頭の段落）\n" + str(body.get("head", ""))[:800]
-    return {"model": model, "instructions": LVLRATE_INSTRUCTIONS, "input": text, "fast": True, "max_output_tokens": 300, "store": False,
+    return {"model": model, "instructions": LVLRATE_INSTRUCTIONS, "input": text, "fast": True, "max_output_tokens": 1200, "store": False,
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvlrate", "strict": True, "schema": LVLRATE_SCHEMA}}}

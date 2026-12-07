@@ -5656,11 +5656,19 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
             _lvB = cx_level(body, session_id, "B")
-            if arc6_info is None and _lvB == "M":   # 12/7 夜：B の強さ M（作れなければ L＝ふつうの目録）
+            _strB = isinstance(body.get("cxStrength"), dict) and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+            if arc6_info is None and _strB and _lvB in ("L", "M"):   # 12/7 夜：B の強さ L・M（作れなければ下のふつうの目録）
                 _dec4m = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
-                _iB, lvl_log = arc6_level_stimulus("B", "M", body, _uin, _iv, analysis_model, decided=_dec4m)
+                _iB, lvl_log = arc6_level_stimulus("B", _lvB, body, _uin, _iv, analysis_model, decided=_dec4m)
                 if _iB:
-                    arc6_info = dict(_iB, stimCode="T4-LVLM-model")
+                    arc6_info = dict(_iB, stimCode=f"T4-LVL{_iB.get('level', _lvB)}-model")
+            if arc6_info is None and _strB and _lvB == "H" and str(body.get("cxBH", "rev")) == "rev":
+                # 12/7 夜（盲評 v1：独特な目録の B は本人と食い違わず、L・M と強さが分かれなかった）：強さを指定した H は、
+                # 本人の態度の正反対を大げさに決める反転（rev の第4回）。作れなければ下の独特な目録
+                _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
+                _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
+                if _r4:
+                    arc6_info = dict(_r4, level="H", stimCode="T4-REV-" + arc6_rev_module().AREA_CODE.get(_r4.get("area", ""), "x"))
             if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
                     and str(body.get("tk2Pick", "fixed")) in {"fixed", "rotate", "first"}):
                 # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
