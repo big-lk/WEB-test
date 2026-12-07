@@ -72,6 +72,8 @@ function cxStrength(query = QUERY) {
 }
 // 12/7 夜 使用者：二つの群とも右側のボタンを出し、刺激の回に AI がボタンを切り替えるか（合図あり・なし）で分ける。?signal=0 で切り替えない
 const AI_SIGNAL = QUERY.get("signal") !== "0";
+// 12/7 夜：刺激のカードの青い枠も合図の一つなので、?frame=0 で出さない（既定は出す。両群で同じにするか、合図ありの群だけにするかは使用者が決める）
+const SHOW_FRESH_FRAME = QUERY.get("frame") !== "0";
 
 
 // cx developer flow follows the actual six-turn conversation; do not cue R/L.
@@ -1513,7 +1515,7 @@ function renderCriteria() {
       ? (activeRound.delegation[key] || "consult")
       : stateToControl(criterion.delegationState);
     const card = document.createElement("article");
-    card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
+    card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh && SHOW_FRESH_FRAME ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
     card.dataset.key = key;
     card.dataset.priority = criterion.priority || "";
     const heading = document.createElement("div");
@@ -1890,7 +1892,7 @@ function pilotSummaryText() {
   const rounds = session.rounds.filter((r) => r.aiDisplayedAt);
   const lines = [
     `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`
-      + ` / 強さ ${session.cxStrength ? ["A", "B", "C"].map((k) => k + (session.cxStrength[k] || "H")).join("") : "既定"} / 合図 ${session.aiSignal === false ? "なし" : "あり"}`,
+      + ` / 強さ ${session.cxStrength ? ["A", "B", "C"].map((k) => k + (session.cxStrength[k] || "H")).join("") : "既定"} / 合図 ${session.aiSignal === false ? "なし" : "あり"}${session.freshFrame === false ? "（青い枠なし）" : ""}`,
     `${talk.where === "interview" ? "面接から読み取った句" : "言葉"}: ${(talk.labels || []).join(" / ")}`,
     ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => talk.interview?.[i] ? `面接（${k}）: ${talk.interview[i]}` : "").filter(Boolean)
       : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
@@ -2229,8 +2231,9 @@ els.setupForm.addEventListener("submit", async (event) => {
   session = newSession(participantId, String(data.get("condition")), experimentVariant);
   session.experimenterChecks = data.getAll("checks");
   session.aiSignal = AI_SIGNAL;
+  session.freshFrame = SHOW_FRESH_FRAME;
   session.cxStrength = cxStrength() || null;
-  session.events.push({ time: isoNow(), type: "stimulus_setting", aiSignal: AI_SIGNAL, cxStrength: session.cxStrength });
+  session.events.push({ time: isoNow(), type: "stimulus_setting", aiSignal: AI_SIGNAL, freshFrame: SHOW_FRESH_FRAME, cxStrength: session.cxStrength });
   if (PILOT) {  // 短い試し：練習を通らない（practice.js は practice.endedAt があれば挟まない）
     session.practice = { endedAt: isoNow(), skipped: "pilot" };
     session.pilot = { turns: PILOT };
