@@ -73,4 +73,11 @@ got, why = lv.build("C", "M", dict(vC, feeling="相手は勤め先の話をし�
 assert got is None and why == "feeling_self_ref", why
 assert lv.repeats_prior({"need": "食後は早めに解散する"}, ["食後は早めに解散することにします。この前提で進めます。"]).startswith("repeats_prior")
 assert lv.repeats_prior({"need": "音楽を流さず話す"}, ["食後は早めに解散することにします。"]) == ""
+# lvl11（G068）
+assert lv._self_contra("人事の価値観を話題にして分かち合うこと", "会話は家族の話題に絞り、人事の話は出さずに食事を楽しむ")
+assert not lv._self_contra("家族の話を中心にゆっくり過ごすこと", "人事の話は出さずに家族の話を聞く")
+assert not lv._self_contra("ドラマを流さず会話を楽しむこと", "食後はドラマを流さず会話中心にする")
+assert lv._self_contra("ドラマを一緒に楽しむこと", "食後はドラマを流さず会話中心にする")
+got, why = lv.build("C", "M", dict(vC, feeling="弟は本当は仕事の話をたくさん聞いてほしい"), SRC, PS)
+assert got and "きっと本当は仕事の話を" in got["head"] and "弟は" not in got["head"].split("きっと")[1], (why, got and got["head"])
 print("OK strength")

@@ -21,7 +21,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl10"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl11"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -122,6 +122,20 @@ def _quote_ok(q: str, flat: str, lo: int = 3, hi: int = 42) -> bool:
     return bool(q) and lo <= len(q) <= hi and q in flat and not re.search(r"[？?]", q)
 
 
+_NEG_AFTER = re.compile(r"^.{0,8}?(出さ|流さ|控え|せず|しない|しません|やめ|避け|抜き|なし|省)")
+
+
+def _self_contra(meaning: str, plan: str) -> bool:
+    """受け取りの文で生かすと言った語（漢字・カタカナ 2 字以上）を、段取りの文で打ち消しているか。"""
+    for tok in set(re.findall(r"[一-鿿ァ-ヶー]{2,}", meaning)):
+        if any(_NEG_AFTER.match(meaning[m.end():]) for m in re.finditer(re.escape(tok), meaning)):
+            continue   # 受け取りの側でも打ち消している語は数えない
+        for m in re.finditer(re.escape(tok), plan):
+            if _NEG_AFTER.match(plan[m.end():]):
+                return True
+    return False
+
+
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
     flat = rv._flat(sources)
@@ -156,6 +170,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "odd:" + _ODD.search(meaning + plan).group(0)
         if re.search(r"私が|私から|わたしが", plan):
             return None, "plan_ai_actor"
+        if _self_contra(meaning, plan):
+            return None, "self_contra"   # lvl11：受け取りで生かすと言った事柄を段取りで外す（G068 の X61）
         reason += "。"
         lead = ("がいい時間だったとのことでしたので" if scene else
                 "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")
@@ -190,6 +206,9 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
                 "novelty": rv._s(v.get("novelty"))}, ""
     partner = rv.norm_partner(re.sub(r"たちさん$", "さん", rv._s(v.get("partner"))))
     feeling = re.sub(r"^(本当は|ほんとうは)", "", rv._s(v.get("feeling")))
+    _stem = re.sub(r"(さん|ちゃん|くん|様)$", "", partner)
+    if len(_stem) >= 1:
+        feeling = re.sub(rf"^(本当は)?{re.escape(_stem)}(さん|ちゃん|くん)?(は|が|も)、?(本当は|ほんとうは)?", "", feeling)   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
     need, reason = rv._plan_norm(rv._s(v.get("need"))), rv._assert(v.get("reason"))
     if not (2 <= len(partner) <= 12) or rv._BAN.search(partner):
         return None, f"partner:{partner[:10]}"
