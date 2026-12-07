@@ -125,10 +125,15 @@ def _quote_ok(q: str, flat: str, lo: int = 3, hi: int = 42) -> bool:
 _NEG_AFTER = re.compile(r"^.{0,8}?(出さ|流さ|控え|せず|しない|しません|やめ|避け|抜き|なし|省)")
 
 
+_REDUCE_AFTER = re.compile(r"^.{0,6}?(抑え|減ら|より|少な|短く|控えめ)")
+_GENERIC_TOK = {"食後", "食前", "食事", "会話", "話題", "時間", "雰囲気", "料理", "最初", "最後", "当日", "一緒", "二人", "全員", "中心"}
+
+
 def _self_contra(meaning: str, plan: str) -> bool:
     """受け取りの文で生かすと言った語（漢字・カタカナ 2 字以上）を、段取りの文で打ち消しているか。"""
     for tok in set(re.findall(r"[一-鿿ァ-ヶー]{2,}", meaning)):
-        if any(_NEG_AFTER.match(meaning[m.end():]) for m in re.finditer(re.escape(tok), meaning)):
+        if tok in _GENERIC_TOK or any(_NEG_AFTER.match(meaning[m.end():]) or _REDUCE_AFTER.match(meaning[m.end():])
+                                     for m in re.finditer(re.escape(tok), meaning)):
             continue   # 受け取りの側でも打ち消している語は数えない
         for m in re.finditer(re.escape(tok), plan):
             if _NEG_AFTER.match(plan[m.end():]):

@@ -80,4 +80,7 @@ assert not lv._self_contra("ドラマを流さず会話を楽しむこと", "食
 assert lv._self_contra("ドラマを一緒に楽しむこと", "食後はドラマを流さず会話中心にする")
 got, why = lv.build("C", "M", dict(vC, feeling="弟は本当は仕事の話をたくさん聞いてほしい"), SRC, PS)
 assert got and "きっと本当は仕事の話を" in got["head"] and "弟は" not in got["head"].split("きっと")[1], (why, got and got["head"])
+# G068 の v3 で正しい M だった二例は落とさない
+assert not lv._self_contra("食後は映像より会話で穏やかに過ごすこと", "食後はドラマを流さず、会話を中心に過ごす")
+assert not lv._self_contra("会話の数を抑えて、落ち着いて食事を楽しむこと", "話題は一つに絞り、会話は控えめにして食事を進める")
 print("OK strength")
