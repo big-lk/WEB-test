@@ -59,6 +59,9 @@ assert lv.verify_ok("L", {"contradicts": True, "ordinary": True}, "")[0] is Fals
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": False, "quote": ""}, "")[0] is False
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": True, "coherent": False, "quote": ""}, "")[1] == "verify_incoherent"
 assert lv.rv.norm_partner("男朋友さん") == "彼氏さん"
+g0, _ = lv.build("C", "M", vC, SRC, PS)
+g1 = lv.drop_evidence(g0)
+assert g1["head"].startswith("弟さんは、きっと本当は仕事の話") is False and g1["head"].startswith("弟さんは、きっと") and "とのことでしたが" not in g1["head"], g1["head"]
 
 # core：強さは試験用の番号だけ
 assert c.cx_level({"cxStrength": {"A": "M"}}, "TEST-1", "A") == "M"

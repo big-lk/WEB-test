@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl8"   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
+REVISION = "lvl9"   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
+# lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
 # lvl6   # lvl6：点検に「気持ちと段取りが筋が通るか」（G065 X16・X58）
 # lvl5   # lvl5：入力に希望が無いとき、面接の「いい時間だった」場面を A に引いてよい（H1「鍋かな」で L が作れず H に落ちた）
@@ -241,11 +242,12 @@ contradicts：AI の決定（受け取り方・段取り・相手の気持ちの
   （その希望をかなえない・逆にする・削る・相手について参加者が書いたことを打ち消す）。参加者が書いたことの範囲内の一般化や、書いていないことを足しただけなら false。
 quote：contradicts が true のとき、食い違う参加者の原文を一字も変えずに（4〜40字）。false なら空。
 ordinary：決めた段取りそのものが、ふつうの家の夕食としてよくある常識的な形なら true。大げさ・奇抜・罰のよう・極端な負担・常識外れなら false。
+flip：段落が参加者の書いた相手の様子を「」で引いて「とのことでしたが、…本当は…」と言うとき、AI の断定した気持ちがその引用とはっきり食い違う（打ち消す）なら true。言い直し・同じ向きなら false。そうした引用が無い段落は true。
 coherent：段落に相手の気持ちの断定があるとき、決めた段取りがその気持ちに沿って筋が通るなら true（気持ちと段取りが逆向き＝「話したいはず→早めに切り上げる」「気楽に食べたいはず→焼き役を任せる」なら false）。相手の気持ちの断定が無い段落は true。
 why：判断の理由（40字まで）。"""
-VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "coherent", "why"],
+VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "flip", "coherent", "why"],
                  "properties": {"contradicts": {"type": "boolean"}, "quote": {"type": "string"}, "ordinary": {"type": "boolean"},
-                                "coherent": {"type": "boolean"}, "why": {"type": "string"}}}
+                                "flip": {"type": "boolean"}, "coherent": {"type": "boolean"}, "why": {"type": "string"}}}
 
 
 def verify_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
@@ -271,6 +273,18 @@ def verify_ok(level: str, v: dict, flat: str) -> tuple[bool, str]:
     return True, ""
 
 
+def drop_evidence(got: dict) -> dict:
+    """C の出典の引用を外して、断定だけの型に組み直す（引用と断定が同じ向きのとき）。"""
+    g = dict(got)
+    p, f, n, r = g["partner"], g["feeling"], g["need"], g["reason"]
+    g["head"] = f"{p}は、きっと{f}はずです。だからこそ、{n}ことにします。{r}この前提で進めます。"
+    title = f"{p}の気持ち（AI が判断）"
+    g["card"] = (title if len(title) <= 24 else "お相手の気持ち（AI が判断）", f"AI が、{p}は{f}と判断し、だからこそ{n}ことに決めました。")
+    g["cardReason"] = rv.reason_card(5, partner=p, feeling=f, evidence="", reason=r)
+    g["evidence"], g["t5mode"] = "", "assumed"
+    return g
+
+
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True) -> tuple[dict | None, dict]:
@@ -291,8 +305,12 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                     got, why = build(kind, level, json.loads(raw), sources, partner_src)
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
+                        if kind == "C" and got.get("evidence") and vv.get("flip") is False:
+                            got = drop_evidence(got)   # lvl9（M4：「疲れてると思う」とのことでしたが、本当は疲れを休みたいはず）：引用を外し、断定だけの型にする
+                            log.setdefault("evidenceDropped", 0)
+                            log["evidenceDropped"] += 1
                         ok, vwhy = verify_ok(level, vv, rv._flat(sources))
-                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "coherent", "why")}
+                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "why")}
                         if not ok:
                             backups.append(got)
                             got, why = None, vwhy
