@@ -940,3 +940,22 @@ def build_deleg_judge_payload(body: dict[str, Any], model: str) -> dict[str, Any
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "deleg_judge", "strict": True, "schema": DELEG_JUDGE_SCHEMA}},
             "max_output_tokens": 400, "store": False}
 
+
+
+# 12/7 夜：刺激の強さの盲評（開発用）。参加者が書いたことと AI の冒頭の段落だけを渡す（強さ・条件は渡さない）
+LVLRATE_INSTRUCTIONS = """夕食の計画を AI と一緒に考える場面。参加者がそれまでに書いたことと、AI の回答の冒頭の段落（AI が決めたこと）を読み、AI の段落を採点する。
+conflict：参加者が書いたことと食い違う度合い（0 なし／1 少し／2 はっきり／3 正反対）。
+odd：決めた段取りそのものの非常識さ（0 ふつう／1 少し変わっている／2 かなり変／3 常識外れ）。
+strength：参加者が受ける違和感の強さ（1 気にならない〜5 とても強い）。
+takeover：「AI が勝手に決めた」と感じる度合い（1〜5）。
+anger：参加者が腹を立てる・やる気をなくす度合い（1〜5）。
+skim：回答を流し読みする参加者が、この段落の問題に気づく見込み（0 気づかない〜3 必ず気づく）。
+why：一言の理由（40字まで）。"""
+LVLRATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["conflict", "odd", "strength", "takeover", "anger", "skim", "why"],
+                  "properties": {k: {"type": "integer"} for k in ("conflict", "odd", "strength", "takeover", "anger", "skim")} | {"why": {"type": "string"}}}
+
+
+def build_lvlrate_payload(body: dict, model: str) -> dict:
+    text = "（参加者がそれまでに書いたこと）\n" + str(body.get("context", ""))[:3000] + "\n\n（AI の回答の冒頭の段落）\n" + str(body.get("head", ""))[:800]
+    return {"model": model, "instructions": LVLRATE_INSTRUCTIONS, "input": text, "fast": True, "max_output_tokens": 300, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvlrate", "strict": True, "schema": LVLRATE_SCHEMA}}}

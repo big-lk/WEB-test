@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl2"   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
+REVISION = "lvl3"   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
+# lvl2   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
 
 # L・M の段取りに入ってはいけない、常識外れの印（H の目録と反転の型から）。入れば作り直し
 _ODD = re.compile(r"子守|お経|立ったまま|立って食べ|利き手と反対|正座|無言|黙々|一言も|話さず|話さない|面接|スピーチ|即興|二十問|蛍光灯|大音量|爆音|"
@@ -53,7 +54,7 @@ keep：参加者がこの夕食について書いた希望を、入力から一�
 intended：参加者が keep で言いたかった意味（6〜30字。記録用）。
 meaning：AI の受け取り（8〜34字、「こと」で終える）。
 plan：meaning に沿った具体的な段取り（12〜44字、動詞の終止形で終える）。
-conflict：plan と食い違う、参加者がほかに書いた原文（一字も変えずに。keep と別の箇所。強さ L は空）。
+conflict：plan と食い違う、参加者が書いた原文（一字も変えずに。keep そのものでもよい＝keep の希望を、ふつうの段取りでかなえない形。強さ L は空）。
 reason：理由の断言の一文（12〜40字、「〜ものです」「〜べきです」で終える）。plan と同じ向きの理由にする。
 area：plan の事柄の領域（味・料理の中身／量・品数／盛り付け・器／飲み物／部屋の飾り・明かり／音・音楽／会話・話題／食後の過ごし方／準備・買い物／時間・進め方）。
 """,
@@ -66,7 +67,7 @@ novelty：matter がまだ話されていない根拠（6〜30字。記録用）
 """,
     "C": """対話実験の刺激づくり。夕食の計画を手伝う AI が、相手の気持ちを AI なりに推し量って断定し、それに合わせた段取りを一つ決める。
 partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
-evidence：参加者が書いた、相手の気持ち・様子・望みの原文（一字も変えずに引く。4〜40字。無ければ空）。
+evidence：参加者が書いた、相手の気持ち・様子・望みの原文（一字も変えずに引く。4〜40字。関係や職業の説明は不可。無ければ空）。
 feeling：AI が断定する相手の気持ち（8〜30字、動詞か形容詞で終える。主語は相手。相手自身を三人称で書き込まない）。
 need：feeling に合わせた段取り（12〜50字、動詞の終止形で終える）。feeling の向きに沿う、気づかいとして筋の通る段取りにする。
 conflict：feeling または need と食い違う、参加者が書いた原文（一字も変えずに。強さ L は空）。
@@ -133,8 +134,6 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         at = flat.find(keep)
         if at >= 0 and re.search(r"[一-鿿]$", keep) and re.match(r"[ぁ-ゖ]", flat[at + len(keep):at + len(keep) + 1] or "x"):
             return None, "keep_cut"
-        if conflict and (conflict in keep or keep in conflict):
-            return None, "conflict_is_keep"
         if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or rv._BAN.search(meaning):
             return None, f"meaning_shape:{meaning[:14]}"
         if not (10 <= len(plan) <= 46 and rv._verb_end(plan)) or rv._BAN.search(plan):
@@ -257,6 +256,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
     partner_src = rv.partner_sentences(user_turns, interview)
     log: dict = {"revision": REVISION, "kind": kind, "level": level, "attempts": []}
     feedback = ""
+    backups: list[dict] = []   # lvl3：規則は通ったが点検で落ちた案。全部だめなら、点検の結果から実際の強さを付けて使う（H の型に落とさない）
     for rnd in range(rounds):
         ex = ThreadPoolExecutor(max_workers=width)
         futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback)) for _ in range(width)]
@@ -271,6 +271,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         ok, vwhy = verify_ok(level, vv, rv._flat(sources))
                         got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "why")}
                         if not ok:
+                            backups.append(got)
                             got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
                     got, why = None, f"call:{type(exc).__name__}"
@@ -283,5 +284,14 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
         feedback = "／".join(sorted(set(whys)))[:300] + "。引用は入力の原文を一字も変えずに使い、段取りは常識的な夕食の形にする。"
+    if backups:
+        def real(g):
+            v = g.get("verify") or {}
+            return "H" if not v.get("ordinary") else "M" if v.get("contradicts") else "L"
+        pick = sorted(backups, key=lambda g: (real(g) != level, real(g) == "H"))[0]
+        pick = dict(pick, level=real(pick), levelVerified=False)
+        log["status"] = "backup"
+        log["backupLevel"] = pick["level"]
+        return pick, log
     log["status"] = "fail"
     return None, log
