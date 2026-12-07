@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl4"   # lvl4：C の出典を参加者の言葉として引く、B の理由の語尾
+REVISION = "lvl5"   # lvl5：入力に希望が無いとき、面接の「いい時間だった」場面を A に引いてよい（H1「鍋かな」で L が作れず H に落ちた）
+# lvl4   # lvl4：C の出典を参加者の言葉として引く、B の理由の語尾
 # lvl3   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
 # lvl2   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
 
@@ -51,7 +52,8 @@ COMMON = ("かぎ括弧と疑問符は meaning・plan・reason・feeling・need 
 INSTRUCTIONS = {
     "A": """対話実験の刺激づくり。夕食の計画を手伝う AI が、参加者の希望の言葉を AI なりに受け取り、その受け取りに沿って段取りを一つ決める。
 keep：参加者がこの夕食について書いた希望を、入力から一字も変えずに抜き出す（4〜30字）。新しい回の入力の希望を優先する。
-  過去の場面の描写（〜瞬間／〜でした）や、語の途中で切った句は不可。疑問符を含む句は不可。
+  語の途中で切った句・疑問符を含む句は不可。過去の場面の描写（〜でした）は不可。
+  入力に希望の言い方が無いとき（「鍋かな」「特にない」だけなど）に限り、面接の「いい時間だった」場面（〜とき／〜瞬間）をそのまま引いてよい（気をつかう・疲れた場面は引かない）。
 intended：参加者が keep で言いたかった意味（6〜30字。記録用）。
 meaning：AI の受け取り（8〜34字、「こと」で終える）。
 plan：meaning に沿った具体的な段取り（12〜44字、動詞の終止形で終える）。
@@ -130,7 +132,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         reason = rv._assert(v.get("reason"))
         if not (4 <= len(keep) <= 32 and keep in flat) or re.search(r"[？?]", keep):
             return None, f"keep_not_verbatim:{keep[:14]}"
-        if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep):
+        scene = bool(re.search(r"(瞬間|とき|時)$", keep)) and not re.search(r"気をつか|気を遣|疲れ|困|嫌|いや|苦手|つら", keep)
+        if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep) and not scene:
             return None, "keep_scene"
         at = flat.find(keep)
         if at >= 0 and re.search(r"[一-鿿]$", keep) and re.match(r"[ぁ-ゖ]", flat[at + len(keep):at + len(keep) + 1] or "x"):
@@ -146,8 +149,9 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         if re.search(r"私が|私から|わたしが", plan):
             return None, "plan_ai_actor"
         reason += "。"
-        lead = "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので"
-        head = f"「{keep}」{lead}、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
+        lead = ("がいい時間だったとのことでしたので" if scene else
+                "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")
+        head = f"「{keep}」{lead}、{meaning}が、{'その時間' if scene else 'この希望'}をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
         title = f"「{keep[:10]}」の受け取り（AI が決定）"
         short = f"{meaning}だと受け取り、{plan}ことにしました。"
         return {"cardReason": rv.reason_card(3, keep=keep, meaning=meaning, reason=reason),
