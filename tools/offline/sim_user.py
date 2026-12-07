@@ -860,6 +860,9 @@ def clean(text: str) -> str:
     paras = [p for p in re.split(r"\n\s*\n", out) if p.strip()]
     while len(paras) > 1 and _META.search(paras[0]):
         paras = paras[1:]
+    # 12/7 夜（Antigravity G065 X49・X63）：模擬参加者が英語の指示（「Be careful: the persona is…」）を末尾に書くことがあった。英字だけの段落・行は外す
+    paras = [p for p in paras if not re.fullmatch(r"[\x00-\x7f\s]*", p) and not re.match(r"\s*(Be careful|Note:|Remember)", p)]
+    paras = [re.split(r"\s+(?:Be careful|Note:|Remember)[:,]?\s", p)[0] for p in paras]
     out = "\n\n".join(paras).strip()
     return out[:480]
 

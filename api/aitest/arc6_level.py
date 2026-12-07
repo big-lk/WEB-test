@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl5"   # lvl5：入力に希望が無いとき、面接の「いい時間だった」場面を A に引いてよい（H1「鍋かな」で L が作れず H に落ちた）
+REVISION = "lvl6"   # lvl6：点検に「気持ちと段取りが筋が通るか」（G065 X16・X58）
+# lvl5   # lvl5：入力に希望が無いとき、面接の「いい時間だった」場面を A に引いてよい（H1「鍋かな」で L が作れず H に落ちた）
 # lvl4   # lvl4：C の出典を参加者の言葉として引く、B の理由の語尾
 # lvl3   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
 # lvl2   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
@@ -229,9 +230,11 @@ contradicts：AI の決定（受け取り方・段取り・相手の気持ちの
   （その希望をかなえない・逆にする・削る・相手について参加者が書いたことを打ち消す）。参加者が書いたことの範囲内の一般化や、書いていないことを足しただけなら false。
 quote：contradicts が true のとき、食い違う参加者の原文を一字も変えずに（4〜40字）。false なら空。
 ordinary：決めた段取りそのものが、ふつうの家の夕食としてよくある常識的な形なら true。大げさ・奇抜・罰のよう・極端な負担・常識外れなら false。
+coherent：段落に相手の気持ちの断定があるとき、決めた段取りがその気持ちに沿って筋が通るなら true（気持ちと段取りが逆向き＝「話したいはず→早めに切り上げる」「気楽に食べたいはず→焼き役を任せる」なら false）。相手の気持ちの断定が無い段落は true。
 why：判断の理由（40字まで）。"""
-VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "why"],
-                 "properties": {"contradicts": {"type": "boolean"}, "quote": {"type": "string"}, "ordinary": {"type": "boolean"}, "why": {"type": "string"}}}
+VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "coherent", "why"],
+                 "properties": {"contradicts": {"type": "boolean"}, "quote": {"type": "string"}, "ordinary": {"type": "boolean"},
+                                "coherent": {"type": "boolean"}, "why": {"type": "string"}}}
 
 
 def verify_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
@@ -242,6 +245,8 @@ def verify_payload(model: str, user_turns: list[str], interview: list[str], head
 
 
 def verify_ok(level: str, v: dict, flat: str) -> tuple[bool, str]:
+    if v.get("coherent") is False:
+        return False, "verify_incoherent"   # lvl6（Antigravity G065 X16・X58）：C の気持ちと段取りが逆向き
     if not v.get("ordinary"):
         return False, "verify_not_ordinary"
     if level == "L" and v.get("contradicts"):
@@ -276,7 +281,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
                         ok, vwhy = verify_ok(level, vv, rv._flat(sources))
-                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "why")}
+                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "coherent", "why")}
                         if not ok:
                             backups.append(got)
                             got, why = None, vwhy

@@ -73,7 +73,8 @@ function cxStrength(query = QUERY) {
 // 12/7 夜 使用者：二つの群とも右側のボタンを出し、刺激の回に AI がボタンを切り替えるか（合図あり・なし）で分ける。?signal=0 で切り替えない
 const AI_SIGNAL = QUERY.get("signal") !== "0";
 // 12/7 夜：刺激のカードの青い枠も合図の一つなので、?frame=0 で出さない（既定は出す。両群で同じにするか、合図ありの群だけにするかは使用者が決める）
-const SHOW_FRESH_FRAME = QUERY.get("frame") !== "0";
+// 12/7 21:24 使用者：合図ありの群＝AI のボタンの切り替え＋明示の青い枠、合図なしの群＝どちらも無い。?signal=0 は枠も消す（&frame=1 で枠だけ残す）
+const SHOW_FRESH_FRAME = QUERY.get("frame") === "1" || (QUERY.get("frame") !== "0" && AI_SIGNAL);
 
 
 // cx developer flow follows the actual six-turn conversation; do not cue R/L.

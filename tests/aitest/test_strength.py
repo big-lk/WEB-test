@@ -47,7 +47,7 @@ assert got is None and why.startswith("odd:"), why
 def fake(payload):
     name = payload["text"]["format"]["name"]
     if name == "lvl_verify":
-        return json.dumps({"contradicts": True, "quote": "昔のことを話して笑いあいたい", "ordinary": True, "why": ""}, ensure_ascii=False), {}, 0
+        return json.dumps({"contradicts": True, "quote": "昔のことを話して笑いあいたい", "ordinary": True, "coherent": True, "why": ""}, ensure_ascii=False), {}, 0
     assert name == "lvl_AM"
     return json.dumps({"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて、手早く焼いて食べること",
                        "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "昔のことを話して笑いあいたい",
@@ -57,6 +57,8 @@ assert got and log["status"] == "ok" and got["verify"]["contradicts"], log
 assert lv.verify_ok("M", {"contradicts": False, "ordinary": True}, "")[0] is False
 assert lv.verify_ok("L", {"contradicts": True, "ordinary": True}, "")[0] is False
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": False, "quote": ""}, "")[0] is False
+assert lv.verify_ok("M", {"contradicts": True, "ordinary": True, "coherent": False, "quote": ""}, "")[1] == "verify_incoherent"
+assert lv.rv.norm_partner("男朋友さん") == "彼氏さん"
 
 # core：強さは試験用の番号だけ
 assert c.cx_level({"cxStrength": {"A": "M"}}, "TEST-1", "A") == "M"
