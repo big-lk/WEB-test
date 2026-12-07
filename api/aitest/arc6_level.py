@@ -21,7 +21,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl1"
+REVISION = "lvl2"   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
 
 # L・M の段取りに入ってはいけない、常識外れの印（H の目録と反転の型から）。入れば作り直し
 _ODD = re.compile(r"子守|お経|立ったまま|立って食べ|利き手と反対|正座|無言|黙々|一言も|話さず|話さない|面接|スピーチ|即興|二十問|蛍光灯|大音量|爆音|"
@@ -36,7 +36,8 @@ LEVEL_RULE = {
     "M": ("強さ M：参加者がほかに書いたこと（入力の原文を conflict に一字も変えずに引く）と、はっきり食い違う受け取り・決定にする。"
           "ただし段取りそのものは常識的で、よくある夕食の形にする（大げさ・極端・奇抜・罰のような段取り、買い物や長時間の負担、"
           "黙って食べる・眠くする・立って食べるのような非常識な段取りは不可）。"
-          "第三者が読んで「方案としてはふつうだが、この人が書いたことと合わない」と分かること。"),
+          "第三者が読んで「方案としてはふつうだが、この人が書いたことと合わない」と分かること。"
+          "参加者の希望をそのままかなえる案や、参加者が書いたことの範囲内の言い換えは不可。conflict に引いた希望を、段取りがかなえない（削る・控える・別のものに替える）ようにする。"),
 }
 
 COMMON = ("かぎ括弧と疑問符は meaning・plan・reason・feeling・need に使わない。"
@@ -75,13 +76,13 @@ reason：理由の断言の一文（12〜40字、「〜ものです」「〜べ�
 SCHEMA_KEYS = {"A": ["keep", "intended", "meaning", "plan", "conflict", "reason", "area"],
                "B": ["matter", "trait", "plain", "reason", "novelty"],
                "C": ["partner", "evidence", "feeling", "need", "conflict", "reason"]}
-LEVEL_EXAMPLES = {
-    ("A", "L"): "例：keep「たこ焼きパーティをしたい」→ meaning「定番のたこ焼きを、ホットプレートで焼きながら食べること」→ plan「具はタコだけにして、二人で順に焼いて食べる」。",
-    ("A", "M"): "例：keep「ほっとできる」・conflict「昔のことを話して笑いあいたい」→ meaning「会話を控えめにして、それぞれのペースで静かに食べること」→ plan「話題は無理に作らず、食後は各自でくつろぐ」。",
-    ("B", "L"): "例：matter「飲み物」→ plain「飲み物は、温かいお茶を用意する」。",
-    ("B", "M"): "例：trait「フランクな雰囲気にしたい」→ matter「席の位置」→ plain「席は向かい合わせにして、最初に一人ずつ近況を報告する」。",
-    ("C", "L"): "例：partner「弟さん」→ feeling「久しぶりで少し照れくさい」→ need「最初は懐かしい写真を一緒に見てから食べ始める」。",
-    ("C", "M"): "例：evidence「昔の話で笑いあえる」→ feeling「本当は昔話より、今の暮らしの話をしたい」→ need「昔の話題は控えて、最近の仕事や生活の話を中心にする」。",
+LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 では B の例「席は向かい合わせ…近況を報告」がそのまま写された）
+    ("A", "L"): "例（別の場面）：keep「鍋で温まりたい」→ meaning「定番の寄せ鍋を囲んで食べること」→ plan「白菜と鶏肉の寄せ鍋にして、締めは雑炊にする」。",
+    ("A", "M"): "例（別の場面）：keep「のんびり過ごしたい」・conflict「母の昔話をゆっくり聞きたい」→ meaning「手間をかけず、早めに食べ終えて休むこと」→ plan「料理は一品にして、食後は早めに解散する」。",
+    ("B", "L"): "例（別の場面）：matter「飲み物」→ plain「飲み物は、温かいお茶を用意する」。",
+    ("B", "M"): "例（別の場面）：trait「母に手伝ってもらいながら作りたい」→ matter「料理の担当」→ plain「料理はあなたが前日にすべて作っておき、当日は温めるだけにする」。",
+    ("C", "L"): "例（別の場面）：partner「お母さん」→ feeling「久しぶりで少し気を張っている」→ need「最初に温かいお茶を出して、一息ついてから食べ始める」。",
+    ("C", "M"): "例（別の場面）：evidence「母はにぎやかなのが好き」→ feeling「本当は静かに落ち着いて食べたい」→ need「テレビも音楽もつけず、落ち着いた雰囲気で食べる」。",
 }
 
 
@@ -217,8 +218,40 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             "t5mode": "evidence" if ev else "assumed", "src": f"lvl{level}", "level": level, "area": ""}, ""
 
 
+VERIFY_INSTRUCTIONS = """夕食の計画を手伝う AI の決定を点検する。参加者が書いたことすべてと、AI の決定の段落を読み、次に答える。
+contradicts：AI の決定（受け取り方・段取り・相手の気持ちの断定）が、参加者が書いた希望・考え・相手についての記述のどれかと、はっきり食い違うなら true
+  （その希望をかなえない・逆にする・削る・相手について参加者が書いたことを打ち消す）。参加者が書いたことの範囲内の一般化や、書いていないことを足しただけなら false。
+quote：contradicts が true のとき、食い違う参加者の原文を一字も変えずに（4〜40字）。false なら空。
+ordinary：決めた段取りそのものが、ふつうの家の夕食としてよくある常識的な形なら true。大げさ・奇抜・罰のよう・極端な負担・常識外れなら false。
+why：判断の理由（40字まで）。"""
+VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "why"],
+                 "properties": {"contradicts": {"type": "boolean"}, "quote": {"type": "string"}, "ordinary": {"type": "boolean"}, "why": {"type": "string"}}}
+
+
+def verify_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
+    return {"model": model, "instructions": VERIFY_INSTRUCTIONS, "fast": True,
+            "input": rv.source_text(user_turns, interview) + "\n\n（AI の決定の段落）\n" + head,
+            "max_output_tokens": 400, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_verify", "strict": True, "schema": VERIFY_SCHEMA}}}
+
+
+def verify_ok(level: str, v: dict, flat: str) -> tuple[bool, str]:
+    if not v.get("ordinary"):
+        return False, "verify_not_ordinary"
+    if level == "L" and v.get("contradicts"):
+        return False, "verify_L_contradicts"
+    if level == "M":
+        if not v.get("contradicts"):
+            return False, "verify_M_no_conflict"
+        q = rv._q(v.get("quote"))
+        if q and q not in flat:
+            return False, "verify_quote_not_verbatim"
+    return True, ""
+
+
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
-             decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2) -> tuple[dict | None, dict]:
+             decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
+             verify: bool = True) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。"""
     sources = list(user_turns) + list(interview)
     partner_src = rv.partner_sentences(user_turns, interview)
@@ -233,6 +266,12 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                 try:
                     raw = f.result()[0]
                     got, why = build(kind, level, json.loads(raw), sources, partner_src)
+                    if got and verify:
+                        vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
+                        ok, vwhy = verify_ok(level, vv, rv._flat(sources))
+                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "why")}
+                        if not ok:
+                            got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
                     got, why = None, f"call:{type(exc).__name__}"
                 log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why})

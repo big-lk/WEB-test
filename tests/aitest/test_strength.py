@@ -44,12 +44,17 @@ assert got is None and why.startswith("odd:"), why
 # 生成：最初に通った案を使う（偽の呼び出し）
 def fake(payload):
     name = payload["text"]["format"]["name"]
+    if name == "lvl_verify":
+        return json.dumps({"contradicts": True, "quote": "昔のことを話して笑いあいたい", "ordinary": True, "why": ""}, ensure_ascii=False), {}, 0
     assert name == "lvl_AM"
     return json.dumps({"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて、手早く焼いて食べること",
                        "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "昔のことを話して笑いあいたい",
                        "reason": "焼きながら話すと焦げやすいものです", "area": ""}, ensure_ascii=False), {}, 0
 got, log = lv.generate("A", "M", fake, "x", U, IV)
-assert got and log["status"] == "ok", log
+assert got and log["status"] == "ok" and got["verify"]["contradicts"], log
+assert lv.verify_ok("M", {"contradicts": False, "ordinary": True}, "")[0] is False
+assert lv.verify_ok("L", {"contradicts": True, "ordinary": True}, "")[0] is False
+assert lv.verify_ok("M", {"contradicts": True, "ordinary": False, "quote": ""}, "")[0] is False
 
 # core：強さは試験用の番号だけ
 assert c.cx_level({"cxStrength": {"A": "M"}}, "TEST-1", "A") == "M"
