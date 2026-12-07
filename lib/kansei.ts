@@ -22,11 +22,11 @@ export const kansei: Record<string, KanseiEntry> = {
 
 /** 首页「感性场」展示的 7 件作品（按时间） */
 export const FIELD_SHORT: Record<string, Record<Language, string>> = {
-  'fridge-timeline': { zh: 'Fridge Timeline', ja: 'Fridge Timeline', en: 'Fridge Timeline' },
+  'fridge-timeline': { zh: '冰箱灯寻', ja: '冷蔵庫ライトナビ', en: 'Fridge Light Finder' },
   'alive-energy-link': { zh: 'ALIVE', ja: 'ALIVE', en: 'ALIVE' },
   'smart-oven-timing': { zh: 'AI 预测图像烤箱', ja: 'AI 予測画像オーブン', en: 'AI Preview Oven' },
-  'co-creative-ai-training': { zh: 'AI 共创界面', ja: 'AI 共創インターフェース', en: 'AI Co-Creation UI' },
-  'transparent-driving-hud': { zh: '驾驶 HMI', ja: '運転 HMI', en: 'Driving HMI' },
+  'co-creative-ai-training': { zh: 'AI 主导权引导界面', ja: 'AI 主導権ガイド UI', en: 'AI Lead-Guiding UI' },
+  'transparent-driving-hud': { zh: '道路注意 HMI', ja: '道路注意 HMI', en: 'Road-Attention HMI' },
   frametrace: { zh: 'FrameTrace', ja: 'FrameTrace', en: 'FrameTrace' },
   'taste-again': { zh: '好久没吃', ja: 'Long Time No Taste', en: 'Long Time No Taste' },
 }

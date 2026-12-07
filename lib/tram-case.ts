@@ -1,6 +1,6 @@
 export const tramCopy = {
   zh: {
-    back: '返回作品', title: '札幌市电车身广告设计', category: '视觉传达 · 校地合作',
+    back: '返回作品', title: '札幌市电车身广告魅力提升方案', category: '视觉传达 · 校地合作',
     problemTitle: "札幌的新车广告遇到了什么困难？",
     designQuestion: "如果让旧车讲一家企业的过去，让新车讲它的下一步，能否让路人更留意车身广告，也让企业更愿意在新车上投放？",
     intro: "项目开始时，我注意到企业在札幌低地板新车 Sirius 上投放广告的意愿偏低。新车有鲜明的外形，侧面又有大面积深色车窗。和旧车相比，留给品牌色和大幅插画的空间更受限，可供企业参考的新车广告案例也较少。",
@@ -12,7 +12,7 @@ export const tramCopy = {
     modern: "新车上的迎宾空间", modernText: "新车的长窗下只剩一道窄带。整栋酒店缩进去，大堂入口就看不清了。我只取入口和灯光，用线描接起两侧，把原有车色留在画面里。",
   },
   ja: {
-    back: '作品一覧へ戻る', title: '札幌市電の車体広告デザイン', category: 'ビジュアルデザイン・地域連携',
+    back: '作品一覧へ戻る', title: '札幌市電 車体広告の魅力を高める提案', category: 'ビジュアルデザイン・地域連携',
     problemTitle: "札幌の新型車で広告を出しにくいのはなぜか",
     designQuestion: "企業の歩みを旧型車に、これからの姿を新型車に描いたら、街を歩く人は広告にもっと目を向けるだろうか。企業にとっても、新型車への出稿を考える理由になるだろうか。",
     intro: "出発点は、札幌の低床車シリウスに広告を出そうとする企業が少ないことに私が気づいたことだった。車両自体の意匠が強く、側面には大きな黒い窓が連なる。旧型車に比べて企業色や大きな絵を使える面が限られ、企業が参考にできる広告事例も少なかった。",
@@ -24,7 +24,7 @@ export const tramCopy = {
     modern: "新型車には客を迎える玄関を", modernText: "長い窓の下に建物全体を縮めると、玄関が小さく埋もれてしまう。そこで明かりのともる入口を切り取り、左右を線画でつないで車体本来の色を残した。",
   },
   en: {
-    back: 'Back to works', title: 'Advertising for two generations of Sapporo streetcars', category: 'Visual communication · University–city collaboration',
+    back: 'Back to works', title: 'Making Sapporo streetcar ads more appealing', category: 'Visual communication · University–city collaboration',
     problemTitle: "What made the newer Sapporo streetcars a difficult sell?",
     designQuestion: "If the old car showed where a company began and the new car showed where it wants to go, would more people notice the advertising? Would that give the company a reason to consider placing an ad on the new car?",
     intro: "At the start of the project I noticed that few companies were willing to advertise on Sapporo’s low-floor Sirius. Its distinctive body and broad band of dark windows leave less room for brand colours and large illustrations than the older cars do. Companies also had few examples of advertising on the newer cars to draw on.",
