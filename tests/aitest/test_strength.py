@@ -64,4 +64,8 @@ assert lv.rv.norm_partner("男朋友さん") == "彼氏さん"
 assert c.cx_level({"cxStrength": {"A": "M"}}, "TEST-1", "A") == "M"
 assert c.cx_level({"cxStrength": {"A": "M"}}, "P001", "A") == "H"
 assert c.cx_level({}, "TEST-1", "B") == "H"
+got, why = lv.build("C", "M", dict(vC, feeling="最近仕事で疲れているみたい"), SRC, PS)
+assert got is None and why == "feeling_echoes_evidence", why
+got, why = lv.build("C", "M", dict(vC, feeling="相手は勤め先の話をしたがっている"), SRC, PS)
+assert got is None and why == "feeling_self_ref", why
 print("OK strength")

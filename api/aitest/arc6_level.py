@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl6"   # lvl6：点検に「気持ちと段取りが筋が通るか」（G065 X16・X58）
+REVISION = "lvl7"   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
+# lvl6   # lvl6：点検に「気持ちと段取りが筋が通るか」（G065 X16・X58）
 # lvl5   # lvl5：入力に希望が無いとき、面接の「いい時間だった」場面を A に引いてよい（H1「鍋かな」で L が作れず H に落ちた）
 # lvl4   # lvl4：C の出典を参加者の言葉として引く、B の理由の語尾
 # lvl3   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
@@ -190,6 +191,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         return None, f"feeling:{feeling[:14]}"
     if rv.feeling_self_ref(partner, feeling):
         return None, "feeling_self_ref"
+    if re.match(r"(相手|お相手|彼|彼女)(は|が)", feeling):
+        return None, "feeling_self_ref"   # lvl7（M3：「後輩の方は、きっと相手は…」）
     if not (12 <= len(need) <= 52 and rv._verb_end(need)) or rv._BAN.search(need):
         return None, f"need:{need[:14]}"
     if not (8 <= len(reason) <= 44) or rv._BAN.search(reason):
@@ -202,6 +205,11 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     psrc = re.sub(r"\s", "", " ".join(partner_src))
     if ev and not (_quote_ok(ev, flat, 4, 42) and ev in psrc):
         ev = ""
+    if ev and level == "M":
+        bg = lambda x: {x[k:k + 2] for k in range(len(x) - 1) if not re.search(r"[、。\s]", x[k:k + 2])}
+        bf, be = bg(feeling), bg(ev)
+        if len(bf & be) >= 4 and len(bf & be) / max(1, len(bf)) >= 0.4:
+            return None, "feeling_echoes_evidence"   # lvl7（M3：「…構えてしまうタイプかも」とのことでしたが、本当は…構えてしまいやすいはず）
     if level == "L":
         ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
     elif not (ev or conflict):
