@@ -284,7 +284,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Independent: problem definition, interaction and UI, stall-detection logic, AI prompts, web prototype and simulation checks',
       methods: 'Review of own use, personas and scenarios, competitor comparison, simulated-user checks',
       next: 'The web prototype is usable (Japanese / English). Stall detection and leveling rules have only been checked on simulated data; next, 5–8 people will try it.',
-      description: 'Speaking practice for Chinese speakers studying and working in Japan. Pronunciation is supported with the phonetic notation Chinese speakers are used to, and practice centres on self-expression and what you really need to say in daily life and study: exercises are built from the words you use most, hints step up with the length of a pause when you stall, and stalls in meetings become practice scripts afterwards.',
+      description: 'Speaking practice for Chinese speakers studying and working in Japan. Chinese speakers read hiragana with ease but are slow with the readings of kanji verbs, and that is usually where their speech stalls. So practice centres on the words that come up most in your own speech and on your pauses, covering self-expression and what you really need to say in daily life and study; hints step up with the length of a pause, and stalls in meetings become practice scripts afterwards.',
       question: 'Reading and writing are fine, but speaking stalls. At a lab meeting it’s your turn; halfway through, the next word won’t come. Afterwards you only remember it went badly, not where you got stuck. Typical speaking apps drill textbook sentences and pronunciation scores, not the few lines you need tomorrow.',
       process: [
         ['Start from your own words', 'Just say it, mixing languages if needed; AI turns it into three versions for different settings, then you shadow and speak without looking.'],
@@ -985,7 +985,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '課題設定、インタラクションと画面、詰まり検出の仕組み、AI の指示文、Web 試作とシミュレーション検証を一人で担当',
       methods: '自分の使用の振り返り、ユーザー像と場面、競合比較、シミュレーションによる検証',
       next: 'Web 試作は利用可能（日本語 / 英語）。詰まり検出と昇段の規則はシミュレーションでのみ検証済み。次は 5〜8 人で実際に試す。',
-      description: '日本で学ぶ・働く中国語話者のための話す練習。中国語話者になじみのある発音表記で発音を支え、自己表現や生活・学習で本当に話す内容を練習する。自分がよく使う語の頻度で練習を組み立て、詰まったら間の長さに応じて段階的にヒントを出し、会議での詰まりは後で練習原稿にする。',
+      description: '日本で学ぶ・働く中国語話者のための話す練習。中国語話者はひらがなには慣れているが、日本語の漢字動詞の読みには反応が遅く、発言はたいていそこで止まる。そこで、自分の発話によく出る語と間を軸に、自己表現や生活・学習で本当に話す内容を練習する。詰まったら間の長さに応じて段階的にヒントを出し、会議での詰まりは後で練習原稿にする。',
       question: '読み書きはできるのに、話すと詰まる。ゼミで自分の番になり、半分話したところで次の言葉が出てこない。終わってからは「うまく話せなかった」とだけ覚えていて、どこで詰まったかは思い出せない。よくある会話アプリは教材の文と発音の点数で、明日話す数文の練習にはならない。',
       process: [
         ['自分の言葉から始める', 'まず話してみる。中国語まじりでよい。AI が場面別の三通りに整え、シャドーイングと見ないで話す練習へ。'],
@@ -1621,7 +1621,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：问题定义、交互与界面、卡顿识别逻辑、AI 提示词、网页原型与模拟验证',
       methods: '自身使用复盘、用户画像与场景、竞品对比、模拟用户验证',
       next: '网页原型已可试用（日语 / 英语）；卡顿识别和升级规则只在模拟数据上检验过，下一步请 5～8 人实测。',
-      description: '为在日本读研、工作的中国人设计的口语练习：用中文母语者习惯的标音方式辅助发音，练的是自我表达和生活、学习里真正要说的话。按自己发言的常用词频组织练习，卡住时按停顿时长逐级给提示，会后把卡点做成练习稿。',
+      description: '为在日本读研、工作的中国人设计的口语练习。中文母语者看平假名很熟，对日文汉字动词的读音却反应很慢，发言往往就卡在这些词上。所以练习以自己发言里的常用词和停顿为核心，练自我表达和生活、学习里真正要说的话；卡住时按停顿时长逐级给提示，会后把卡点做成练习稿。',
       question: '读写不差，开口却常卡住：组会轮到自己，说到一半，下一个词出不来。会后只记得“没说好”，想不起卡在哪。常见的口语 App 练教材句子、打发音分数，练的不是自己明天要说的那几句。',
       process: [
         ['从自己的话开始', '随口说一段，可以中日混杂；AI 整理成三种场合的说法，再跟读、对着说。'],
