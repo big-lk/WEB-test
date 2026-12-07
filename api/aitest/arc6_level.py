@@ -287,7 +287,7 @@ def drop_evidence(got: dict) -> dict:
     return g
 
 
-_ACT_KEYS = ("解散", "切り上げ", "一時間", "区切", "早めに", "省き", "省く", "控え", "絞")
+_ACT_KEYS = ("解散", "切り上げ", "一時間", "区切", "早めに")
 
 
 def repeats_prior(got: dict, decided: list[str] | None) -> str:
