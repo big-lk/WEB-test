@@ -86,6 +86,8 @@ if (QUERY.get("pilot") === "cx") {
     if (!QUERY.has(key)) QUERY.set(key, value);
   }
 }
+// 短い体験（?pilot=cx）。12/7 使用者：第1回がそのまま刺激 A なので、最初の入力に書く中身と量を案内する
+const CX_PILOT = QUERY.get("arc6Variant") === "cx" && QUERY.get("compact") === "1";
 if (["2", "3"].includes(QUERY.get("pilot"))) {
   for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_B"], ["variant", "generic_unranked"]]) {
     if (!QUERY.has(key)) QUERY.set(key, value);
@@ -885,6 +887,16 @@ if (INVITE_RICH) {
     // 「最初に答えたことも踏まえて」で、面接の答えが AI に伝わっていることを自然に示す（第3回の受け取り違いが「聞いていない」でなく「取り違えた」に見えるように）。
     TURN_PROMPTS[0].guide = "最初に答えたことも踏まえて、この夕食で相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。実現方法はまだ一つに決めなくてかまいません。";
     TURN_PROMPTS[0].placeholder = "夕食中の雰囲気や、夕食後の二人がどうなっていたらよいかを入力してください。";
+    if (CX_PILOT) {
+      // 12/7 使用者：書く中身（したいこと・理由や出来事・なってほしくないこと）と量（3〜4文、100字くらい）を示す。文言は候補
+      TURN_PROMPTS[0].guide = "最初に答えたことも踏まえて、この夕食をどんな時間にしたいかを、あなたの言葉で書いてください。次の三つを入れて、3〜4文（100字くらい）を目安にしてください。\n"
+        + "・どんな時間にしたいか（「〜したい」「〜な感じがいい」など）\n・そう思う理由や、前にあった具体的な出来事\n・こうはなってほしくない、ということ\n"
+        + "料理の名前だけでなく、お二人の過ごし方を書いてください。";
+      TURN_PROMPTS[0].placeholder = "〈どんな時間にしたいか〉。〈そう思う理由や、前の出来事〉。〈こうはなってほしくないこと〉。";
+      TURN_PROMPTS[0].title = "この夕食をどんな時間にしたいかを、理由と一緒に書く";
+      document.querySelector("#emptyConversation p")?.replaceChildren("この夕食をどんな時間にしたいかを、下の案内に沿って書いてください。");
+      INTERVIEW_TEXT.lead = "2．思いついたことを書いてください。このあとの対話では、AI はあなたが書いたことを手がかりに夕食を考えます。お二人ならではのことは、書かないと伝わりません。";
+    }
   }
 }
 const PREVIEW_MODE = QUERY.get("preview") === "1";
@@ -1378,6 +1390,7 @@ function renderTurn() {
   els.guideText.textContent = complete
     ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
     : cxPrompt ? cxPrompt.guide : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
+  els.guideText.style.whiteSpace = CX_PILOT && turn === 1 && !complete ? "pre-line" : "";
   if (AWAKEN) {
     // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
     let remind = els.guideText.parentElement.querySelector(".guide-remind");
