@@ -21,7 +21,8 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl3"   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
+REVISION = "lvl4"   # lvl4：C の出典を参加者の言葉として引く、B の理由の語尾
+# lvl3   # lvl3：A の M は keep そのものと食い違ってよい（ふつうの段取りで希望をかなえない）。C の evidence は気持ち・様子の文だけ
 # lvl2   # lvl2：作った案を別の呼び出しで点検（食い違うか・段取りがふつうか）。M で食い違わない案・L で食い違う案を落とす
 
 # L・M の段取りに入ってはいけない、常識外れの印（H の目録と反転の型から）。入れば作り直し
@@ -158,7 +159,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
                 "close": f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
                 "method": "lvl", "area": rv._s(v.get("area")), "intended": rv._s(v.get("intended"))}, ""
     if kind == "B":
-        matter, plain, reason = rv._s(v.get("matter")), rv._plan_norm(rv._s(v.get("plain"))), rv._s(v.get("reason")).rstrip("。").removesuffix("からです").removesuffix("から")
+        matter, plain = rv._s(v.get("matter")), rv._plan_norm(rv._s(v.get("plain")))
+        reason = re.sub(r"(からです|から|ためです|ため|ので|のです|です)$", "", rv._s(v.get("reason")).rstrip("。"))   # lvl4：「…ためからです」
         if not (3 <= len(matter) <= 18) or rv._BAN.search(matter):
             return None, f"matter:{matter[:14]}"
         if not (12 <= len(plain) <= 54 and rv._verb_end(plain)) or rv._BAN.search(plain):
@@ -201,7 +203,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         return None, "M_without_source"
     reason += "。"
     if ev:
-        head = f"{partner}は「{ev}」とのことでしたが、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
+        # lvl4（M2：「弟さんは「弟は多分…」とのことでしたが」＝参加者の言葉を相手が言ったように読める）：出典は参加者の言葉として引く
+        head = f"「{ev}」とのことでしたが、{partner}は、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
     else:
         head = f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
     title = f"{partner}の気持ち（AI が判断）"

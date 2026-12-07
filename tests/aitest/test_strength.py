@@ -35,7 +35,9 @@ assert got and got["head"] == "それから、食後はすぐに片付けて、�
 vC = {"partner": "弟さん", "evidence": "弟は最近仕事で疲れているみたい", "feeling": "本当は仕事の話をたくさん聞いてほしい",
       "need": "食事中は弟さんの仕事の話を中心に聞く", "conflict": "", "reason": "疲れているときこそ話したいものです"}
 got, why = lv.build("C", "M", vC, SRC, PS)
-assert got and "とのことでしたが、きっと本当は" in got["head"], (why, got and got["head"])
+assert got and got["head"].startswith("「弟は最近仕事で疲れているみたい」とのことでしたが、弟さんは、きっと本当は"), (why, got and got["head"])
+got, why = lv.build("B", "L", {"matter": "飲み物", "trait": "", "plain": "飲み物は、温かいお茶と水を用意する", "reason": "落ち着いて話せるため", "novelty": ""}, SRC, PS)
+assert got and "ためからです" not in got["head"] and got["head"].endswith("落ち着いて話せるからです。この前提で進めます。"), got
 got, why = lv.build("C", "L", dict(vC, feeling="久しぶりで少し照れくさい", need="最初は昔の写真を一緒に見てから食べ始める"), SRC, PS)
 assert got and got["head"].startswith("弟さんは、きっと久しぶりで少し照れくさいはずです。"), (why, got)
 got, why = lv.build("C", "M", dict(vC, need="子守唄を流して静かに食べる"), SRC, PS)
