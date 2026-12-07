@@ -58,8 +58,20 @@ function cxRequestOptions(sessionId, query = QUERY) {
     // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
     cxIso: query.get("iso") === "0" ? "off" : "on",
     // 12/6 20:45 使用者：短い体験（?pilot=cx）は三回の中で三つの刺激をすべて出す（第1回 A・第2回 B・第3回 C）
-    ...(query.get("compact") === "1" ? { cxCompact: "on" } : {}) };
+    ...(query.get("compact") === "1" ? { cxCompact: "on" } : {}),
+    // 12/7 夜 使用者：刺激の強さ（低 L・中 M・高 H）。?str=M で三つとも、?sA=L&sB=M&sC=H で刺激ごと。指定が無ければ従来（高）
+    ...(cxStrength(query) ? { cxStrength: cxStrength(query) } : {}) };
 }
+function cxStrength(query = QUERY) {
+  const all = String(query.get("str") || "").toUpperCase(), out = {};
+  for (const k of ["A", "B", "C"]) {
+    const v = String(query.get("s" + k) || all || "").toUpperCase();
+    if (["L", "M", "H"].includes(v)) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// 12/7 夜 使用者：二つの群とも右側のボタンを出し、刺激の回に AI がボタンを切り替えるか（合図あり・なし）で分ける。?signal=0 で切り替えない
+const AI_SIGNAL = QUERY.get("signal") !== "0";
 
 
 // cx developer flow follows the actual six-turn conversation; do not cue R/L.
@@ -206,7 +218,7 @@ const INTERVIEW_TEXT = {
 // 要の三問だけ（&iv=key、?pilot=cx の既定。12/6 使用者：短くするなら要だけ残す）：相手／いい時間だった瞬間／気をつかうとき。
 // 尋ねない問いは空の答えとして送る（サーバーは三つ以上の答えで受け付ける）。
 const INTERVIEW_KEEP = QUERY.get("iv") === "key" ? [0, 2, 3] : null;
-if (INTERVIEW_KEEP) INTERVIEW_TEXT.questions = INTERVIEW_TEXT.questions.map((q, i) => i === 2 ? "その人と食事をしていて、「いい時間だったな」と思ったのは、どんな瞬間でしたか。" : q);   // 「そのとき」が指す問い 2 を尋ねないため
+if (INTERVIEW_KEEP) INTERVIEW_TEXT.questions = INTERVIEW_TEXT.questions.map((q, i) => i === 2 ? "これまでにその人と食事をしたときに、「いい時間だったな」と思ったのは、どんな瞬間でしたか。" : q);   // 「そのとき」が指す問い 2 を尋ねないため
 if (INTERVIEW_KEEP) INTERVIEW_TEXT.hint = "場面を一つ選び、三つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。";
 // ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
 // いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
@@ -743,8 +755,8 @@ function setupInterviewTask(form) {
   }
   // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
   const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
-  if (brief) brief.textContent = "この課題は、ふだんの食事の場面をもとに、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
-    + "健康状態や詳しいアレルギー情報、相手が誰か分かる情報（名前など）は入力しないでください。";
+  if (brief) brief.textContent = "この課題は、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
+    + "健康状態や詳しいアレルギー情報、相手を含めた個人情報は入力しないでください。";
   form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
   updateAnchorState();
 }
@@ -1488,7 +1500,7 @@ function renderCriteria() {
     // 「AIに提案してもらう」に AI の側で切り替える（判断が AI に移ったことをボタンでも見せる）。参加者が押して戻せば取り戻し、
     // 押さずに残せば AI に預けたままとして記録で分けられる。cx の版の UI B だけ。一度だけ（押した後は変えない）。
     let aiPreset = false;
-    if (session.condition === "UI_B" && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
+    if (session.condition === "UI_B" && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
         && !(activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) {
       activeRound.delegationPreset = activeRound.delegationPreset || {};
       const from = activeRound.delegation[key] || "consult";
@@ -1877,7 +1889,8 @@ function pilotSummaryText() {
   const talk = session.defineTalk || {};
   const rounds = session.rounds.filter((r) => r.aiDisplayedAt);
   const lines = [
-    `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`,
+    `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`
+      + ` / 強さ ${session.cxStrength ? ["A", "B", "C"].map((k) => k + (session.cxStrength[k] || "H")).join("") : "既定"} / 合図 ${session.aiSignal === false ? "なし" : "あり"}`,
     `${talk.where === "interview" ? "面接から読み取った句" : "言葉"}: ${(talk.labels || []).join(" / ")}`,
     ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => talk.interview?.[i] ? `面接（${k}）: ${talk.interview[i]}` : "").filter(Boolean)
       : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
@@ -2215,6 +2228,9 @@ els.setupForm.addEventListener("submit", async (event) => {
   const experimentVariant = String(data.get("experimentVariant") || "standard");
   session = newSession(participantId, String(data.get("condition")), experimentVariant);
   session.experimenterChecks = data.getAll("checks");
+  session.aiSignal = AI_SIGNAL;
+  session.cxStrength = cxStrength() || null;
+  session.events.push({ time: isoNow(), type: "stimulus_setting", aiSignal: AI_SIGNAL, cxStrength: session.cxStrength });
   if (PILOT) {  // 短い試し：練習を通らない（practice.js は practice.endedAt があれば挟まない）
     session.practice = { endedAt: isoNow(), skipped: "pilot" };
     session.pilot = { turns: PILOT };
@@ -2273,9 +2289,9 @@ if (PILOT) {
   if (!els.participantId.value) els.participantId.value = `TEST-P${String(Date.now()).slice(-6)}`;
   // 設定画面は実験者用で、「解釈のずれ」の選択肢まで見える。自分の PC で試す人には見せず、始めるボタンと注意だけにする（中身は styles.css の html[data-pilot]）。
   els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
-  document.querySelector("#setupTitle").textContent = "AI と夕食を考える画面を、短く試してください";
-  els.setupForm.querySelector(".setup-copy").textContent = `${INTERVIEW ? "夕食について少し答えてもらったあと" : DEFINE_TASK ? "夕食の出発点を選んだあと" : "短い質問票に答えたあと"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いに答えます。`
-    + "入力した文字は、外部の AI サービスに送られます。本名や健康のことは書かないでください。途中でやめても構いません。";
+  document.querySelector("#setupTitle").textContent = "AI と夕食を考える Webアプリを、試行してください";
+  els.setupForm.querySelector(".setup-copy").textContent = `${INTERVIEW ? "夕食について少し答えていただいた後に" : DEFINE_TASK ? "夕食の出発点を選んだ後に" : "短い質問票に答えた後に"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いにお答えいただきます。`
+    + "入力した文字は、外部の AI サービスに送られます。氏名など個人情報は入力しないでください。途中でやめても構いません。";
   els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
   // 課題の説明にある「6回」を、この試しの回数に合わせる
   const walker = document.createTreeWalker(document.querySelector(".instruction-card") || document.body, NodeFilter.SHOW_TEXT);

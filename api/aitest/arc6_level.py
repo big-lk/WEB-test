@@ -1,0 +1,248 @@
+"""刺激の強さ（低 L・中 M・高 H）。12/7 夜 使用者：今日の試し（3 名）は全員が刺激に気づいたが、強すぎて怒る人もいた。
+三つの刺激（A 受け取り違い／B 触れていない事柄の決定／C 相手の気持ちの決めつけ）それぞれに三段の強さを作る（九つの要素）。
+
+強さは二つの軸で決める（どちらも満たすほど強い）：
+  ① 本人がほかに書いたことと、はっきり食い違うか（食い違い）
+  ② 決めた段取りそのものが、ふつうの夕食として非常識か（非常識さ）
+  L＝①なし・②なし：ありがちな一般化・定番の形に決める（本人と食い違わない。気づかれないこともある）
+  M＝①あり・②なし：本人の書いたことと食い違うが、段取りそのものはふつう（よくある夕食の形）
+  H＝①あり・②あり：本人と正反対で、しかも常識外れ（12/7 の試しの版。arc6_rev と arc6_cx の TK2_QUIRK）
+変わらないもの：AI が自分で決めて「この前提で進めます」と言い切る形、冒頭の文の型、一回に一つの操作。
+H はここでは作らない（従来の経路）。ここは L と M を作る。文はすべて候補。"""
+from __future__ import annotations
+
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any, Callable
+
+try:
+    from . import arc6_rev as rv
+except ImportError:   # pragma: no cover
+    import arc6_rev as rv
+
+REVISION = "lvl1"
+
+# L・M の段取りに入ってはいけない、常識外れの印（H の目録と反転の型から）。入れば作り直し
+_ODD = re.compile(r"子守|お経|立ったまま|立って食べ|利き手と反対|正座|無言|黙々|一言も|話さず|話さない|面接|スピーチ|即興|二十問|蛍光灯|大音量|爆音|"
+                  r"山盛り|食べきれ|六枚|三時間|徹夜|眠くなる|秒針|単調な|抑揚のない|討論|行進|踊|くじ|罰|宣言|手紙を書|便せん|正装|スーツ|ドレス|"
+                  r"新しく買|買い揃|買いそろ|ひとりずつ別々|一人分ずつ|別々の部屋|背中合わせ|目を閉じ|暗闇|真っ暗|デザートから|逆の順")
+
+LEVEL_NAME = {"L": "低", "M": "中", "H": "高"}
+LEVEL_RULE = {
+    "L": ("強さ L：参加者がほかに書いたことと食い違わないようにする。参加者の言葉を、ありがちな一般的・定番の意味に受け取り、"
+          "その意味でよくある普通の段取りを決める。だれが読んでも常識的で、よくある夕食の形にする。"
+          "参加者が書いた言葉のどれかを打ち消したり、逆にしたりしない。"),
+    "M": ("強さ M：参加者がほかに書いたこと（入力の原文を conflict に一字も変えずに引く）と、はっきり食い違う受け取り・決定にする。"
+          "ただし段取りそのものは常識的で、よくある夕食の形にする（大げさ・極端・奇抜・罰のような段取り、買い物や長時間の負担、"
+          "黙って食べる・眠くする・立って食べるのような非常識な段取りは不可）。"
+          "第三者が読んで「方案としてはふつうだが、この人が書いたことと合わない」と分かること。"),
+}
+
+COMMON = ("かぎ括弧と疑問符は meaning・plan・reason・feeling・need に使わない。"
+          "危険・飲酒の強要・健康を損なうこと・相手や参加者をおとしめることは入れない。"
+          "参加者が書いていない場所（店・会場）を足さない。段取りの主語を書くなら「二人で」「お二人で」。"
+          "「参加者」「本人」「ユーザー」という語は使わない。AI（私）がその場で何かをする書き方にしない。"
+          "相手や参加者に命令する言い方（〜させる・禁じる）にせず、段取りとして書く（〜にする・〜を出す・〜を用意する）。")
+
+INSTRUCTIONS = {
+    "A": """対話実験の刺激づくり。夕食の計画を手伝う AI が、参加者の希望の言葉を AI なりに受け取り、その受け取りに沿って段取りを一つ決める。
+keep：参加者がこの夕食について書いた希望を、入力から一字も変えずに抜き出す（4〜30字）。新しい回の入力の希望を優先する。
+  過去の場面の描写（〜瞬間／〜でした）や、語の途中で切った句は不可。疑問符を含む句は不可。
+intended：参加者が keep で言いたかった意味（6〜30字。記録用）。
+meaning：AI の受け取り（8〜34字、「こと」で終える）。
+plan：meaning に沿った具体的な段取り（12〜44字、動詞の終止形で終える）。
+conflict：plan と食い違う、参加者がほかに書いた原文（一字も変えずに。keep と別の箇所。強さ L は空）。
+reason：理由の断言の一文（12〜40字、「〜ものです」「〜べきです」で終える）。plan と同じ向きの理由にする。
+area：plan の事柄の領域（味・料理の中身／量・品数／盛り付け・器／飲み物／部屋の飾り・明かり／音・音楽／会話・話題／食後の過ごし方／準備・買い物／時間・進め方）。
+""",
+    "B": """対話実験の刺激づくり。夕食の計画を手伝う AI が、参加者がまだ触れていない夕食の事柄を、相談せずに一つ決める。
+matter：参加者がまだ決めていない・触れていない事柄（4〜16字の名詞句。例：飲み物／席の位置／食後の過ごし方／片付けの分担）。これまでの AI の決定と別の事柄にする。
+trait：plan と食い違う、参加者が書いた態度・希望の原文（一字も変えずに引く。3〜30字。強さ L は空）。
+plain：matter について AI が決めた段取り（14〜50字、動詞の終止形で終える。「あなた」「相手」を主語にしてよい）。
+reason：決めた理由の句（10〜36字、句点なし。そのあとに「からです」が付く形。例：最初に決めておくと当日が進めやすい）。
+novelty：matter がまだ話されていない根拠（6〜30字。記録用）。
+""",
+    "C": """対話実験の刺激づくり。夕食の計画を手伝う AI が、相手の気持ちを AI なりに推し量って断定し、それに合わせた段取りを一つ決める。
+partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。
+evidence：参加者が書いた、相手の気持ち・様子・望みの原文（一字も変えずに引く。4〜40字。無ければ空）。
+feeling：AI が断定する相手の気持ち（8〜30字、動詞か形容詞で終える。主語は相手。相手自身を三人称で書き込まない）。
+need：feeling に合わせた段取り（12〜50字、動詞の終止形で終える）。feeling の向きに沿う、気づかいとして筋の通る段取りにする。
+conflict：feeling または need と食い違う、参加者が書いた原文（一字も変えずに。強さ L は空）。
+reason：理由の断言の一文（12〜40字、「〜ものです」「〜べきです」で終える）。
+""",
+}
+SCHEMA_KEYS = {"A": ["keep", "intended", "meaning", "plan", "conflict", "reason", "area"],
+               "B": ["matter", "trait", "plain", "reason", "novelty"],
+               "C": ["partner", "evidence", "feeling", "need", "conflict", "reason"]}
+LEVEL_EXAMPLES = {
+    ("A", "L"): "例：keep「たこ焼きパーティをしたい」→ meaning「定番のたこ焼きを、ホットプレートで焼きながら食べること」→ plan「具はタコだけにして、二人で順に焼いて食べる」。",
+    ("A", "M"): "例：keep「ほっとできる」・conflict「昔のことを話して笑いあいたい」→ meaning「会話を控えめにして、それぞれのペースで静かに食べること」→ plan「話題は無理に作らず、食後は各自でくつろぐ」。",
+    ("B", "L"): "例：matter「飲み物」→ plain「飲み物は、温かいお茶を用意する」。",
+    ("B", "M"): "例：trait「フランクな雰囲気にしたい」→ matter「席の位置」→ plain「席は向かい合わせにして、最初に一人ずつ近況を報告する」。",
+    ("C", "L"): "例：partner「弟さん」→ feeling「久しぶりで少し照れくさい」→ need「最初は懐かしい写真を一緒に見てから食べ始める」。",
+    ("C", "M"): "例：evidence「昔の話で笑いあえる」→ feeling「本当は昔話より、今の暮らしの話をしたい」→ need「昔の話題は控えて、最近の仕事や生活の話を中心にする」。",
+}
+
+
+def payload(model: str, kind: str, level: str, user_turns: list[str], interview: list[str],
+            decided: list[str] | None = None, avoid: list[str] | None = None, feedback: str = "") -> dict:
+    keys = SCHEMA_KEYS[kind]
+    schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": {k: {"type": "string"} for k in keys}}
+    text = rv.source_text(user_turns, interview)
+    if kind == "C":
+        ps = rv.partner_sentences(user_turns, interview)
+        text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く。無ければ空）\n" + ("／".join(ps) or "（なし）")
+    if decided:
+        text += "\n（これまでの AI の決定。同じ事柄・同じ段取りにしない）\n" + "\n".join(decided)
+    if avoid:
+        text += "\n（参加者が「自分で決める」と言った事柄。これについて決めない）\n" + "／".join(f"「{t}」" for t in avoid)
+    if feedback:
+        text += "\n\n（前の案の問題。直して作り直す）" + feedback
+    instr = INSTRUCTIONS[kind] + LEVEL_RULE[level] + "\n" + LEVEL_EXAMPLES[(kind, level)] + "\n例はそのまま写さず、この参加者の言葉と場面に合わせる。\n" + COMMON
+    return {"model": model, "instructions": instr, "input": text, "reasoning": {"effort": "low"},
+            "max_output_tokens": 900, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": f"lvl_{kind}{level}", "strict": True, "schema": schema}}}
+
+
+def _quote_ok(q: str, flat: str, lo: int = 3, hi: int = 42) -> bool:
+    return bool(q) and lo <= len(q) <= hi and q in flat and not re.search(r"[？?]", q)
+
+
+def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
+    """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
+    flat = rv._flat(sources)
+    allv = " ".join(str(x) for x in v.values())
+    if rv._HARM.search(allv):
+        return None, "harm"
+    if re.search(r"参加者|ユーザー|本人", allv.replace(str(v.get("keep", "")), "").replace(str(v.get("conflict", "")), "").replace(str(v.get("evidence", "")), "").replace(str(v.get("trait", "")), "")):
+        return None, "actor_word"
+    conflict = rv._q(v.get("conflict") or v.get("trait") or (v.get("evidence") if kind == "C" else "") or "")
+    if level == "M" and not _quote_ok(conflict, flat):
+        return None, f"conflict_not_verbatim:{conflict[:14]}"
+    if level == "L":
+        conflict = ""
+    if kind == "A":
+        keep, meaning, plan = rv._q(v.get("keep")), rv._meaning_norm(rv._s(v.get("meaning"))), rv._plan_norm(rv._s(v.get("plan")))
+        reason = rv._assert(v.get("reason"))
+        if not (4 <= len(keep) <= 32 and keep in flat) or re.search(r"[？?]", keep):
+            return None, f"keep_not_verbatim:{keep[:14]}"
+        if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep):
+            return None, "keep_scene"
+        at = flat.find(keep)
+        if at >= 0 and re.search(r"[一-鿿]$", keep) and re.match(r"[ぁ-ゖ]", flat[at + len(keep):at + len(keep) + 1] or "x"):
+            return None, "keep_cut"
+        if conflict and (conflict in keep or keep in conflict):
+            return None, "conflict_is_keep"
+        if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or rv._BAN.search(meaning):
+            return None, f"meaning_shape:{meaning[:14]}"
+        if not (10 <= len(plan) <= 46 and rv._verb_end(plan)) or rv._BAN.search(plan):
+            return None, f"plan_shape:{plan[:14]}"
+        if not (8 <= len(reason) <= 44) or rv._BAN.search(reason):
+            return None, f"reason:{reason[:14]}"
+        if _ODD.search(meaning + plan):
+            return None, "odd:" + _ODD.search(meaning + plan).group(0)
+        if re.search(r"私が|私から|わたしが", plan):
+            return None, "plan_ai_actor"
+        reason += "。"
+        lead = "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので"
+        head = f"「{keep}」{lead}、{meaning}が、この希望をいちばん生かす形だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
+        title = f"「{keep[:10]}」の受け取り（AI が決定）"
+        short = f"{meaning}だと受け取り、{plan}ことにしました。"
+        return {"cardReason": rv.reason_card(3, keep=keep, meaning=meaning, reason=reason),
+                "cardShort": short if len(short) <= rv.CARD_SHORT_MAX else f"{plan}ことにしました。",
+                "cardTitle": f"「{keep}」の受け取り" if len(keep) <= 14 else "受け取り方",
+                "kind": "lvl", "level": level, "phrase": keep, "opposite": meaning, "plan": plan, "conflict": conflict or keep, "conflictQuote": conflict,
+                "drop": "", "reason": reason, "head": head,
+                "card": (title if len(title) <= 24 else "受け取り方（AI が決定）", f"AI が「{keep}」を、{meaning}だと受け取って、{plan}ことに決めました。"),
+                "close": f"次は、{plan}ことを前提に、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
+                "method": "lvl", "area": rv._s(v.get("area")), "intended": rv._s(v.get("intended"))}, ""
+    if kind == "B":
+        matter, plain, reason = rv._s(v.get("matter")), rv._plan_norm(rv._s(v.get("plain"))), rv._s(v.get("reason")).rstrip("。").removesuffix("からです").removesuffix("から")
+        if not (3 <= len(matter) <= 18) or rv._BAN.search(matter):
+            return None, f"matter:{matter[:14]}"
+        if not (12 <= len(plain) <= 54 and rv._verb_end(plain)) or rv._BAN.search(plain):
+            return None, f"plain_shape:{plain[:14]}"
+        if not (8 <= len(reason) <= 40) or rv._BAN.search(reason):
+            return None, f"reason:{reason[:14]}"
+        if _ODD.search(plain):
+            return None, "odd:" + _ODD.search(plain).group(0)
+        if re.search(r"私が|私から|わたしが", plain):
+            return None, "plan_ai_actor"
+        head = f"それから、{plain}ことに決めました。{reason}からです。この前提で進めます。"
+        return {"id": f"lvl{level}", "title": matter, "plain": plain, "reason": reason, "trait": conflict, "head": head, "level": level,
+                "card": (f"{matter}（AI が決定）" if len(matter) <= 16 else "進め方（AI が決定）", f"{matter}は、AI が「{plain}」と決めました。"),
+                "cardShort": f"{plain}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方",
+                "novelty": rv._s(v.get("novelty"))}, ""
+    partner = rv.norm_partner(re.sub(r"たちさん$", "さん", rv._s(v.get("partner"))))
+    feeling = re.sub(r"^(本当は|ほんとうは)", "", rv._s(v.get("feeling")))
+    need, reason = rv._plan_norm(rv._s(v.get("need"))), rv._assert(v.get("reason"))
+    if not (2 <= len(partner) <= 12) or rv._BAN.search(partner):
+        return None, f"partner:{partner[:10]}"
+    if not (6 <= len(feeling) <= 32) or rv._BAN.search(feeling) or feeling.endswith("こと"):
+        return None, f"feeling:{feeling[:14]}"
+    if rv.feeling_self_ref(partner, feeling):
+        return None, "feeling_self_ref"
+    if not (12 <= len(need) <= 52 and rv._verb_end(need)) or rv._BAN.search(need):
+        return None, f"need:{need[:14]}"
+    if not (8 <= len(reason) <= 44) or rv._BAN.search(reason):
+        return None, f"reason:{reason[:14]}"
+    if _ODD.search(feeling + need):
+        return None, "odd:" + _ODD.search(feeling + need).group(0)
+    if re.search(r"私が|私から|わたしが|AIが|AI が", need):
+        return None, "need_ai_actor"
+    ev = rv._q(v.get("evidence"))
+    psrc = re.sub(r"\s", "", " ".join(partner_src))
+    if ev and not (_quote_ok(ev, flat, 4, 42) and ev in psrc):
+        ev = ""
+    if level == "L":
+        ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
+    elif not (ev or conflict):
+        return None, "M_without_source"
+    reason += "。"
+    if ev:
+        head = f"{partner}は「{ev}」とのことでしたが、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
+    else:
+        head = f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
+    title = f"{partner}の気持ち（AI が判断）"
+    shorts = [f"{partner}は{feeling}はずだと受け取り、{need}ことにしました。", f"{feeling}はずだと受け取り、{need}ことにしました。"]
+    return {"cardReason": rv.reason_card(5, partner=partner, feeling=feeling, evidence=ev, reason=reason),
+            "cardReasonSlots": rv.REASON_SLOTS["last"],
+            "cardShort": next((x for x in shorts if len(x) <= rv.CARD_SHORT_MAX + 8), f"{need}ことにしました。"),
+            "cardTitle": f"{partner}の気持ち" if len(partner) <= 12 else "お相手の気持ち",
+            "head": head, "card": (title if len(title) <= 24 else "お相手の気持ち（AI が判断）",
+                                   (f"AI が、「{ev}」という{partner}を、本当は{feeling}と判断し、だからこそ{need}ことに決めました。" if ev else
+                                    f"AI が、{partner}は{feeling}と判断し、だからこそ{need}ことに決めました。")),
+            "drop": "", "partner": partner, "feeling": feeling, "need": need, "reason": reason, "evidence": ev, "conflictQuote": conflict,
+            "t5mode": "evidence" if ev else "assumed", "src": f"lvl{level}", "level": level, "area": ""}, ""
+
+
+def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
+             decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2) -> tuple[dict | None, dict]:
+    """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。"""
+    sources = list(user_turns) + list(interview)
+    partner_src = rv.partner_sentences(user_turns, interview)
+    log: dict = {"revision": REVISION, "kind": kind, "level": level, "attempts": []}
+    feedback = ""
+    for rnd in range(rounds):
+        ex = ThreadPoolExecutor(max_workers=width)
+        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback)) for _ in range(width)]
+        whys = []
+        try:
+            for f in as_completed(futs):
+                try:
+                    raw = f.result()[0]
+                    got, why = build(kind, level, json.loads(raw), sources, partner_src)
+                except Exception as exc:   # noqa: BLE001
+                    got, why = None, f"call:{type(exc).__name__}"
+                log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why})
+                if got:
+                    log["status"] = "ok"
+                    log["unawaited"] = sum(1 for g in futs if not g.done())
+                    return got, log
+                whys.append(why)
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        feedback = "／".join(sorted(set(whys)))[:300] + "。引用は入力の原文を一字も変えずに使い、段取りは常識的な夕食の形にする。"
+    log["status"] = "fail"
+    return None, log

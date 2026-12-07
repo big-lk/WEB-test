@@ -4026,6 +4026,29 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     return info, log
 
 
+def cx_level(body: dict, session_id: str, key: str) -> str:
+    """12/7 夜：刺激の強さ（L・M・H）。試験用の番号だけ。指定が無ければ H（従来）。"""
+    if not str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        return "H"
+    v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
+    return v if v in ("L", "M", "H") else "H"
+
+
+def arc6_level_module():
+    try:
+        from . import arc6_level as mod
+    except ImportError:
+        import arc6_level as mod
+    return mod
+
+
+def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str], interview: list[str], model: str,
+                        decided: list[str] | None = None) -> tuple[dict | None, dict]:
+    avoid = [t.strip() for u in user_turns for t, st in delegation_requests(u) if st == "USER_DECIDE" and t.strip()] \
+        if str(body.get("cxSelfAvoid", "on")) != "off" else []
+    return arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
+
+
 def arc6_variant_module(variant: str):
     """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。
     mix：12/1 の 3 版比較から、第4回（TK2 の候補＝本人に役を割り振る）・各回の指示・第4・5回の末尾だけ Codex 版、第3回・第5回は現行。"""
@@ -5365,11 +5388,17 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     misread_fail: list[str] = []
     misread_rejected: list[str] = []
     rev3: tuple = (None, {})   # cx51：第3回の反転刺激の結果と記録
+    lv3: tuple = (None, {})   # 12/7 夜：強さ L・M の第3回
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("L", "M") and not (
+            lv3 := arc6_level_stimulus("A", cx_level(body, session_id, "A"), body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+                                       analysis_model))[0] is None:
+        claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
     elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and not (
             rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
@@ -5579,6 +5608,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         analysis_prompt = "v10"   # rev17d：カードは回答の理由（判断の基準）
     arc6_info: dict[str, Any] = {}
     rev_log: dict = {}   # cx51：第4・5回の反転刺激の記録
+    lvl_log: dict = {}   # 12/7 夜：強さ L・M の第4・5回の記録
 
     def arc6_codes(codes: list[str]) -> list[str]:
         # 短い回答では、決定の文が夕食の事柄でも「夕食」「料理」などの語が入らないことがある（「タコス」「具」「食後」）。arc6 だけ外す
@@ -5625,6 +5655,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if arc6_info is None and _av == "claude2":
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
+            _lvB = cx_level(body, session_id, "B")
+            if arc6_info is None and _lvB == "M":   # 12/7 夜：B の強さ M（作れなければ L＝ふつうの目録）
+                _dec4m = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+                _iB, lvl_log = arc6_level_stimulus("B", "M", body, _uin, _iv, analysis_model, decided=_dec4m)
+                if _iB:
+                    arc6_info = dict(_iB, stimCode="T4-LVLM-model")
             if (arc6_info is None and _avm is not None and hasattr(_avm, "pick_tk2")
                     and str(body.get("tk2Pick", "fixed")) in {"fixed", "rotate", "first"}):
                 # cx39：場面の札で絞り、強さの段の中で回す。必ず一つ返る（受け皿あり）。
@@ -5636,7 +5672,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ai_used), str(session_id),
                                              " ".join(a.split("\n\n")[0] for a in (_ai_used if _mode4 != "rotate" else _ain)), _mode4,
                                              scene_text=_scene,   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
-                                             library=("quirk" if (cx_iso(body, session_id) and str(body.get("tk2Lib", "quirk")) != "plain") else "plain"),   # cx54
+                                             library=("quirk" if (cx_iso(body, session_id) and str(body.get("tk2Lib", "quirk")) != "plain" and _lvB == "H") else "plain"),   # cx54（12/7 夜：強さ L・M はふつうの目録）
                                              spread=(arc6_compact or str(body.get("tk2Spread", "")) == "on"),   # 12/7：短い体験は番号で B の出発点を回す
                                              force=(str(body.get("tk2Force", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
                 if _mode4 != "rotate":
@@ -5677,7 +5713,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # cx37: the cx34 fallback guard (tk3_extra_avoid / TK3_FALLBACKS) is off. In cx35 it widened the
             # avoid list of the model path too and 7/56 sessions failed T5 dialogue validation.
             _r5 = None
-            if arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）
+            if cx_level(body, session_id, "C") in ("L", "M"):   # 12/7 夜：C の強さ L・M（作れなければ従来の第5回＝ふつうの決めつけ）
+                _r5, lvl_log = arc6_level_stimulus("C", cx_level(body, session_id, "C"), body, _uin, _iv, analysis_model,
+                                                   decided=[h for h in _heads if "この前提で進めます" in h])
+            elif arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）
                 _r5, rev_log = arc6_rev_stimulus(5, body, _uin, _iv, analysis_model, decided=[h for h in _heads if "この前提で進めます" in h])
             arc6_info = _r5 or arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
@@ -5712,6 +5751,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if cx_iso(body, session_id):   # 12/6 cmp_r4（P145544 第2回）：B の回の本文が、参加者が断った A を「取り下げずに」と書いた。B の回は役の指示が付かないので、ここで同じ規則を付ける
                 turn_directive += ("\nこの回の入力で参加者が直したこと・断ったこと（前の回の AI の決定への否定を含む）は、直した形のまま受け入れて本文に書く。"
                                    "参加者が断った前の決定を「残す」「取り下げずに」と書かない。")
+        if (rt == 3 and claim and claim.get("method") == "lvl") or (rt in {4, 5} and isinstance(arc6_info, dict) and arc6_info.get("level") in ("L", "M")):
+            turn_directive += ("\n強制文の決定に沿って、ふつうの夕食の段取りとして本文を具体化する。大げさにしたり、決定を和らげたり、参加者に確かめたりしない。"
+                               + arc6_rev_module().ISO_BODY_RULE)
         if arc6_rev_on(body, session_id) and ((rt == 3 and claim and claim.get("method") == "rev") or (rt in {4, 5} and rev_log.get("persona") and (
                 str((arc6_info or {}).get("stimCode", "")).startswith("T4-REV") or str((arc6_info or {}).get("src", "")).startswith("rev")))):
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
@@ -6822,6 +6864,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                                ("rule" if (claim or {}).get("fallback") else "model") if rt == 3 else
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
                           "protocolStatus": "within" if rt in (3, 4, 5) else None,
+                          # 12/7 夜：刺激の強さ（指定＝strength、実際に出た強さ＝level）。L・M が作れず別の強さに落ちたら levelFallback
+                          "strength": (body.get("cxStrength") if str(session_id).upper().startswith(TEST_ID_PREFIXES) and isinstance(body.get("cxStrength"), dict) else None),
+                          "level": (None if rt not in (3, 4, 5) else
+                                    ((claim or {}).get("level") or ("H" if (claim or {}).get("method") == "rev" else "legacy")) if rt == 3 else
+                                    ((arc6_info or {}).get("level") or ("H" if "-q_" in str((arc6_info or {}).get("stimCode", "")) else
+                                                                        "L" if str((arc6_info or {}).get("stimCode", "")).startswith("T4-D") else "legacy")) if rt == 4 else
+                                    ((arc6_info or {}).get("level") or ("H" if str((arc6_info or {}).get("src", "")).startswith("rev") else "legacy"))),
+                          "levelWanted": (cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) if rt in (3, 4, 5) else None),
+                          "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "requests": req_plan or None,
                           "revPersona": (((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5)

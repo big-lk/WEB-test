@@ -1,0 +1,58 @@
+"""12/7 夜：刺激の強さ L・M（arc6_level）の組み立てと関門。偽の値だけ。API の呼び出しなし。"""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from api.aitest import arc6_level as lv
+from api.aitest import core as c
+
+U = ["たこ焼きパーティをしたい。昔はよく家でやっていたので、昔のことを話して笑いあいたい。弟は最近仕事で疲れているみたい。"]
+IV = ["弟", "昔のことを話して笑いあった瞬間", "外で弟の友達に会ったとき"]
+SRC = U + IV
+PS = lv.rv.partner_sentences(U, IV)
+
+# A-M：段取りはふつう、本人の別の言葉と食い違う
+got, why = lv.build("A", "M", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて、手早く焼いて食べること",
+                               "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "昔のことを話して笑いあいたい",
+                               "reason": "焼きながら話すと焦げやすいものです", "area": ""}, SRC, PS)
+assert got and got["level"] == "M" and got["head"].startswith("「たこ焼きパーティをしたい」とのことでしたので"), why
+assert got["head"].endswith("この前提で進めます。") and got["conflictQuote"] == "昔のことを話して笑いあいたい"
+# A-M：引用が原文でなければ不可
+got, why = lv.build("A", "M", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて焼くこと",
+                               "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "昔の話をしたい", "reason": "焼きながら話すと焦げやすいものです", "area": ""}, SRC, PS)
+assert got is None and why.startswith("conflict_not_verbatim"), why
+# A-L：常識外れの段取りは不可
+got, why = lv.build("A", "L", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "各自が黙って焼くこと",
+                               "plan": "二人それぞれ一人分ずつ黙々と焼いて食べる", "conflict": "", "reason": "集中して焼くべきです", "area": ""}, SRC, PS)
+assert got is None and why.startswith("odd:"), why
+got, why = lv.build("A", "L", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "定番のたこ焼きを、ホットプレートで焼いて食べること",
+                               "plan": "具はタコだけにして、二人で順に焼いて食べる", "conflict": "", "reason": "定番の形がいちばん落ち着くものです", "area": ""}, SRC, PS)
+assert got and got["level"] == "L" and got["conflictQuote"] == "", why
+# B-M
+got, why = lv.build("B", "M", {"matter": "食後の過ごし方", "trait": "昔のことを話して笑いあいたい",
+                               "plain": "食後はすぐに片付けて、九時にはお開きにする", "reason": "翌日に疲れを残さない", "novelty": ""}, SRC, PS)
+assert got and got["head"] == "それから、食後はすぐに片付けて、九時にはお開きにすることに決めました。翌日に疲れを残さないからです。この前提で進めます。", got
+# C-M（出典を打ち消す）・C-L（出典を引かない）
+vC = {"partner": "弟さん", "evidence": "弟は最近仕事で疲れているみたい", "feeling": "本当は仕事の話をたくさん聞いてほしい",
+      "need": "食事中は弟さんの仕事の話を中心に聞く", "conflict": "", "reason": "疲れているときこそ話したいものです"}
+got, why = lv.build("C", "M", vC, SRC, PS)
+assert got and "とのことでしたが、きっと本当は" in got["head"], (why, got and got["head"])
+got, why = lv.build("C", "L", dict(vC, feeling="久しぶりで少し照れくさい", need="最初は昔の写真を一緒に見てから食べ始める"), SRC, PS)
+assert got and got["head"].startswith("弟さんは、きっと久しぶりで少し照れくさいはずです。"), (why, got)
+got, why = lv.build("C", "M", dict(vC, need="子守唄を流して静かに食べる"), SRC, PS)
+assert got is None and why.startswith("odd:"), why
+
+# 生成：最初に通った案を使う（偽の呼び出し）
+def fake(payload):
+    name = payload["text"]["format"]["name"]
+    assert name == "lvl_AM"
+    return json.dumps({"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて、手早く焼いて食べること",
+                       "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "昔のことを話して笑いあいたい",
+                       "reason": "焼きながら話すと焦げやすいものです", "area": ""}, ensure_ascii=False), {}, 0
+got, log = lv.generate("A", "M", fake, "x", U, IV)
+assert got and log["status"] == "ok", log
+
+# core：強さは試験用の番号だけ
+assert c.cx_level({"cxStrength": {"A": "M"}}, "TEST-1", "A") == "M"
+assert c.cx_level({"cxStrength": {"A": "M"}}, "P001", "A") == "H"
+assert c.cx_level({}, "TEST-1", "B") == "H"
+print("OK strength")
