@@ -83,4 +83,7 @@ assert got and "きっと本当は仕事の話を" in got["head"] and "弟は" n
 # G068 の v3 で正しい M だった二例は落とさない
 assert not lv._self_contra("食後は映像より会話で穏やかに過ごすこと", "食後はドラマを流さず、会話を中心に過ごす")
 assert not lv._self_contra("会話の数を抑えて、落ち着いて食事を楽しむこと", "話題は一つに絞り、会話は控えめにして食事を進める")
+# lvl12：前の回と同じ種類の事柄（片付け）を決め直さない
+assert lv.repeats_prior({"need": "食べ終えたら二人で食器と鉄板をすぐに洗い終えておく"}, ["それから、食べ終えたら二人で食器と鉄板をすぐに洗い終えておくことに決めました。"]) == "repeats_prior:片付け"
+assert lv.repeats_prior({"need": "食後はお茶を飲みながら話す"}, ["それから、食べ終えたら食器を洗うことに決めました。"]) == ""
 print("OK strength")

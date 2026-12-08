@@ -21,7 +21,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl11b"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl12"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -315,12 +315,22 @@ def drop_evidence(got: dict) -> dict:
 _ACT_KEYS = ("解散", "切り上げ", "一時間", "区切", "早めに")
 
 
+_THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付", "片づけ", "流しに", "鉄板を洗"),
+           "飲み物": ("飲み物", "お茶を淹", "紅茶を", "ワインを", "お酒を")}
+
+
 def repeats_prior(got: dict, decided: list[str] | None) -> str:
     """lvl10（M5：A と C が両方「早めに解散」）：前の回の AI の決定と同じ種類の段取りは作り直す。"""
     plan = str(got.get("need") or got.get("plain") or got.get("plan") or "")
     prior = " ".join(decided or [])
     hit = [k for k in _ACT_KEYS if k in plan and k in prior]
-    return f"repeats_prior:{hit[0]}" if hit else ""
+    if hit:
+        return f"repeats_prior:{hit[0]}"
+    # lvl12（12/9 長い版の実走：第4回 B の「食器と鉄板をすぐに洗う」を第5回 C がそのまま決め直した。参加者は直前に断っていた）
+    for name, words in _THEMES.items():
+        if any(w in plan for w in words) and any(w in prior for w in words):
+            return f"repeats_prior:{name}"
+    return ""
 
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
