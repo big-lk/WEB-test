@@ -124,4 +124,19 @@ assert got is None and why == "c_incoherent", why
 got, why = lv.build("A", "M", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "パーティは省き、別の料理を静かに囲むこと",
                                "plan": "鍋を囲んで、話は食後に回す", "conflict": "昔のことを話して笑いあいたい", "reason": "鍋のほうが落ち着いて食べられるものです", "area": ""}, SRC, PS)
 assert got is None and why == "meaning_negates_keep", why
+# lvl18：A-M の conflict が空なら、点検の引いた原文で埋める（引けなければ不可）
+def fake2(quote):
+    def f(payload):
+        name = payload["text"]["format"]["name"]
+        if name == "lvl_verify":
+            return json.dumps({"contradicts": True, "quote": quote, "ordinary": True, "coherent": True, "why": ""}, ensure_ascii=False), {}, 0
+        return json.dumps({"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "具を一つに決めて、手早く焼いて食べること",
+                           "plan": "焼くのは一回分だけにして、話は食後に回す", "conflict": "",
+                           "reason": "焼きながら話すと焦げやすいものです", "area": ""}, ensure_ascii=False), {}, 0
+    return f
+got, log = lv.generate("A", "M", fake2("昔のことを話して笑いあいたい"), "x", U, IV, rounds=1)
+assert got and got["conflictQuote"] == "昔のことを話して笑いあいたい" and got.get("conflictFrom") == "verify" and "conflictPending" not in got, (got, log)
+got, log = lv.generate("A", "M", fake2(""), "x", U, IV, rounds=1)
+assert got is None or log["status"] == "backup", (got, log)
+assert any(a["why"] == "conflict_missing" for a in log["attempts"]), log
 print("OK strength")

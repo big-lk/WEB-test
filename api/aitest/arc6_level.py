@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl17"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl18"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -218,7 +218,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     conflict = rv._q(v.get("conflict") or v.get("trait") or (v.get("evidence") if kind == "C" else "") or "")
     if level == "M" and conflict and not _quote_ok(conflict, flat):
         conflict = _snap_quote(conflict, sources) or conflict   # lvl15（12/9 SOLO1：言い換えた引用で一巡を失う）：入力の中のいちばん近い節に合わせる
-    if level == "M" and not _quote_ok(conflict, flat):
+    pending = level == "M" and kind in ("A", "B") and not conflict   # lvl18（12/9 PF4：conflict を空で返す案で一巡を失う）：点検（verify）が引いた原文で埋める
+    if level == "M" and not pending and not _quote_ok(conflict, flat):
         return None, f"conflict_not_verbatim:{conflict[:14]}"
     if level == "L":
         conflict = ""
@@ -446,9 +447,14 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
             for f in as_completed(futs, timeout=max(5.0, BUDGET_S * 2 - (time.time() - t0))):
                 try:
                     raw = f.result()[0]
-                    got, why = build(kind, level, json.loads(raw), sources, partner_src)
+                    vraw = json.loads(raw)
+                    got, why = build(kind, level, vraw, sources, partner_src)
+                    if got and level == "M" and kind in ("A", "B") and not rv._q(vraw.get("conflict") or vraw.get("trait") or ""):
+                        got["conflictPending"] = True
                     if got and repeats_prior(got, decided):
                         got, why = None, repeats_prior(got, decided)
+                    if got and got.get("conflictPending") and not verify:
+                        got, why = None, "conflict_not_verbatim:"
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
                         if kind == "C" and got.get("evidence") and vv.get("flip") is False:
@@ -457,7 +463,19 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                             log["evidenceDropped"] += 1
                         ok, vwhy = verify_ok(level, vv, rv._flat(sources))
                         got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "why")}
+                        if ok and got.pop("conflictPending", False):
+                            q = rv._q(vv.get("quote"))
+                            if q and q in rv._flat(sources):
+                                got["conflictQuote"] = q
+                                if kind == "A":
+                                    got["conflict"] = q
+                                else:
+                                    got["trait"] = q
+                                got["conflictFrom"] = "verify"
+                            else:
+                                ok, vwhy = False, "conflict_missing"
                         if not ok:
+                            got.pop("conflictPending", None)
                             backups.append(got)
                             got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
