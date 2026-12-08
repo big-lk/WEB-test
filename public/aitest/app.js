@@ -2499,7 +2499,7 @@ els.acknowledgeDebrief.addEventListener("click", () => {
   }
   els.acknowledgeDebrief.disabled = true;
   els.acknowledgeDebrief.textContent = "説明確認済み";
-  showToast("刺激設計の説明を記録しました。データ利用を再確認してください。");
+  showToast(PROTOCOL ? "説明の確認を記録しました。続いてデータ利用を確認します。" : "刺激設計の説明を記録しました。データ利用を再確認してください。");   // 12/9 正式の版では「刺激設計」の語を出さない（候補）
 });
 els.toggleFullscreen.addEventListener("click", async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
