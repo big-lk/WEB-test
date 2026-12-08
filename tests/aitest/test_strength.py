@@ -164,4 +164,9 @@ got, why = lv.build("B", "L", {"matter": "飲み物", "trait": "", "plain": "飲
 assert got and "決めることに決めました" not in got["head"] and "ようにからです" not in got["head"] and "決めました。" in got["head"], got
 assert lv.rv.norm_partner("あいつ") == "ご友人"
 assert lv.repeats_prior({"need": "食後はテレビを消してゆっくり話す"}, ["そこで、食後はテレビを消して、静かに過ごすことにします。"]) == "repeats_prior:テレビ"
+# lvl25：一人称・中国語の簡体字
+got, why = lv.build("C", "L", dict(vC, need="彼が料理する間は別の部屋で休んでもらい、私は紅茶だけ準備する"), SRC, PS)
+assert got is None and why == "first_person", why
+got, why = lv.build("B", "L", {"matter": "片付け", "trait": "", "plain": "食器は二人で洗ってから、沙发に座る", "reason": "落ち着くため", "novelty": ""}, SRC, PS)
+assert got is None and why == "zh_word", why
 print("OK strength")
