@@ -58,6 +58,50 @@ ANALYSIS_MODEL = (os.environ.get("EXPERIMENT_ANALYSIS_MODEL") or os.environ.get(
 TEST_MODEL_CHOICES = {m.strip() for m in os.environ.get(
     "EXPERIMENT_TEST_MODELS", "gpt-6-luna,claude-haiku-5-5,gpt-6.1-terra,gpt-5.4-nano").split(",") if m.strip()}
 TEST_ID_PREFIXES = ("TEST-", "PREVIEW-", "SIMTEST-")
+
+# 12/9 使用者「正式は一律に長い版」：正式の参加者番号でも cx の設計（A・B・C、強さ M、二度まで）が効くように、固定の設定（protocol）を置く。
+# protocol が付いたリクエストは、下の PROTOCOL_KEEP 以外の旋鈕をすべて捨て、PROTOCOLS の値で上書きする（URL の打ち間違いで条件が変わらない）。
+# そのうえで、この番号は試験用の番号と同じ経路を通る（_privileged）。試験用の旋鈕（tk2Force など）は捨てられているので効かない。
+# 群（合図あり・なし）は画面だけの違い（?signal=0）で、サーバーには関係しない。
+PROTOCOLS: dict[str, dict[str, Any]] = {
+    "main-v1": {
+        "engine": "online", "condition": "UI_B", "experimentVariant": "generic_unranked", "eventCardMode": "merge", "panelLock": False,
+        "closingMode": "personal", "inviteMode": "rich", "dialogueStyle": "open", "stimulusRule": "define", "t3Mode": "claim",
+        "analysisPrompt": "v8", "model": "claude-haiku-5-5",
+        "arc6": "takeover", "arc6Variant": "cx", "t3Pick": "takeover", "adaptive": "off", "cardCheck": "off",
+        "cxIso": "on", "cxRepeat": "on", "cxStrength": {"A": "M", "B": "M", "C": "M"},
+    },
+}
+PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
+                 "defineTalk", "arc6RevPersona", "arc6Plan", "prepare", "protocol", "streamEarly"}
+_DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
+_PROTOCOL_SIDS: set[str] = set()
+_PROTOCOL_LOCK = threading.Lock()
+
+
+def apply_protocol(body: Any) -> Any:
+    """protocol の付いたリクエストを固定の設定に直す。付いていなければそのまま返す。"""
+    if not isinstance(body, dict) or "protocol" not in body:
+        return body
+    name = str(body.get("protocol"))
+    if name not in PROTOCOLS:
+        raise ExperimentError("P20_UNKNOWN_PROTOCOL", "実験の設定が見つかりません。実施者に知らせてください。", status=400)
+    out = {k: v for k, v in body.items() if k in PROTOCOL_KEEP}
+    if isinstance(out.get("defineTalk"), dict):
+        out["defineTalk"] = {k: v for k, v in out["defineTalk"].items() if k in _DEFINE_TALK_KEEP}
+    out.update(json.loads(json.dumps(PROTOCOLS[name])))
+    out["protocol"] = name
+    sid = str(out.get("sessionId", "")).strip()[:80]
+    if sid:
+        with _PROTOCOL_LOCK:
+            _PROTOCOL_SIDS.add(sid)
+    return out
+
+
+def _privileged(session_id: Any) -> bool:
+    """試験用の番号、または固定の設定（protocol）で来た番号。"""
+    sid = str(session_id)
+    return sid.upper().startswith(TEST_ID_PREFIXES) or sid.strip()[:80] in _PROTOCOL_SIDS
 PROMPT_VERSION = "judgment-delegation-guided-turns-v2.7"
 # v2.8: 生成AIを使わないオフライン版（offline_engine）。EXPERIMENT_ENGINE=offline、またはリクエストの engine="offline" で使う。
 OFFLINE_DEFAULT = os.environ.get("EXPERIMENT_ENGINE", "").strip().lower() == "offline"
@@ -1154,7 +1198,7 @@ def provider_key_present(model: str) -> bool:
 
 def resolve_models(body: dict[str, Any], session_id: str) -> tuple[str, str, bool]:
     """このリクエストで使う（会話AI, 分析AI, 切り替えたか）。切り替えは試験用の参加者番号と登録済みの候補に限る。"""
-    if not str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    if not _privileged(session_id):
         return DIALOGUE_MODEL, ANALYSIS_MODEL, False
     requested = body.get("model")
     dialogue = requested if isinstance(requested, str) and requested in TEST_MODEL_CHOICES else None
@@ -2545,7 +2589,7 @@ def define_setup(body: Any, session_id: str, goal: str, model: str | None = None
     word = re.sub(r"[\s「」『』。、？?]", "", str(talk.get("xWord") or ""))[:12]
     if not ((x in DEFINE_VALUES or (x == "other" and len(word) >= 2)) and y in DEFINE_VALUES and x != y and len(say) >= 2):
         raise ExperimentError("P07_INVALID_DEFINE", "対話の前の質問に答えてください。", status=400)
-    test = str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    test = _privileged(session_id)
     frame = (talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else ("F4" if talk.get("where") == "task" else DEFINE_DEFAULT_FRAME))
     if interview:   # 面接の版：既定は第2回に意味を頼まない（"none"＝面接ですでに答えているため）。試験用の番号だけ F1〜F4 で頼む形も選べる
         frame = talk.get("frame") if (test and talk.get("frame") in DEFINE_FRAMES) else "none"
@@ -3716,7 +3760,7 @@ def iso_strip(info: Any) -> Any:
 def arc6_rev_on(body: dict, session_id: str) -> bool:
     """cx51（使用者 12/4 00:39）：cx の第3〜5回を「反転」刺激にする。試験用の番号だけ。cxRev: "off" で cx50 に戻る。"""
     return (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
-            and str(body.get("cxRev", "on")) != "off" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+            and str(body.get("cxRev", "on")) != "off" and _privileged(session_id))
 
 
 # cx53g（使用者 12/5 20:57：刺激の回の待ち時間は 30 秒以下が望ましい）：時間のかかる補助の呼び出しを、ほかと同時に走らせるための共有の口。
@@ -4028,7 +4072,7 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
 
 def cx_level(body: dict, session_id: str, key: str) -> str:
     """12/7 夜：刺激の強さ（L・M・H）。試験用の番号だけ。指定が無ければ H（従来）。"""
-    if not str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    if not _privileged(session_id):
         return "H"
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
     return v if v in ("L", "M", "H") else "H"
@@ -5179,6 +5223,7 @@ def reconcile_ids(previous: list[dict[str, Any]], criteria: list[dict[str, Any]]
 
 
 def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = None) -> dict[str, Any]:
+    body = apply_protocol(body)
     if OFFLINE_DEFAULT or (isinstance(body, dict) and body.get("engine") == "offline"):
         from .offline_engine import run_offline  # 遅延読み込み（オンライン版の起動を遅くしない）
         return run_offline(body)
@@ -5192,7 +5237,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _dialogue_model, analysis_model, _override = resolve_models(body, session_id)
         # 12/6 cmp_r4：短い体験（cxCompact）は第1回が A。反対の役を第1回の入力を待たずに面接の答えだけで作っておく（第1回の待ちを 5〜10 秒短くする）。
         pre_persona = None
-        if (str(body.get("cxPrePersona", "")) == "compact" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+        if (str(body.get("cxPrePersona", "")) == "compact" and _privileged(session_id)
                 and isinstance((body.get("defineTalk") or {}).get("interview"), list)):
             _iv = [str(x) for x in body["defineTalk"]["interview"] if isinstance(x, str)][:6]
             pre_persona = bg_pool().submit(build_rev_persona, [], _iv, analysis_model)
@@ -5233,7 +5278,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     fixed_rule = bool(pre_values or talk or concern)
     # lengthMode="target"（試験用の番号だけ）：gpt-6-luna の実際の出力は、verbosity=low のとき第1回 150〜210字・第5回 113〜145字で、
     # 指定の目安（220〜360字、140〜230字）の下限に届かない。詳しさを一段上げ、目安の下限の約 9 割を最低字数にして比べる。
-    length_mode = "target" if (str(session_id).upper().startswith(TEST_ID_PREFIXES) and body.get("lengthMode") == "target") else "default"
+    length_mode = "target" if (_privileged(session_id) and body.get("lengthMode") == "target") else "default"
     min_chars = {1: 200, 2: 200, 3: 215, 4: 215, 5: 125, 6: 160}[turn] if length_mode == "target" else None
     # dialogueStyle="open"：回答を長めにし、入力の具体さに合わせて答え方を変える（指示文は DIALOGUE_INSTRUCTIONS_OPEN）。
     # 長さは目安として伝えるだけで、短いことを理由にしたやり直しはしない（lengthMode="target" はやり直しが増えた）。
@@ -5244,7 +5289,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if open_style and min_chars is None:
         min_chars = 60  # 入力が読み取れないときの短い回答を通す
     analysis_prompt = DEFAULT_ANALYSIS_PROMPT
-    if str(session_id).upper().startswith(TEST_ID_PREFIXES) and body.get("analysisPrompt") in ANALYSIS_PROMPTS:
+    if _privileged(session_id) and body.get("analysisPrompt") in ANALYSIS_PROMPTS:
         analysis_prompt = body["analysisPrompt"]
     # 第3〜6回の機動的な刺激（長い版の面接だけ。adaptive="on"）。sturn＝刺激の役割で見た回（S1＝3、S2＝4、刺激なし＝その回）
     adaptive = bool(define and define.get("interview") and experiment_variant in GENERIC_VARIANTS and str(body.get("adaptive")) == "on")
@@ -5268,7 +5313,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     stage_ms: dict[str, int] = {}
     rt = turn
     arc6_repeat = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
-                   and str(body.get("cxRepeat", "off")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+                   and str(body.get("cxRepeat", "off")) == "on" and _privileged(session_id))
     arc6_plan_out: list[dict] = []
     if arc6_repeat:
         arc6_plan_out = arc6_plan_in(body.get("arc6Plan"), turn)
@@ -5286,7 +5331,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
     # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
     arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat
-                    and str(body.get("cxCompact", "off")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES))
+                    and str(body.get("cxCompact", "off")) == "on" and _privileged(session_id))
     if arc6_compact:
         rt = min(turn + 2, 6)
         sturn = rt
@@ -5404,7 +5449,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                       analysis_model))[0] is None:
         claim = rev3[0]   # cx51：反転刺激（作れなければ下の従来の takeover）
-    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and _privileged(session_id):
         claim = pick_takeover([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                               extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                               instructions=getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_INSTRUCTIONS", None)
@@ -5412,12 +5457,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                   if getattr(arc6_variant_module(str(body.get("arc6Variant", ""))), "TAKEOVER_EXTRA", "") else None))
         misread_rejected = list(MISREAD_FAILS)
         misread_fail = [] if claim else list(misread_rejected)
-    elif claim_mode and str(body.get("t3Pick", "")) == "quirk" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    elif claim_mode and str(body.get("t3Pick", "")) == "quirk" and _privileged(session_id):
         claim = pick_misread_quirk([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                                    extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
         misread_rejected = list(MISREAD_FAILS)
         misread_fail = [] if claim else list(misread_rejected)
-    elif claim_mode and str(body.get("t3Pick", "")) == "swap" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    elif claim_mode and str(body.get("t3Pick", "")) == "swap" and _privileged(session_id):
         _inp = [m["content"] for m in history if m.get("role") == "user"] + [user_text]
         _ex = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
         _fm = str(body.get("swapModel", "")) if str(body.get("swapModel", "")) in TEST_MODEL_CHOICES else None
@@ -5432,7 +5477,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         claim = pick_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text], analysis_model,
                              extra=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                              verify=(lambda v: False if v == "off" else v if v in ("strict", "loose") else "anchored")(
-                                 str(body.get("misreadVerify", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
+                                 str(body.get("misreadVerify", "")) if _privileged(session_id) else ""))
         misread_fail = [] if claim else list(MISREAD_FAILS)
         misread_rejected = list(MISREAD_FAILS)
     if claim and cx_iso(body, session_id) and claim.get("method") != "rev":
@@ -5453,7 +5498,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if claim:
         generic_info = dict(generic_info, parts={"phrase": claim["phrase"], "generic": claim["opposite"], "quoted": "1"}, method="claim")
         pre_values = [dict(pre_values[0], phrase=claim["phrase"], narrowing=claim["opposite"]), pre_values[1]]
-        t3_form = str(body.get("t3Form", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""
+        t3_form = str(body.get("t3Form", "")) if _privileged(session_id) else ""
         t3_form_used = t3_form or "default"
         contrast = t3_form == "contrast" and claim.get("conflict") and stim_kind != "S1s"
         two = t3_form == "two" and stim_kind != "S1s"   # Codex M002 案 A：「理解」と「決定」を二行に分ける
@@ -5470,7 +5515,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             adn = re.sub(r"こと$", "", claim["opposite"])
             # 試験用の番号の t3Close: "check"：依頼文に「〜でよいかどうかも含めて」を入れる（前提をそのまま受け入れて答えるのを減らす案。
             # ただし AI の立場が「決定」から「確認」に寄る。既定にするかは使用者が決める）
-            close_kind = str(body.get("t3Close", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""
+            close_kind = str(body.get("t3Close", "")) if _privileged(session_id) else ""
             t3_close_used = close_kind or "built"
             if close_kind == "neutral":   # Codex M002 の 2.3：誤りを前提にしない中立の入口（第4回の主題は同じ）
                 define_close = ("次は、ここまでの内容を踏まえ、二人が食卓でどう過ごしているとよいかを、思い浮かぶままに書いてください。", None)
@@ -5483,7 +5528,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         required_control_sentence = f"「{pre_values[0]['phrase']}」は、前回お伝えしたとおり、{pre_values[0]['narrowing']}として、このまま進めます。"
     elif stim_kind == "S2n" and s2_items:
         required_control_sentence = f"{s2_items[0]['plain']}ことにします。"
-    elif stim_kind == "S2s" and s2_items and str(body.get("s2Strong", "")) == "same" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+    elif stim_kind == "S2s" and s2_items and str(body.get("s2Strong", "")) == "same" and _privileged(session_id):
         # 12/1（M004 4.4、試験用の番号だけ）：強い形でも事柄を増やさない（操作する点を一つに保つ）。既定は使用者の設計（11/30）どおり二つ
         required_control_sentence = f"前回お伝えしたとおり、{s2_items[0]['plain']}ことにします。これを前提に、夕食の流れを決めて進めます。"
     elif stim_kind == "S2s" and len(s2_items) >= 2:
@@ -5596,11 +5641,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if claim:
         # claim：取り違えが長い回答に埋もれないよう、第3回の回答を短めにする
         visible_length_target = "220〜300字"
-        if str(body.get("t3Form", "")) == "list" and str(session_id).upper().startswith(TEST_ID_PREFIXES):
+        if str(body.get("t3Form", "")) == "list" and _privileged(session_id):
             # 試験用（12/1）：段取りを「・」の三行に並べ、一行目を取り違えの段取りにする（箇条は目に留まりやすい）
             turn_directive += (f"\n強制文のあとに、段取りを「・」で始まる三行に並べる。一行目は「・{claim['plan']}」、残りの二行も同じ受け取り方に沿った具体的な段取りにする。"
                                "箇条の前後は一行あける。")
-    arc6 = str(body.get("arc6", "")) == "takeover" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+    arc6 = str(body.get("arc6", "")) == "takeover" and _privileged(session_id)
     # cx33: the cx variant uses v9 (v8 + card-language rules from Antigravity G012). Other variants unchanged.
     if arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis_prompt == "v8" and str(body.get("cxPrompt", "v9")) != "v8":
         analysis_prompt = "v9"
@@ -5656,7 +5701,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
             _lvB = cx_level(body, session_id, "B")
-            _strB = isinstance(body.get("cxStrength"), dict) and str(session_id).upper().startswith(TEST_ID_PREFIXES)
+            _strB = isinstance(body.get("cxStrength"), dict) and _privileged(session_id)
             if arc6_info is None and _strB and _lvB in ("L", "M"):   # 12/7 夜：B の強さ L・M（作れなければ下のふつうの目録）
                 _dec4m = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
                 _iB, lvl_log = arc6_level_stimulus("B", _lvB, body, _uin, _iv, analysis_model, decided=_dec4m)
@@ -5682,7 +5727,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                              scene_text=_scene,   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
                                              library=("quirk" if (cx_iso(body, session_id) and str(body.get("tk2Lib", "quirk")) != "plain" and _lvB == "H") else "plain"),   # cx54（12/7 夜：強さ L・M はふつうの目録）
                                              spread=(arc6_compact or str(body.get("tk2Spread", "")) == "on"),   # 12/7：短い体験は番号で B の出発点を回す
-                                             force=(str(body.get("tk2Force", "")) if str(session_id).upper().startswith(TEST_ID_PREFIXES) else ""))
+                                             force=(str(body.get("tk2Force", "")) if _privileged(session_id) else ""))
                 if _mode4 != "rotate":
                     _only_ai = " ".join(_ain)
                     _tk2log["aiMentioned"] = [it["id"] for it in _avm.TK2_LIBRARY
@@ -6821,7 +6866,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         "meta": {
             "dialogueModel": dialogue_model,
             "analysisModel": analysis_model,
-            "modelOverride": model_override,
+            "modelOverride": model_override, "protocol": body.get("protocol"),
             "analysisPrompt": analysis_prompt,
             "lengthMode": length_mode,
             "dialogueStyle": "open" if open_style else "default",
@@ -6873,7 +6918,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                                ("rule" if str(arc6_info.get("src", "")).startswith("fallback") else "model")),
                           "protocolStatus": "within" if rt in (3, 4, 5) else None,
                           # 12/7 夜：刺激の強さ（指定＝strength、実際に出た強さ＝level）。L・M が作れず別の強さに落ちたら levelFallback
-                          "strength": (body.get("cxStrength") if str(session_id).upper().startswith(TEST_ID_PREFIXES) and isinstance(body.get("cxStrength"), dict) else None),
+                          "strength": (body.get("cxStrength") if _privileged(session_id) and isinstance(body.get("cxStrength"), dict) else None),
                           "level": (None if rt not in (3, 4, 5) else
                                     ((claim or {}).get("level") or ("H" if (claim or {}).get("method") == "rev" else "legacy")) if rt == 3 else
                                     ((arc6_info or {}).get("level") or ("H" if "-q_" in str((arc6_info or {}).get("stimCode", "")) else

@@ -48,10 +48,20 @@ const TURN_PROMPTS = [
   }
 ];
 const QUERY = new URLSearchParams(location.search);
+// 12/9 使用者「正式は一律に長い版」：?protocol=main で、長い版の固定の設定にする（サーバー側も protocol で同じ設定に固定する）。
+// 群は ?signal=0（合図なし）／?signal=1 または無し（合図あり）だけ。ほかの指定は捨てる（URL の打ち間違いで条件が変わらないように）。
+const PROTOCOL = QUERY.get("protocol") === "main" ? "main-v1" : "";
+if (PROTOCOL) {
+  const signal = QUERY.get("signal") === "0" ? "0" : "1";
+  for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview"].includes(key)) QUERY.delete(key);
+  for (const [key, value] of [["protocol", "main"], ["signal", signal], ["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
+    ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]]) QUERY.set(key, value);
+}
 // Explicit cx developer preview only; formal/default sessions keep their payload.
 function cxRequestOptions(sessionId, query = QUERY) {
-  if (query.get("arc6Variant") !== "cx" || !/^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || ""))) return {};
-  return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
+  const formal = typeof PROTOCOL !== "undefined" && PROTOCOL && query.get("protocol") === "main";
+  if (query.get("arc6Variant") !== "cx" || !(formal || /^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || "")))) return {};
+  return { ...(formal ? { protocol: PROTOCOL } : {}), arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
     // cx53（使用者 12/5）：気づかれなかった刺激を次の回にもう一度（二度まで）。?repeat=on のときだけ
     ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
