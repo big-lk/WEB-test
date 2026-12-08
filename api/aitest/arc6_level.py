@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl14"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl15"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -123,6 +123,28 @@ def _quote_ok(q: str, flat: str, lo: int = 3, hi: int = 42) -> bool:
     return bool(q) and lo <= len(q) <= hi and q in flat and not re.search(r"[？?]", q)
 
 
+def _snap_quote(q: str, sources: list[str]) -> str:
+    """言い換えられた引用を、入力の中で二字組がいちばん重なる節（3〜42 字）に置き換える。半分未満の重なりなら空。"""
+    qg = _bigrams(q)
+    if len(qg) < 3:
+        return ""
+    best, score = "", 0.0
+    for src in sources or []:
+        for sent in re.split(r"[。！!\n]", re.sub(r"[ \t　]", "", str(src))):
+            parts = [sent] if len(sent) <= 42 else [x for x in re.split(r"(?<=[、，,])", sent)]
+            for c in parts:
+                c = c.strip("、，, ")
+                if not (3 <= len(c) <= 42) or re.search(r"[？?]", c):
+                    continue
+                cg = _bigrams(c)
+                if not cg:
+                    continue
+                sc = len(qg & cg) / len(qg | cg)
+                if sc > score:
+                    best, score = c, sc
+    return best if score >= 0.4 else ""
+
+
 _NEG_AFTER = re.compile(r"^.{0,8}?(出さ|流さ|控え|せず|しない|しません|やめ|避け|抜き|なし|省)")
 
 
@@ -181,6 +203,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     if re.search(r"参加者|ユーザー|本人", allv.replace(str(v.get("keep", "")), "").replace(str(v.get("conflict", "")), "").replace(str(v.get("evidence", "")), "").replace(str(v.get("trait", "")), "")):
         return None, "actor_word"
     conflict = rv._q(v.get("conflict") or v.get("trait") or (v.get("evidence") if kind == "C" else "") or "")
+    if level == "M" and conflict and not _quote_ok(conflict, flat):
+        conflict = _snap_quote(conflict, sources) or conflict   # lvl15（12/9 SOLO1：言い換えた引用で一巡を失う）：入力の中のいちばん近い節に合わせる
     if level == "M" and not _quote_ok(conflict, flat):
         return None, f"conflict_not_verbatim:{conflict[:14]}"
     if level == "L":

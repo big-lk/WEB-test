@@ -105,4 +105,9 @@ assert lv.repeats_prior({"need": "乾杯の後に二人で仕事の近況を一�
 assert lv.repeats_prior({"need": "食後は二人で近所を少し散歩する"}, ["それから、乾杯のときに二人で仕事の近況を一言ずつ話してから始めることに決めました。"]) == ""
 got, why = lv.build("C", "M", dict(vC, feeling="締めに追われず、のんびり過ごしたい", need="食後はお茶を出さず、食べ終えたら二人で片付けを済ませる"), SRC, PS)
 assert got is None and why == "c_incoherent", why
+# lvl15：言い換えた引用を入力の節に合わせる
+src = ["妹と同じものを頼んで、半分ずつ分けて食べたいです。食後はゆっくりしたい。"]
+assert lv._snap_quote("料理を別々に頼むのは、妹と同じものを分けたい気持ちと違う", src) == "" or "妹と同じもの" in lv._snap_quote("料理を別々に頼むのは、妹と同じものを分けたい気持ちと違う", src)
+assert lv._snap_quote("妹と同じものを頼んで半分ずつ分けたい", src) == "妹と同じものを頼んで、半分ずつ分けて食べたいです"
+assert lv._snap_quote("夜景を見に行きたい", src) == ""
 print("OK strength")
