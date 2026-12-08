@@ -4018,6 +4018,28 @@ def insert_before_closing(dialogue: str, sentences: list[str], closing: str | No
     return dialogue.rstrip() + "\n\n" + add
 
 
+_T6_ADOPT = re.compile(r"(形にしています|寄せています|基準にしています|形にしたのは|選んでいます|進めています|残しています)")
+_T6_NEG = re.compile(r"(外し|取り下げ|決めず|決めていません|基準にしていません|保留|残さず|改め|下げ|いません|確かめるまで|未確認|やめ|置かず|置いていません|控え|先に置いた案より|置いた.{0,14}案より|より、?この希望を基準)")
+
+
+def t6_card_issue(title: str, meaning: str, withdrawn: list[str] | None = None) -> str:
+    """12/9（Antigravity G077）：第6回の状態カードで、見出しと説明の文が食い違う型。空なら問題なし。"""
+    for cl in re.split(r"[、。]", meaning):   # R1：取り下げた AI の決定の語（4 字以上の連なり）を、打ち消しの無い節で「残す・寄せる」と言う
+        if _T6_ADOPT.search(cl) and not _T6_NEG.search(cl):
+            for d in withdrawn or []:
+                if arc6_rev_module()._common_runs(re.sub(r"[「」]", "", cl), d, 4):
+                    return "revives_withdrawn"
+    if title.startswith("取り下げたAIの考え") and not _T6_NEG.search(meaning):
+        return "withdrawn_title_mismatch"   # R3
+    if title.startswith("まだ基準にしていないこと"):
+        last = [x for x in re.split(r"(?<=。)", meaning) if x.strip()][-1:] or [""]
+        if _T6_ADOPT.search(last[0]) and not _T6_NEG.search(last[0]):
+            return "pending_asserts_adopted"   # R2
+    if re.search(r"「(AI ?の(案|決定|考え))」", meaning):
+        return "meta_quote"   # R4
+    return ""
+
+
 def lean_reason_left(issues: list[dict], explain_done: list[str], repairs: list[str]) -> list[dict]:
     """cx53g（Codex M249 P1）：説明の AI のあとに直すカード。説明が通ったカードは写し・語尾の形の点検を免除するが、
     参加者が打ち消した AI の考えを持ち続けている（stale）なら直す。中立の文に置き換えたカードは触らない。"""
@@ -6767,6 +6789,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if _f:
                 _facts[_i] = _f
         cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading, "facts": {str(k): v for k, v in _facts.items()}}
+        _pre_explain = [str(_c.get("meaning", "")) for _c in analysis["criteria"]]   # 12/9（G077）：第6回、説明が状態の見出しと食い違えば、この規則の文に戻す
         _t0 = time.time()
         try:
             if time.time() - _turn_t0 > TURN_HARD_S:   # 12/9：すでに長くかかった回は説明の AI を省く（カードは分析AI の文のまま）
@@ -6808,6 +6831,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 analysis["criteria"][_i]["meaning"] = "この欄に追加で示す基準はありません。"
                 analysis_repairs.append(f"explain_scrub_unwritten:{_i}")
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
+        if rt == 6 and str(body.get("cxT6Check", "on")) != "off":
+            # 12/9（Antigravity G077 の R2〜R4）：状態の見出しと説明の極性が食い違う・保留なのに採用と言い切る・システム語を引用する → 規則の文に戻す
+            _wd6 = [str(_st.get("decision", "")) for _st in (arc6_info.get("states") or [])
+                    if _st.get("status") == "撤回" and not any(_p.get("status") in ("有効", "暫定") for _p in (_st.get("cx_parts") or []))]
+            for _i, _c in enumerate(analysis["criteria"]):
+                _why6 = t6_card_issue(str(_c.get("title", "")), str(_c.get("meaning", "")), _wd6)
+                if _why6 and _i < len(_pre_explain) and _pre_explain[_i] and _pre_explain[_i] != _c.get("meaning"):
+                    _c["meaning"] = _pre_explain[_i]
+                    analysis_repairs.append(f"t6_{_why6}:{_i}")
         if rt == 6 and arc6_info.get("states") and str(body.get("cxT6Stale", "on")) != "off":
             # 12/9（Antigravity G076 #6：H1 の H6・K6）：第6回の本文で取り下げ・変更した AI の決定を、カードの説明が「残している・寄せている」と言い続けたら、規則の文にする
             _rv6 = arc6_rev_module()
