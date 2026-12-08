@@ -2486,7 +2486,7 @@ els.reflectionForm.addEventListener("submit", (event) => {
   els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
   els.reflectionExport.hidden = false;
   showOnly(els.debriefScreen);
-  showToast("振り返りを保存しました。続いて刺激設計を説明します。");
+  showToast(PROTOCOL ? "振り返りを保存しました。続いて、実験の仕組みを説明します。" : "振り返りを保存しました。続いて刺激設計を説明します。");   // 12/9：正式の長い版では参加者向けの言葉に（候補）
 });
 
 els.acknowledgeDebrief.addEventListener("click", () => {
