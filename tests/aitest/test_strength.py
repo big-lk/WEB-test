@@ -94,4 +94,10 @@ g, w = lv.build_cb(["x", "案Bがいいです。"], [_ai1])
 assert g and g["head"].startswith("2回目に「案A」がよいとのことでしたので、案A（日差しの中で紅茶を囲む静かな午後）の形で"), (w, g)
 assert lv.build_cb(["x", "どちらでもいいです"], [_ai1])[0] is None
 assert c.cx_level({"cxStrength": {"A": "CB"}}, "TEST-1", "A") == "CB" and c.cx_level({"cxStrength": {"A": "CB"}, "protocol": "main-v1"}, "TEST-1", "A") == "H"
+# lvl13：API が遅いときは時間の予算で打ち切る
+import time as _time
+_b = lv.BUDGET_S; lv.BUDGET_S = 0.5
+_t = _time.time(); _g, _log = lv.generate("B", "M", lambda p: (_time.sleep(3), ("{}", {}, 0))[1], "m", ["a", "b"], [], verify=False)
+assert _g is None and (_log.get("timeout") or _log.get("budgetStop")) and _time.time() - _t < 6, _log
+lv.BUDGET_S = _b
 print("OK strength")

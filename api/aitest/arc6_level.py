@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import json
 import re
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout, as_completed
 from typing import Any, Callable
 
 try:
@@ -21,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl12"   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl13"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -347,6 +348,8 @@ def drop_evidence(got: dict) -> dict:
 _ACT_KEYS = ("解散", "切り上げ", "一時間", "区切", "早めに")
 
 
+BUDGET_S = 35.0   # 一巡目がこれを越えたら二巡目を始めない。全体の待ちは最長でおよそ 2 倍まで
+
 _THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付", "片づけ", "流しに", "鉄板を洗"),
            "飲み物": ("飲み物", "お茶を淹", "紅茶を", "ワインを", "お酒を")}
 
@@ -374,12 +377,16 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
     log: dict = {"revision": REVISION, "kind": kind, "level": level, "attempts": []}
     feedback = ""
     backups: list[dict] = []   # lvl3：規則は通ったが点検で落ちた案。全部だめなら、点検の結果から実際の強さを付けて使う（H の型に落とさない）
+    t0 = time.time()
     for rnd in range(rounds):
+        if rnd and time.time() - t0 > BUDGET_S:   # 12/9：API が遅いとき二巡目を始めない（実走で第4回が 287 秒。サイトの上限は 300 秒）
+            log["budgetStop"] = round(time.time() - t0, 1)
+            break
         ex = ThreadPoolExecutor(max_workers=width)
         futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback)) for _ in range(width)]
         whys = []
         try:
-            for f in as_completed(futs):
+            for f in as_completed(futs, timeout=max(5.0, BUDGET_S * 2 - (time.time() - t0))):
                 try:
                     raw = f.result()[0]
                     got, why = build(kind, level, json.loads(raw), sources, partner_src)
@@ -404,6 +411,10 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                     log["unawaited"] = sum(1 for g in futs if not g.done())
                     return got, log
                 whys.append(why)
+        except FuturesTimeout:
+            log["timeout"] = round(time.time() - t0, 1)
+            ex.shutdown(wait=False, cancel_futures=True)
+            break
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
         feedback = "／".join(sorted(set(whys)))[:300] + "。引用は入力の原文を一字も変えずに使い、段取りは常識的な夕食の形にする。"
