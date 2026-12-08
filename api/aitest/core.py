@@ -82,6 +82,9 @@ _PROTOCOL_LOCK = threading.Lock()
 def apply_protocol(body: Any) -> Any:
     """protocol の付いたリクエストを固定の設定に直す。付いていなければそのまま返す。"""
     if not isinstance(body, dict) or "protocol" not in body:
+        if isinstance(body, dict) and _PROTOCOL_SIDS:   # 同じ番号が protocol なしで来たら、覚えていた分を外す（Antigravity G070：温まったインスタンスに残らないように）
+            with _PROTOCOL_LOCK:
+                _PROTOCOL_SIDS.discard(str(body.get("sessionId", "")).strip()[:80])
         return body
     name = str(body.get("protocol"))
     if name not in PROTOCOLS:

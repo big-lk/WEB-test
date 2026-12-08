@@ -1279,7 +1279,7 @@ function prepareInterview() {
 async function prepareInterviewOnce(talk) {
   try {
     const response = await fetch(API_TURN_URL, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prepare: "define", sessionId: session.sessionId, ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
+      body: JSON.stringify({ prepare: "define", sessionId: session.sessionId, ...(PROTOCOL ? { protocol: PROTOCOL } : {}), ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
         pretaskAnchor: session.pretaskAnchor, stimulusRule: "define", defineTalk: { where: "interview", interview: talk.interview },
         ...(cxRequestOptions(session.sessionId).cxCompact === "on" ? { cxPrePersona: "compact" } : {}) }) });
     const result = await response.json();
@@ -2251,8 +2251,10 @@ els.setupForm.addEventListener("submit", async (event) => {
     );
     if (!replaceConfirmed) return;
   }
-  const experimentVariant = String(data.get("experimentVariant") || "standard");
-  session = newSession(participantId, String(data.get("condition")), experimentVariant);
+  // 12/9（Antigravity G070）：正式の長い版では、開始画面の選択を触っても条件が変わらないように固定する（サーバーも UI_B に固定している）
+  const experimentVariant = PROTOCOL ? "generic_unranked" : String(data.get("experimentVariant") || "standard");
+  session = newSession(participantId, PROTOCOL ? "UI_B" : String(data.get("condition")), experimentVariant);
+  if (PROTOCOL) session.protocol = PROTOCOL;
   session.experimenterChecks = data.getAll("checks");
   session.aiSignal = AI_SIGNAL;
   session.freshFrame = SHOW_FRESH_FRAME;

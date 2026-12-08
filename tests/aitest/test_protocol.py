@@ -25,6 +25,9 @@ assert c.cx_level({"cxStrength": {"A": "M"}}, "P20261209B", "A") == "H"   # prot
 assert c.resolve_models(out, "P20261209A")[0] == "claude-haiku-5-5"
 assert c.resolve_models({"model": "claude-haiku-5-5"}, "P20261209B")[2] is False
 assert c.apply_protocol({"sessionId": "x"}) == {"sessionId": "x"}
+c.apply_protocol({"sessionId": "P20261209A", "turn": 1})   # protocol なしで来たら外れる
+assert not c._privileged("P20261209A")
+c.apply_protocol(dict(body))
 try:
     c.apply_protocol({"sessionId": "x", "protocol": "nope"}); raise SystemExit("unknown protocol must fail")
 except c.ExperimentError:
