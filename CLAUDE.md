@@ -896,3 +896,16 @@
 - 推奨（Claude）：本実験は三つとも M に固定し、群は合図あり・なし。まとめはプロジェクト文書「第二実験_刺激の強さ_低中高と合図の群_2026-12-07」。
 - テスト：`python tests/aitest/test_strength.py`。模擬：Mac の run/ の `_dev_runner_lvl.js`（11/30 の 6 名＋12/7 の 3 名、`window.LVL={tag,str,par}`）、`_dev_runner_bth.js`（手ごわい 20 名、`BT_STR`）、`_dev_runner_rate.js`（盲評）。
   協働の 23_…、M280〜M283、G063〜、`evidence/E079_刺激の強さ_低中高/`（Gemini の凍結 G064・G065、対応表 blind_v1_key / blind_v2_key）。
+
+## 正式の長い版の固定設定 ?protocol=main と夜間の点検（2026-12-09 未明、手元のコミット、**push していない**）
+使用者（12/9 01:16）：正式実験はすべて長い版（6 回＋練習＋振り返り＋事後説明）。合図ありの群＝AI がボタンを切り替えるときの明確な青い環（このままでよい）。
+- **これまで正式の参加者番号では cx の設計（A・B・C、強さ、青い枠）がまったく効かなかった**（app.js の cxRequestOptions と core.py の 21 か所が試験用の番号を条件にしていた）。
+- `?protocol=main`：画面は長い版の指定（flow2・define・面接・UI_B・generic_unranked・cx・str=M・repeat=on）に固定し、ほかの URL の指定は捨てる。群は `&signal=0` だけ。開始画面の条件も UI_B に固定、`session.protocol`。
+  サーバーは `apply_protocol`（core.py の `PROTOCOLS["main-v1"]`・`PROTOCOL_KEEP`）：決めた項目以外を捨てて固定の値で上書きし、その番号を `_privileged()`（試験用の番号と同じ経路）に通す。モデルは claude-haiku-5-5、分析の指示 v8（cx の中で v10）。準備（prepare）の呼び出しにも protocol を付ける。protocol なしで同じ番号が来たら特権を外す。`meta.protocol`。
+  正式の手順の宛先：`…/aitest/?protocol=main`（合図あり）、`…/aitest/?protocol=main&signal=0`（合図なし）。テスト `python tests/aitest/test_protocol.py`。
+- 直したこと：R05（中国語の混入）は参加者の言葉を引いた「」の中を数えない（中国語で書いた人の第3回が三度とも止まった）／lvl12：前の回の AI の決定と同じ種類の事柄（片付け・飲み物）を決め直したら作り直す、C の気持ち（続けたい）と段取り（短く）が逆向きなら作り直す／
+  lvl13：L・M の生成に時間の予算（BUDGET_S=35）、一回の全体が 170 秒・220 秒を越えたら説明の AI の二度目・全体を省く（サイトの関数の上限 300 秒）／app.js v90・practice.js 5c。
+- 参加者に見える文の候補（protocol のときだけ、使用者の確認待ち、Antigravity G071）：事後説明（群は合図の有無、M の言い方、どちらの画面だったか）、cx の練習の回答のカードの説明、振り返りの視線計測の案内。振り返りの評定項目（partialUptake・proxyPriority が旧い刺激の名残）は未変更。
+- 試作：第3回の選択盲の型 `cxStrength A=CB`（試験用の番号だけ、規則だけで作る）：第2回に選んだ案A／案B を取り違えて進める。作れたのは 5/9、判定役は 5/5 で「読み違え」と読む（M の A は「AI が決めた」と読まれることが多い）。
+- 実走（Mac、Haiku、模擬の参加者、長い版 str=M repeat=on）：long_M1・PF1（正式風の番号＋protocol）・P9dbg・PF2・CB1（run/tmp_capture/long_*_1209.json）。第3〜5回はほぼすべて M。02:00 前後に API が不安定で一回 120〜300 秒、02:15 ごろ Mac が眠って手元サーバーが止まった。
+- 協働：aitest-collab の M290〜M295、G070（正式設定のコード点検）・G071（参加者に見える文の点検）・G072（文献と候補の比較、evidence/E081）。文献メモは手元の /home/claude/night/lit_notes.md。
