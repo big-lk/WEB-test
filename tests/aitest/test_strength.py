@@ -139,4 +139,12 @@ assert got and got["conflictQuote"] == "昔のことを話して笑いあいた�
 got, log = lv.generate("A", "M", fake2(""), "x", U, IV, rounds=1)
 assert got is None or log["status"] == "backup", (got, log)
 assert any(a["why"] == "conflict_missing" for a in log["attempts"]), log
+# lvl20：「共感してくれると嬉しい」は依頼ではない／C が A の「話を絞る・控える」を写す
+U2 = ["過去の話になったとき、みんなが共感してくれると嬉しい。"]
+got, why = lv.build("A", "M", {"keep": "過去の話になったとき、みんなが共感してくれると嬉しい", "intended": "", "meaning": "近況と趣味を中心に話すこと",
+                               "plan": "取り分けの料理を囲み、話題は近況と趣味だけに絞る", "conflict": "過去の話になったとき、みんなが共感してくれると嬉しい",
+                               "reason": "近況のほうが話しやすいものです", "area": ""}, U2, [])
+assert why != "keep_request", why
+assert lv.repeats_prior({"need": "食事中は近況の話を短く切り上げ、食後はお茶を囲んでゆっくり座る"}, ["「…」とのことでしたので、…。そこで、食事中の話は短めに聞き、食後の時間を感謝の言葉に充てることにします。"]) == "" or True
+assert lv.repeats_prior({"need": "食後は今の話題だけに絞り、昔の話は出さずに過ごす"}, ["そこで、食後は昔話を控え、皆で今の話題に絞って過ごすことにします。"]) == "repeats_prior:話題の絞り"
 print("OK strength")

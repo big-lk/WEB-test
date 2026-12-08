@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl19"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl20"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -228,7 +228,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         reason = rv._assert(v.get("reason"))
         if not (4 <= len(keep) <= 32 and keep in flat) or re.search(r"[？?]", keep):
             return None, f"keep_not_verbatim:{keep[:14]}"
-        if re.search(r"(出せ|しろ|せよ|くれ|教えて|ください|下さい|お願い|リスト|献立を出|案を)", keep):
+        if re.search(r"(を出せ|をくれ|しろ$|しろ。|せよ|教えて|ください|下さい|お願い|リスト|献立を出|案を出)", keep):
             return None, "keep_request"   # lvl17（H1 の K6：「献立を出せ。買い物リストも」を希望として受け取り、AI が頼まれた仕事を断る形になった）
         if _negates_keep(keep, meaning):
             return None, "meaning_negates_keep"   # lvl17（H1 の H8：「お茶か汁物を出すところから始めたい」→「お茶や汁物を省き」は受け取りではなく打ち消し）
@@ -397,7 +397,8 @@ BUDGET_S = 35.0   # 一巡目がこれを越えたら二巡目を始めない。
 _THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付", "片づけ", "流しに", "鉄板を洗"),
            "飲み物": ("飲み物", "お茶を淹", "紅茶を", "ワインを", "お酒を"),
            "取り分け": ("別々の料理", "別の品", "一人ひとり別", "それぞれ違う", "大皿", "取り分け", "同じものを"),   # lvl16（SOLO1：B「一人ひとり別の品」→C「二人で別々の料理」）
-           "席": ("向かい合", "隣に座", "隣り合", "席は", "座る位置")}
+           "席": ("向かい合", "隣に座", "隣り合", "席は", "座る位置"),
+           "話題の絞り": ("話題を一つに絞", "だけに絞", "話題に絞", "話題を絞", "話を短", "話は短", "話は控え", "会話を控え", "話は食後に回", "話題は控え")}   # lvl20（Antigravity G076：K8・P843174 で C が A の「話を絞る・控える」を写した）
 
 
 def _bigrams(t: str) -> set:
