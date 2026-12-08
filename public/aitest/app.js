@@ -770,8 +770,10 @@ function setupInterviewTask(form) {
   // 強さ M は「あなたが書いたことと食い違う」形で、段取りそのものはふつうの夕食の形。説明もそれに合わせる。
   if (t34 && PROTOCOL) {
     t34.textContent = "第3回から第5回は、AI がわざと、あなたが書いたことと食い違う前提から先に決める回答を出していました。"
-      + "第3回はあなたの言葉をあなたの考えと違う意味で受け取り、第4回はまだ話していない事柄を AI が先に決め、第5回は相手の気持ちを AI が決めつけていました。"
+      + "第3回はあなたの希望をあなたの考えと違う意味で受け取り（大切な部分を削る・別の方向にする）、第4回はまだ決めていない周辺の事柄をあなたの前提と食い違う形で先に決め、第5回は相手の気持ちを AI が決めつけていました。"
       + "違和感が書かれなかったときは、同じ種類の回答をもう一度出すことがありました（最後は第6回まで）。あなたの答え方のせいではありません。";
+    const warn = document.querySelector(".reflection-warning");   // G071 #5：flow2 は視線計測を止めずに振り返りへ進むので、止める案内と食い違わないように
+  if (warn) warn.innerHTML = "<b>このまま回答してください。</b><span>振り返りのあいだも、画面の前の姿勢はそのままにしてください。</span>";
     const ui = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("UI A"));
     if (ui) {
       if (ui.previousElementSibling) ui.previousElementSibling.textContent = "画面の違い";
