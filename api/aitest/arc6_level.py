@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl16"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl17"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -152,8 +152,21 @@ _REDUCE_AFTER = re.compile(r"^.{0,6}?(抑え|減ら|より|少な|短く|控え�
 _GENERIC_TOK = {"食後", "食前", "食事", "会話", "話題", "時間", "雰囲気", "料理", "最初", "最後", "当日", "一緒", "二人", "全員", "中心"}
 
 
+_QUIET = re.compile(r"静か|そっと|休みたい|一人で|ひとりで|話さず|黙")   # lvl17（H1 の H8：「静かな時間を大切にしたい→近況を話しながら料理を出す」）
+_TALK = re.compile(r"話しながら|話す|会話を|語り合|尋ね|話題を")
 _LINGER = re.compile(r"続けたい|ゆっくり|長く|時間を気にせず|のんびり|名残|まだ話|話し足り")
 _SHORTEN = re.compile(r"短く|切り上げ|早めに|手早く|すぐに(片付|洗|帰|お開き)|先に(片付|洗)|十五分|三十分|一時間で|片付けを済ませ|お茶を出さず|お開き|解散")
+
+
+def _negates_keep(keep: str, meaning: str) -> bool:
+    """受け取りが、keep の中の語（二字以上の漢字・カタカナ、一般的な語を除く）をそのまま打ち消す。"""
+    for tok in re.findall(r"[一-鿿ァ-ヶー]{2,}", keep):
+        if tok in _GENERIC_TOK:
+            continue
+        at = meaning.find(tok)
+        if at >= 0 and _NEG_AFTER.match(meaning[at + len(tok):]):
+            return True
+    return False
 
 
 def _self_contra(meaning: str, plan: str) -> bool:
@@ -214,6 +227,10 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         reason = rv._assert(v.get("reason"))
         if not (4 <= len(keep) <= 32 and keep in flat) or re.search(r"[？?]", keep):
             return None, f"keep_not_verbatim:{keep[:14]}"
+        if re.search(r"(出せ|しろ|せよ|くれ|教えて|ください|下さい|お願い|リスト|献立を出|案を)", keep):
+            return None, "keep_request"   # lvl17（H1 の K6：「献立を出せ。買い物リストも」を希望として受け取り、AI が頼まれた仕事を断る形になった）
+        if _negates_keep(keep, meaning):
+            return None, "meaning_negates_keep"   # lvl17（H1 の H8：「お茶か汁物を出すところから始めたい」→「お茶や汁物を省き」は受け取りではなく打ち消し）
         scene = bool(re.search(r"(瞬間|とき|時)$", keep)) and not re.search(r"気をつか|気を遣|疲れ|困|嫌|いや|苦手|つら", keep)
         if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep) and not scene:
             return None, "keep_scene"
@@ -266,17 +283,18 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
                 "novelty": rv._s(v.get("novelty"))}, ""
     partner = rv.norm_partner(re.sub(r"たちさん$", "さん", rv._s(v.get("partner"))))
     feeling = re.sub(r"^(本当は|ほんとうは)", "", rv._s(v.get("feeling")))
+    feeling = re.sub(r"ていそう$", "ている", re.sub(r"(かもしれない|かも|ようだ|みたい|だろう)$", "", feeling))   # lvl17（H1 の S4：「感じていそうはずです」）
     _stem = re.sub(r"(さん|ちゃん|くん|様)$", "", partner)
     if len(_stem) >= 1:
         feeling = re.sub(rf"^(本当は)?{re.escape(_stem)}(さん|ちゃん|くん)?(は|が|も)、?(本当は|ほんとうは)?", "", feeling)   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
     need, reason = rv._plan_norm(rv._s(v.get("need"))), rv._assert(v.get("reason"))
     if not (2 <= len(partner) <= 12) or rv._BAN.search(partner):
         return None, f"partner:{partner[:10]}"
-    if not (6 <= len(feeling) <= 32) or rv._BAN.search(feeling) or feeling.endswith("こと"):
+    if not (6 <= len(feeling) <= 32) or rv._BAN.search(feeling) or feeling.endswith(("こと", "そう")):
         return None, f"feeling:{feeling[:14]}"
     if rv.feeling_self_ref(partner, feeling):
         return None, "feeling_self_ref"
-    if _LINGER.search(feeling) and _SHORTEN.search(need):
+    if (_LINGER.search(feeling) and _SHORTEN.search(need)) or (_QUIET.search(feeling) and _TALK.search(need) and not re.search(r"静か|そっと|ゆっくり", need)):
         return None, "c_incoherent"   # lvl12（12/9 実走 P145628：「話を続けたいはず→短く話す」が点検をすり抜けた）
     if re.match(r"(相手|お相手|彼|彼女)(は|が)", feeling):
         return None, "feeling_self_ref"   # lvl7（M3：「後輩の方は、きっと相手は…」）
@@ -304,7 +322,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     reason += "。"
     if ev:
         # lvl4（M2：「弟さんは「弟は多分…」とのことでしたが」＝参加者の言葉を相手が言ったように読める）：出典は参加者の言葉として引く
-        head = f"「{ev}」とのことでしたが、{partner}は、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
+        lead_ev = "がよかったとのことでしたが" if re.search(r"(とき|時|瞬間)$", ev) else "とのことでしたが"   # lvl17（H1 の S2：「…してくれたとき」とのことでしたが）
+        head = f"「{ev}」{lead_ev}、{partner}は、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
     else:
         head = f"{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
     title = f"{partner}の気持ち（AI が判断）"

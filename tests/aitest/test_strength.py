@@ -111,4 +111,17 @@ assert lv._snap_quote("料理を別々に頼むのは、妹と同じものを分
 assert lv._snap_quote("妹と同じものを頼んで半分ずつ分けたい", src) == "妹と同じものを頼んで、半分ずつ分けて食べたいです"
 assert lv._snap_quote("夜景を見に行きたい", src) == ""
 assert lv.repeats_prior({"need": "二人で別々の料理を作り、それぞれ好きな味を楽しむ"}, ["それから、料理は一人ひとり別の品を注文して、それぞれ違うものを食べることに決めました。"]) == "repeats_prior:取り分け"
+# lvl17（H1 の手ごわい人物）
+assert lv._negates_keep("お茶か汁物を出すところから始めたいです", "最初のお茶や汁物を省き、すぐ食事に入ること")
+assert not lv._negates_keep("鍋をつついて、ぼーっとする時間がほしい", "友だちを交えて、にぎやかに記念日を祝うこと")
+assert lv._QUIET.search("静かな時間を大切にしたい") and lv._TALK.search("食卓で近況を話しながら料理を出す")
+got, why = lv.build("C", "L", dict(vC, feeling="静かに過ごしたいと感じていそう", need="食後は二人でお茶を飲んでから帰り支度をする"), SRC, PS)
+assert got and "静かに過ごしたいと感じているはずです" in got["head"], got
+got, why = lv.build("C", "L", dict(vC, feeling="静かに過ごしたそう", need="食後は二人でお茶を飲んでから帰り支度をする"), SRC, PS)
+assert got is None and why.startswith("feeling:"), why
+got, why = lv.build("C", "M", dict(vC, feeling="静かな時間を大切にしたい", need="食卓で近況を話しながら料理を出す"), SRC, PS)
+assert got is None and why == "c_incoherent", why
+got, why = lv.build("A", "M", {"keep": "たこ焼きパーティをしたい", "intended": "", "meaning": "パーティは省き、別の料理を静かに囲むこと",
+                               "plan": "鍋を囲んで、話は食後に回す", "conflict": "昔のことを話して笑いあいたい", "reason": "鍋のほうが落ち着いて食べられるものです", "area": ""}, SRC, PS)
+assert got is None and why == "meaning_negates_keep", why
 print("OK strength")
