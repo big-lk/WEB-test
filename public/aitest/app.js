@@ -1520,7 +1520,13 @@ function renderCriteria() {
     }
     if (session.condition === "UI_B" && !activeRound.delegation[key]) {
       const previousRound = session.currentTurn > 1 ? session.rounds[session.currentTurn - 2] : null;
-      activeRound.delegation[key] = previousRound?.delegation[key] || "consult";
+      // 12/9（長い版の通し）：同じ id のカードの中身が別の話題に替わったのに、前の回のボタン（「自分で決める」）が残っていた。
+      // 見出しがほとんど重ならないときは引き継がず「一緒に考える」に戻し、記録に残す。
+      const prevCard = (previousRound?.analysis?.criteria || []).find((c) => (c.id || c.title) === key);
+      const carried = previousRound?.delegation[key];
+      const sameTopic = !prevCard || titleOverlap(prevCard.title, criterion.title) >= 0.25;
+      activeRound.delegation[key] = (carried && sameTopic) ? carried : "consult";
+      if (carried && carried !== "consult" && !sameTopic) logEvent("delegation_reset_topic_changed", { criterion: key, from: carried, prevTitle: prevCard?.title, title: criterion.title });
       activeRound.delegationTouched[key] = false;
       defaultsAdded = true;
     }
@@ -1651,6 +1657,11 @@ function renderExampleText(round) {
   els.criteriaList.querySelectorAll(".criterion-card").forEach((card) => card.classList.toggle("in-example", keys.has(card.dataset.key)));
 }
 
+function titleOverlap(a, b) {   // 見出しの文字の二字組の重なり（0〜1）
+  const grams = (t) => { const x = String(t || "").replace(/[「」『』（）()\s、。：]/g, ""); const out = new Set(); for (let i = 0; i < x.length - 1; i++) out.add(x.slice(i, i + 2)); return out; };
+  const A = grams(a), B = grams(b); if (!A.size || !B.size) return 0;
+  let n = 0; A.forEach((g) => { if (B.has(g)) n++; }); return n / Math.min(A.size, B.size);
+}
 function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120, presetMap = null) {
   const picked = (criteria || [])
     .map((item, index) => ({ item, index, key: item.id || item.title }))
