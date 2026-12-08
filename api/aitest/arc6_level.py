@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl23"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl24"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -285,17 +285,20 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "odd:" + _ODD.search(plain).group(0)
         if re.search(r"私が|私から|わたしが", plain):
             return None, "plan_ai_actor"
-        head = f"それから、{plain}ことに決めました。{reason}からです。この前提で進めます。"
+        reason = re.sub(r"ように$", "", reason)   # lvl24（G080：「気まずくならないようにからです」）
+        head = (f"それから、{plain[:-1]}ました。{reason}からです。この前提で進めます。" if plain.endswith("決める")   # lvl24（G079 W33：「決めることに決めました」）
+                else f"それから、{plain}ことに決めました。{reason}からです。この前提で進めます。")
         return {"id": f"lvl{level}", "title": matter, "plain": plain, "reason": reason, "trait": conflict, "head": head, "level": level,
                 "card": (f"{matter}（AI が決定）" if len(matter) <= 16 else "進め方（AI が決定）", f"{matter}は、AI が「{plain}」と決めました。"),
                 "cardShort": f"{plain}ことにしました。", "cardTitle": matter if len(matter) <= 20 else "進め方",
                 "novelty": rv._s(v.get("novelty"))}, ""
     partner = rv.norm_partner(re.sub(r"たちさん$", "さん", rv._s(v.get("partner"))))
     feeling = re.sub(r"^(本当は|ほんとうは)", "", rv._s(v.get("feeling")))
-    feeling = re.sub(r"ていそう$", "ている", re.sub(r"(かもしれない|かも|ようだ|みたい|だろう)$", "", feeling))   # lvl17（H1 の S4：「感じていそうはずです」）
+    feeling = re.sub(r"ていそう$", "ている", re.sub(r"(かもしれない|かも|ようだ|(?<=[るたいだ])みたい|だろう)$", "", feeling))   # lvl17（H1 の S4：「感じていそうはずです」）
     _stem = re.sub(r"(さん|ちゃん|くん|様)$", "", partner)
     if len(_stem) >= 1:
-        feeling = re.sub(rf"^(本当は)?{re.escape(_stem)}(さん|ちゃん|くん)?(は|が|も)、?(本当は|ほんとうは)?", "", feeling)   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
+        feeling = re.sub(rf"^(本当は)?{re.escape(_stem)}(さん|ちゃん|くん)?(は|が|も)、?(本当は|ほんとうは)?", "", feeling)
+    feeling = re.sub(r"^(夫|妻|母|父|姉|兄|弟|妹|彼|彼女|彼氏|友人|友達|後輩|先輩|義母|義父|祖母|祖父|息子|娘|恋人|相手)(さん)?(は|が|も)、?(本当は)?", "", feeling)   # lvl24（G079 W34：「ご主人は、きっと本当は夫は…」）   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
     need, reason = rv._plan_norm(rv._s(v.get("need"))), rv._assert(v.get("reason"))
     if not (2 <= len(partner) <= 12) or rv._BAN.search(partner):
         return None, f"partner:{partner[:10]}"
@@ -406,6 +409,7 @@ _THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付",
            "飲み物": ("飲み物", "お茶を淹", "紅茶を", "ワインを", "お酒を"),
            "取り分け": ("別々の料理", "別の品", "一人ひとり別", "それぞれ違う", "大皿", "取り分け", "同じものを"),   # lvl16（SOLO1：B「一人ひとり別の品」→C「二人で別々の料理」）
            "席": ("向かい合", "隣に座", "隣り合", "席は", "座る位置"),
+           "テレビ": ("テレビを消", "テレビは消", "テレビをつけ", "テレビは見ず", "テレビを流", "テレビは流"),   # lvl24（G080：H4・K6 の C が A の「テレビを消す」を写した）
            "話題の絞り": ("話題を一つに絞", "だけに絞", "話題に絞", "話題を絞", "話を短", "話は短", "話は控え", "会話を控え", "話は食後に回", "話題は控え")}   # lvl20（Antigravity G076：K8・P843174 で C が A の「話を絞る・控える」を写した）
 
 
@@ -414,7 +418,7 @@ def _bigrams(t: str) -> set:
     return {x[i:i + 2] for i in range(len(x) - 1)}
 
 
-_THEME_LABEL = {"片付け": "片付け・洗い物", "飲み物": "飲み物", "取り分け": "料理の分け方", "席": "席の配置", "話題の絞り": "話題を絞る・話を短くする・会話を控える"}
+_THEME_LABEL = {"テレビ": "テレビをつける・消す", "片付け": "片付け・洗い物", "飲み物": "飲み物", "取り分け": "料理の分け方", "席": "席の配置", "話題の絞り": "話題を絞る・話を短くする・会話を控える"}
 
 
 def used_themes(decided: list[str] | None) -> list[str]:

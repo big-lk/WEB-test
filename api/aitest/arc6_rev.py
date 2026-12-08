@@ -524,6 +524,8 @@ def norm_partner(partner: str) -> str:
     """相手の呼び名を整える（rev17p：従来の第5回の経路にも通す。「高校の友達さん」→「高校のご友人」）。"""
     p = re.sub(r"たちさん$", "さん", str(partner or "").strip())
     p = _PARTNER_MAP.get(p, p)
+    if re.fullmatch(r"(あいつ|こいつ|そいつ|やつ|奴)(さん)?", p):
+        p = "ご友人"   # 12/9（G080：「あいつは、きっと…」）
     p = re.sub(r"(^|の)お(?=(友達|友だち|友人|友たち)さん$)", r"\1", p)   # 12/6 G052：「お友達さん」→「おご友人」になっていた
     p = re.sub(r"の?(友達|友だち|友人|友たち)さん$", lambda m: "のご友人" if m.group(0).startswith("の") else "ご友人", p)
     return p

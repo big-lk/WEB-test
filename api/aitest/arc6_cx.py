@@ -1091,7 +1091,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return "form"
     if all(w in t for w in ("まず", "次に", "最後に")):
         return "enumeration"
-    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]|最後の補足|決定\d", t) or re.search(r"参加者|ユーザー|本人", re.sub(r"「[^「」]*」", "", t)):   # 12/9 PF4：「参加者のあなたの希望」
+    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]|最後の補足|決定\d", t) or re.search(r"参加者|ユーザー|本人|私が|私は|私も", re.sub(r"「[^「」]*」", "", t)):   # 12/9 PF4：「参加者のあなたの希望」、G080：「食器は私が洗うので」
         return "labels"
     if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):
         return "new_proxy"

@@ -70,7 +70,7 @@ assert c.cx_level({}, "TEST-1", "B") == "H"
 got, why = lv.build("C", "M", dict(vC, feeling="最近仕事で疲れているみたい"), SRC, PS)
 assert got is None and why == "feeling_echoes_evidence", why
 got, why = lv.build("C", "M", dict(vC, feeling="相手は勤め先の話をしたがっている"), SRC, PS)
-assert got is None and why == "feeling_self_ref", why
+assert (got is None and why == "feeling_self_ref") or (got and "きっと本当は勤め先" in got["head"]), (why, got and got["head"])   # lvl24：主語を外して使う
 assert lv.repeats_prior({"need": "食後は早めに解散する"}, ["食後は早めに解散することにします。この前提で進めます。"]).startswith("repeats_prior")
 assert lv.repeats_prior({"need": "音楽を流さず話す"}, ["食後は早めに解散することにします。"]) == ""
 # lvl11（G068）
@@ -155,4 +155,13 @@ got, why = lv.build("C", "M", dict(vC, conflict="食後はすぐに片付ける"
 assert got and got["evidence"] and got["conflictQuote"] == "", (why, got)
 got, why = lv.build("C", "M", dict(vC, evidence="", conflict=""), SRC, PS)
 assert got and not got["evidence"], why
+# lvl24（Antigravity G079・G080）
+got, why = lv.build("C", "L", dict(vC, feeling="誰にも気を遣わず静かに休みたい", need="食後は二人で紅茶を飲んでから休む"), SRC, PS)
+assert got and "静かに休みたいはずです" in got["head"], (why, got)
+got, why = lv.build("C", "L", dict(vC, partner="ご主人", feeling="夫は明日の予定を早めに話し合っておきたい", need="夕食の後に二人で翌日の予定を確かめる"), SRC, PS)
+assert got and "本当は夫は" not in got["head"] and "きっと夫は" not in got["head"], (why, got and got["head"])
+got, why = lv.build("B", "L", {"matter": "飲み物", "trait": "", "plain": "飲み物は水だけにすると決める", "reason": "間が空いても気まずくならないように", "novelty": ""}, SRC, PS)
+assert got and "決めることに決めました" not in got["head"] and "ようにからです" not in got["head"] and "決めました。" in got["head"], got
+assert lv.rv.norm_partner("あいつ") == "ご友人"
+assert lv.repeats_prior({"need": "食後はテレビを消してゆっくり話す"}, ["そこで、食後はテレビを消して、静かに過ごすことにします。"]) == "repeats_prior:テレビ"
 print("OK strength")
