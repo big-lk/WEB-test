@@ -72,3 +72,9 @@ for turn in (1, 2, 3):
     except StopIteration:
         print(f"ok   formal protocol turn {turn}: ran")
 print("OK protocol e2e")
+
+# 12/9：参加者の中国語の文を「」で引いた回答は R05 にしない（「」の外の中国語の標点は従来どおり R05）
+_t = "「吃完点心以后可以就这样坐着，晒晒太阳」というご希望でしたので、食後は静かに過ごすことにします。この前提で進めます。" * 3
+assert "R05_LANGUAGE_MIXED" not in c.dialogue_validation_codes(3, _t)
+assert "R05_LANGUAGE_MIXED" in c.dialogue_validation_codes(3, _t.replace("「", "").replace("」", ""))
+print("OK R05 quote")

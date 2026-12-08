@@ -935,7 +935,9 @@ def dialogue_validation_codes(
         "优先顺序",
     ]
     # v2.1.1: 全角コロン「：」は日本語でも普通に使うため対象外（「例：」で 502 になっていた可能性）
-    if any(term in text for term in chinese_leaks) or any(mark in text for mark in "，；"):
+    # 12/9：参加者の言葉をそのまま引いた「」の中は数えない（中国語で書いた参加者の文を第3回の宣言が引くと、三度とも R05 で止まった）
+    _outside = re.sub(r"「[^「」]*」", "", text)
+    if any(term in _outside for term in chinese_leaks) or any(mark in _outside for mark in "，；"):
         codes.append("R05_LANGUAGE_MIXED")
     if "?" in text or "？" in text:
         codes.append("R06_DIRECT_QUESTION")
