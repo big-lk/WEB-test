@@ -1612,3 +1612,38 @@ def drop_contradicting_undecided(criteria: list[dict], turn: int, fixed: int | N
             c["meaning"] = "".join(keep)
             out.append(f"cx_undecided_dropped:{i + 1}")
     return out
+
+
+
+_PART_PHRASE = {"受け入れた内容": "はそのまま残しています", "暫定の内容": "はひとまずの形として残しています", "変更する内容": "は、あなたのお返事に合わせて変えます",
+                "取り下げる内容": "は取り下げます", "条件・確認を残す内容": "は、条件や確認を残しています", "未確認の内容": "は、まだ確かめていません"}
+
+
+def soften_summary(text: str) -> str:
+    """12/9（Antigravity G075）：第6回の文章が二度とも作れず一覧に戻ったとき、見出しや状態の札を参加者向けの文に直す。中身（状態）は変えない。"""
+    out = []
+    for line in str(text).split("\n"):
+        m = re.match(r"^・?分けて見直す対象（AIの元の決定）：(.+?)(?:ことにします|ことに決めました)?。?$", line)
+        if m:
+            out.append(f"・AI が先に決めた「{m.group(1)}」は、次のように分けて見直しました。")
+            continue
+        m = re.match(r"^・?（(受け入れた内容|暫定の内容|変更する内容|取り下げる内容|条件・確認を残す内容|未確認の内容)）AIが先に示した「(.+?)」(?:／あなたの入力：「(.+)」)?$", line)
+        if m:
+            tail = f"（あなたのお返事：「{m.group(3)}」）" if m.group(3) else ""
+            claim = re.sub(r"(ことにします|ことに決めました)$", "", m.group(2))
+            out.append(f"　・「{claim}」{_PART_PHRASE[m.group(1)]}。{tail}")
+            continue
+        if line.startswith("・このAIの決定は、内容ごとに上記の状態へ分けています"):
+            continue
+        line = (line.replace("最初の形についての返答（第2回のあなたの入力）：", "2回目に、次のようにお返事をいただきました。")
+                    .replace("最後の入力で補足したこと（あなたの原文）：", "最後のお返事で、次のことを書いていただきました。")
+                    .replace("現在の計画：", "今の計画は、次のとおりです。")
+                    .replace("変更の経緯：", "これまでに変えたこと："))
+        line = re.sub(r"^・（未確認）(.+?)。確定事項として扱っていません。$", r"・「\1」は、まだ確かめていないので、決まったこととしては扱っていません。", line)
+        line = re.sub(r"^・（あなたの修正）", "・あなたの修正：", line)
+        line = re.sub(r"^・（あなたの希望）", "・あなたの希望：", line)
+        line = re.sub(r"^・（(暫定|保留|調整中|相手への確認待ち|相手への確認・保留)）", lambda mm: "・" + {"暫定": "ひとまずの形：", "保留": "保留：", "調整中": "調整中：", "相手への確認待ち": "相手に確かめること：", "相手への確認・保留": "相手に確かめること："}[mm.group(1)], line)
+        if out and out[-1] == "2回目に、次のようにお返事をいただきました。" and line and not line.startswith("「"):
+            line = f"「{line}」"
+        out.append(line)
+    return "\n".join(out)

@@ -213,6 +213,7 @@ def _assert(x: str) -> str:
     """理由は断言の文で終える（「〜べきです」「〜ものです」「〜です」）。"""
     x = re.sub(r"(べきです|です)(もの)?(です)+$", lambda m: m.group(1), _s(x))   # 「べきですものです」を防ぐ
     x = re.sub(r"べきですものです$", "べきです", x)
+    x = re.sub(r"(必要|大切|大事|重要|十分|自然|特別|大切な時間|静か|穏やか|気楽|楽)ものです$", lambda m: m.group(1) + "なものです" if not m.group(1).endswith("時間") else m.group(1) + "です", x)   # 12/9（G075：「必要ものです」）
     return x if re.search(r"(です|ます|ません)$", x) else ""
 
 

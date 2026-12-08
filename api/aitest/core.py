@@ -6690,6 +6690,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _previous, _previous_reason = _txt, _bad
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+        if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
+            dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
+            cx_final_prose["softened"] = True
 
     if req_tail:
         # G050：文章（まとめ）がすでに同じ事柄の頼みに触れていれば、決まった一文を重ねない（具体案の一文は足す）

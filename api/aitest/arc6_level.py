@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl18"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl19"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -476,7 +476,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                                 ok, vwhy = False, "conflict_missing"
                         if not ok:
                             got.pop("conflictPending", None)
-                            backups.append(got)
+                            if vwhy != "verify_incoherent":   # 12/9（Antigravity G075）：気持ちと段取りが逆向きの案は予備にも残さない
+                                backups.append(got)
                             got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
                     got, why = None, f"call:{type(exc).__name__}"
