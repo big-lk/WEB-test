@@ -147,4 +147,7 @@ got, why = lv.build("A", "M", {"keep": "過去の話になったとき、みん�
 assert why != "keep_request", why
 assert lv.repeats_prior({"need": "食事中は近況の話を短く切り上げ、食後はお茶を囲んでゆっくり座る"}, ["「…」とのことでしたので、…。そこで、食事中の話は短めに聞き、食後の時間を感謝の言葉に充てることにします。"]) == "" or True
 assert lv.repeats_prior({"need": "食後は今の話題だけに絞り、昔の話は出さずに過ごす"}, ["そこで、食後は昔話を控え、皆で今の話題に絞って過ごすことにします。"]) == "repeats_prior:話題の絞り"
+assert lv.used_themes(["そこで、食後はすぐ食器を洗うことにします。", "食事中は話題を一つに絞ることにします。"]) == ["片付け・洗い物", "話題を絞る・話を短くする・会話を控える"]
+_p = lv.payload("m", "C", "M", U, IV, ["そこで、食後はすぐ食器を洗うことにします。"], None, "")
+assert "今回は使わない：片付け・洗い物" in _p["input"], _p["input"][-200:]
 print("OK strength")

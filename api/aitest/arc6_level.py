@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl20"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl21"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -109,6 +109,9 @@ def payload(model: str, kind: str, level: str, user_turns: list[str], interview:
         text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く。無ければ空）\n" + ("／".join(ps) or "（なし）")
     if decided:
         text += "\n（これまでの AI の決定。同じ事柄・同じ段取りにしない）\n" + "\n".join(decided)
+        used = used_themes(decided)
+        if used:   # lvl21（12/9 PF6：C が片付け・話題の絞りを出し続けて作り直しで尽き、H・legacy に落ちた）：先に伝える
+            text += "\n（次の種類の段取りは前の回で使ったので、今回は使わない：" + "、".join(used) + "）"
     if avoid:
         text += "\n（参加者が「自分で決める」と言った事柄。これについて決めない）\n" + "／".join(f"「{t}」" for t in avoid)
     if feedback:
@@ -404,6 +407,17 @@ _THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付",
 def _bigrams(t: str) -> set:
     x = re.sub(r"[「」『』（）()、。・\s]|こと|ます|する|して|二人で|食後は|食事中は", "", str(t))
     return {x[i:i + 2] for i in range(len(x) - 1)}
+
+
+_THEME_LABEL = {"片付け": "片付け・洗い物", "飲み物": "飲み物", "取り分け": "料理の分け方", "席": "席の配置", "話題の絞り": "話題を絞る・話を短くする・会話を控える"}
+
+
+def used_themes(decided: list[str] | None) -> list[str]:
+    prior = " ".join(decided or [])
+    out = [_THEME_LABEL.get(k, k) for k, words in _THEMES.items() if any(w in prior for w in words)]
+    if any(k in prior for k in _ACT_KEYS):
+        out.append("早めの解散・時間で切り上げる")
+    return out
 
 
 def repeats_prior(got: dict, decided: list[str] | None) -> str:
