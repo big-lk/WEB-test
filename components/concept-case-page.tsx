@@ -199,9 +199,9 @@ function BarChart({ chart }: { chart: Chart }) {
 const isSketch = (src: string) => /sketch|ergonomics/.test(src)
 
 const chapterLabels = {
-  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], contents: '目录' },
-  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], contents: '目次' },
-  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], contents: 'Contents' },
+  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], evidence: '关键证据', stage: '当前阶段', contents: '目录' },
+  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], evidence: '主な根拠', stage: '現在の段階', contents: '目次' },
+  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], evidence: 'Key evidence', stage: 'Current stage', contents: 'Contents' },
 }
 
 type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }
@@ -385,6 +385,16 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               </div>
             ))}
           </dl>
+          {work.evidence ? (
+            <dl className="mt-6 grid max-w-4xl gap-6 rounded-[12px] bg-black/[0.03] p-5 text-[14px] leading-6 dark:bg-white/[0.04] sm:grid-cols-[1.4fr_1fr]">
+              {[[c.evidence, work.evidence], [c.stage, work.status]].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#A87A07] dark:text-[#EEAF1C]">{k}</dt>
+                  <dd className="mt-1.5 text-[#14161B] dark:text-white">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
         <figure className="mb-4 md:mb-0">
           <div className="relative">

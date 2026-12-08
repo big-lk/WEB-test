@@ -44,6 +44,8 @@ export type PortfolioWork = {
   modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
   market?: Market
   motto?: string
+  /** 页头“关键证据”一行（第 9 轮） */
+  evidence?: string
   comparison?: { title: string; intro: string; columns: [string, string]; rows: [string, string, string][]; sources: [string, string][] }
   href: string
 }
@@ -63,6 +65,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Solo: research design, survey and study plans, interaction concept, test interface',
       methods: 'Scenario comparison survey, interface scenario study, live conversation + eye tracking (planned)',
       next: 'Stage 1 survey done · stage 2 interface study in progress · stage 3 eye-tracking study planned.',
+      evidence: 'Stage 1 scenario survey (47 people): the food-first group reacted more to conversation style (condition gap 0.97 vs 0.43, Mann–Whitney U p=.0021; across the three groups, Kruskal–Wallis p=.0078).',
       description: 'Faced with an abstract value word such as “beautiful” or “premium”, an AI quietly infers what it means. The interface makes that inference explicit and guides users to compare it with their own judgment, then decide who leads each topic: themselves, a discussion with the AI, or the AI.',
       question: 'Users type kansei words like “premium” or “cozy”, and AI tends to generate the average reading, so results become ordinary. Users also cannot see how the AI understood them, so they cannot correct it.',
       process: [
@@ -139,6 +142,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Solo: concept and value-level analysis, design of three schemes (graphics, light, voice lines), VR test scenes and study program, review of regulation and production constraints, study and questionnaire design',
       methods: 'Value-level analysis, regulation and production-constraint review, VR driving test scenes (Quest 3), head-direction logging (gaze once the eye-tracking kit arrives), three-part controlled study, pre/post questionnaires',
       next: 'All three schemes run in the study program and pass accelerated runs with simulated participants; every cue’s text, voice line and vehicle action are cross-checked by a script. No participants recruited yet; HUD legibility and recorded voice lines still need testing in the headset.',
+      evidence: 'All three schemes run in the VR study program and pass runs with simulated participants; each is checked item by item against four rules and standards, including UN R171 and GB 47955. No study with people yet.',
       description: 'Automated driving usually aims to let people stop paying attention to the road; this project does the opposite, using the HMI to help people stay attentive and want to drive themselves. The more reliable driver assistance gets, the easier it is to drift off. Regulation already requires the system to tell the driver what it is doing. This project asks whether such a notice, equally compliant, can go beyond explaining the car and help people learn to look for themselves. Three schemes — system explanation, attention guidance and a co-driver coach — are compared in VR driving scenes to see which makes people more interested and more eager to drive next time.',
       question: 'The steadier driver assistance gets, the more drivers hand the road to the car. When the car slows early, the common answer is a cluster message saying what the car is doing: the driver understands but stays a bystander, and has to look down to read it. Driver monitoring then nags people back to the road. No notice yet makes people want to watch the road themselves. Field studies back the first half: in two 2024 IIHS studies, drivers on partial automation did more side tasks than when driving themselves, and within a month Autopilot drivers drew 26% more first-stage reminders per 1,000 miles but 64% fewer escalations, having learned to dodge them; Gaspar & Carney (2019) found longer glances away once partial automation was on. A Super Cruise analysis (Gershon et al., 2023) found that when the system handed back control, the share of time looking at the road fell from 0.91 to 0.69 while looking at the cluster rose from 0.14 to 0.25 (sources below).',
       process: [
@@ -284,6 +288,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Independent: problem definition, interaction and UI, stall-detection logic, AI prompts, web prototype and simulation checks',
       methods: 'Review of own use, personas and scenarios, competitor comparison, simulated-user checks',
       next: 'The web prototype is usable (Japanese / English). Stall detection and leveling rules have only been checked on simulated data; next, 5–8 people will try it.',
+      evidence: 'Simulation only so far: pause detection 0.96–0.99 with about 0.1 false alarms a minute; after 10 rounds, level and ability correlate at 0.98 (Spearman) across 200 simulated users. No data from people yet.',
       description: 'Speaking practice for Chinese speakers studying and working in Japan. Chinese speakers read hiragana with ease but are slow with the readings of kanji verbs, and that is usually where their speech stalls. So practice centres on the words that come up most in your own speech and on your pauses, covering self-expression and what you really need to say in daily life and study; hints step up with the length of a pause, and stalls in meetings become practice scripts afterwards.',
       question: 'Reading and writing are fine, but speaking stalls. At a lab meeting it’s your turn; halfway through, the next word won’t come. Afterwards you only remember it went badly, not where you got stuck. Typical speaking apps drill textbook sentences and pronunciation scores, not the few lines you need tomorrow.',
       process: [
@@ -350,6 +355,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Solo: concept, interface design, AI image generation, survey design and analysis',
       methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, survey revised three times',
       next: 'Concept and survey stage · prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.',
+      evidence: '66-person survey: 65% said it would cut trial and error, yet only 27% would finally choose the AI image (38% the classic dial). Presented at the JSKE Hokkaido Branch (2026.03).',
       description: 'A screen beside the oven shows, in real time, how the food will look at the current time, temperature and dryness. People adjust while watching, judge by eye when it looks right, and the oven gets the settings it needs.',
       question: 'Ovens are set by time and temperature, but people think in results such as “golden outside, soft inside”. Beginners struggle to turn the texture they want into numbers and end up guessing.',
       process: [
@@ -490,6 +496,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Independent: product definition, research, form and CMF, light-ring interaction, C4D modeling and rendering',
       methods: 'Socket-use problem review, household power-distribution survey, ergonomics analysis, C4D modeling and animation',
       next: 'Industrial-design concept · renders, structure, and light-ring animation completed; no functional prototype.',
+      evidence: 'Research listed 11 power-strip problems, grouped into 3 core ones; colour bands follow the power distribution of common appliances. A concept, with no working prototype.',
       description: 'Starting from the power strip, one light ring links the strip, a kettle, and a microwave: the light color shows power use, and the rings change in sync, so the machines feel linked, almost alive.',
       question: 'Plugs crowd the power strip, so unplugging one appliance means hunting for the right cable, and nobody can see which appliance uses the most power. Each appliance blinks its own indicators, unrelated to the others.',
       process: [
@@ -685,6 +692,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Solo: competitor review, problem definition, behavior flow, form and CMF, light interaction, C4D animation, 1/4 light model',
       methods: 'Review of 10 fridges, behavior-flow analysis, anthropometric sizing, C4D modeling and animation, 1/4 light model, image-based controlled search comparison',
       next: 'Undergraduate graduation project · C4D flow animation and 1/4 light model completed, plus an image-based search comparison; label printing not built, recognition accuracy and use of a physical unit not tested.',
+      evidence: 'Image-based controlled test with 20 people: the light-guided group found the item in 15 s on average (44 s for an ordinary fridge), satisfaction 4.5 vs 3.2 (1–5); plus a review of 10 fridges on the market.',
       description: 'Connects the whole path food takes into the home: scan items while sorting them on the counter next to the fridge, then lights guide where to store them and where to find them later.',
       question: 'Busy two- or three-person households often push groceries into the fridge bag and all. Once it fills up, things get lost, items in the corners are forgotten, and food expires. The 10 fridges reviewed had zones and apps, but logging was tedious and none helped people find things quickly.',
       process: [
@@ -800,6 +808,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '単独担当：研究設計、調査・実験計画、インタラクション構想、テスト画面',
       methods: '対話条件の場面比較調査、UIシナリオ比較調査、実対話＋視線計測（計画）',
       next: '第1段階の調査完了・第2段階のUI比較調査を実施中・第3段階の視線計測実験を計画中。',
+      evidence: '第1段階の場面比較調査（47名）：料理重視群は対話条件の違いにより敏感（条件評価差 0.97 vs 0.43、Mann–Whitney の U 検定 p=.0021。3群間は Kruskal–Wallis p=.0078）。',
       description: '「きれい」「高級感」のような抽象的な価値の言葉を、AIは黙って推し量っている。画面はその推論をはっきり示し、ユーザーが自分の判断と比べたうえで、話題ごとに誰が主導するか（自分で判断する・AIと相談する・AIに任せる）を決めるよう導く。',
       question: '「高級感」「温かみ」などの感性語を入れると、AIは一般的な解釈で生成しがちで、結果がありきたりになる。ユーザーにはAIの理解が見えず、直すこともできない。',
       process: [
@@ -856,6 +865,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '個人制作：コンセプトと価値の階層分析、3案の設計（図形・光・音声のせりふ）、VRテスト場面と実験プログラム、法規と量産条件の整理、実験と質問紙の設計',
       methods: '価値の階層分析、法規と量産条件の整理、VR運転テスト場面（Quest 3）、頭部方向の記録（視線計測キット到着後は視線）、3区間の比較実験、事前・事後の質問紙',
       next: '3案は実験プログラムに実装済みで、模擬参加者による加速走行で動作を確認した。手がかりごとの文字・音声・車の動作の対応はスクリプトで照合している。参加者の募集はまだで、HUDの小さな文字の読みやすさと音声の録音はヘッドセットでの確認が必要。',
+      evidence: '3 方式を VR 実験プログラムに実装し、模擬参加者で通しを確認。UN R171・GB 47955 など 4 つの法規・標準と一項目ずつ照合。人を対象にした実験は未実施。',
       description: '一般的な自動運転は、人が道路に注意を払わなくて済むことを目指す。この研究は逆に、HMIで道路への注意を保ち、自分で運転したくなるよう支える。運転支援が頼もしくなるほど、人は気が緩む。システムが自分の動作を運転者に知らせることは、法規ですでに求められている。この研究が問うのは、同じく法規を満たす知らせ方で、車の説明にとどまらず、人が自分で見ることを身につけられるか。システムの説明、注意の誘導、ベテラン同乗者の3案をVRの運転場面で比べ、どれがより興味を引き、次は自分で運転したいと思わせるかを確かめる。',
       question: '運転支援が安定するほど、運転者は道路を車に任せてしまう。車が早めに減速するとき、よくあるのはメーターに「車が何をしているか」を表示するやり方だ。理解はできても運転者は傍観者のままで、読むには視線を下げる必要がある。さらにドライバーモニターが注意と警告で道路へ呼び戻す。自分から道路を見たくなる知らせ方は、まだない。前半は実地研究が裏づけている。IIHS の 2024 年の 2 研究では、部分自動化の使用中は自分で運転するときより運転以外の行動が増え、Autopilot の運転者は 1 か月で 1,000 マイルあたりの一次注意が 26% 増える一方、段階を上げた警告は 64% 減った（警告をかわすことを覚えた）。Gaspar と Carney（2019）も、部分自動化をオンにすると一回あたりの視線の離脱が長くなると報告している。Super Cruise の分析（Gershon ら、2023）では、システムが運転を返したとき、道路を見ている割合の中央値が 0.91 から 0.69 に下がり、メーターを見る割合は 0.14 から 0.25 に上がった（出典は下）。',
       process: [
@@ -988,6 +998,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '課題設定、インタラクションと画面、詰まり検出の仕組み、AI の指示文、Web 試作とシミュレーション検証を一人で担当',
       methods: '自分の使用の振り返り、ユーザー像と場面、競合比較、シミュレーションによる検証',
       next: 'Web 試作は利用可能（日本語 / 英語）。詰まり検出と昇段の規則はシミュレーションでのみ検証済み。次は 5〜8 人で実際に試す。',
+      evidence: '現時点ではシミュレーションのみ：間の検出率 0.96–0.99、誤検出は毎分約 0.1 回。模擬ユーザー 200 名が 10 回練習した後、段位と能力の相関は 0.98（Spearman）。人のデータはまだない。',
       description: '日本で学ぶ・働く中国語話者のための話す練習。中国語話者はひらがなには慣れているが、日本語の漢字動詞の読みには反応が遅く、発言はたいていそこで止まる。そこで、自分の発話によく出る語と間を軸に、自己表現や生活・学習で本当に話す内容を練習する。詰まったら間の長さに応じて段階的にヒントを出し、会議での詰まりは後で練習原稿にする。',
       question: '読み書きはできるのに、話すと詰まる。ゼミで自分の番になり、半分話したところで次の言葉が出てこない。終わってからは「うまく話せなかった」とだけ覚えていて、どこで詰まったかは思い出せない。よくある会話アプリは教材の文と発音の点数で、明日話す数文の練習にはならない。',
       process: [
@@ -1054,6 +1065,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '個人制作：コンセプト、インターフェースデザイン、AI画像生成、アンケート設計と分析',
       methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケートを3回改訂',
       next: 'コンセプトとアンケートの段階 · 予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。',
+      evidence: '66名のアンケート：65%が試行錯誤を減らせると答えた一方、最終的に AI 予測画像を選ぶのは 27%（従来のダイヤルは 38%）。日本感性工学会 北海道支部で発表（2026.03）。',
       description: 'オーブンの横に画像画面があり、いまの時間・温度・乾燥度で焼いたときの様子をリアルタイムに生成する。見ながら調整し「これだ」と感覚で判断すれば、機械は必要な設定値を得る。',
       question: 'オーブンは時間と温度で設定するが、人が思い描くのは「外はきつね色、中はふんわり」という結果。初心者は欲しい食感を数値に置き換えられず、試行錯誤を繰り返す。',
       process: [
@@ -1171,6 +1183,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '個人制作：製品定義、調査、造形とCMF、ライトリングのインタラクション、C4Dモデリングとレンダリング',
       methods: 'コンセント使用の問題整理、家電の電力分布調査、人間工学分析、C4Dモデリングとアニメーション',
       next: 'インダストリアルデザイン構想 · レンダリング、構造表現、リングのアニメーションを制作。機能試作は未制作。',
+      evidence: '調査からコンセントの使い方の問題 11 個を整理し、3 つの核心にまとめた。色の帯は一般的な家電の消費電力の分布で区切る。コンセプト設計で、機能試作はない。',
       description: '電源タップから出発し、一つのライトリングでタップ・電気ケトル・電子レンジをつなぐ。光の色で消費電力を示し、リングが同時に変化することで、機械どうしがつながり、どこか「生きている」ように感じられる。',
       question: 'タップにプラグが密集し、ある家電を抜こうとしても対応する線が見つからない。どの家電が電力を多く使っているかも見えない。家電はそれぞれ別の表示灯を点けており、互いに関係がない。',
       process: [
@@ -1338,6 +1351,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '個人制作：市場調査、課題定義、行動フロー、造形とCMF、ライトのインタラクション、C4Dアニメーション、1/4ライトモデル',
       methods: '冷蔵庫10機種の調査、行動フロー分析、人体寸法による検討、C4Dモデリングとアニメーション、1/4ライトモデル、画像による検索の対照実験',
       next: '学部卒業制作 · C4Dの流れアニメーションと1/4ライトモデルを制作し、画像による検索の対照実験を実施。ラベル印刷は未実装、認識精度と実機での使用は未検証。',
+      evidence: '20名の画像による対照実験：ライトガイド群は指定の食材を平均 15 秒で見つけた（通常の冷蔵庫群は 44 秒）。満足度は 4.5 対 3.2（1〜5）。ほかに市販冷蔵庫 10 機種を調査。',
       description: '食材が家に入ってから冷蔵庫に収まるまでをつなぐ：冷蔵庫横の台で整理しながらスキャンし、ライトがどこに入れるか、後でどこから取るかを順に示す。',
       question: '忙しい2〜3人の家庭では、買い物袋ごと冷蔵庫に押し込みがち。物が増えると見つからず、隅の物ほど忘れられ、期限切れで捨てることになる。調べた市販の冷蔵庫10機種はゾーン分けやアプリがあるものの、登録が面倒で、物をすぐ見つける助けにはならない。',
       process: [
@@ -1432,6 +1446,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：研究设计、调查与实验方案、交互概念、测试界面',
       methods: '场景比较调查、界面剧本比较、实际对话 + 眼动追踪（计划）',
       next: '第 1 阶段调查已完成 · 第 2 阶段界面比较调查进行中 · 第 3 阶段眼动实验计划中。',
+      evidence: '第 1 阶段 47 人场景比较调查：看重料理的一组对对话方式更敏感（条件评价差 0.97 vs 0.43，Mann–Whitney U 检验 p=.0021；三组间 Kruskal–Wallis p=.0078）。',
       description: '面对“好看”“高级感”这类抽象价值词，AI 会先做出自己的推断，却不说出来。界面把这个推断明示出来，引导用户拿自己的判断去比较，再决定每个话题由谁主导：自己判断、和 AI 商量，还是交给 AI。',
       question: '用户输入“高级感”“温馨”等感性词，AI 往往按大众理解生成，结果趋于平庸；用户也看不到 AI 是怎么理解的，无从纠正。',
       process: [
@@ -1482,6 +1497,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：概念与价值层级分析、三方案设计（图形、灯光、语音台词）、VR 测试场景与实验程序、法规与量产约束梳理、实验与问卷设计',
       methods: '价值层级分析、法规与量产约束梳理、VR 驾驶测试场景（Quest 3）、头部朝向记录（眼动套件到货后改用视线）、三段式对照实验、前后测问卷',
       next: '三个方案已在 VR 实验程序里实现，并用模拟被试跑通；尚未招募参与者，HUD 小字的可读性和语音待头显实测。',
+      evidence: '三个方案已在 VR 实验程序中实现，并用模拟被试跑通；对照 UN R171、GB 47955 等 4 项法规与标准逐条取舍。真人实验尚未开始。',
       description: '一般的自动驾驶希望人可以不必注意路面；这个项目反过来，用 HMI 帮人把注意力留在道路上，让人更想自己开。辅助驾驶越可靠，人越容易走神。在法规要求的告知之上，用 VR 驾驶场景比较三种方案（系统解释、注意引导、老司机陪练），看哪一种能让人自己学会看路、下次更想自己开。',
       question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。还没有一种告知让人自己想去看路。前半句有实地研究支撑：IIHS 2024 年的两项研究发现，用部分自动化时做其他事比自己开车时更多；特斯拉 Autopilot 的驾驶者一个月内每千英里的初级提醒增加 26%，升级警告却减少 64%，人很快学会了应付提醒。Gaspar 与 Carney（2019）也发现开启部分自动化后单次视线离路更长。对 Super Cruise 的分析（Gershon 等，2023）显示，系统交还控制时，看路比例的中位数从 0.91 降到 0.69，看仪表从 0.14 升到 0.25（来源见下）。',
       process: [
@@ -1627,6 +1643,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：问题定义、交互与界面、卡顿识别逻辑、AI 提示词、网页原型与模拟验证',
       methods: '自身使用复盘、用户画像与场景、竞品对比、模拟用户验证',
       next: '网页原型已可试用（日语 / 英语）；卡顿识别和升级规则只在模拟数据上检验过，下一步请 5～8 人实测。',
+      evidence: '目前只在模拟数据上检验：停顿检出率 0.96–0.99、误报约每分钟 0.1 次；200 名模拟用户练 10 轮后，等级与能力的相关为 0.98（Spearman）。还没有真人数据。',
       description: '为在日本读研、工作的中国人设计的口语练习。中文母语者看平假名很熟，对日文汉字动词的读音却反应很慢，发言往往就卡在这些词上。所以练习以自己发言里的常用词和停顿为核心，练自我表达和生活、学习里真正要说的话；卡住时按停顿时长逐级给提示，会后把卡点做成练习稿。',
       question: '读写不差，开口却常卡住：组会轮到自己，说到一半，下一个词出不来。会后只记得“没说好”，想不起卡在哪。常见的口语 App 练教材句子、打发音分数，练的不是自己明天要说的那几句。',
       process: [
@@ -1693,6 +1710,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：概念提出、界面设计、AI 图像生成、问卷设计与分析',
       methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、问卷改过三版',
       next: '概念与问卷阶段 · 预测准确性、高温腔内摄像和实际烤制效果都还没有用真实设备测试。',
+      evidence: '66 人问卷：65% 认为能减少试错，但最终首选 AI 预测图像的只有 27%（传统旋钮 38%）；结果在日本感性工学会北海道支部发表（2026.03）。',
       description: '烤箱侧边是一块图像屏：按当前设定的时间、温度和干燥度，实时生成烤好后的样子。用户边调边看，凭直觉判断“就是这个”，机器随之得到合适的参数。',
       question: '烤箱要用时间和温度来设定，但人心里想的是“外皮金黄、里面松软”这样的结果。新手很难把想要的口感换算成参数，只能反复试错。',
       process: [
@@ -1808,6 +1826,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：产品定义、调研、造型与 CMF、灯环交互、C4D 建模与渲染',
       methods: '插座使用问题梳理、家电功率分布调研、人机工程分析、C4D 建模与动画',
       next: '工业设计概念 · 完成渲染、结构表达与灯环动画，未制作功能样机。',
+      evidence: '调研归纳出 11 个插座使用问题、3 个核心问题；颜色带按常见家电的功率分布划分。概念设计，未做功能样机。',
       description: '从插排出发，用一圈灯环把插排、热水壶和微波炉连起来：灯的颜色表示功耗，几台机器的灯环同步变化，有一种“活着”的联动感。',
       question: '插排上插头挤成一团，想拔掉某台电器却找不到对应的那根线；家里谁是耗电大头也看不见。各个家电各自闪着不同的指示灯，彼此毫无关系。',
       process: [
@@ -1969,6 +1988,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：竞品调研、问题定义、行为流程、造型与 CMF、灯光交互、C4D 动画、1/4 灯光模型',
       methods: '10 款冰箱竞品调研、行为流程分析、人机尺寸推算、C4D 建模与动画、1/4 灯光模型、图像检索对照实验',
       next: '本科毕业设计 · 完成 C4D 流程动画与 1/4 灯光模型，并用图像做了检索对照实验；标签打印未实现，识别准确度和实物使用都未测试。',
+      evidence: '20 人图像模拟对照实验：灯光指引组找到指定食材平均 15 秒（普通冰箱组 44 秒），满意度 4.5 对 3.2（1–5 分）；另有 10 款市售冰箱调研。',
       description: '把“食材进家门”的整段过程串起来：在冰箱旁的桌面整理时顺手扫描登记，冰箱再用灯光一步步指引放到哪里、之后去哪里拿。',
       question: '忙碌的两三口之家买菜回来，常常连袋子一起塞进冰箱；东西一多就找不到，放在角落的更容易忘，最后过期丢掉。调研的 10 款市售冰箱虽有分区和 App，但录入麻烦，也不能帮人快速找到东西。',
       process: [
