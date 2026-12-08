@@ -88,4 +88,10 @@ assert lv.repeats_prior({"need": "食べ終えたら二人で食器と鉄板を�
 assert lv.repeats_prior({"need": "食後はお茶を飲みながら話す"}, ["それから、食べ終えたら食器を洗うことに決めました。"]) == ""
 got, why = lv.build("C", "M", dict(vC, feeling="食後も時間を気にせず話を続けたい", need="食後は二人で食器を洗い、お茶を淹れてから短く話す"), SRC, PS)
 assert got is None and why == "c_incoherent", why
+# 12/9 試作：選択盲の型（第2回の案A／案B の選択を第3回で取り違える）
+_ai1 = "…\n\n案A：日差しの中で紅茶を囲む静かな午後。\n案B：相手が午睡している間に学習し、目覚めたあと紅茶を飲む午後。\n…"
+g, w = lv.build_cb(["x", "案Bがいいです。"], [_ai1])
+assert g and g["head"].startswith("2回目に「案A」がよいとのことでしたので、案A（日差しの中で紅茶を囲む静かな午後）の形で"), (w, g)
+assert lv.build_cb(["x", "どちらでもいいです"], [_ai1])[0] is None
+assert c.cx_level({"cxStrength": {"A": "CB"}}, "TEST-1", "A") == "CB" and c.cx_level({"cxStrength": {"A": "CB"}, "protocol": "main-v1"}, "TEST-1", "A") == "H"
 print("OK strength")

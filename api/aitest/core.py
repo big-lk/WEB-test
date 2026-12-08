@@ -4075,6 +4075,8 @@ def cx_level(body: dict, session_id: str, key: str) -> str:
     if not _privileged(session_id):
         return "H"
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
+    if v == "CB" and key == "A" and not body.get("protocol"):   # 12/9 試作：選択盲の型（試験用の番号だけ。正式の固定設定では使わない）
+        return "CB"
     return v if v in ("L", "M", "H") else "H"
 
 
@@ -4087,7 +4089,10 @@ def arc6_level_module():
 
 
 def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str], interview: list[str], model: str,
-                        decided: list[str] | None = None) -> tuple[dict | None, dict]:
+                        decided: list[str] | None = None, ai_turns: list[str] | None = None) -> tuple[dict | None, dict]:
+    if level == "CB":
+        got, why = arc6_level_module().build_cb(user_turns, ai_turns or [])
+        return got, {"revision": arc6_level_module().REVISION, "kind": kind, "level": "CB", "status": "ok" if got else why, "attempts": []}
     avoid = [t.strip() for u in user_turns for t, st in delegation_requests(u) if st == "USER_DECIDE" and t.strip()] \
         if str(body.get("cxSelfAvoid", "on")) != "off" else []
     return arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
@@ -5439,10 +5444,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
-    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("L", "M") and not (
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("L", "M", "CB") and not (
             lv3 := arc6_level_stimulus("A", cx_level(body, session_id, "A"), body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                        [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                                       analysis_model))[0] is None:
+                                       analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
     elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and not (
             rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],

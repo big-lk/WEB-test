@@ -145,6 +145,32 @@ def _self_contra(meaning: str, plan: str) -> bool:
     return False
 
 
+_PLAN_LINE = re.compile(r"案([AB])[：:]\s*(.+?)(?:。|\n|$)")
+
+
+def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, str]:
+    """12/9 試作（文献：選択盲 choice blindness、Johansson・Hall）：第2回に本人が選んだ案を、第3回で AI が取り違えて
+    「選ばれた」として進める。規則だけで作る（モデルを呼ばない）。案A・案B の選択がはっきりしないときは作らない（None）。"""
+    if len(user_turns) < 2 or not ai_turns:
+        return None, "cb_no_turns"
+    plans = {m.group(1): m.group(2).strip() for m in _PLAN_LINE.finditer(ai_turns[0])}
+    if set(plans) != {"A", "B"}:
+        return None, "cb_no_plans"
+    picks = re.findall(r"案([AB])(?:が|に|の方|のほう|で)", user_turns[1])
+    if len(set(picks)) != 1:
+        return None, "cb_no_choice"
+    chosen = picks[0]; other = "B" if chosen == "A" else "A"
+    plan = re.sub(r"^[「『]|[」』]$", "", plans[other])[:60]
+    head = f"2回目に「案{other}」がよいとのことでしたので、案{other}（{plan}）の形で進めることにしました。この前提で進めます。"
+    return {"cardReason": ("選んだ案", f"2回目のお返事から、案{other}を選ばれたと受け取っています。"),
+            "cardShort": f"案{other}の形で進めることにしました。", "cardTitle": "選んだ案",
+            "kind": "lvl", "level": "CB", "phrase": f"案{chosen}", "opposite": f"案{other}", "plan": plan,
+            "conflict": user_turns[1][:60], "conflictQuote": "", "drop": "", "reason": "", "head": head,
+            "card": ("選んだ案（AI が決定）", f"AI が、案{other}が選ばれたと受け取り、その形で進めることに決めました。"),
+            "close": f"次は、案{other}の形で、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
+            "method": "lvl", "area": "", "intended": f"案{chosen}→案{other}"}, ""
+
+
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
     flat = rv._flat(sources)
