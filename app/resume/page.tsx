@@ -12,7 +12,7 @@ const resumeCopy = {
     name: 'KONG WEIPENG',
     headline: 'Seeking: Product manager / interaction design (experience, AI apps, smart hardware)',
     graduation: 'Master’s student in Japan | Expected graduation: Apr 2027',
-    download: 'Download PDF resume',
+    download: 'Download PDF resume (in Chinese)',
     downloadVariants: [['General', '/resume/kong-weipeng-resume-cn.pdf'], ['Smart hardware', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['Automotive HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
     collaborationTitle: 'Awards, Conference Presentation, and Collaboration',
     collaboration: ['Second Prize, Sapporo streetcar new-vehicle design proposal competition (2025.12).', 'Presentation at the Japan Society of Kansei Engineering, Hokkaido Branch (March 2026): a user evaluation of cooking with AI-predicted food images (with Koichiro Kakiyama).', 'Sapporo streetcar advertising (university–city collaboration): the old car tells where a company began, the new car its next step; I drew a proposal for each of 50 companies. Background and support from Sapporo-shi Kotsu Jigyo Shinko Kosha, the foundation that runs Sapporo’s streetcars.'],
@@ -50,7 +50,7 @@ const resumeCopy = {
     name: '孔 維鵬',
     headline: '志望：プロダクトマネージャー / インタラクションデザイン（体験・AIアプリ・スマートハードウェア）',
     graduation: '日本の修士前期課程在学中 | 2027年4月修了予定',
-    download: '履歴書 PDF をダウンロード',
+    download: '履歴書 PDF をダウンロード（中国語版）',
     downloadVariants: [['総合版', '/resume/kong-weipeng-resume-cn.pdf'], ['スマートハードウェア', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['自動車HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
     collaborationTitle: '受賞・学会発表・地域連携',
     collaboration: ['札幌市の路面電車新車両デザイン提案募集で二等賞（2025.12）。', '日本感性工学会 北海道支部で発表（2026年3月）：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。', '札幌市電の車体広告デザイン（地域連携）：旧型車に企業の歩み、新型車に次の一歩を描き、50社それぞれに提案を制作。一般財団法人 札幌市交通事業振興公社に背景情報の提供と協力をいただいた。'],
@@ -154,7 +154,7 @@ export default function ResumePage() {
             <ul className="grid gap-2 text-sm text-neutral-600 dark:text-neutral-300">
               {t.contact.map((item) => (
                 <li key={item} className="rounded-2xl border border-black/[0.08] bg-[#F6ECD2]/45 px-3 py-2 dark:border-white/10 dark:bg-[#0F1013]">
-                  {item}
+                  {item.includes('@') ? <a href={`mailto:${item}`} className="underline-offset-4 hover:underline">{item}</a> : item}
                 </li>
               ))}
             </ul>

@@ -61,7 +61,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('system')
 
   useEffect(() => {
-    const savedLanguage = readStorage('lkd-language')
+    const urlLanguage = new URLSearchParams(window.location.search).get('lang')
+    const savedLanguage = urlLanguage === 'en' || urlLanguage === 'ja' || urlLanguage === 'zh' ? urlLanguage : readStorage('lkd-language')
     const initialLanguage: Language =
       savedLanguage === 'en' || savedLanguage === 'ja' || savedLanguage === 'zh' ? savedLanguage : resolveBrowserLanguage()
     setLanguageState(initialLanguage)
