@@ -144,7 +144,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       next: 'All three schemes run in the study program and pass accelerated runs with simulated participants; every cue’s text, voice line and vehicle action are cross-checked by a script. No participants recruited yet; HUD legibility and recorded voice lines still need testing in the headset.',
       evidence: 'All three schemes run in the VR study program and pass runs with simulated participants; each is checked item by item against four rules and standards, including UN R171 and GB 47955. No study with people yet.',
       description: 'Automated driving usually aims to let people stop paying attention to the road; this project does the opposite, using the HMI to help people stay attentive and want to drive themselves. The more reliable driver assistance gets, the easier it is to drift off. Regulation already requires the system to tell the driver what it is doing. This project asks whether such a notice, equally compliant, can go beyond explaining the car and help people learn to look for themselves. Three schemes — system explanation, attention guidance and a co-driver coach — are compared in VR driving scenes to see which makes people more interested and more eager to drive next time.',
-      question: 'The steadier driver assistance gets, the more drivers hand the road to the car. When the car slows early, the common answer is a cluster message saying what the car is doing: the driver understands but stays a bystander, and has to look down to read it. Driver monitoring then nags people back to the road. No notice yet makes people want to watch the road themselves. Field studies back the first half: in two 2024 IIHS studies, drivers on partial automation did more side tasks than when driving themselves, and within a month Autopilot drivers drew 26% more first-stage reminders per 1,000 miles but 64% fewer escalations, having learned to dodge them; Gaspar & Carney (2019) found longer glances away once partial automation was on. A Super Cruise analysis (Gershon et al., 2023) found that when the system handed back control, the share of time looking at the road fell from 0.91 to 0.69 while looking at the cluster rose from 0.14 to 0.25 (sources below).',
+      question: 'The steadier driver assistance gets, the more drivers hand the road to the car. When the car slows early, the common answer is a cluster message saying what the car is doing: the driver understands but stays a bystander, and has to look down to read it. Driver monitoring then nags people back to the road. Among the production-car approaches I reviewed, none yet aims to make people want to watch the road themselves. Field studies back the first half: in two 2024 IIHS studies, drivers on partial automation did more side tasks than when driving themselves, and within a month Autopilot drivers drew 26% more first-stage reminders per 1,000 miles but 64% fewer escalations, having learned to dodge them; Gaspar & Carney (2019) found longer glances away once partial automation was on. A Super Cruise analysis (Gershon et al., 2023) found that when the system handed back control, the share of time looking at the road fell from 0.91 to 0.69 while looking at the cluster rose from 0.14 to 0.25 (sources below).',
       process: [
         ['Separate the levels of a notice', 'The same “the car will slow” message can report status, explain the reason, point to where to look, or make attention itself rewarding; the higher the level, the more it builds the driver’s own skill.'],
         ['One scheme per level', 'A system explanation, B attention guidance, C co-driver coach: same moment, all compliant with the notice requirement, different in whom they address, what they say and whether the driver must look away.'],
@@ -257,7 +257,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'Released WeChat MVP',
       role: 'Independent product definition, research, UX/UI, and mini-program implementation',
       methods: 'Formative survey, behavior-loop design, information architecture, and mobile prototyping',
-      next: 'After a formative concept survey, the working WeChat mini program was then built with AI development tools and released.',
+      next: 'After a formative concept survey, the working WeChat mini program was then built with AI development tools and released. No user testing or usage-data analysis yet.',
       description: 'Records when each food was last eaten and lets you set your own interval for it. The log builds up and can be searched any time, so when you can’t decide what to eat, the flavors you haven’t had in a while come back.',
       question: 'What have I not eaten in a while, how long has it been, and is it worth choosing again today?',
       process: [
@@ -502,11 +502,11 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       process: [
         [
           'Power strip: color shows power',
-          'Color follows power, so you find the plug in a tangle; idle lights sleep and wake on touch.',
+          'Color follows power, so you find the plug in a tangle; idle lights sleep and wake on a light tap.',
         ],
         [
           'Between machines: rings in sync',
-          'All three rings change together, answering each other as if alive.',
+          'When an appliance runs, its ring and the ring on its outlet change together, answering each other as if alive.',
         ],
         [
           'Kettle: information on top',
@@ -526,9 +526,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
-        { kicker: 'Start · Power strip', title: 'Color tells power use and finds the plug', text: 'The survey listed 11 socket problems, such as “can’t find the right plug in tangled cables” and “can’t tell which socket is drawing power.” Socket rings change color with power. Low-power appliances are more common at home, so colors change faster between 0 and 300 W. Color also raises energy awareness: the biggest consumer is visible at a glance.', points: [
+        { kicker: 'Start · Power strip', title: 'Color tells power use and finds the plug', text: 'The survey listed 11 socket problems, such as “can’t find the right plug in tangled cables” and “can’t tell which socket is drawing power.” Socket rings change color with power. Low-power appliances are more common at home, so colors change faster between 0 and 300 W. Color also shows at a glance which appliance is drawing the most power right now.', points: [
             'Infer the right plug from power use when cables are tangled',
-            'Sleep after 10 seconds, wake by vibration, to save the lights’ own power',
+            'Sleep after 10 seconds, wake by the vibration of a light tap, to save the lights’ own power',
             'Standard specs and interfaces to reduce waste',
           ], images: [
             { src: '/works/portfolio/redraw/alive-problems-en.jpg', alt: '11 power strip problems and 3 core problems', caption: 'The 11 problems from the survey, narrowed to 3 core problems (reorganized from the 2024 application portfolio)', wide: true },
@@ -554,7 +554,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
       ],
       videos: [
-        { src: '/works/portfolio/alive-2023/alive-demo.mp4', poster: '/works/portfolio/alive-2023/alive-demo-poster.jpg', caption: 'C4D demo: 0:04 power strip (lights by power, off after 10 s, wake on bump) → 0:20 kettle (base, capacity and temperature, blinking prompt) → 0:48 microwave (set time and heat, progress). The source file is low resolution.' },
+        { src: '/works/portfolio/alive-2023/alive-demo.mp4', poster: '/works/portfolio/alive-2023/alive-demo-poster.jpg', caption: 'C4D demo: 0:04 power strip (lights by power, off after 10 s, wake on a light tap) → 0:20 kettle (base, capacity and temperature, blinking prompt) → 0:48 microwave (set time and heat, progress). The source file is low resolution.' },
       ],
       href: '/works/alive-energy-link',
     },
@@ -608,7 +608,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: 'Brand upgrade · From “Jinxin” to “Xinfeng”', title: 'The mark finally matches the company name', text: 'Before, the company used a rotating hook mark that read “Jinxin”, with green-and-gold business cards: the name did not match, the thin lines blurred at nameplate size, and the colors felt like a trading firm or jeweler. In the new mark three sectors stand for the three 金 of 鑫 with 丰 below; a deep red with a touch of black, alongside ink black and steel gray, reads as an industrial equipment maker.', images: [
             { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: 'Before and after (VI applications extended while preparing this portfolio; same below)', caption: 'Before and after (VI applications extended while preparing this portfolio; same below). Boards are in Chinese, as designed for a Chinese client', wide: true },
           ] },
-        { kicker: 'Brand planning · One master brand', title: 'Set the rules, then carry them to the machine and every touchpoint', stacked: true, text: 'The originals already paired the mark with “Xinfeng Chemical” and “Xinfeng Metallurgy”; I made that a rule: one mark, only the name changes. Equipment is coded by category (EL electrolysis, IN casting, EX extraction), with consumables as support. On the same electrolysis unit I compared three stages: old mark, logo swapped only, and unified identity. Only the last tells people which Xinfeng category and which unit it is. Fixing rules first and staying consistent later carried into product planning.', points: [
+        { kicker: 'Brand planning · One master brand', title: 'Set the rules, then carry them to the machine and every touchpoint', stacked: true, text: 'The originals already paired the mark with “Xinfeng Chemical” and “Xinfeng Metallurgy”; I made that a rule: one mark, only the name changes. Equipment is coded by category (EL electrolysis, IN melting and casting, EX extraction), with consumables as support. On the same electrolysis unit I compared three stages: old mark, logo swapped only, and unified identity. Only the last tells people which Xinfeng category and which unit it is. Fixing rules first and staying consistent later carried into product planning.', points: [
             'Machine: mark fixed at top left, category and model at right, divided by a red rule',
             'The document code on the nameplate matches the manual cover, so the right manual and drawings can be found from the machine',
             'Only three uses: machine, nameplate with documents, business card',
@@ -636,7 +636,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       question: 'How can a company mark and its applications express a steady, safe identity?',
       process: [
         ['Develop the graphic mark', 'Moved from a text-led logo to a geometric K-based symbol using negative space and a rising triangle motif.'],
-        ['Systemize the identity', 'Defined logo construction, color, typography, Chinese-English combinations, and applications in a 43-page VIS manual.'],
+        ['Systemize the identity', 'Defined logo construction, color, typography, Chinese-English combinations, and applications in a 43-page VI manual.'],
       ],
       processIcons: ['pen', 'grid', 'book'],
       outcomes: [
@@ -759,7 +759,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'Scanner form sketches', caption: 'Form study: cylinder to square column' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'Scanner physical model', caption: 'Scanner model' },
           ], stacked: true },
-        { kicker: 'Order · Parcel pickup codes', title: 'New on the right, old on the left', text: 'Parcel lockers find one package among thousands with a code like 27-5-3002 (shelf, tier, day, number). A fridge holds far fewer items but needs the same order: shelves by type, and on each shelf items run left to right by arrival. People can\'t remember every position, but they can remember one rule.', points: [
+        { kicker: 'Order · Parcel pickup codes', title: 'New on the right, old on the left', text: 'At a parcel pickup station, a code like 27-5-3002 (shelf, tier, date, number) finds one package among thousands. A fridge holds far fewer items but needs the same order: shelves by type, and on each shelf items run left to right by arrival. People can\'t remember every position, but they can remember one rule.', points: [
             'Two storage modes for different effort levels: simple mode puts whole bags into large boxes pushed left by date; detailed mode repacks and labels each item',
             'The far left is the oldest, so eat that first',
           ], images: [
@@ -867,7 +867,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       next: '3案は実験プログラムに実装済みで、模擬参加者による加速走行で動作を確認した。手がかりごとの文字・音声・車の動作の対応はスクリプトで照合している。参加者の募集はまだで、HUDの小さな文字の読みやすさと音声の録音はヘッドセットでの確認が必要。',
       evidence: '3 方式を VR 実験プログラムに実装し、模擬参加者で通しを確認。UN R171・GB 47955 など 4 つの法規・標準と一項目ずつ照合。人を対象にした実験は未実施。',
       description: '一般的な自動運転は、人が道路に注意を払わなくて済むことを目指す。この研究は逆に、HMIで道路への注意を保ち、自分で運転したくなるよう支える。運転支援が頼もしくなるほど、人は気が緩む。システムが自分の動作を運転者に知らせることは、法規ですでに求められている。この研究が問うのは、同じく法規を満たす知らせ方で、車の説明にとどまらず、人が自分で見ることを身につけられるか。システムの説明、注意の誘導、ベテラン同乗者の3案をVRの運転場面で比べ、どれがより興味を引き、次は自分で運転したいと思わせるかを確かめる。',
-      question: '運転支援が安定するほど、運転者は道路を車に任せてしまう。車が早めに減速するとき、よくあるのはメーターに「車が何をしているか」を表示するやり方だ。理解はできても運転者は傍観者のままで、読むには視線を下げる必要がある。さらにドライバーモニターが注意と警告で道路へ呼び戻す。自分から道路を見たくなる知らせ方は、まだない。前半は実地研究が裏づけている。IIHS の 2024 年の 2 研究では、部分自動化の使用中は自分で運転するときより運転以外の行動が増え、Autopilot の運転者は 1 か月で 1,000 マイルあたりの一次注意が 26% 増える一方、段階を上げた警告は 64% 減った（警告をかわすことを覚えた）。Gaspar と Carney（2019）も、部分自動化をオンにすると一回あたりの視線の離脱が長くなると報告している。Super Cruise の分析（Gershon ら、2023）では、システムが運転を返したとき、道路を見ている割合の中央値が 0.91 から 0.69 に下がり、メーターを見る割合は 0.14 から 0.25 に上がった（出典は下）。',
+      question: '運転支援が安定するほど、運転者は道路を車に任せてしまう。車が早めに減速するとき、よくあるのはメーターに「車が何をしているか」を表示するやり方だ。理解はできても運転者は傍観者のままで、読むには視線を下げる必要がある。さらにドライバーモニターが注意と警告で道路へ呼び戻す。調べた量産車の方式には、自分から道路を見たくなる知らせ方はまだない。前半は実地研究が裏づけている。IIHS の 2024 年の 2 研究では、部分自動化の使用中は自分で運転するときより運転以外の行動が増え、Autopilot の運転者は 1 か月で 1,000 マイルあたりの一次注意が 26% 増える一方、段階を上げた警告は 64% 減った（警告をかわすことを覚えた）。Gaspar と Carney（2019）も、部分自動化をオンにすると一回あたりの視線の離脱が長くなると報告している。Super Cruise の分析（Gershon ら、2023）では、システムが運転を返したとき、道路を見ている割合の中央値が 0.91 から 0.69 に下がり、メーターを見る割合は 0.14 から 0.25 に上がった（出典は下）。',
       process: [
         ['知らせ方の段階を分ける', '同じ「減速する」という情報でも、状態を伝える、理由を説明する、見る場所を示す、注意そのものに手応えを持たせる、の段階がある。上に行くほど、運転者自身の力になる。'],
         ['3案で各段階を担う', 'A システムの説明、B 注意の誘導、C ベテラン同乗者。同じ瞬間に出て、どれも法規の告知要件を満たし、誰に・何を・視線を外させるかが違う。'],
@@ -971,7 +971,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'WeChat MVP公開済み',
       role: 'プロダクト定義、調査、UX/UI、ミニプログラム実装を独立制作',
       methods: '形成的調査、行動ループ設計、情報設計、モバイルプロトタイピング',
-      next: '形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。',
+      next: '形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。ユーザーテストと利用データの分析は未実施。',
       description: '食べ物ごとに前回いつ食べたかを記録し、自分の目安周期を決める。記録はたまっていつでも探せ、何を食べるか迷った時に久しぶりの味を思い出せる。',
       question: 'しばらく食べていないものを選びたい。何を、どれくらい食べていなくて、今日また食べたいか。',
       process: [
@@ -1080,7 +1080,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         'アンケートの結果は日本感性工学会 北海道支部で発表した（2026年3月）：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。',
       ],
       research: { sample: '66名へのオンラインアンケート（男性23名、女性43名、約半数が26〜35歳）。操作説明図を見たうえで新しい方式を評価し、ダイヤルやボタンと比較した。約70%が操作をおおむね理解できたと回答。', metrics: [], charts: [
-          { title: '新方式の利点（複数回答）', unit: '人', total: 66, bars: [
+          { title: '回答者が考える新方式の利点（複数回答）', unit: '人', total: 66, bars: [
               [
                 '試行錯誤が減る',
                 43,
@@ -1187,8 +1187,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       description: '電源タップから出発し、一つのライトリングでタップ・電気ケトル・電子レンジをつなぐ。光の色で消費電力を示し、リングが同時に変化することで、機械どうしがつながり、どこか「生きている」ように感じられる。',
       question: 'タップにプラグが密集し、ある家電を抜こうとしても対応する線が見つからない。どの家電が電力を多く使っているかも見えない。家電はそれぞれ別の表示灯を点けており、互いに関係がない。',
       process: [
-        ['電源タップ：色で電力を示す', '電力に応じて色が変わり、絡まった配線でもプラグが見つかる。放置で消灯、触れると起動。'],
-        ['機器の間：リングが同期', '三つの家電のリングが一緒に変わり、生きているように呼応する。'],
+        ['電源タップ：色で電力を示す', '電力に応じて色が変わり、絡まった配線でもプラグが見つかる。放置で消灯、軽くたたくと起動。'],
+        ['機器の間：リングが同期', '機器が動くと、本体のリングと電源タップの対応する差込口のリングが一緒に変わり、生きているように呼応する。'],
         ['ケトル：情報は上面に', 'ケトルは上から見ることが多いので、水量と温度をふたのリングに表示。'],
         ['レンジ：かざして設定', 'スマホの円とつまみの円が対応し、かざすと時間と温度が届く。'],
       ],
@@ -1201,9 +1201,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
-        { kicker: '出発点 · 電源タップ', title: '色が電力を伝え、絡まった配線でもプラグが見つかる', text: '調査でコンセント使用の問題を11項目整理した（「配線が乱れて対応プラグが見つからない」「どの差込口が電気を使っているか分からない」など）。差込口のリングは電力に応じて色を変える。家庭では低電力の機器が多いため、0〜300 Wで色の変化を細かくした。色によって節電意識も高まり、一番電力を使う機器がひと目で分かる。', points: [
+        { kicker: '出発点 · 電源タップ', title: '色が電力を伝え、絡まった配線でもプラグが見つかる', text: '調査でコンセント使用の問題を11項目整理した（「配線が乱れて対応プラグが見つからない」「どの差込口が電気を使っているか分からない」など）。差込口のリングは電力に応じて色を変える。家庭では低電力の機器が多いため、0〜300 Wで色の変化を細かくした。いま一番電力を使っている機器も、色でひと目で分かる。', points: [
             '配線が乱れても、消費電力から対応するプラグを推測',
-            '10秒で休止、振動で起動し、ライト自体の電力を抑える',
+            '10秒で休止、軽くたたいた振動で起動し、ライト自体の電力を抑える',
             '規格とインターフェースは汎用品に合わせ、無駄を減らす',
           ], images: [
             { src: '/works/portfolio/redraw/alive-problems-ja.jpg', alt: '電源タップの11の問題と3つの核心課題', caption: '調査で挙げた11の問題と、そこから抽出した3つの核心課題（2024年の出願用ポートフォリオから再構成）', wide: true },
@@ -1229,7 +1229,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
       ],
       videos: [
-        { src: '/works/portfolio/alive-2023/alive-demo.mp4', poster: '/works/portfolio/alive-2023/alive-demo-poster.jpg', caption: 'C4Dデモ：0:04 電源タップ（電力に応じて点灯、10秒で消灯、ぶつけると起動）→ 0:20 ケトル（ベース、水量と温度、点滅で知らせる）→ 0:48 電子レンジ（時間と火力の設定、進行表示）。元動画は低解像度。' },
+        { src: '/works/portfolio/alive-2023/alive-demo.mp4', poster: '/works/portfolio/alive-2023/alive-demo-poster.jpg', caption: 'C4Dデモ：0:04 電源タップ（電力に応じて点灯、10秒で消灯、軽くたたくと起動）→ 0:20 ケトル（ベース、水量と温度、点滅で知らせる）→ 0:48 電子レンジ（時間と火力の設定、進行表示）。元動画は低解像度。' },
       ],
       href: '/works/alive-energy-link',
     },
@@ -1264,10 +1264,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: 'BtoBのコミュニケーション · 工場計画', title: '説明の代わりにレンダリングで、機械設計者とすばやく合意', text: 'C4Dで1・2階をモデル化してゾーンと動線を示し、そのレンダリングを使って機械設計の担当者と設備位置や通路をゾーンごとに確認した。平面図と文章よりも問題が一目で指摘でき、やり取りの回数が大きく減った。', points: ['1階：生産、倉庫、部品、サービスエリア', '2階：生産エリア、見学動線、事務所', '防火扉や物流扉など安全に関わる位置を表示'], images: [
             { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: '工場2階の計画レンダリング', caption: '2階：生産エリア、見学動線、事務所', wide: true },
           ] },
-        { kicker: 'ブランド刷新 · 「金鑫」から「鑫豊」へ', title: 'マークと社名がようやく一致した', text: '以前は「金鑫」と読める回転する鉤形のマークと、緑地に金文字の名刺を使っていた。社名と一致せず、細い線は銘板サイズでつぶれ、配色も商社や宝飾店のよう。新しいマークは三つの扇形が「鑫」の三つの「金」を表し、下に「丰」を置く。黒みのある赤に墨黒と鋼グレーを合わせ、設備メーカーらしい印象にした。', images: [
+        { kicker: 'ブランド刷新 · 「金鑫」から「鑫豊」へ', title: 'マークと社名がようやく一致した', text: '以前は「金鑫」と読める回転する鉤形のマークと、緑色の地に金文字の名刺を使っていた。社名と一致せず、細い線は銘板サイズでつぶれ、配色も商社や宝飾店のよう。新しいマークは三つの扇形が「鑫」の三つの「金」を表し、下に「丰」を置く。黒みのある赤に墨黒と鋼グレーを合わせ、設備メーカーらしい印象にした。', images: [
             { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）', caption: '刷新前後の比較（VIの展開ページはポートフォリオ制作時に追加、以下同）。中国の企業向けの VI のため、ボードは中国語のまま', wide: true },
           ] },
-        { kicker: 'ブランド計画 · 一つのマスターブランド', title: '先にルールを決め、機械とすべての接点に展開する', stacked: true, text: '原稿にはすでに「鑫豊化工／鑫豊冶金」の組み合わせがあり、それをルールにした。マークは同じで名称だけを替える。設備はカテゴリーで番号を振り（EL 電解、IN 溶解、EX 抽出）、消耗品は周辺に位置づける。同じ電解設備で三段階を比べた：旧マーク、ロゴだけ差し替え、統一した識別。最後の段階で初めて「鑫豊のどの種類の、どの一台か」が分かる。先にルールを決めて一貫させる考え方は、後の製品計画にも生きている。', points: [
+        { kicker: 'ブランド計画 · 一つのマスターブランド', title: '先にルールを決め、機械とすべての接点に展開する', stacked: true, text: '原稿にはすでに「鑫豊化工／鑫豊冶金」の組み合わせがあり、それをルールにした。マークは同じで名称だけを替える。設備はカテゴリーで番号を振り（EL 電解、IN 溶解・鋳造、EX 抽出）、消耗品は周辺に位置づける。同じ電解設備で三段階を比べた：旧マーク、ロゴだけ差し替え、統一した識別。最後の段階で初めて「鑫豊のどの種類の、どの一台か」が分かる。先にルールを決めて一貫させる考え方は、後の製品計画にも生きている。', points: [
             '機体：マークは左上に固定、カテゴリーと型番は右、赤い線で区切る',
             '銘板の資料番号を技術資料の表紙番号と一致させ、機械から説明書と図面をたどれる',
             '用途は三つだけ：設備、銘板と資料、名刺',
@@ -1499,10 +1499,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       next: '三个方案已在 VR 实验程序里实现，并用模拟被试跑通；尚未招募参与者，HUD 小字的可读性和语音待头显实测。',
       evidence: '三个方案已在 VR 实验程序中实现，并用模拟被试跑通；对照 UN R171、GB 47955 等 4 项法规与标准逐条取舍。真人实验尚未开始。',
       description: '一般的自动驾驶希望人可以不必注意路面；这个项目反过来，用 HMI 帮人把注意力留在道路上，让人更想自己开。辅助驾驶越可靠，人越容易走神。在法规要求的告知之上，用 VR 驾驶场景比较三种方案（系统解释、注意引导、老司机陪练），看哪一种能让人自己学会看路、下次更想自己开。',
-      question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。还没有一种告知让人自己想去看路。前半句有实地研究支撑：IIHS 2024 年的两项研究发现，用部分自动化时做其他事比自己开车时更多；特斯拉 Autopilot 的驾驶者一个月内每千英里的初级提醒增加 26%，升级警告却减少 64%，人很快学会了应付提醒。Gaspar 与 Carney（2019）也发现开启部分自动化后单次视线离路更长。对 Super Cruise 的分析（Gershon 等，2023）显示，系统交还控制时，看路比例的中位数从 0.91 降到 0.69，看仪表从 0.14 升到 0.25（来源见下）。',
+      question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。在我查到的量产车做法里，还没有一种告知是为了让人自己想去看路。前半句有实地研究支撑：IIHS 2024 年的两项研究发现，用部分自动化时做其他事比自己开车时更多；特斯拉 Autopilot 的驾驶者一个月内每千英里的初级提醒增加 26%，升级警告却减少 64%，人很快学会了应付提醒。Gaspar 与 Carney（2019）也发现开启部分自动化后单次视线离路更长。对 Super Cruise 的分析（Gershon 等，2023）显示，系统交还控制时，看路比例的中位数从 0.91 降到 0.69，看仪表从 0.14 升到 0.25（来源见下）。',
       process: [
         ['分清告知的层级', '同一条“车要减速”的信息，可以只告知状态、解释原因、指出该看哪里，或者让注意本身有回报；越往上，受益的越是人自己的能力。'],
-        ['三个方案各占一层', 'A 系统解释、B 注意引导、C 老司机陪练，在同一时刻出现，都满足法规的告知要求，差别在说给谁、说什么、要不要人离开道路。'],
+        ['三个方案各占一层', 'A 系统解释、B 注意引导、C 老司机陪练，在同一时刻出现，都满足法规的告知要求，差别在说给谁、说什么、要不要驾驶者把视线移开道路。'],
         ['学会了就退场', '方案 C 先判断人有没有先看到：没看到就开口，看到了只给一个对勾，同一类连续三次先看到就不再提示。'],
         ['在 VR 里比较', '三段式行驶：无提示、按方案提示、再无提示；看兴趣、下次想不想自己开，以及提示撤掉后人会不会主动看。'],
       ],
@@ -1796,7 +1796,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/oven-taste-shape-zh.jpg', alt: '五味的形状与颜色', caption: '2024.11 的设定：五种味道的形状与颜色（整理作品集时重绘）' },
             { src: '/works/portfolio/redraw/oven-sim-test-plan-zh.jpg', alt: '模拟实验方案', caption: '模拟实验方案：在虚拟微波炉上比较 4 种信息显示' },
           ] },
-        { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可调的进度条。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
+        { kicker: '交互 · 边调边看', title: '人凭直觉判断，机器记下参数', text: '图像屏上方是预想图，下方是温度和时间。调参数，图跟着变；反过来点“火候”“硬度”“焦色”等特征再按 + / −，参数自动换算。干燥度这类感觉也做成可拖动的滑块。看到想要的样子，按开始。', points: ['AI 同时给出几种结果：柔软到硬、白到焦，每种都带时间和温度'], images: [
             { src: '/works/portfolio/2026/oven-screen.jpg', alt: '预想图界面：特征切换与温度时间', caption: '点特征切换，+ / − 调整，温度时间随之变化（原型为日文界面；面包图为整理作品集时替换）', wide: true },
             { src: '/works/portfolio/2026/oven-mapping-zh.jpg', alt: '数值与预想图的双向对应', caption: '双向对应：调温度、时间，预想图跟着变；点焦色等特征，温度和时间跟着换算（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-lock-range-zh.jpg', alt: '锁定预想图后温度与时间互换', caption: '长按预想图，圆环转满即锁定：同一焦色下温度调高、时间自动缩短，但只能在范围内互换。时间在开始前是可点的大圆点加浅色可选范围，开始后变成进度条（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
@@ -1841,7 +1841,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       cover: '/works/portfolio/covers/alive.jpg',
       gallery: [],
       modules: [
-        { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出谁是耗电大头。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
+        { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出此刻哪台用电最多。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，轻碰的震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/redraw/alive-problems-zh.jpg', alt: '插排使用中的 11 个问题与 3 个核心问题', caption: '调研列出的 11 个问题，归纳为 3 个核心问题（据 2024 年留学申请作品集重整）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应：按当时调研的常见家电功率比例划分颜色带。家里的电器功率几乎不会完全相同，所以每台电器的颜色深浅都不一样（据原作品集重绘）', wide: true },
             { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
@@ -1926,7 +1926,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: '课程设计作业',
       role: '独立完成：标志设计、标准制图、VI 手册编排',
       methods: 'Illustrator 标准制图、色彩与字体规范',
-      next: '本科课程作业 · 完成 43 页 VI 手册。',
+      next: '本科课程作业，未作为实际品牌使用 · 完成 43 页 VI 手册。',
       description: '为「力肯高科」设计图形标志，并整理成 43 页 VI 手册。这套图形后来演变为我的个人 Logo。',
       question: '以文字为主的标志难以单独识别，也不易在名片、标识、文件等不同载体上保持一致；企业需要一个能传达稳重、可靠的图形符号。',
       process: [
@@ -1992,7 +1992,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       description: '把“食材进家门”的整段过程串起来：在冰箱旁的桌面整理时顺手扫描登记，冰箱再用灯光一步步指引放到哪里、之后去哪里拿。',
       question: '忙碌的两三口之家买菜回来，常常连袋子一起塞进冰箱；东西一多就找不到，放在角落的更容易忘，最后过期丢掉。调研的 10 款市售冰箱虽有分区和 App，但录入麻烦，也不能帮人快速找到东西。',
       process: [
-        ['桌面扫描登记', '在整理食材的桌面上逐个扫描，登记放到放进冰箱之前。'],
+        ['桌面扫描登记', '在整理食材的桌面上逐个扫描，先登记，再放进冰箱。'],
         ['取件码式的秩序', '按类型分层，同层新的放右边，不必记住每样东西在哪。'],
         ['两步灯光指引', '门外灯条指出开哪扇门，门内灯区指出放哪一格。'],
         ['手机查看与取出', '在手机上找到食材、看日期，对应位置的灯亮起。'],
@@ -2039,7 +2039,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/fridge-midterm-concept-zh.jpg', alt: '中期汇报：概念出发点', caption: '中期汇报：快递仓管 → 智能仓管 → 灯光引导' },
           ], stacked: true },
         { kicker: '灯光 · 两步指引', title: '门外指区域，门内指位置', text: '系统分好位置后，先亮对应门上的灯条：灯条贴着暗把手，形状暗示开门方向；开门后再亮对应层架的灯区。取出也一样：在手机或门屏上把食材拖到“取出”，对应的门灯闪烁。', points: [
-            '把手区域按中国成人 5% 女性到 95% 男性的抬手高确定',
+            '把手区域按中国成年女性第 5 百分位到成年男性第 95 百分位的抬手高度确定',
             '门屏高度按站姿眼高和 40 cm 操作距离推算',
             '门屏只做手机的附属：待机是一块可以拨指针定时的钟',
           ], images: [
