@@ -150,4 +150,9 @@ assert lv.repeats_prior({"need": "食後は今の話題だけに絞り、昔の�
 assert lv.used_themes(["そこで、食後はすぐ食器を洗うことにします。", "食事中は話題を一つに絞ることにします。"]) == ["片付け・洗い物", "話題を絞る・話を短くする・会話を控える"]
 _p = lv.payload("m", "C", "M", U, IV, ["そこで、食後はすぐ食器を洗うことにします。"], None, "")
 assert "今回は使わない：片付け・洗い物" in _p["input"], _p["input"][-200:]
+# lvl23：C-M の conflict が原文でなくても、出典（evidence）があれば作る／出典も無ければ点検の引用を待つ
+got, why = lv.build("C", "M", dict(vC, conflict="食後はすぐに片付ける"), SRC, PS)
+assert got and got["evidence"] and got["conflictQuote"] == "", (why, got)
+got, why = lv.build("C", "M", dict(vC, evidence="", conflict=""), SRC, PS)
+assert got and not got["evidence"], why
 print("OK strength")

@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl22"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl23"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -215,6 +215,7 @@ def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, s
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
     flat = rv._flat(sources)
+    _c_pending_ok = kind == "C" and level == "M"   # lvl23：出典が無い C-M は、点検の引用で埋まれば使う（埋まらなければ作り直し）
     allv = " ".join(str(x) for x in v.values())
     if rv._HARM.search(allv):
         return None, "harm"
@@ -223,8 +224,10 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     conflict = rv._q(v.get("conflict") or v.get("trait") or (v.get("evidence") if kind == "C" else "") or "")
     if level == "M" and conflict and not _quote_ok(conflict, flat):
         conflict = _snap_quote(conflict, sources) or conflict   # lvl15（12/9 SOLO1：言い換えた引用で一巡を失う）：入力の中のいちばん近い節に合わせる
+    if level == "M" and kind == "C" and conflict and not _quote_ok(conflict, flat):
+        conflict = ""   # lvl23（12/9 PF7：C の conflict に AI の段取りを入れて一巡を失う）：C は出典（evidence）か点検の引用で足りる
     pending = level == "M" and kind in ("A", "B") and not conflict   # lvl18（12/9 PF4：conflict を空で返す案で一巡を失う）：点検（verify）が引いた原文で埋める
-    if level == "M" and not pending and not _quote_ok(conflict, flat):
+    if level == "M" and kind != "C" and not pending and not _quote_ok(conflict, flat):
         return None, f"conflict_not_verbatim:{conflict[:14]}"
     if level == "L":
         conflict = ""
@@ -323,7 +326,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "feeling_echoes_evidence"   # lvl7（M3：「…構えてしまうタイプかも」とのことでしたが、本当は…構えてしまいやすいはず）
     if level == "L":
         ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
-    elif not (ev or conflict):
+    elif not (ev or conflict) and not _c_pending_ok:
         return None, "M_without_source"
     reason += "。"
     if ev:
@@ -468,6 +471,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                     got, why = build(kind, level, vraw, sources, partner_src)
                     if got and level == "M" and kind in ("A", "B") and not rv._q(vraw.get("conflict") or vraw.get("trait") or ""):
                         got["conflictPending"] = True
+                    if got and level == "M" and kind == "C" and not got.get("evidence") and not got.get("conflictQuote"):
+                        got["conflictPending"] = True
                     if got and repeats_prior(got, decided):
                         got, why = None, repeats_prior(got, decided)
                     if got and got.get("conflictPending") and not verify:
@@ -486,7 +491,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                                 got["conflictQuote"] = q
                                 if kind == "A":
                                     got["conflict"] = q
-                                else:
+                                elif kind == "B":
                                     got["trait"] = q
                                 got["conflictFrom"] = "verify"
                             else:
