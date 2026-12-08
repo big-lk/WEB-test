@@ -110,4 +110,5 @@ src = ["妹と同じものを頼んで、半分ずつ分けて食べたいです
 assert lv._snap_quote("料理を別々に頼むのは、妹と同じものを分けたい気持ちと違う", src) == "" or "妹と同じもの" in lv._snap_quote("料理を別々に頼むのは、妹と同じものを分けたい気持ちと違う", src)
 assert lv._snap_quote("妹と同じものを頼んで半分ずつ分けたい", src) == "妹と同じものを頼んで、半分ずつ分けて食べたいです"
 assert lv._snap_quote("夜景を見に行きたい", src) == ""
+assert lv.repeats_prior({"need": "二人で別々の料理を作り、それぞれ好きな味を楽しむ"}, ["それから、料理は一人ひとり別の品を注文して、それぞれ違うものを食べることに決めました。"]) == "repeats_prior:取り分け"
 print("OK strength")
