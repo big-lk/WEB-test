@@ -165,7 +165,7 @@ const copy: Record<Language, CaseCopy> = {
     storyPanels: [['01 · Choose something familiar', 'The user wants something they have not eaten in a while but cannot immediately choose.'], ['02 · Check the gap', 'The list shows days since each food was last eaten.'], ['03 · Compare the interval', 'Curry has passed the one-week reference interval set by the user.'], ['04 · Make the choice', 'The user decides to eat it again today and keeps the final decision.'], ['05 · Update the record', 'A brief record after eating updates the date.'], ['06 · Build a rhythm', 'Repeated records gradually form a personal food-cycle reference.']],
     uiKicker: 'UI attraction',
     uiTitle: 'Make days, intervals, and repeat recording visible at a glance',
-    uiCopy: 'The interface supports three judgments: how long it has been, how often the user usually wants that food, and whether to record it again.',
+    uiCopy: 'The interface supports three judgments: how long it has been, how often the user usually wants that food, and whether to record it again. Screens are from the released mini program, which is in Chinese.',
     uiPoints: [
       {
         title: 'The home screen starts with a meal timeline and long-missed flavors',
@@ -234,7 +234,7 @@ const copy: Record<Language, CaseCopy> = {
     storyPanels: [['01 · 久しぶりの味を選びたい', 'しばらく食べていないものが欲しいが、すぐに候補が思い浮かばない。'], ['02 · 間隔を見る', '一覧で、食べ物ごとの前回からの日数を確認する。'], ['03 · 周期と比較', 'カレーは本人が設定した一週間の目安周期を過ぎている。'], ['04 · 自分で選ぶ', '本人が今日もう一度食べると決める。'], ['05 · 記録を更新', '食後に少ない情報で記録し、日付を更新する。'], ['06 · リズムができる', '記録を重ね、個人の食事周期の参考にする。']],
     uiKicker: 'UI attraction',
     uiTitle: '日数、周期、再記録を一目で分かるようにする',
-    uiCopy: '前回からの日数、普段どの頻度で食べたいか、今回もう一度記録するかという三つの判断を中心に構成する。',
+    uiCopy: '前回からの日数、普段どの頻度で食べたいか、今回もう一度記録するかという三つの判断を中心に構成する。画面は公開中のミニプログラム（中国語）のもの。',
     uiPoints: [
       {
         title: 'ホームでは食事タイムラインと久しぶりの味から',

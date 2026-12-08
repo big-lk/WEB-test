@@ -124,7 +124,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
             { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test-build screen re-laid out in English at a readable size; numbered boxes are notes)', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and the original criteria (test-build screen, originally in Japanese, re-laid out in English; numbered boxes are notes)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and richness (fullness, oiliness) and the original criteria (test-build screen, originally in Japanese, re-laid out in English; numbered boxes are notes)', wide: true },
           ] },
         { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. This part is outside the study and kept as a direction.', stacked: true, layers: [{ no: '01', title: 'This study', status: 'Being tested', flow: 'Say what you want → see the AI’s reading → spot the gap → correct it → the AI responds again' }, { no: '02', title: 'Extension', status: 'Not built', flow: 'Correction log → personal kansei profile → the next conversation starts from the profile' }, { no: '03', title: 'Vision', status: 'Not built', flow: 'With consent, pool before/after pairs → label preferences and who decides → train models to show their reading and ask first on vague kansei words' }], images: [] },
       ],
@@ -469,10 +469,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/oven-mapping-en.jpg', alt: 'Two-way mapping between the numbers and the preview', caption: 'Two-way mapping: move temperature/time and the preview changes; tap a feature and the numbers follow (illustration made when compiling the portfolio; bread images AI-generated)', wide: true },
             { src: '/works/portfolio/2026/oven-lock-range-en.jpg', alt: 'Locking the preview and trading temperature against time', caption: 'Long-press the preview until the ring completes to lock it: for the same browning, raising the temperature shortens the time, but only within a range. Before baking, the time is a big tappable dot on a light allowed range; once baking starts it turns into a progress bar (illustration made when compiling the portfolio; bread image AI-generated)', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a slider, with temperature and time recalculated', wide: true },
-            { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature' },
+            { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature (AI-generated images as placeholders; not validated predictions)' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible: Samsung, Anova and AEG already sell ovens with in-cavity cameras.', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-en.jpg', alt: 'Insert food, auto-capture, generate prediction', caption: 'Insert → auto photo inside → several previews → compare as it bakes and stop near the target (redrawn)', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-en.jpg', alt: 'Insert food, auto-capture, generate prediction', caption: 'Insert → auto photo inside → several previews → compare as it bakes and stop near the target (proposed flow, redrawn)', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: 'Predicted sequence from raw to baked', caption: 'Predicted sequence from raw to baked (AI-generated)' },
           ] },
         { kicker: 'Data · Lab baking records', title: 'Learning the bake as a timeline', text: 'The predictions are not drawn from nothing: a company would bake at scale in its lab, recording shape and color at each time and temperature, so a model learns one continuously changing image timeline. Adjusting a setting means moving along that timeline.', points: [
@@ -615,7 +615,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/xinfeng/vi-brand.jpg', alt: 'Master brand and business lines', caption: 'Master brand and business lines' },
             { src: '/works/portfolio/xinfeng/vi-machine.jpg', alt: 'One machine, three stages (machine body is an AI-generated base image)', caption: 'One machine, three stages (machine body is an AI-generated base image)', wide: true },
-            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: 'Nameplate linked to technical documents', caption: 'Nameplate linked to technical documents' },
+            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: 'Nameplate linked to technical documents', caption: 'Nameplate linked to technical documents (portfolio-stage application proposal)' },
             { src: '/works/portfolio/xinfeng/vi-card.jpg', alt: 'Business card', caption: 'Business card' },
           ] },
       ],
@@ -847,7 +847,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: 'テスト画面', title: '左に対話、右にAIの読み取りと判断分担', text: '視線計測実験用のテスト画面（開発中）。右側の各カードが一つの価値項目で、AI推測・推測理由・確信度・根拠となったターンを示し、下の三つのボタンで誰が判断するかを選ぶ。下部では現在の設定から次に伝える例文を作れる。対話は模擬キャラクターによるもので、実在の参加者データは含まない。', stacked: true, images: [
             { src: '/works/portfolio/ai-test-ui-turn1-ja.jpg', alt: 'テスト画面：ターン1後の三つの価値項目', caption: 'ターン1後：AIが発話を三つの価値項目に分ける（テスト版の画面を読みやすい大きさに組み直したもの。番号の枠は注記）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-ja.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さと最初の基準のずれを確認する（テスト版の画面を読みやすい大きさに組み直したもの。番号の枠は注記）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-ja.jpg', alt: 'テスト画面：ターン3でずれを確認', caption: 'ターン3：料理の重さ（食べ応え・量・脂）と最初の基準のずれを確認する（テスト版の画面を読みやすい大きさに組み直したもの。番号の枠は注記）', wide: true },
           ] },
         { kicker: 'ビジョン', title: '一度の修正から、先に尋ねるAIへ', text: '修士研究で検証するのは最初の層だけ：画面によって、AIの解釈のズレに気づき、その場で直せるか。当初の構想はもっと先まである。修正を1件ずつ記録してその人の感性プロファイルにまとめ、次の対話ではそれに沿って解釈する。ユーザーの同意があれば、修正前後の対比は学習データにもなり、曖昧な感性語ではまず解釈を示し、必要なら先に尋ねるモデルにつながる。この部分は研究範囲外で、方向性として残している。', stacked: true, layers: [{ no: '01', title: '本研究', status: '検証中', flow: '思いを書く → AIの理解を見る → ずれに気づく → 直す → AIが応え直す' }, { no: '02', title: '拡張', status: '未実装', flow: '修正の記録 → 個人の感性プロファイル → 次の対話はプロファイルから理解' }, { no: '03', title: 'ビジョン', status: '未実装', flow: '同意のうえ修正前後の対を集める → 好みと判断分担を付ける → 曖昧な感性語ではまず理解を示し、必要なら先に尋ねるようモデルを学習' }], images: [] },
       ],
@@ -1158,10 +1158,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/oven-mapping-ja.jpg', alt: '数値と予想図の双方向の対応', caption: '双方向の対応：温度・時間を動かすと予想図が変わり、特徴を押すと数値が追従する（ポートフォリオ整理時に作成したイメージ図。パンは AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-lock-range-ja.jpg', alt: '予想図のロックと温度・時間の置き換え', caption: '予想図を長押しし、リングが一周するとロック。同じ焼き色のまま温度を上げれば時間が短くなるが、置き換えは範囲内だけ。時間は開始前は押せる大きな丸と薄い色の選べる範囲、開始後は進捗バーに変わる（ポートフォリオ整理時に作成したイメージ図。パンは AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-ja.jpg', alt: '乾燥度スライダーのコンセプト画面', caption: 'ポートフォリオ整理時に追加したコンセプト画面：乾燥度をスライダーにし、温度と時間を自動換算', wide: true },
-            { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度' },
+            { src: '/works/portfolio/redraw/oven-state-grid-ja.jpg', alt: 'AIが生成した複数の焼き上がり', caption: '複数の結果を同時に生成、それぞれに時間と温度（AI生成画像による仮の例で、検証済みの予測ではない）' },
           ], stacked: true },
         { kicker: '一体型 · 庫内の見守り', title: '焼いている間、カメラが予測画像と見比べる', text: '生地を入れると庫内カメラが自動で撮影し、予測画像を生成する。焼成中も撮り続けて予測と比べ、目標に近づけば調整や停止を行う。設定時間をただ消化するのではない。高温の庫内での撮影は難しいが、不可能ではない。サムスン、Anova、AEG はすでに庫内カメラ付きのオーブンを販売している。', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-ja.jpg', alt: '入れる・自動撮影・予測画像の生成', caption: '入れる → 庫内で自動撮影 → 予想図を複数生成 → 焼きながら照合し、近づいたら停止（再作図）', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-ja.jpg', alt: '入れる・自動撮影・予測画像の生成', caption: '入れる → 庫内で自動撮影 → 予想図を複数生成 → 焼きながら照合し、近づいたら停止（想定した流れ、再作図）', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: '生から焼き上がりまでの予測', caption: '生から焼き上がりまでの予測（AI生成）' },
           ] },
         { kicker: 'データ · 実験室での焼成記録', title: '焼成の過程をタイムラインとして学ぶ', text: '予測画像は何もないところから描くのではない。企業が実験室で大量に焼き、時間・温度ごとの形と色を記録して、連続して変化する画像のタイムラインをモデルに学ばせる想定だ。設定を変えることは、この軸の上を動くことになる。', points: ['研究段階ではAI生成画像で代用し、次は3Dモデルで生と焼き上がりのパンを統制した刺激をつくる計画'], images: [
@@ -1274,7 +1274,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/xinfeng/vi-brand.jpg', alt: 'マスターブランドと事業', caption: 'マスターブランドと事業' },
             { src: '/works/portfolio/xinfeng/vi-machine.jpg', alt: '同じ設備の三段階（機体はAI生成のイメージ）', caption: '同じ設備の三段階（機体はAI生成のイメージ）', wide: true },
-            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: '銘板と技術資料の対応', caption: '銘板と技術資料の対応' },
+            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: '銘板と技術資料の対応', caption: '銘板と技術資料の対応（ポートフォリオ制作時の展開案）' },
             { src: '/works/portfolio/xinfeng/vi-card.jpg', alt: '名刺', caption: '名刺' },
           ] },
       ],
@@ -1479,7 +1479,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ] },
         { kicker: '测试界面', title: '左边是对话，右边是 AI 的理解和判断分担', text: '眼动实验用的测试界面，还在开发中。右侧每张卡片是一个价值项目：AI 推测、推测理由、可信度和依据的轮次，下面三个按钮选由谁判断；底部可以按当前设定生成下一句例文。对话用的是模拟角色，不含真实参与者数据。', stacked: true, images: [
             { src: '/works/portfolio/ai-test-ui-turn1-zh.jpg', alt: '测试界面：第 1 轮后右侧列出三个价值项目', caption: '第 1 轮后：AI 把用户的话拆成三个价值项目（按测试版界面重新排版、放大文字，原界面为中日混排；带编号的框为批注）', wide: true },
-            { src: '/works/portfolio/ai-test-ui-turn3-zh.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量与最初标准之间的偏差（按测试版界面重新排版并译为中文，原界面为日文；带编号的框为批注）', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn3-zh.jpg', alt: '测试界面：第 3 轮确认偏差', caption: '第 3 轮：确认料理分量（饱腹感、油脂轻重）与最初标准之间的偏差（按测试版界面重新排版并译为中文，原界面为日文；带编号的框为批注）', wide: true },
           ] },
         { kicker: '愿景', title: '从一次修正，到 AI 学会先问', text: '硕士研究只验证第一层：界面能不能让人发现 AI 理解的偏差，并顺手改过来。最初的设想更远：每次修正都记成一条记录，整理成这个人的感性档案，下次对话先按档案理解；在用户同意的前提下，修正前后的对照还能成为训练数据，让模型在模糊的感性词上先摆出理解、该问时先问。这部分不在研究范围内，保留为方向。', stacked: true, layers: [{ no: '01', title: '本研究', status: '正在验证', flow: '说出想法 → 看见 AI 的理解 → 发现偏差 → 修正 → AI 再回应' }, { no: '02', title: '延伸', status: '未实现', flow: '修正记录 → 个人感性档案 → 下次对话先按档案理解' }, { no: '03', title: '愿景', status: '未实现', flow: '经同意汇总修正前后对照 → 标注偏好与判断分担 → 训练模型：模糊的感性词先摆出理解，该问时先问' }], images: [] },
       ],
@@ -1801,10 +1801,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/oven-mapping-zh.jpg', alt: '数值与预想图的双向对应', caption: '双向对应：调温度、时间，预想图跟着变；点焦色等特征，温度和时间跟着换算（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-lock-range-zh.jpg', alt: '锁定预想图后温度与时间互换', caption: '长按预想图，圆环转满即锁定：同一焦色下温度调高、时间自动缩短，但只能在范围内互换。时间在开始前是可点的大圆点加浅色可选范围，开始后变成进度条（整理作品集时补做的示意图，面包为 AI 生成）', wide: true },
             { src: '/works/portfolio/2026/oven-dryness-zh.jpg', alt: '干燥度进度条概念界面', caption: '整理作品集时补做的概念界面：干燥度做成进度条，温度和时间自动换算', wide: true },
-            { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度' },
+            { src: '/works/portfolio/redraw/oven-state-grid-zh.jpg', alt: 'AI 生成的多种烤制结果', caption: '一次生成多种结果，各自对应时间与温度（用 AI 生成图示意，并非经过验证的预测）' },
           ], stacked: true },
         { kicker: '一体机 · 腔内监控', title: '烤的时候，用摄像头对照预想图', text: '放进生面团，腔内摄像头自动拍下食材，生成预想图。烤制中继续拍摄，和预想图对照，快到目标就调整或停止，而不是只按设定时间走完。高温下的腔内摄像有难度，但并非做不到：三星、Anova、AEG 已经在卖带腔内摄像头的烤箱。', images: [
-            { src: '/works/portfolio/redraw/oven-ai-steps-zh.jpg', alt: '放入食材、自动拍摄、生成预想图的步骤', caption: '放入 → 腔内自动拍摄 → 生成多种预想图 → 边烤边对照、接近目标自动停止（重绘）', wide: true },
+            { src: '/works/portfolio/redraw/oven-ai-steps-zh.jpg', alt: '放入食材、自动拍摄、生成预想图的步骤', caption: '放入 → 腔内自动拍摄 → 生成多种预想图 → 边烤边对照、接近目标自动停止（设想流程，重绘）', wide: true },
             { src: '/works/portfolio/oven-state-timing/bake-sequence.jpg', alt: '面包从生到熟的预想序列', caption: '从生到熟的预想序列（AI 生成）' },
           ] },
         { kicker: '数据 · 实验室烤制记录', title: '把烤制过程学成一条时间轴', text: '预想图不是凭空画的：设想由企业在实验室里大量烤制，记录不同时间、温度下食材的形状和颜色，让模型学成一条连续变化的图像时间轴。用户调参数，就是在这条轴上移动。', points: ['研究阶段先用 AI 生成图模拟，下一步计划用 3D 建模做可控的生 / 熟面包'], images: [
@@ -1910,7 +1910,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
           ], images: [
             { src: '/works/portfolio/xinfeng/vi-brand.jpg', alt: '主品牌与业务线', caption: '主品牌与业务线' },
             { src: '/works/portfolio/xinfeng/vi-machine.jpg', alt: '同一台设备的三个阶段（机身为 AI 生成示意底图）', caption: '同一台设备的三个阶段（机身为 AI 生成示意底图）', wide: true },
-            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: '铭牌与技术资料对应', caption: '铭牌与技术资料对应' },
+            { src: '/works/portfolio/xinfeng/vi-nameplate.jpg', alt: '铭牌与技术资料对应', caption: '铭牌与技术资料对应（作品集整理时的应用示意）' },
             { src: '/works/portfolio/xinfeng/vi-card.jpg', alt: '名片', caption: '名片' },
           ] },
       ],

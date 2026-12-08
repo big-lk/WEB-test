@@ -94,7 +94,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
     return FIELD_IDS.map((id) => {
       const w = all.find((x) => x.id === id)!
       const k = kansei[id]
-      return { id, title: FIELD_SHORT[id]?.[language] ?? id, full: w?.title ?? id, year: w?.year ?? '', href: w?.href ?? '/works', desc: w?.description ?? '', v: k.v, words: k.words[language], cover: k.cover ?? COVER_FALLBACK[id] ?? w?.image ?? '' }
+      return { id, title: FIELD_SHORT[id]?.[language] ?? id, full: w?.title ?? id, year: w?.year ?? '', href: w?.href ?? '/works', desc: w?.description ?? '', v: k.v, words: k.words[language], cover: k.cover?.replace('-zh.', `-${language}.`) ?? COVER_FALLBACK[id] ?? w?.image ?? '' }
     })
   }, [language])
   const worksRef = useRef(works); worksRef.current = works
