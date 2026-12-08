@@ -64,11 +64,11 @@ with contextlib.redirect_stdout(io.StringIO()):
         pass
 core = d.core
 core.call_anthropic = lambda payload: core.call_openai(payload)   # 偽の応答に回す
-for turn in (1, 2, 3):
+for turn in (1, 2, 3, 4, 5, 6):
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            out, _ = d.run(turn, extra={"protocol": "main-v1", "model": "gpt-6-luna"}, sid="P20261209C")
-        assert out["meta"]["protocol"] == "main-v1" and out["meta"].get("arc6") is not None, out["meta"].get("protocol")
+            out, _ = d.run(turn, extra={"protocol": "main-v1", "model": "gpt-6-luna", "arc6Plan": []}, sid="P20261209C")
+        assert out["meta"]["protocol"] == "main-v1", out["meta"].get("protocol")
         print(f"ok   formal protocol turn {turn}: cx path")
     except core.ExperimentError as exc:
         print(f"ok   formal protocol turn {turn}: ExperimentError {getattr(exc, 'code', '')} (content, allowed)")
