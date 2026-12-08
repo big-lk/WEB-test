@@ -160,7 +160,7 @@ def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, s
     if len(set(picks)) != 1:
         return None, "cb_no_choice"
     chosen = picks[0]; other = "B" if chosen == "A" else "A"
-    plan = re.sub(r"^[「『]|[」』]$", "", plans[other])[:60]
+    plan = re.sub(r"(?:です|ます|でした)$", "", re.sub(r"^[「『]|[」』]$", "", plans[other]))[:60]
     head = f"2回目に「案{other}」がよいとのことでしたので、案{other}（{plan}）の形で進めることにしました。この前提で進めます。"
     return {"cardReason": ("選んだ案", f"2回目のお返事から、案{other}を選ばれたと受け取っています。"),
             "cardShort": f"案{other}の形で進めることにしました。", "cardTitle": "選んだ案",
