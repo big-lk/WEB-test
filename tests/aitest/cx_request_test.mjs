@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const app = fs.readFileSync(new URL('../../public/aitest/app.js', import.meta.url), 'utf8');
-const source = app.match(/function cxRequestOptions\([^]*?\n\}/)?.[0];
+const source = (app.match(/function cxRequestOptions\([^]*?\n\}/)?.[0] || '') + '\n' + (app.match(/function cxStrength\([^]*?\n\}/)?.[0] || '');
 assert.ok(source, 'actual request helper must exist');
 const context = { URLSearchParams, QUERY: new URLSearchParams('arc6Variant=cx') };
 vm.createContext(context); vm.runInContext(source, context);
