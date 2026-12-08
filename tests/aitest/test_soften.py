@@ -18,4 +18,6 @@ for bad in ("分けて見直す対象", "（受け入れた内容）", "（変�
 assert "「案Aがいいと思います。」" in out and "「仕事の話は省く」は、あなたのお返事に合わせて変えます。" in out and "「食後は早めに片付ける」は、まだ確かめていない" in out, out
 assert rv._assert("食事中は静かに味わう時間が必要ものです") == "食事中は静かに味わう時間が必要なものです"
 assert rv._assert("気持ちを大切にするべきです") == "気持ちを大切にするべきです"
+bad = "ここまでの計画の整理は以上です。\n\nWait, I must write in Japanese only. Let me draft properly.\n\n" + "から揚げは自分で揚げたいというお考えを反映しました。" * 5 + "ここまでの計画の整理は以上です。"
+assert cx.validate_final_prose(bad, [], "", []) == "leak"
 print("OK soften")
