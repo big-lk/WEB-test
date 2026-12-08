@@ -231,7 +231,7 @@
       t.id = "practiceTransition";
       t.innerHTML = `<div class="practice-transition-card"><p class="eyebrow">練習は以上です</p>`
         + `<h2>ここから本番の6回の対話を始めます</h2>`
-        + `<p>本番では、AIの回答と右側の「AIが読み取ったこと」が毎回新しくなります。正解はありません。</p>`
+        + (/引き継ぎ/.test(window.CARD_UPDATE_NOTE || "") ? `<p>本番では、AIの回答が毎回新しくなり、右側の「AIが読み取ったこと」は前の回の内容も引き継ぎつつ見直されます。正解はありません。</p>` : `<p>本番では、AIの回答と右側の「AIが読み取ったこと」が毎回新しくなります。正解はありません。</p>`)
         + `<button type="button" class="primary-button" id="practiceDone">本番を始める</button></div>`;
       document.body.append(t);
       t.querySelector("#practiceDone").addEventListener("click", finishPractice);
