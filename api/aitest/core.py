@@ -1335,9 +1335,15 @@ def call_anthropic(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]
         threading.Thread(target=run, daemon=True).start()   # 遅い一本を待ちながら、もう一本
         sent += 1
         try:
-            kind, value = box.get(timeout=95)
-        except queue.Empty as exc:
-            raise ExperimentError("T04_NETWORK_FAILURE", "Claude API request timed out.", stage="api", retryable=True) from exc
+            kind, value = box.get(timeout=float(os.environ.get("EXPERIMENT_HEDGE3_S", "30")))
+        except queue.Empty:
+            # 12/9（PF3 の第1回が 128〜181 秒：API の混む時間帯に二本とも止まった）：さらに 30 秒待っても返らなければ三本目
+            threading.Thread(target=run, daemon=True).start()
+            sent += 1
+            try:
+                kind, value = box.get(timeout=95)
+            except queue.Empty as exc:
+                raise ExperimentError("T04_NETWORK_FAILURE", "Claude API request timed out.", stage="api", retryable=True) from exc
     while kind == "err":
         errors.append(value)
         if len(errors) >= sent:

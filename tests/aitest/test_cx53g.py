@@ -30,6 +30,26 @@ class Hedge(unittest.TestCase):
         self.assertTrue(data.get("hedged"))
         self.assertLess(time.time() - t0, 1.5)
 
+    def test_third_call_when_two_hang(self):
+        os.environ["EXPERIMENT_HEDGE3_S"] = "0.3"
+        n = []
+        lock = threading.Lock()
+
+        def once(payload):
+            with lock:
+                n.append(1)
+                k = len(n)
+            time.sleep(3 if k <= 2 else 0.05)
+            return f"r{k}", {"id": k}, 0.0
+        c.call_anthropic_once = once
+        t0 = time.time()
+        try:
+            text, data, _ = c.call_anthropic({"model": "claude-haiku-5-5", "max_output_tokens": 2000})
+        finally:
+            os.environ.pop("EXPERIMENT_HEDGE3_S", None)
+        self.assertEqual(text, "r3")
+        self.assertLess(time.time() - t0, 2.0)
+
     def test_fast_call_not_hedged(self):
         n = []
         c.call_anthropic_once = lambda p: (n.append(1) or "ok", {}, 0.0)
