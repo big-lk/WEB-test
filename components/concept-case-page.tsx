@@ -422,9 +422,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.research ? (
             <Chapter id="research" no={no('research')} title={c.research}>
               <P>{work.research.sample}</P>
-              {work.research.charts?.length ? (
-                <div className="mt-8 grid gap-4 sm:grid-cols-2">{work.research.charts.map((chart) => <BarChart key={chart.title} chart={chart} />)}</div>
-              ) : work.research.metrics.length ? (
+              {work.research.metrics.length ? (
                 <dl className="mt-8 grid gap-6 sm:grid-cols-3">
                   {work.research.metrics.map(([value, label, detail]) => (
                     <div key={label} className="border-t border-black/[0.1] pt-4 dark:border-white/10">
@@ -434,6 +432,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                     </div>
                   ))}
                 </dl>
+              ) : null}
+              {work.research.charts?.length ? (
+                <div className="mt-8 grid gap-4 sm:grid-cols-2">{work.research.charts.map((chart) => <BarChart key={chart.title} chart={chart} />)}</div>
               ) : null}
               {work.research.decisions.length ? (
                 <>
