@@ -44,7 +44,8 @@ function run(search, id) { const ctx = {URLSearchParams, location: {search}}; vm
 const a = run('?protocol=main&signal=0&str=H&model=gpt-5.4-nano&pilot=cx', 'P1');
 const b = run('?arc6Variant=cx&str=M', 'P1');
 const t = run('?protocol=main', 'TEST-1');
-console.log(JSON.stringify({a, b, t}));
+const f = run('?protocol=main&signal=0&frame=1', 'P2');
+console.log(JSON.stringify({a, b, t, f}));
 """
 r = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "public/aitest/app.js")], capture_output=True, text=True, check=True).stdout)
 a = r["a"]
@@ -52,6 +53,7 @@ assert a["o"]["protocol"] == "main-v1" and a["o"]["cxStrength"] == {"A": "M", "B
 assert "signal=0" in a["q"] and "model=" not in a["q"] and "pilot=" not in a["q"] and "str=M" in a["q"], a
 assert r["b"]["o"] == {}, r["b"]   # protocol の無い正式の番号は従来どおり
 assert r["t"]["o"]["protocol"] == "main-v1" and "signal=1" in r["t"]["q"]
+assert "frame=" not in r["f"]["q"] and "signal=0" in r["f"]["q"], r["f"]   # 合図なしの群で枠だけ残す指定（&frame=1）は捨てる
 print("OK protocol")
 
 # run_two_ais を偽の応答で通す（正式の番号＋protocol）。内容は見ず、名前・型の誤りが無いことと、cx の経路に入ったことだけを見る。
