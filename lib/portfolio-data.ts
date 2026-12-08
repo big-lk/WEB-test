@@ -143,17 +143,17 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       methods: 'Value-level analysis, regulation and production-constraint review, VR driving test scenes (Quest 3), head-direction logging (gaze once the eye-tracking kit arrives), three-part controlled study, pre/post questionnaires',
       next: 'All three schemes run in the study program and pass accelerated runs with simulated participants; every cue’s text, voice line and vehicle action are cross-checked by a script. No participants recruited yet; HUD legibility and recorded voice lines still need testing in the headset.',
       evidence: 'All three schemes run in the VR study program and pass runs with simulated participants; each is checked item by item against four rules and standards, including UN R171 and GB 47955. No study with people yet.',
-      description: 'Automated driving usually aims to let people stop paying attention to the road; this project does the opposite, using the HMI to help people stay attentive and want to drive themselves. The more reliable driver assistance gets, the easier it is to drift off. Regulation already requires the system to tell the driver what it is doing. This project asks whether such a notice, equally compliant, can go beyond explaining the car and help people learn to look for themselves. Three schemes — system explanation, attention guidance and a co-driver coach — are compared in VR driving scenes to see which makes people more interested and more eager to drive next time.',
+      description: 'Automated driving usually aims to let people stop paying attention to the road; this project does the opposite, using the HMI to help people stay attentive and want to drive themselves. The more reliable driver assistance gets, the easier it is to drift off. Regulation already requires the system to tell the driver what it is doing. This project asks whether such a notice, designed within the same rules, can go beyond explaining the car and help people learn to look for themselves. Three schemes — system explanation, attention guidance and a co-driver coach — are compared in VR driving scenes to see which makes people more interested and more eager to drive next time.',
       question: 'The steadier driver assistance gets, the more drivers hand the road to the car. When the car slows early, the common answer is a cluster message saying what the car is doing: the driver understands but stays a bystander, and has to look down to read it. Driver monitoring then nags people back to the road. Among the production-car approaches I reviewed, none yet aims to make people want to watch the road themselves. Field studies back the first half: in two 2024 IIHS studies, drivers on partial automation did more side tasks than when driving themselves, and within a month Autopilot drivers drew 26% more first-stage reminders per 1,000 miles but 64% fewer escalations, having learned to dodge them; Gaspar & Carney (2019) found longer glances away once partial automation was on. A Super Cruise analysis (Gershon et al., 2023) found that when the system handed back control, the share of time looking at the road fell from 0.91 to 0.69 while looking at the cluster rose from 0.14 to 0.25 (sources below).',
       process: [
         ['Separate the levels of a notice', 'The same “the car will slow” message can report status, explain the reason, point to where to look, or make attention itself rewarding; the higher the level, the more it builds the driver’s own skill.'],
-        ['One scheme per level', 'A system explanation, B attention guidance, C co-driver coach: same moment, all compliant with the notice requirement, different in whom they address, what they say and whether the driver must look away.'],
+        ['One scheme per level', 'A system explanation, B attention guidance, C co-driver coach: same moment, all designed to the notice requirement, different in whom they address, what they say and whether the driver must look away.'],
         ['Step back once learned', 'Scheme C first checks whether the driver already looked: if not, it speaks; if so, it shows only a check mark; after three early looks in a row, that cue type is no longer prompted.'],
         ['Compare in VR', 'A three-part drive — no cues, cues by scheme, no cues again — measures interest, wish to drive next time, and whether people still look once cues are gone.'],
       ],
       processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        'Three equally compliant, clearly different schemes: what the car is doing (A), where to look (B), what might happen there and whether you see it yourself (C).',
+        'Three clearly different schemes designed within the same rules: what the car is doing (A), where to look (B), what might happen there and whether you see it yourself (C).',
         'Only channels production cars already have: a HUD of about 12°×4°, side-specific ambient light, the cluster and voice. Out-of-car AR markers were dropped because production HUD fields of view cannot reach them.',
         'Expected: interest C > B > A, understanding and trust highest for A — still to be tested with people.',
       ],
@@ -183,7 +183,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Early idea, later dropped (AI-generated illustration): the car “may change lanes”, the child “may run into the road”', small: true }, { src: '/works/portfolio/hmi/attribute-en.jpg', alt: 'Early visual language', caption: 'Early visual language: pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
           ] },
       ],
-      comparison: { title: 'Regulation and trade-offs', intro: 'Regulation decides that the driver must watch the road, that the system must inform and warn, and what may appear on the windshield; all three schemes stay inside those limits. UN R171 was checked against the original text; the Chinese standards are based on official announcements and published commentary, not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this design'], rows: [
+      comparison: { title: 'Regulation and trade-offs', intro: 'Regulation decides that the driver must watch the road, that the system must inform and warn, and what may appear on the windshield; all three schemes are designed within those limits (a design-level check, not a vehicle compliance test). UN R171 was checked against the original text; the Chinese standards are based on official announcements and published commentary, not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this design'], rows: [
           [
             'UN R171 (DCAS) 5.5.4.1',
             'System-initiated maneuvers must be shown to the driver visually; messages must be clear, timely, not confusing, and avoid overreliance; they should help the driver understand the system’s capability and their own responsibility.',
@@ -866,17 +866,17 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       methods: '価値の階層分析、法規と量産条件の整理、VR運転テスト場面（Quest 3）、頭部方向の記録（視線計測キット到着後は視線）、3区間の比較実験、事前・事後の質問紙',
       next: '3案は実験プログラムに実装済みで、模擬参加者による加速走行で動作を確認した。手がかりごとの文字・音声・車の動作の対応はスクリプトで照合している。参加者の募集はまだで、HUDの小さな文字の読みやすさと音声の録音はヘッドセットでの確認が必要。',
       evidence: '3 方式を VR 実験プログラムに実装し、模擬参加者で通しを確認。UN R171・GB 47955 など 4 つの法規・標準と一項目ずつ照合。人を対象にした実験は未実施。',
-      description: '一般的な自動運転は、人が道路に注意を払わなくて済むことを目指す。この研究は逆に、HMIで道路への注意を保ち、自分で運転したくなるよう支える。運転支援が頼もしくなるほど、人は気が緩む。システムが自分の動作を運転者に知らせることは、法規ですでに求められている。この研究が問うのは、同じく法規を満たす知らせ方で、車の説明にとどまらず、人が自分で見ることを身につけられるか。システムの説明、注意の誘導、ベテラン同乗者の3案をVRの運転場面で比べ、どれがより興味を引き、次は自分で運転したいと思わせるかを確かめる。',
+      description: '一般的な自動運転は、人が道路に注意を払わなくて済むことを目指す。この研究は逆に、HMIで道路への注意を保ち、自分で運転したくなるよう支える。運転支援が頼もしくなるほど、人は気が緩む。システムが自分の動作を運転者に知らせることは、法規ですでに求められている。この研究が問うのは、同じ法規の範囲で設計した知らせ方で、車の説明にとどまらず、人が自分で見ることを身につけられるか。システムの説明、注意の誘導、ベテラン同乗者の3案をVRの運転場面で比べ、どれがより興味を引き、次は自分で運転したいと思わせるかを確かめる。',
       question: '運転支援が安定するほど、運転者は道路を車に任せてしまう。車が早めに減速するとき、よくあるのはメーターに「車が何をしているか」を表示するやり方だ。理解はできても運転者は傍観者のままで、読むには視線を下げる必要がある。さらにドライバーモニターが注意と警告で道路へ呼び戻す。調べた量産車の方式には、自分から道路を見たくなる知らせ方はまだない。前半は実地研究が裏づけている。IIHS の 2024 年の 2 研究では、部分自動化の使用中は自分で運転するときより運転以外の行動が増え、Autopilot の運転者は 1 か月で 1,000 マイルあたりの一次注意が 26% 増える一方、段階を上げた警告は 64% 減った（警告をかわすことを覚えた）。Gaspar と Carney（2019）も、部分自動化をオンにすると一回あたりの視線の離脱が長くなると報告している。Super Cruise の分析（Gershon ら、2023）では、システムが運転を返したとき、道路を見ている割合の中央値が 0.91 から 0.69 に下がり、メーターを見る割合は 0.14 から 0.25 に上がった（出典は下）。',
       process: [
         ['知らせ方の段階を分ける', '同じ「減速する」という情報でも、状態を伝える、理由を説明する、見る場所を示す、注意そのものに手応えを持たせる、の段階がある。上に行くほど、運転者自身の力になる。'],
-        ['3案で各段階を担う', 'A システムの説明、B 注意の誘導、C ベテラン同乗者。同じ瞬間に出て、どれも法規の告知要件を満たし、誰に・何を・視線を外させるかが違う。'],
+        ['3案で各段階を担う', 'A システムの説明、B 注意の誘導、C ベテラン同乗者。同じ瞬間に出て、どれも法規の告知要件に沿って設計し、誰に・何を・視線を外させるかが違う。'],
         ['覚えたら退く', 'C は運転者が先に見たかをまず判定する。見ていなければ声をかけ、見ていればチェックだけを出す。同じ種類を3回続けて先に見たら、その種類は提示しない。'],
         ['VRで比べる', '提示なし、案ごとの提示、再び提示なしの3区間で走り、興味、次は自分で運転したいか、提示がなくなっても自分で見るかを測る。'],
       ],
       processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        '法規を満たしつつ互いにはっきり違う3案：車が何をしているか（A）、どこを見るか（B）、そこで何が起こりうるか、自分で見られているか（C）。',
+        '同じ法規の範囲で設計した、互いにはっきり違う3案：車が何をしているか（A）、どこを見るか（B）、そこで何が起こりうるか、自分で見られているか（C）。',
         '量産車にある手段だけを使う：約12°×4°のHUD、左右別のアンビエントライト、メーター、音声。車外のARマーカーは量産HUDの視野では届かないため取りやめた。',
         '予想は興味 C＞B＞A、理解と信頼は A が最も高い。人による実験で確かめる。',
       ],
@@ -906,7 +906,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: '初期に見送った構想（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」', small: true }, { src: '/works/portfolio/hmi/attribute-ja.jpg', alt: '初期の図形言語', caption: '初期の図形言語：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
           ] },
       ],
-      comparison: { title: '法規と取捨', intro: '法規が定めるのは「運転者は道路を見続ける」「システムは知らせ、警告する」「フロントガラスに何を出せるか」で、3案ともその範囲に収めている。UN R171 は原文を確認した。中国の規格は公表資料と解説に基づき、条文ごとの確認はしていない。', columns: ['要件（要約）', 'この設計での取捨'], rows: [
+      comparison: { title: '法規と取捨', intro: '法規が定めるのは「運転者は道路を見続ける」「システムは知らせ、警告する」「フロントガラスに何を出せるか」で、3案ともその範囲で設計した（設計段階の照合で、車両としての適合確認ではない）。UN R171 は原文を確認した。中国の規格は公表資料と解説に基づき、条文ごとの確認はしていない。', columns: ['要件（要約）', 'この設計での取捨'], rows: [
           [
             'UN R171（DCAS）5.5.4.1',
             'システムが始めた動作は視覚で運転者に知らせる。情報は明確・適時で混乱を招かず、過度の依存を避ける。システムの能力と運転者の責任の理解を助けるべき。',
@@ -1502,13 +1502,13 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       question: '辅助驾驶越稳定，驾驶者越容易把路交给车。车提前减速时，现在常见的做法是在仪表上说明“车在做什么”：人读懂了，却仍是旁观者，读字还要低头；驾驶员监测再用提醒和警告把人催回路上。在我查到的量产车做法里，还没有一种告知是为了让人自己想去看路。前半句有实地研究支撑：IIHS 2024 年的两项研究发现，用部分自动化时做其他事比自己开车时更多；特斯拉 Autopilot 的驾驶者一个月内每千英里的初级提醒增加 26%，升级警告却减少 64%，人很快学会了应付提醒。Gaspar 与 Carney（2019）也发现开启部分自动化后单次视线离路更长。对 Super Cruise 的分析（Gershon 等，2023）显示，系统交还控制时，看路比例的中位数从 0.91 降到 0.69，看仪表从 0.14 升到 0.25（来源见下）。',
       process: [
         ['分清告知的层级', '同一条“车要减速”的信息，可以只告知状态、解释原因、指出该看哪里，或者让注意本身有回报；越往上，受益的越是人自己的能力。'],
-        ['三个方案各占一层', 'A 系统解释、B 注意引导、C 老司机陪练，在同一时刻出现，都满足法规的告知要求，差别在说给谁、说什么、要不要驾驶者把视线移开道路。'],
+        ['三个方案各占一层', 'A 系统解释、B 注意引导、C 老司机陪练，在同一时刻出现，都按法规的告知要求设计，差别在说给谁、说什么、要不要驾驶者把视线移开道路。'],
         ['学会了就退场', '方案 C 先判断人有没有先看到：没看到就开口，看到了只给一个对勾，同一类连续三次先看到就不再提示。'],
         ['在 VR 里比较', '三段式行驶：无提示、按方案提示、再无提示；看兴趣、下次想不想自己开，以及提示撤掉后人会不会主动看。'],
       ],
       processIcons: ['target', 'message', 'eye', 'alert'],
       outcomes: [
-        '三个方案同样合规、彼此区分：车在做什么（A）、该看哪里（B）、那里可能出什么事、你自己会看了吗（C）。',
+        '三个方案按同一套法规约束设计、彼此区分：车在做什么（A）、该看哪里（B）、那里可能出什么事、你自己会看了吗（C）。',
         '只用量产车已有的通道：约 12°×4° 的 HUD、按侧点亮的氛围灯、仪表和语音；车外 AR 标注因量产 HUD 视场做不到而撤下。',
         '预期兴趣 C＞B＞A、理解与信任 A 最高，有待真人实验检验。',
       ],
@@ -1538,7 +1538,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: '概念图：邻车与儿童的风险提示', caption: '早期弃用构想（AI 生成示意）：邻车“可能变道”，孩子“可能闯入马路”', small: true }, { src: '/works/portfolio/hmi/attribute-zh.jpg', alt: '早期图形语言', caption: '早期图形语言：行人 / 车辆 / 静态障碍 / 系统 × 青 / 琥珀 / 红' },
           ] },
       ],
-      comparison: { title: '法规与取舍', intro: '法规管的是“驾驶员必须盯路、系统必须告知和提醒、风挡上能放什么”，三个方案都在这些边界之内。UN R171 已核对原文；国内标准依据公开发布与解读，未逐条核对原文。', columns: ['法规要求（摘要）', '本方案的取舍'], rows: [
+      comparison: { title: '法规与取舍', intro: '法规管的是“驾驶员必须盯路、系统必须告知和提醒、风挡上能放什么”，三个方案都按这些边界设计（设计层面的核对，不等于整车合规验证）。UN R171 已核对原文；国内标准依据公开发布与解读，未逐条核对原文。', columns: ['法规要求（摘要）', '本方案的取舍'], rows: [
           [
             'UN R171（DCAS）5.5.4.1',
             '系统发起的动作须用视觉告知驾驶员；信息明确、及时、不造成混淆，避免过度依赖；消息应帮助驾驶员理解系统能力和自己的责任。',
