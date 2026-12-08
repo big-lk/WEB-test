@@ -18,7 +18,7 @@ const resumeCopy = {
     collaboration: ['Second Prize, Sapporo streetcar new-vehicle design proposal competition (2025.12).', 'Presentation at the Japan Society of Kansei Engineering, Hokkaido Branch (March 2026): a user evaluation of cooking with AI-predicted food images (with Koichiro Kakiyama).', 'Sapporo streetcar advertising (university–city collaboration): the old car tells where a company began, the new car its next step; I drew a proposal for each of 50 companies. Background and support from Sapporo-shi Kotsu Jigyo Shinko Kosha, the foundation that runs Sapporo’s streetcars.'],
     summary: [
       'Industrial design degree, now researching kansei engineering in an HCI master’s program. I start from a concrete scenario, define the need and make trade-offs, then build a prototype people can try and compare.',
-      'Built and released the WeChat mini program “Taste Again” on my own, from user research to launch. My master’s research is an AI co-creation interface that draws out the user’s own judgment, with an eye-tracking study in progress. Other work includes an AI image-prediction oven (presented at the Japan Society of Kansei Engineering), a driving HMI, and an MR photography prototype.',
+      'Built and released the WeChat mini program “Long Time No Taste” on my own, from user research to launch. My master’s research is a UI that shows how the AI read the user’s words and lets the user decide who leads, with an eye-tracking study in progress. Other work includes an AI image-prediction oven (presented at the Japan Society of Kansei Engineering), a driving HMI, and an MR photography prototype.',
       'I can explain technical principles and research results to engineering, product, design, and content colleagues, and turn research findings and user feedback into interaction flows and design notes.',
     ],
     contact: ['Sapporo, Japan', 'Mobile / WeChat: +86 18475264028', 'Japanese JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
@@ -56,7 +56,7 @@ const resumeCopy = {
     collaboration: ['札幌市の路面電車新車両デザイン提案募集で二等賞（2025.12）。', '日本感性工学会 北海道支部で発表（2026年3月）：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。', '札幌市電の車体広告デザイン（地域連携）：旧型車に企業の歩み、新型車に次の一歩を描き、50社それぞれに提案を制作。一般財団法人 札幌市交通事業振興公社に背景情報の提供と協力をいただいた。'],
     summary: [
       '工業デザインの学部を経て、HCIの修士課程で感性工学を研究しています。具体的な場面から要件を定め、取捨選択し、体験・比較できるプロトタイプにするのが得意です。',
-      'WeChatミニプログラム「好久没吃」を、ユーザー調査から公開まで一人で手がけました。修士研究では、ユーザー自身の判断を引き出すAI共創インターフェースを扱い、視線計測実験を進めています。ほかにAI予測画像オーブン（日本感性工学会で発表）、運転HMI、MR撮影のプロトタイプがあります。',
+      'WeChatミニプログラム「好久没吃」を、ユーザー調査から公開まで一人で手がけました。修士研究では、AIの解釈を見せ、誰が主導するかをユーザーが決めるAI対話インターフェースを扱い、視線計測実験を進めています。ほかにAI予測画像オーブン（日本感性工学会で発表）、運転HMI、MR撮影のプロトタイプがあります。',
       '技術の原理や研究結果をエンジニア、企画、デザイン、コンテンツの担当者に説明でき、調査結果やユーザーの声をインタラクションフローと設計メモにまとめられます。',
     ],
     contact: ['札幌、日本', '携帯 / WeChat：+86 18475264028', '日本語能力試験 N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
@@ -94,7 +94,7 @@ const resumeCopy = {
     collaboration: ['日本札幌市路面电车新车设计方案征集二等奖（2025.12）。', '日本感性工学会北海道支部发表（2026 年 3 月）：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（与柿山浩一郎合著）。', '札幌市电车身广告设计（校地合作）：让旧车讲企业的过去、新车讲下一步，为 50 家企业逐一绘制提案。一般財団法人 札幌市交通事業振興公社提供背景与协助。'],
     summary: [
       '工业设计本科，现读人机交互（HCI）硕士，研究感性工学。习惯从具体场景定义需求、做取舍，再做出能体验、能比较的原型。',
-      '独立完成微信小程序「好久没吃」，从用户调研到上线。硕士研究做引导用户补充自己判断的 AI 共创界面，眼动实验进行中。另有 AI 预测图像烤箱（日本感性工学会发表）、驾驶 HMI 和 MR 摄影原型。',
+      '独立完成微信小程序「好久没吃」，从用户调研到上线。硕士研究做让用户看见 AI 的理解、再决定由谁主导的 AI 对话界面，眼动实验进行中。另有 AI 预测图像烤箱（日本感性工学会发表）、驾驶 HMI 和 MR 摄影原型。',
       '能把技术原理和研究结果讲给工程、产品、设计同事听，也能把调研发现和用户反馈整理成交互流程和设计说明。',
     ],
     contact: ['日本札幌', '手机 / 微信（同号）：+86 18475264028', '日语 JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],

@@ -257,7 +257,7 @@ export const tramMarket: ByLang = {
       ],
       [
         "为新车办广告设计比赛",
-        "札幌市交通事业振兴公社：Sirius 单色涂装广告比赛（2025）、市电涂装设计比赛（2026）",
+        "札幌市交通事业振兴公社：Sirius 单色涂装广告比赛（2025）",
         "公开展示新车上能做出什么效果；2025 年最优秀作品以留寿都的一家酒店为题，在一辆 Sirius 上运行一年",
         "一次只有一件作品落到一辆车上，其他企业仍要自己代入"
       ],
@@ -287,15 +287,11 @@ export const tramMarket: ByLang = {
         "https://www.hokkaido-np.co.jp/article/1205205/"
       ],
       [
-        "北海道新聞：市電ラッピングデザインコンテスト（2026-02）",
-        "https://www.hokkaido-np.co.jp/article/1277651/"
-      ],
-      [
         "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
         "https://toyokeizai.net/articles/-/861651"
       ]
     ],
-    "checked": "查阅于 2026-12-07；两篇报纸报道正文为付费内容，只核对了公开部分"
+    "checked": "查阅于 2026-12-09；两篇报道正文为付费内容，只核对了公开部分"
   },
   "ja": {
     "title": "広告主の状況と類似のやり方",
@@ -317,7 +313,7 @@ export const tramMarket: ByLang = {
       ],
       [
         "新型車の広告デザインコンテスト",
-        "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025）、市電ラッピングデザインコンテスト（2026）",
+        "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025）",
         "新型車でどんな表現ができるかを広く見せる。2025 年の最優秀作品は留寿都のホテルを題材にし、シリウス 1 両で 1 年間走る",
         "車両に載るのは一度に 1 作品・1 両だけで、ほかの企業は自社に置き換えて考える必要がある"
       ],
@@ -347,15 +343,11 @@ export const tramMarket: ByLang = {
         "https://www.hokkaido-np.co.jp/article/1205205/"
       ],
       [
-        "北海道新聞：市電ラッピングデザインコンテスト（2026-02）",
-        "https://www.hokkaido-np.co.jp/article/1277651/"
-      ],
-      [
         "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
         "https://toyokeizai.net/articles/-/861651"
       ]
     ],
-    "checked": "2026-12-07 確認。新聞記事 2 本は本文が有料のため、公開部分のみ確認"
+    "checked": "2026-12-09 確認。記事 2 本は本文が有料のため、公開部分のみ確認"
   },
   "en": {
     "title": "The advertiser’s situation and alternatives",
@@ -377,7 +369,7 @@ export const tramMarket: ByLang = {
       ],
       [
         "Design contests for the new car",
-        "Sapporo City Transportation Public Corporation: monochrome wrap contest for Sirius (2025), streetcar wrap design contest (2026)",
+        "Sapporo City Transportation Public Corporation: monochrome wrap contest for Sirius (2025)",
         "Shows publicly what is possible on the new car; the 2025 winner, themed on a hotel in Rusutsu, runs on one Sirius car for a year",
         "Only one entry reaches one car each time, so other companies still have to imagine their own"
       ],
@@ -407,15 +399,11 @@ export const tramMarket: ByLang = {
         "https://www.hokkaido-np.co.jp/article/1205205/"
       ],
       [
-        "北海道新聞: 市電ラッピングデザインコンテスト(2026-02)",
-        "https://www.hokkaido-np.co.jp/article/1277651/"
-      ],
-      [
         "東洋経済: JR西日本×広島電鉄 ラッピングコラボ(2025-03)",
         "https://toyokeizai.net/articles/-/861651"
       ]
     ],
-    "checked": "checked 2026-12-07; the two newspaper articles are paywalled, so only their public parts were checked"
+    "checked": "checked 2026-12-09; two of the articles are paywalled, so only their public parts were checked"
   }
 }
 
