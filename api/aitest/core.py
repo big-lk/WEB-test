@@ -6808,6 +6808,21 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 analysis["criteria"][_i]["meaning"] = "この欄に追加で示す基準はありません。"
                 analysis_repairs.append(f"explain_scrub_unwritten:{_i}")
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
+        if rt == 6 and arc6_info.get("states") and str(body.get("cxT6Stale", "on")) != "off":
+            # 12/9（Antigravity G076 #6：H1 の H6・K6）：第6回の本文で取り下げ・変更した AI の決定を、カードの説明が「残している・寄せている」と言い続けたら、規則の文にする
+            _rv6 = arc6_rev_module()
+            _users6 = "\n".join([m["content"] for m in history if m.get("role") == "user"] + [user_text])
+            for _i, _c in enumerate(analysis["criteria"]):
+                for _st in arc6_info["states"]:
+                    _dec = str(_st.get("decision", "")).strip()
+                    if _st.get("status") not in ("撤回", "変更") or len(_dec) < 8 or any(_p.get("status") in ("有効", "暫定") for _p in (_st.get("cx_parts") or [])):
+                        continue   # 一部を残した決定（受け入れた部分がある）は対象外
+                    if _rv6.stale_against(str(_c.get("meaning", "")), [_dec], _users6):
+                        _d = re.sub(r"(ことにします|ことに決めました|ことにしました)。?$", "", _dec)[:40]
+                        _ev = str(_st.get("now") or _st.get("evidence") or "").strip()[:30]
+                        _c["meaning"] = (f"AI が先に決めた「{_d}」は、あなたの「{_ev}」を受けて" if _ev else f"AI が先に決めた「{_d}」は、") + ("取り下げました。" if _st.get("status") == "撤回" else "変えました。")
+                        analysis_repairs.append(f"t6_stale_card:{_i}")
+                        break
         if reason_fix and reason_fix.get("deferred") and str(body.get("cxReasonFix", "on")) != "off":
             _rv = arc6_rev_module()
             _left = lean_reason_left(_rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead), _done, analysis_repairs)
