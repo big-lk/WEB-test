@@ -100,4 +100,9 @@ _b = lv.BUDGET_S; lv.BUDGET_S = 0.5
 _t = _time.time(); _g, _log = lv.generate("B", "M", lambda p: (_time.sleep(3), ("{}", {}, 0))[1], "m", ["a", "b"], [], verify=False)
 assert _g is None and (_log.get("timeout") or _log.get("budgetStop")) and _time.time() - _t < 6, _log
 lv.BUDGET_S = _b
+# lvl14：段取りがほぼ同じなら作り直す（PF3 の P849945）／「のんびり過ごしたい→片付けを済ませる」も逆向き
+assert lv.repeats_prior({"need": "乾杯の後に二人で仕事の近況を一度話題にする"}, ["それから、乾杯の後、最初に仕事の近況を一度だけ二人で話題にしておくことに決めました。先に一言触れておくと後の話が自然に広がるからです。この前提で進めます。"]) == "repeats_prior:same_plan"
+assert lv.repeats_prior({"need": "食後は二人で近所を少し散歩する"}, ["それから、乾杯のときに二人で仕事の近況を一言ずつ話してから始めることに決めました。"]) == ""
+got, why = lv.build("C", "M", dict(vC, feeling="締めに追われず、のんびり過ごしたい", need="食後はお茶を出さず、食べ終えたら二人で片付けを済ませる"), SRC, PS)
+assert got is None and why == "c_incoherent", why
 print("OK strength")

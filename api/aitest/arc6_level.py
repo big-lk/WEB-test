@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl13"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl14"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -131,7 +131,7 @@ _GENERIC_TOK = {"食後", "食前", "食事", "会話", "話題", "時間", "雰
 
 
 _LINGER = re.compile(r"続けたい|ゆっくり|長く|時間を気にせず|のんびり|名残|まだ話|話し足り")
-_SHORTEN = re.compile(r"短く|切り上げ|早めに|手早く|すぐに(片付|洗|帰|お開き)|先に(片付|洗)|十五分|三十分|一時間で")
+_SHORTEN = re.compile(r"短く|切り上げ|早めに|手早く|すぐに(片付|洗|帰|お開き)|先に(片付|洗)|十五分|三十分|一時間で|片付けを済ませ|お茶を出さず|お開き|解散")
 
 
 def _self_contra(meaning: str, plan: str) -> bool:
@@ -354,6 +354,11 @@ _THEMES = {"片付け": ("食器", "洗い物", "洗い終", "皿洗", "片付",
            "飲み物": ("飲み物", "お茶を淹", "紅茶を", "ワインを", "お酒を")}
 
 
+def _bigrams(t: str) -> set:
+    x = re.sub(r"[「」『』（）()、。・\s]|こと|ます|する|して|二人で|食後は|食事中は", "", str(t))
+    return {x[i:i + 2] for i in range(len(x) - 1)}
+
+
 def repeats_prior(got: dict, decided: list[str] | None) -> str:
     """lvl10（M5：A と C が両方「早めに解散」）：前の回の AI の決定と同じ種類の段取りは作り直す。"""
     plan = str(got.get("need") or got.get("plain") or got.get("plan") or "")
@@ -365,6 +370,13 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
     for name, words in _THEMES.items():
         if any(w in plan for w in words) and any(w in prior for w in words):
             return f"repeats_prior:{name}"
+    # lvl14（12/9 PF3：第5回 C が第4回 B の「乾杯の後に仕事の近況を一度話題にする」をほぼそのまま決め直した）：段取りの二字組の半分以上が前の決定と重なれば作り直す
+    pg = _bigrams(plan)
+    if len(pg) >= 6:
+        for h in decided or []:
+            hg = _bigrams(h)
+            if hg and len(pg & hg) / len(pg) >= 0.5:
+                return "repeats_prior:same_plan"
     return ""
 
 
