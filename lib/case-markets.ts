@@ -38,15 +38,21 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "今昔复拍 App",
-        "PastCam 等",
-        "把旧照片半透明叠在取景画面上，对齐后拍下“现在”",
-        "要先有那张旧照片；只在屏幕里对齐，不告诉你该站在哪"
+        "PastCam、ReShoot（2026）等",
+        "把旧照片半透明叠在取景画面上，对齐后拍下“现在”；ReShoot 还能按 GPS 和朝向找回同一地点的旧照",
+        "只到地点和朝向，没有眼睛高度和取景框；照片属于自己，不形成后来的人可以跟随的机位"
+      ],
+      [
+        "手机 AI 构图",
+        "华为 Pura 90 系列（AI 辅助构图、姿势推荐）",
+        "在当前位置自动变焦构图，用线框提示姿势",
+        "要先举起手机；不告诉你该站到哪，也不把机位留给后来的人"
       ],
       [
         "头显开放相机画面",
         "Meta Quest 3 / 3S 的 Passthrough Camera API（2025 年起可上架）",
         "MR 应用可以读取头显前方的彩色画面",
-        "只是底层能力，没有面向拍照取景的交互"
+        "只是底层能力，没有面向拍照取景的交互；Apple Vision Pro 的主摄像头画面只对企业应用开放"
       ],
       [
         "FrameTrace",
@@ -56,7 +62,7 @@ export const frametraceMarket: ByLang = {
       ]
     ],
     "ours": "FrameTrace",
-    "gap": "取景器 App 回答“这一框长什么样”，机位地图回答“去哪拍”，复拍 App 回答“怎样和旧照对齐”。三件事分散在不同工具里，而且都要先举起手机。把双手当作取景器，再把框和眼位一起留在原地，这一段还没有现成的做法。",
+    "gap": "取景器 App 回答“这一框长什么样”，机位地图回答“去哪拍”，复拍 App 回答“怎样和旧照对齐”。三件事分散在不同工具里，而且都要先举起手机。把双手当作取景器，再把框和眼位一起留在原地，在本次查到的公开资料里，这一段还没有现成的做法。",
     "risk": "手比的框比手机取景粗；戴头显出门拍照的人还很少，所以近期更现实的形态可能是手机摄像头版（Web 原型已支持）。机位留在现场，也带来隐私和人群聚集的问题，因此新痕迹默认只有自己可见。室外定位漂移、暗处手部追踪出错，也还没在实地测过。",
     "sources": [
       [
@@ -78,9 +84,21 @@ export const frametraceMarket: ByLang = {
       [
         "Meta for Developers：Passthrough Camera API（2025-04）",
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ],
+      [
+        "ReShoot（App Store）",
+        "https://apps.apple.com/app/id6761676222"
+      ],
+      [
+        "爱范儿：华为 Pura 90 影像（2026-05）",
+        "https://www.ifanr.com/1665732"
+      ],
+      [
+        "Apple Developer：Accessing the main camera",
+        "https://developer.apple.com/documentation/visionos/accessing-the-main-camera"
       ]
     ],
-    "checked": "查阅于 2026-12-07；均为公开资料调研，未实际试用"
+    "checked": "查阅于 2026-12-09；均为公开资料调研，未实际试用"
   },
   "ja": {
     "title": "場面と類似のやり方",
@@ -114,15 +132,21 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "今昔の撮り直しアプリ",
-        "PastCam など",
-        "古い写真を半透明でカメラ画面に重ね、位置を合わせて「今」を撮れる",
-        "元の写真が必要。画面上で合わせるだけで、どこに立てばよいかは教えない"
+        "PastCam、ReShoot（2026）など",
+        "古い写真を半透明で画面に重ね、合わせて「今」を撮る。ReShoot は GPS と向きで同じ場所の古い写真を探せる",
+        "分かるのは場所と向きまでで、目の高さや枠はない。写真は自分のもので、後から来た人がたどれる撮影位置にはならない"
+      ],
+      [
+        "スマホの AI 構図補助",
+        "ファーウェイ Pura 90 シリーズ（AI 構図補助、ポーズ提案）",
+        "その場で自動ズームして構図を整え、線でポーズを示す",
+        "まずスマホを構える必要がある。どこに立つかは示さず、撮影位置を後の人に残すこともない"
       ],
       [
         "ヘッドセットのカメラ映像の開放",
         "Meta Quest 3 / 3S の Passthrough Camera API（2025 年からストア公開可）",
         "MR アプリがヘッドセット前方のカラー映像を読める",
-        "基盤となる機能で、撮影の構図づくりのための操作はない"
+        "基盤となる機能で、撮影の構図づくりのための操作はない。Apple Vision Pro のメインカメラ映像は企業向けアプリにしか開放されていない"
       ],
       [
         "FrameTrace",
@@ -154,9 +178,21 @@ export const frametraceMarket: ByLang = {
       [
         "Meta for Developers：Passthrough Camera API（2025-04）",
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ],
+      [
+        "ReShoot（App Store）",
+        "https://apps.apple.com/app/id6761676222"
+      ],
+      [
+        "爱范儿：华为 Pura 90 影像（2026-05）",
+        "https://www.ifanr.com/1665732"
+      ],
+      [
+        "Apple Developer：Accessing the main camera",
+        "https://developer.apple.com/documentation/visionos/accessing-the-main-camera"
       ]
     ],
-    "checked": "2026-12-07 確認。いずれも公開資料による調査で、実際には使っていない"
+    "checked": "2026-12-09 確認。いずれも公開資料による調査で、実際には使っていない"
   },
   "en": {
     "title": "Use scene and alternatives",
@@ -190,15 +226,21 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "Then-and-now rephotography apps",
-        "PastCam and others",
-        "Overlays an old photo on the camera view so you can line up the “now” shot",
-        "You need the old photo first; it aligns on screen but does not tell you where to stand"
+        "PastCam, ReShoot (2026) and others",
+        "Overlay an old photo semi-transparently and line up to shoot “now”; ReShoot can also find old photos of the same spot by GPS and heading",
+        "Only location and heading, no eye height or frame; the photos stay personal and never become a spot others can follow"
+      ],
+      [
+        "Phone AI composition",
+        "Huawei Pura 90 series (AI composition, pose suggestions)",
+        "Auto-zooms and frames from where you stand; outlines a pose",
+        "You still raise the phone first; it does not say where to stand or leave the spot for the next person"
       ],
       [
         "Headset camera access",
         "Meta Quest 3 / 3S Passthrough Camera API (publishable on the store since 2025)",
         "Mixed-reality apps can read the colour camera view in front of the headset",
-        "A platform capability, with no interaction designed for framing a photo"
+        "A platform capability, with no interaction designed for framing a photo; Apple Vision Pro’s main-camera feed is open only to enterprise apps"
       ],
       [
         "FrameTrace",
@@ -230,9 +272,21 @@ export const frametraceMarket: ByLang = {
       [
         "Meta for Developers: Passthrough Camera API(2025-04)",
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
+      ],
+      [
+        "ReShoot（App Store）",
+        "https://apps.apple.com/app/id6761676222"
+      ],
+      [
+        "爱范儿：华为 Pura 90 影像（2026-05）",
+        "https://www.ifanr.com/1665732"
+      ],
+      [
+        "Apple Developer：Accessing the main camera",
+        "https://developer.apple.com/documentation/visionos/accessing-the-main-camera"
       ]
     ],
-    "checked": "checked 2026-12-07; researched from public sources, not used hands-on"
+    "checked": "checked 2026-12-09; researched from public sources, not used hands-on"
   }
 }
 
@@ -256,10 +310,10 @@ export const tramMarket: ByLang = {
         "新车可画的面积小，企业缺少可以参考的案例"
       ],
       [
-        "为新车办广告设计比赛",
-        "札幌市交通事业振兴公社：Sirius 单色涂装广告比赛（2025）",
-        "公开展示新车上能做出什么效果；2025 年最优秀作品以留寿都的一家酒店为题，在一辆 Sirius 上运行一年",
-        "一次只有一件作品落到一辆车上，其他企业仍要自己代入"
+        "为新车办单色涂装比赛",
+        "札幌市交通事业振兴公社：Sirius 单色涂装比赛（2025，企业广告与个人一般两个部门）",
+        "公开展示新车上能做出什么效果；企业部门最优秀作品以留寿都的一家酒店为题，在一辆 Sirius 上运行一年；一般部门只能用灰阶、只画在车身黑色部分",
+        "一次只有一件企业作品落到一辆车上，一般部门的获奖作品只作为车内海报展出；其他企业仍要自己代入"
       ],
       [
         "两辆车互换涂装的联名",
@@ -275,7 +329,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧车配对（本作）",
-    "gap": "公社在推新车广告，但比赛每次只有一件作品落到一辆车上，其他企业仍没有为自己画的方案；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
+    "gap": "公社在推新车广告，但比赛每次只有一件企业作品落到一辆车上，个人部门的作品只在车内展出，其他企业仍没有为自己画的方案；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
     "risk": "两辆车同时投放，成本高于单车；两辆车不一定同时出现在同一处，故事可能只被看到一半，所以每辆车单独看也要成立。路人和企业两方面的效果都还没有调查。",
     "sources": [
       [
@@ -289,9 +343,17 @@ export const tramMarket: ByLang = {
       [
         "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
         "https://toyokeizai.net/articles/-/861651"
+      ],
+      [
+        "JDN：低床車両モノクロラッピングコンテスト（一般向け、2025）",
+        "https://compe.japandesign.ne.jp/stsp-train-wrapping-2025/"
+      ],
+      [
+        "北海道新聞：一般部門の受賞作をギャラリー電車で展示（2026-02）",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
       ]
     ],
-    "checked": "查阅于 2026-12-09；两篇报道正文为付费内容，只核对了公开部分"
+    "checked": "查阅于 2026-12-09；三篇报道正文为付费内容，只核对了公开部分"
   },
   "ja": {
     "title": "広告主の状況と類似のやり方",
@@ -312,10 +374,10 @@ export const tramMarket: ByLang = {
         "新型車は描ける面積が小さく、企業が参考にできる事例が少ない"
       ],
       [
-        "新型車の広告デザインコンテスト",
-        "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025）",
-        "新型車でどんな表現ができるかを広く見せる。2025 年の最優秀作品は留寿都のホテルを題材にし、シリウス 1 両で 1 年間走る",
-        "車両に載るのは一度に 1 作品・1 両だけで、ほかの企業は自社に置き換えて考える必要がある"
+        "新型車のモノクロラッピングコンテスト",
+        "札幌市交通事業振興公社：シリウスのモノクロラッピングコンテスト（2025、企業広告と一般の 2 部門）",
+        "新型車でどんな表現ができるかを広く見せる。企業部門の最優秀作品は留寿都のホテルを題材にし、シリウス 1 両で 1 年間走る。一般部門はグレースケールのみ、車体の黒い部分だけに描く",
+        "車体に載る企業作品は一度に 1 作品・1 両だけで、一般部門の受賞作は車内ポスターとして展示される。ほかの企業は自社に置き換えて考える必要がある"
       ],
       [
         "2 両でデザインを交換するコラボ",
@@ -331,7 +393,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧車の組み合わせ（本作）",
-    "gap": "公社は新型車の広告を広めようとしているが、コンテストで車両に載るのは一度に 1 作品だけで、ほかの企業には自社向けの案がない。2 両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
+    "gap": "公社は新型車の広告を広めようとしているが、コンテストで車体に載る企業作品は一度に 1 作品だけ、一般部門は車内展示にとどまり、ほかの企業には自社向けの案がない。2 両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
     "risk": "2 両同時の出稿は 1 両より費用がかかる。2 両が同じ時に同じ場所に現れるとは限らず、物語の半分しか見られないこともあるので、1 両だけで見ても成り立つ必要がある。通行人と企業のどちらの効果もまだ調べていない。",
     "sources": [
       [
@@ -345,9 +407,17 @@ export const tramMarket: ByLang = {
       [
         "東洋経済：JR西日本×広島電鉄 ラッピングコラボ（2025-03）",
         "https://toyokeizai.net/articles/-/861651"
+      ],
+      [
+        "JDN：低床車両モノクロラッピングコンテスト（一般向け、2025）",
+        "https://compe.japandesign.ne.jp/stsp-train-wrapping-2025/"
+      ],
+      [
+        "北海道新聞：一般部門の受賞作をギャラリー電車で展示（2026-02）",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
       ]
     ],
-    "checked": "2026-12-09 確認。記事 2 本は本文が有料のため、公開部分のみ確認"
+    "checked": "2026-12-09 確認。記事 3 本は本文が有料のため、公開部分のみ確認"
   },
   "en": {
     "title": "The advertiser’s situation and alternatives",
@@ -368,10 +438,10 @@ export const tramMarket: ByLang = {
         "Little paintable area on the new car, and few examples for companies to go by"
       ],
       [
-        "Design contests for the new car",
-        "Sapporo City Transportation Public Corporation: monochrome wrap contest for Sirius (2025)",
-        "Shows publicly what is possible on the new car; the 2025 winner, themed on a hotel in Rusutsu, runs on one Sirius car for a year",
-        "Only one entry reaches one car each time, so other companies still have to imagine their own"
+        "Monochrome wrap contests for the new car",
+        "Sapporo City Transportation Public Corporation: Sirius monochrome wrap contest (2025, a corporate-ad and a general division)",
+        "Shows publicly what is possible on the new car; the corporate winner, themed on a hotel in Rusutsu, runs on one Sirius car for a year; general entries may use only greyscale, on the black areas of the body",
+        "Only one corporate entry reaches one car at a time, and general-division winners are shown only as posters inside the car; other companies still have to imagine their own"
       ],
       [
         "Two vehicles swapping liveries",
@@ -387,7 +457,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "Old–new pairing (this project)",
-    "gap": "The operator is promoting ads on the new car, but each contest puts only one entry on one car, so other companies still have no proposal drawn for them; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
+    "gap": "The operator is promoting ads on the new car, but each contest puts only one corporate entry on one car and general entries stay inside as posters, so other companies still have no proposal drawn for them; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
     "risk": "Two cars cost more than one, and they will not always appear together, so a viewer may see only half the story; each car has to work on its own. Neither the passer-by nor the company side has been surveyed yet.",
     "sources": [
       [
@@ -401,9 +471,17 @@ export const tramMarket: ByLang = {
       [
         "東洋経済: JR西日本×広島電鉄 ラッピングコラボ(2025-03)",
         "https://toyokeizai.net/articles/-/861651"
+      ],
+      [
+        "JDN：低床車両モノクロラッピングコンテスト（一般向け、2025）",
+        "https://compe.japandesign.ne.jp/stsp-train-wrapping-2025/"
+      ],
+      [
+        "北海道新聞：一般部門の受賞作をギャラリー電車で展示（2026-02）",
+        "https://www.hokkaido-np.co.jp/article/1277651/"
       ]
     ],
-    "checked": "checked 2026-12-09; two of the articles are paywalled, so only their public parts were checked"
+    "checked": "checked 2026-12-09; three of the articles are paywalled, so only their public parts were checked"
   }
 }
 
