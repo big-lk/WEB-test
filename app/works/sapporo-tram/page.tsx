@@ -39,7 +39,7 @@ export default function TramCasePage() {
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
       <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
       <header className="my-8 max-w-4xl">
-        <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2026</p>
+        <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2025–2026</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-6xl">{t.title}</h1>
       </header>
       {/* Full-bleed stage: the street scene spans the whole window (up to its 2048px source width). */}

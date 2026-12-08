@@ -24,7 +24,7 @@ export const kansei: Record<string, KanseiEntry> = {
 export const FIELD_SHORT: Record<string, Record<Language, string>> = {
   'fridge-timeline': { zh: '冰箱灯寻', ja: '冷蔵庫ライトナビ', en: 'Fridge Light Finder' },
   'alive-energy-link': { zh: 'ALIVE', ja: 'ALIVE', en: 'ALIVE' },
-  'smart-oven-timing': { zh: 'AI 预测图像烤箱', ja: 'AI 予測画像オーブン', en: 'AI Preview Oven' },
+  'smart-oven-timing': { zh: 'AI 预测图像烤箱', ja: 'AI 予測画像オーブン', en: 'AI Prediction Oven' },
   'co-creative-ai-training': { zh: 'AI 主导权引导界面', ja: 'AI 主導権ガイド UI', en: 'AI Lead-Guiding UI' },
   'transparent-driving-hud': { zh: '道路注意 HMI', ja: '道路注意 HMI', en: 'Road-Attention HMI' },
   frametrace: { zh: 'FrameTrace', ja: 'FrameTrace', en: 'FrameTrace' },
