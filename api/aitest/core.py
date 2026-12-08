@@ -63,6 +63,8 @@ TEST_ID_PREFIXES = ("TEST-", "PREVIEW-", "SIMTEST-")
 # protocol が付いたリクエストは、下の PROTOCOL_KEEP 以外の旋鈕をすべて捨て、PROTOCOLS の値で上書きする（URL の打ち間違いで条件が変わらない）。
 # そのうえで、この番号は試験用の番号と同じ経路を通る（_privileged）。試験用の旋鈕（tk2Force など）は捨てられているので効かない。
 # 群（合図あり・なし）は画面だけの違い（?signal=0）で、サーバーには関係しない。
+TURN_SOFT_S = 170.0   # 12/9：これを越えたら説明の AI の二度目を省く
+TURN_HARD_S = 220.0   # 12/9：これを越えたら説明の AI を省く（サイトの関数の上限は 300 秒）
 PROTOCOLS: dict[str, dict[str, Any]] = {
     "main-v1": {
         "engine": "online", "condition": "UI_B", "experimentVariant": "generic_unranked", "eventCardMode": "merge", "panelLock": False,
@@ -5234,6 +5236,7 @@ def reconcile_ids(previous: list[dict[str, Any]], criteria: list[dict[str, Any]]
 
 def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = None) -> dict[str, Any]:
     body = apply_protocol(body)
+    _turn_t0 = time.time()   # 12/9：一回の全体の時間（サイトの上限 300 秒）。越えそうなら補助の呼び出しを省く
     if OFFLINE_DEFAULT or (isinstance(body, dict) and body.get("engine") == "offline"):
         from .offline_engine import run_offline  # 遅延読み込み（オンライン版の起動を遅くしない）
         return run_offline(body)
@@ -6757,13 +6760,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading, "facts": {str(k): v for k, v in _facts.items()}}
         _t0 = time.time()
         try:
+            if time.time() - _turn_t0 > TURN_HARD_S:   # 12/9：すでに長くかかった回は説明の AI を省く（カードは分析AI の文のまま）
+                raise TimeoutError(f"turn_budget:{round(time.time() - _turn_t0)}")
             _raw, _r, _lat = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _targets,
                                                           initial=_initial, states=_states, facts=_facts, decision=_decision))
             cx_explain["log"] = _ex.apply_explain(analysis["criteria"], _raw, _targets, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision)
             cx_explain["raw"] = _raw[:1500]
             analysis_repairs += cx_explain["log"]
             _again, _fb = _ex.retry_targets(cx_explain["log"])
-            if _again:   # ex5：だめだったカードだけ、理由を添えてもう一度
+            if _again and time.time() - _turn_t0 < TURN_SOFT_S:   # ex5：だめだったカードだけ、理由を添えてもう一度（12/9：全体が長いときは省く）
                 _raw2, _r2, _lat2 = call_model(_ex.explain_payload(analysis_model, analysis["criteria"], _uts_ex, dialogue, _fresh, _reading, _again, _fb,
                                                              initial=_initial, states=_states, facts=_facts, decision=_decision))
                 cx_explain["retry"] = _ex.apply_explain(analysis["criteria"], _raw2, _again, _uts_ex + [_initial], dialogue, _fresh, _reading, _decision, strict=False)
