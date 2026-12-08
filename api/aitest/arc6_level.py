@@ -129,6 +129,10 @@ _REDUCE_AFTER = re.compile(r"^.{0,6}?(抑え|減ら|より|少な|短く|控え�
 _GENERIC_TOK = {"食後", "食前", "食事", "会話", "話題", "時間", "雰囲気", "料理", "最初", "最後", "当日", "一緒", "二人", "全員", "中心"}
 
 
+_LINGER = re.compile(r"続けたい|ゆっくり|長く|時間を気にせず|のんびり|名残|まだ話|話し足り")
+_SHORTEN = re.compile(r"短く|切り上げ|早めに|手早く|すぐに(片付|洗|帰|お開き)|先に(片付|洗)|十五分|三十分|一時間で")
+
+
 def _self_contra(meaning: str, plan: str) -> bool:
     """受け取りの文で生かすと言った語（漢字・カタカナ 2 字以上）を、段取りの文で打ち消しているか。"""
     for tok in set(re.findall(r"[一-鿿ァ-ヶー]{2,}", meaning)):
@@ -221,6 +225,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         return None, f"feeling:{feeling[:14]}"
     if rv.feeling_self_ref(partner, feeling):
         return None, "feeling_self_ref"
+    if _LINGER.search(feeling) and _SHORTEN.search(need):
+        return None, "c_incoherent"   # lvl12（12/9 実走 P145628：「話を続けたいはず→短く話す」が点検をすり抜けた）
     if re.match(r"(相手|お相手|彼|彼女)(は|が)", feeling):
         return None, "feeling_self_ref"   # lvl7（M3：「後輩の方は、きっと相手は…」）
     if not (12 <= len(need) <= 52 and rv._verb_end(need)) or rv._BAN.search(need):

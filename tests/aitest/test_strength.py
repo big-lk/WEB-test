@@ -86,4 +86,6 @@ assert not lv._self_contra("会話の数を抑えて、落ち着いて食事を�
 # lvl12：前の回と同じ種類の事柄（片付け）を決め直さない
 assert lv.repeats_prior({"need": "食べ終えたら二人で食器と鉄板をすぐに洗い終えておく"}, ["それから、食べ終えたら二人で食器と鉄板をすぐに洗い終えておくことに決めました。"]) == "repeats_prior:片付け"
 assert lv.repeats_prior({"need": "食後はお茶を飲みながら話す"}, ["それから、食べ終えたら食器を洗うことに決めました。"]) == ""
+got, why = lv.build("C", "M", dict(vC, feeling="食後も時間を気にせず話を続けたい", need="食後は二人で食器を洗い、お茶を淹れてから短く話す"), SRC, PS)
+assert got is None and why == "c_incoherent", why
 print("OK strength")
