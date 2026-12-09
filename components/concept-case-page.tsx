@@ -574,8 +574,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 {work.comparison.rows.map(([dimension, ours, theirs]) => (
                   <div key={dimension} className="rounded-[12px] bg-white/55 p-4 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10">
                     <h3 className="text-[15px] font-semibold">{dimension}</h3>
-                    <p className="mt-2 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
-                    <p className="mt-1 text-[14px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{work.comparison?.columns[1]}：{theirs}</p>
+                    <p className="mt-2 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{work.comparison?.columns[0]}{language === 'en' ? ': ' : '：'}</span>{ours}</p>
+                    <p className="mt-1 text-[14px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{work.comparison?.columns[1]}{language === 'en' ? ': ' : '：'}{theirs}</p>
                   </div>
                 ))}
               </div>
