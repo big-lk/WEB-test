@@ -34,11 +34,10 @@ const copy = {
     nextWork: 'Next work',
     contactText: 'Open to product manager and interaction design roles in experience-focused products, AI apps, smart hardware and automotive HMI.',
     email: 'littlekeen@outlook.com',
-    phone: 'Mobile / WeChat: +86 18475264028',
     explore: [
       ['Education', 'Industrial Design B.Eng. / Human Information Design master’s student', '/resume'],
       ['Seeking', 'Product manager / interaction design', '/works'],
-      ['Contact', 'Mobile and WeChat: +86 18475264028', '#contact'],
+      ['Contact', 'Email: littlekeen@outlook.com', '#contact'],
     ],
     process: [
       ['Ask people first', 'in this situation, why did the user stop?'],
@@ -73,11 +72,10 @@ const copy = {
     nextWork: '次の作品',
     contactText: 'プロダクトマネージャー、インタラクションデザイン職（体験・AI アプリ・スマートハードウェア・車載 HMI）のご連絡をお待ちしています。',
     email: 'littlekeen@outlook.com',
-    phone: '携帯 / WeChat（同一番号）：+86 18475264028',
     explore: [
       ['学歴', '工業デザイン（工学）/ 人間情報デザイン 修士課程在学中', '/resume'],
       ['志望', 'プロダクトマネージャー / インタラクションデザイン', '/works'],
-      ['連絡先', '携帯 / WeChat（同一番号）：+86 18475264028', '#contact'],
+      ['連絡先', 'メール：littlekeen@outlook.com', '#contact'],
     ],
     process: [
       ['まず人に聞く', 'この場面で、ユーザーはなぜ次の行動に進まなかったのか。'],
@@ -112,11 +110,10 @@ const copy = {
     nextWork: '下一个作品',
     contactText: '产品经理、交互设计相关岗位（体验型、AI 应用、智能硬件、汽车 HMI）均可联系。',
     email: 'littlekeen@outlook.com',
-    phone: '手机 / 微信（同号）：+86 18475264028',
     explore: [
       ['教育', '工业设计（工科）本科 / 人间情报设计硕士在读', '/resume'],
       ['求职方向', '产品经理 / 交互设计', '/works'],
-      ['联系', '手机 / 微信同号：+86 18475264028', '#contact'],
+      ['联系', '邮箱：littlekeen@outlook.com', '#contact'],
     ],
     process: [
       ['先问人', '这个场景里，用户为什么没有继续行动。'],
@@ -326,7 +323,7 @@ export default function Home() {
           <div className="max-w-[720px]">
             <p className="text-[17px] leading-[1.95] text-[#3B3E46] dark:text-neutral-300">{t.contactText}</p>
             <a href={`mailto:${t.email}`} className="mt-6 inline-block text-[28px] font-semibold tracking-[-0.01em] text-[#14161B] dark:text-white md:text-[34px]">{t.email}</a>
-            <p className="mt-3 text-[14px] text-[#74777F]">{t.phone} · lkdesigner.top</p>
+            <p className="mt-3 text-[14px] text-[#74777F]">lkdesigner.top</p>
             <div className="mt-12">
               <p className="text-[16px] text-[#3B3E46] dark:text-neutral-300">{t.sign}</p>
               <p className="mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#9A9CA3]">MAKE PRODUCTS ALIVE</p>

@@ -28,7 +28,7 @@ const resumeCopy = {
       'Built and released the WeChat mini program “Long Time No Taste” on my own, from user research to launch. My master’s research designs a UI that shows how the AI read the user’s words and lets the user decide who leads, with an eye-tracking study in progress. Other work includes an AI Prediction Oven (presented at Kansei Forum Sapporo 2025, Japan Society of Kansei Engineering, Hokkaido Branch), a driving HMI, and an MR photography prototype.',
       'I can explain technical principles and research results to engineering, product and design colleagues, and turn research findings and user feedback into interaction flows and design notes.',
     ],
-    contact: ['Sapporo, Japan', 'Mobile / WeChat: +86 18475264028', 'Japanese JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    contact: ['Sapporo, Japan', 'Japanese JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "Languages",
     languages: [["Japanese", "JLPT N1 (passed, Sep 2024)"], ["English", "TOEIC Listening & Reading IP Test (online): 785 (May 2024)"], ["Chinese", "Native"]],
     sections: {
@@ -68,7 +68,7 @@ const resumeCopy = {
       'WeChatミニプログラム「好久没吃」を、ユーザー調査から公開まで一人で手がけました。修士研究では、AIの解釈を見せ、誰が主導するかをユーザーが決めるAI対話インターフェースを扱い、視線計測実験を進めています。ほかにAI予測画像オーブン（日本感性工学会 北海道支部「感性フォーラム札幌2025」で発表）、運転HMI、MR撮影のプロトタイプがあります。',
       '技術の原理や研究結果をエンジニア、プロダクト企画、デザインの担当者に説明でき、調査結果やユーザーの声をインタラクションフローと設計メモにまとめられます。',
     ],
-    contact: ['北海道札幌市在住', '携帯 / WeChat（同一番号）：+86 18475264028', '日本語能力試験 N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    contact: ['北海道札幌市在住', '日本語能力試験 N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "語学",
     languages: [["日本語", "日本語能力試験（JLPT）N1 合格（2024年9月）"], ["英語", "TOEIC Listening & Reading IPテスト（オンライン）785点（2024年5月）"], ["中国語", "母語"]],
     sections: {
@@ -108,7 +108,7 @@ const resumeCopy = {
       '独立完成微信小程序「好久没吃」，从用户调研到上线。硕士研究做让用户看见 AI 的理解、再决定由谁主导的 AI 对话界面，眼动实验进行中。另有 AI 预测图像烤箱（在日本感性工学会北海道支部“感性フォーラム札幌2025”发表）、驾驶 HMI 和 MR 摄影原型。',
       '能把技术原理和研究结果讲给工程、产品、设计同事听，也能把调研发现和用户反馈整理成交互流程和设计说明。',
     ],
-    contact: ['日本札幌', '手机 / 微信（同号）：+86 18475264028', '日语 JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
+    contact: ['日本札幌', '日语 JLPT N1', 'littlekeen@outlook.com', 'lkdesigner.top'],
     languagesTitle: "语言",
     languages: [["日语", "日本语能力测试（JLPT）N1 合格（2024 年 9 月）"], ["英语", "TOEIC Listening & Reading IP 考试（线上）785 分（2024 年 5 月）"], ["中文", "母语"]],
     sections: {

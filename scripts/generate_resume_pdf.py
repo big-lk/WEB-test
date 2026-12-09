@@ -416,7 +416,6 @@ def build_target_resume(profile):
     header_label, target_role = profile["headline"].split("：", 1)
     contact = [
         p("CONTACT  联系方式", STYLES["utilityLabel"]),
-        p("手机 / 微信（同号）  +86 18475264028", STYLES["utilityValue"]),
         p("littlekeen@outlook.com", STYLES["utilityValue"]),
     ]
     portfolio_text = [
