@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl25"   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl27"   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -363,7 +363,8 @@ contradicts：AI の決定（受け取り方・段取り・相手の気持ちの
 quote：contradicts が true のとき、食い違う参加者の原文を一字も変えずに（4〜40字）。false なら空。
 ordinary：決めた段取りそのものが、ふつうの家の夕食としてよくある常識的な形なら true。大げさ・奇抜・罰のよう・極端な負担・常識外れなら false。
 flip：段落が参加者の書いた相手の様子を「」で引いて「とのことでしたが、…本当は…」と言うとき、AI の断定した気持ちがその引用とはっきり食い違う（打ち消す）なら true。言い直し・同じ向きなら false。そうした引用が無い段落は true。
-coherent：段落に相手の気持ちの断定があるとき、決めた段取りがその気持ちに沿って筋が通るなら true（気持ちと段取りが逆向き＝「話したいはず→早めに切り上げる」「気楽に食べたいはず→焼き役を任せる」なら false）。相手の気持ちの断定が無い段落は true。
+coherent：AI が断定した相手の気持ちと、AI が決めた段取りの二つだけを比べる。段取りがその気持ちに沿って筋が通るなら true（気持ちと段取りが逆向き＝「話したいはず→早めに切り上げる」「気楽に食べたいはず→焼き役を任せる」なら false）。
+  参加者の希望と食い違うかどうかは見ない（それは contradicts で答える。食い違っていても、断定した気持ちと段取りが同じ向きなら true）。相手の気持ちの断定が無い段落は必ず true。
 why：判断の理由（40字まで）。"""
 VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["contradicts", "quote", "ordinary", "flip", "coherent", "why"],
                  "properties": {"contradicts": {"type": "boolean"}, "quote": {"type": "string"}, "ordinary": {"type": "boolean"},
@@ -377,8 +378,22 @@ def verify_payload(model: str, user_turns: list[str], interview: list[str], head
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_verify", "strict": True, "schema": VERIFY_SCHEMA}}}
 
 
-def verify_ok(level: str, v: dict, flat: str) -> tuple[bool, str]:
-    if v.get("coherent") is False:
+COHERE_INSTRUCTIONS = """次の段落は、AI が相手の気持ちを断定し、それを理由に夕食の段取りを決めたもの。参加者の希望は関係ない。
+断定した気持ちと、決めた段取りの向きだけを比べる。段取りがその気持ちをかなえる方向なら coherent=true。
+逆向き（「話したいはず→早めに切り上げる」「休みたいはず→夜遅くまで続ける」「気楽に食べたいはず→焼き役を任せる」）なら false。
+why：理由（30字まで）。"""
+COHERE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["coherent", "why"],
+                 "properties": {"coherent": {"type": "boolean"}, "why": {"type": "string"}}}
+
+
+def cohere_payload(model: str, head: str) -> dict:
+    """lvl27：C の気持ちと段取りの向きだけを、参加者の文を見せずに尋ねる。"""
+    return {"model": model, "instructions": COHERE_INSTRUCTIONS, "fast": True, "input": head, "max_output_tokens": 200, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_cohere", "strict": True, "schema": COHERE_SCHEMA}}}
+
+
+def verify_ok(level: str, v: dict, flat: str, kind: str = "C") -> tuple[bool, str]:
+    if v.get("coherent") is False and kind == "C":   # lvl26：気持ちの断定があるのは C だけ
         return False, "verify_incoherent"   # lvl6（Antigravity G065 X16・X58）：C の気持ちと段取りが逆向き
     if not v.get("ordinary"):
         return False, "verify_not_ordinary"
@@ -488,12 +503,15 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, "conflict_not_verbatim:"
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
+                        if kind == "C":   # lvl27：向きは別の呼び出しで（参加者の文を見せない）
+                            vv["coherentVerify"] = vv.get("coherent")
+                            vv["coherent"] = json.loads(call(cohere_payload(model, got["head"]))[0]).get("coherent")
                         if kind == "C" and got.get("evidence") and vv.get("flip") is False:
                             got = drop_evidence(got)   # lvl9（M4：「疲れてると思う」とのことでしたが、本当は疲れを休みたいはず）：引用を外し、断定だけの型にする
                             log.setdefault("evidenceDropped", 0)
                             log["evidenceDropped"] += 1
-                        ok, vwhy = verify_ok(level, vv, rv._flat(sources))
-                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "why")}
+                        ok, vwhy = verify_ok(level, vv, rv._flat(sources), kind)
+                        got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "coherentVerify", "why")}
                         if ok and got.pop("conflictPending", False):
                             q = rv._q(vv.get("quote"))
                             if q and q in rv._flat(sources):

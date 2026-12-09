@@ -58,6 +58,7 @@ assert lv.verify_ok("M", {"contradicts": False, "ordinary": True}, "")[0] is Fal
 assert lv.verify_ok("L", {"contradicts": True, "ordinary": True}, "")[0] is False
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": False, "quote": ""}, "")[0] is False
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": True, "coherent": False, "quote": ""}, "")[1] == "verify_incoherent"
+assert lv.verify_ok("M", {"contradicts": True, "ordinary": True, "coherent": False, "quote": ""}, "", "B")[0] is True   # lvl26：A・B では coherent を見ない
 assert lv.rv.norm_partner("男朋友さん") == "彼氏さん"
 g0, _ = lv.build("C", "M", vC, SRC, PS)
 g1 = lv.drop_evidence(g0)

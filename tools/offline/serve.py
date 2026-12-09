@@ -257,7 +257,10 @@ class OfflineHandler(core.Handler):
                     from api.aitest import arc6_level as _lv
                     text, _raw, latency = core.call_model(_lv.verify_payload(sim_model(body, "claude-haiku-5-5"), body.get("userTurns", []), body.get("interview", []), str(body.get("head", ""))))
                     v = _json.loads(text)
-                    self.send_json(200, {"verify": v, "okM": _lv.verify_ok("M", v, _lv.rv._flat(list(body.get("userTurns", [])) + list(body.get("interview", [])))), "latencyMs": latency})
+                    if str(body.get("kind2", "C")) == "C":   # lvl27：C の向きは別の呼び出し
+                        v["coherentVerify"] = v.get("coherent")
+                        v["coherent"] = _json.loads(core.call_model(_lv.cohere_payload(sim_model(body, "claude-haiku-5-5"), str(body.get("head", ""))))[0]).get("coherent")
+                    self.send_json(200, {"verify": v, "okM": _lv.verify_ok("M", v, _lv.rv._flat(list(body.get("userTurns", [])) + list(body.get("interview", []))), str(body.get("kind2", "C"))), "latencyMs": latency})
                     return
                 if int(body.get("turn", 1)) == 8 and body.get("kind") == "lvlrate":   # 開発用：刺激の強さの盲評（12/7 夜）
                     import json as _json
