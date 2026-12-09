@@ -447,7 +447,7 @@ def build_target_resume(profile):
             p("孔维鹏", STYLES["name"]),
             p(header_label, STYLES["utilityLabel"]),
             p(target_role, STYLES["target"]),
-            p("硕士研究生在读（日本） · 预计 2027.04 毕业", STYLES["headerMeta"]),
+            p("硕士研究生在读（日本） · 预计 2027.03 毕业", STYLES["headerMeta"]),
         ],
         utility,
     ]], colWidths=[119 * mm, 63 * mm])
@@ -484,8 +484,8 @@ def build_target_resume(profile):
     left = [
         p("教育经历", STYLES["section"]),
         p("<b>札幌市立大学（日本）</b>", STYLES["small"]),
-        p("人间情报设计（人机交互 HCI 方向）", STYLES["small"]),
-        p("硕士研究生在读 · 2025.04 - 预计 2027.04", STYLES["small"]),
+        p("人间情报设计（HCI 方向）· 硕士在读", STYLES["small"]),
+        p("2025.04 - 预计 2027.03（此前为研究生）", STYLES["small"]),
         Spacer(1, 1.5 * mm),
         p("<b>哈尔滨理工大学</b>", STYLES["small"]),
         p("工业设计（工科） · 本科 · 2023.07 毕业", STYLES["small"]),

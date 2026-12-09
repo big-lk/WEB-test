@@ -81,6 +81,13 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: '日本语能力测试的最高级别。',
       },
       {
+        period: '– 2025.03',
+        kind: 'education',
+        title: '研究生（日本）',
+        subtitle: '硕士入学前',
+        description: '按日本制度，以研究生身份在大学院做研究准备（非学位）。',
+      },
+      {
         period: '2025.04 – 至今',
         kind: 'education',
         title: '札幌市立大学（日本）',
@@ -104,7 +111,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: '札幌市交通事业振兴公社主办的低地板车 Sirius 单色涂装比赛（一般部门），两件作品获奖，获奖作品在车内展出。',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: '预计硕士毕业',
         description: '求职方向：产品经理 / 交互设计。',
@@ -166,6 +173,13 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: '日本語能力試験の最上級。',
       },
       {
+        period: '– 2025.03',
+        kind: 'education',
+        title: '研究生（日本）',
+        subtitle: '修士課程入学前',
+        description: '日本の制度で、修士課程入学前に研究生として大学院で研究準備（学位なし）。',
+      },
+      {
         period: '2025.04 – 現在',
         kind: 'education',
         title: '札幌市立大学',
@@ -189,7 +203,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: '札幌市交通事業振興公社主催の低床車両シリウス モノクロラッピングコンテスト（一般部門）で2作品が受賞。受賞作は車内で展示。',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: '修士課程修了予定',
         description: '希望職種：プロダクトマネージャー / インタラクションデザイン。',
@@ -251,6 +265,13 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: 'Highest level of the Japanese-Language Proficiency Test.',
       },
       {
+        period: '– 2025.03',
+        kind: 'education',
+        title: 'Research Student (Japan)',
+        subtitle: 'Before the master’s program',
+        description: 'A non-degree research student at a Japanese graduate school before entering the master’s program.',
+      },
+      {
         period: '2025.04 – Now',
         kind: 'education',
         title: 'Sapporo City University (Japan)',
@@ -274,7 +295,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: 'Two entries won in the general category of the contest for the low-floor streetcar Sirius, run by Sapporo-shi Kotsu Jigyo Shinko Kosha, the foundation that runs Sapporo’s streetcars; winning works are shown inside the car.',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: 'Expected graduation',
         description: 'Seeking product manager / interaction design roles.',
