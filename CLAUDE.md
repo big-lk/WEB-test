@@ -966,3 +966,6 @@
   自然な流れの 60 件で反応あり MC 12〜16/23・H 13/17・M 11〜13/20／同じ 20 名を流し読みにして第4回に A を必ず繰り返した対の比較で MC 15〜16/20・H 17〜18/20（両方 15、H だけ 2、MC だけ 1）。
   ＝漏看した人には H が 1 割ほど上、MC は二度目も M と大差ない（有意ではない）。H は約 6 割が「壊れた AI」と読まれる。プロジェクト文書の 6.7 節。Antigravity は 21:25 で締めていて、この比較は見ていない。
   流し読みの模擬：`_dev_runner_longH.js` の `CFG.skim`（第2回以降、人物の reading を差し替え）と `CFG.all`（20 名全員）。束 `tmp_night/second_items.py`、集計 `tmp_night/code_sum.py`。
+  （12/10 0:00〜0:35、使用者「安定した梯度ではない」）試作 `cxCalib: "on"`（lvl36、作業版、既定オフ）＝M の配方＋通った案を目安つきの物差しで測って目標に近い案を選ぶ。
+  H7・H8 の刺激の場面 58 個で、もとの M・今の M・calib・L を作り直して盲評：luna（目安つき）L 1.79／M 3.72〜3.88、SD 1.1 前後のまま＝**効かなかった**（通る案が 1〜2 個で選べない、M はほぼ正反対寄り、評者で M の位置が違う）。
+  開発用：`/_simuser` turn 9 `kind: "lvlgen"`（L・M の刺激だけ作る）、lvlrate の `anchored: true`（三つの目安）。束 `public/aitest/_dev_blind_calib.json`・`tmp_night/blind_calib_key.json`、集計 `tmp_night/calib_sum.py`（Mac の run/）。プロジェクト文書 6.8 節。
