@@ -383,11 +383,11 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
   return (
     <main>
       {/* 页头 */}
-      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-end md:px-8 md:pb-20 md:pt-14">
+      <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-start md:px-8 md:pb-20 md:pt-14">
         <div>
           <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
           <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
-          <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{(() => {
+          <h1 className={`mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] ${work.title.length > (language === 'en' ? 56 : 24) ? 'md:text-[46px]' : 'md:text-[56px]'}`}>{(() => {
             /* 在第一个冒号处分成案例名与副题两行，避免标题从词中间折行 */
             const m = work.title.match(/^(.+?)(：|: )(.+)$/)
             return m ? <><span className="block">{m[1]}{m[2].trim()}</span><span className="block">{m[3]}</span></> : work.title
@@ -399,6 +399,13 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               <p className="mt-1 text-[12px] text-[#656870] dark:text-[#9A9CA3]">{t.mottoNote}</p>
             </blockquote>
           ) : null}
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#656870] dark:text-[#74777F]">
+            <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
+            <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
+              <span key={id}>{i ? ' / ' : ''}<a href={`#${id}`} className="font-medium text-[#14161B] underline decoration-[#EEAF1C] underline-offset-4 dark:text-white">{id === 'research' && work.research?.title ? work.research.title : c.jumpTo[id]}</a></span>
+            ))}</span>
+          </p>
           <dl className="mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 sm:grid-cols-[1.2fr_1.2fr_0.8fr]">
             {[work.role, work.methods, work.period].map((v, i) => (
               <div key={i}>
@@ -417,15 +424,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               ))}
             </dl>
           ) : null}
-          <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#656870] dark:text-[#74777F]">
-            <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
-            <span aria-hidden="true" className="hidden sm:inline">·</span>
-            <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
-              <span key={id}>{i ? ' / ' : ''}<a href={`#${id}`} className="font-medium text-[#14161B] underline decoration-[#EEAF1C] underline-offset-4 dark:text-white">{id === 'research' && work.research?.title ? work.research.title : c.jumpTo[id]}</a></span>
-            ))}</span>
-          </p>
         </div>
-        <figure className="mb-4 md:mb-0">
+        <figure className="mb-4 md:mb-0 md:sticky md:top-28 md:mt-[92px]">
           <div className="relative">
             <img src={work.cover ?? work.image} alt={work.title} className="aspect-[16/10] w-full rounded-[16px] object-cover ring-1 ring-black/[0.06] dark:ring-white/10" />
             {sig ? (
