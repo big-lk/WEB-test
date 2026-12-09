@@ -321,7 +321,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
     audioRef.current.moved += Math.min(80, Math.abs(val - youRef.current[i]) * 400)
     youRef.current = next; youOnRef.current = true; setYou(next)
     const wrap = wrapRef.current
-    if (wrap && morph < 0.6) window.scrollTo({ top: wrap.offsetTop + (wrap.offsetHeight - window.innerHeight) * 0.45, behavior: 'smooth' })
+    if (wrap && morph < 0.6) window.scrollTo({ top: wrap.offsetTop + (wrap.offsetHeight - window.innerHeight) * 0.45, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   const yv = you ?? [0, 0, 0]
   const encs = [`${Math.round(((yv[0] + 1) / 2 * 0.85 + 0.06) * 100)}%`, `${2 + Math.floor((yv[1] + 1) * 1.5 + 0.5)}×`, (0.018 + 0.152 * (yv[2] + 1) / 2).toFixed(3)]
@@ -416,7 +416,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
               <span className="text-[9.5px] leading-4 opacity-60">{c.snd.credit}</span>
             </p>
           )}
-          <button type="button" onClick={() => setPanelOpen((o) => !o)} className="absolute right-4 top-3.5 rounded-full bg-black/[0.05] px-3 py-1 text-[11px] font-medium dark:bg-white/10 md:hidden">{panelOpen ? '−' : '+'}</button>
+          <button type="button" aria-expanded={panelOpen} aria-label={{ zh: panelOpen ? '收起感性设置' : '展开感性设置', ja: panelOpen ? '感性設定を閉じる' : '感性設定を開く', en: panelOpen ? 'Collapse Kansei settings' : 'Expand Kansei settings' }[language]} onClick={() => setPanelOpen((o) => !o)} className="absolute right-4 top-3.5 rounded-full bg-black/[0.05] px-3 py-1 text-[11px] font-medium dark:bg-white/10 md:hidden">{panelOpen ? '−' : '+'}</button>
           {c.poles.map(([l, r], i) => (
             <label key={l} className={`mt-3 md:mt-4 ${panelOpen ? 'block' : 'hidden md:block'}`}>
               <span className="flex justify-between text-[11.5px] font-semibold"><span>{l}</span><span className="text-[#A87A07] dark:text-[#EEAF1C]">{r}</span></span>

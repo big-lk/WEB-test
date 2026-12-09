@@ -41,10 +41,10 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
       </header>
 
       {usedTopics.length > 1 ? (
-        <div className="mt-12 flex flex-wrap gap-2" role="tablist" aria-label={t.eyebrow}>
-          <button type="button" role="tab" aria-selected={topic === 'all'} className={chip(topic === 'all')} onClick={() => setTopic('all')}>{t.all}</button>
+        <div className="mt-12 flex flex-wrap gap-2" role="group" aria-label={t.eyebrow}>
+          <button type="button" aria-pressed={topic === 'all'} className={chip(topic === 'all')} onClick={() => setTopic('all')}>{t.all}</button>
           {usedTopics.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={topic === k} className={chip(topic === k)} onClick={() => setTopic(k)}>{blogTopics[k][language]}</button>
+            <button key={k} type="button" aria-pressed={topic === k} className={chip(topic === k)} onClick={() => setTopic(k)}>{blogTopics[k][language]}</button>
           ))}
         </div>
       ) : null}

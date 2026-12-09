@@ -155,7 +155,7 @@ function SiteHeader() {
           </div>
           <div className="flex rounded-[12px] bg-black/[0.05] p-[3px] text-[11.5px] font-medium dark:bg-white/[0.06]" aria-label={copy.languageLabel}>
             {(['zh', 'ja', 'en'] as const).map((option) => (
-              <button key={option} type="button" onClick={() => setLanguage(option)} className={seg(language === option)}>
+              <button key={option} type="button" aria-pressed={language === option} aria-label={option === 'en' ? 'English' : option === 'ja' ? '日本語' : '中文'} lang={option === 'en' ? 'en' : option === 'ja' ? 'ja' : 'zh-CN'} onClick={() => setLanguage(option)} className={seg(language === option)}>
                 {option === 'en' ? 'EN' : option === 'ja' ? '日' : '中'}
               </button>
             ))}

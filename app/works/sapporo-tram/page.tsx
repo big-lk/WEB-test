@@ -31,7 +31,7 @@ export default function TramCasePage() {
   const showCase = (id: string) => {
     frameRef.current?.contentWindow?.postMessage({ type: 'tram:show', id }, window.location.origin)
     setCurrentId(id)
-    frameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    frameRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
   }
   const shown = expanded ? caseIds : caseIds.slice(0, previewCount)
   return (

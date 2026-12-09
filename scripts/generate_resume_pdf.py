@@ -541,11 +541,20 @@ def build_target_resume(profile):
         title=f"孔维鹏 - {profile['headline']}", author="孔维鹏",
     )
     target_doc.build(target_story, onFirstPage=draw_fair_page, onLaterPages=draw_fair_page)
-    download_dir = Path("public/resume")
-    download_dir.mkdir(parents=True, exist_ok=True)
-    copyfile(profile["output"], download_dir / Path(profile["output"]).name)
+    # 只有网站上链接的公开版复制进 public；企业定向版只留在 output/pdf，自行投递
+    name = Path(profile["output"]).name
+    if name in PUBLIC_RESUMES:
+        download_dir = Path("public/resume")
+        download_dir.mkdir(parents=True, exist_ok=True)
+        copyfile(profile["output"], download_dir / name)
     print(profile["output"])
 
+
+PUBLIC_RESUMES = {
+    "kong-weipeng-resume-cn.pdf",
+    "kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf",
+    "kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf",
+}
 
 build_target_resume(GENERAL_RESUME)
 copyfile(GENERAL_RESUME["output"], OUTPUT)
