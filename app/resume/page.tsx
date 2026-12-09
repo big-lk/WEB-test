@@ -19,8 +19,8 @@ const resumeCopy = {
     name: 'KONG WEIPENG',
     headline: 'Seeking: Product manager / interaction design (experience-focused products, AI apps, smart hardware, automotive HMI)',
     graduation: 'Master’s student in Japan | Expected graduation: Mar 2027',
-    download: 'Download PDF résumé (in Chinese)',
-    downloadVariants: [['General', '/resume/kong-weipeng-resume-cn.pdf'], ['Smart hardware', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['Automotive HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
+    download: 'Download PDF résumé (Japanese or Chinese)',
+    downloadVariants: [['Japanese', '/resume/kong-weipeng-resume-ja.pdf'], ['Chinese · General', '/resume/kong-weipeng-resume-cn.pdf'], ['Chinese · Smart hardware', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['Chinese · Automotive HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
     collaborationTitle: 'Awards, Conference Presentation, and Collaboration',
     collaboration: ['Excellence Award and Honorable Mention, Sapporo streetcar Sirius Monochrome Wrapping Contest, general category (Dec 2025).', 'Presentation at the Japan Society of Kansei Engineering, Hokkaido Branch, Kansei Forum Sapporo 2025 (February 2025): a user evaluation of cooking with AI-predicted food images (with Koichiro Kakiyama).', 'Sapporo streetcar advertising (university–city collaboration): the old car tells where a company began, the new car its next step; I drew a proposal for each of 50 companies. Background and support from Sapporo-shi Kotsu Jigyo Shinko Kosha, the foundation that runs Sapporo’s streetcars.'],
     summary: [
@@ -59,8 +59,8 @@ const resumeCopy = {
     name: '孔 維鵬',
     headline: '希望職種：プロダクトマネージャー / インタラクションデザイン（体験設計・AIアプリ・スマートハードウェア・車載HMI）',
     graduation: '日本の大学院 修士課程在学中｜2027年3月修了見込み',
-    download: '履歴書 PDF をダウンロード（中国語版）',
-    downloadVariants: [['総合版', '/resume/kong-weipeng-resume-cn.pdf'], ['スマートハードウェア版', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['車載HMI版', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
+    download: '履歴書 PDF をダウンロード',
+    downloadVariants: [['日本語版', '/resume/kong-weipeng-resume-ja.pdf'], ['中国語・総合版', '/resume/kong-weipeng-resume-cn.pdf'], ['中国語・スマートハードウェア', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['中国語・自動車HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
     collaborationTitle: '受賞・学会発表・地域連携',
     collaboration: ['札幌市電 低床車両シリウス モノクロラッピングコンテスト（一般部門）優秀賞・佳作（2025年12月）。', '感性フォーラム札幌2025（日本感性工学会 北海道支部、2025年2月）で発表：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。', '札幌市電の車体広告デザイン（地域連携）：旧型車に企業の歩み、新型車に次の一歩を描き、50社それぞれに提案を制作（背景情報の提供・協力：一般財団法人 札幌市交通事業振興公社）。'],
     summary: [

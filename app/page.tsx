@@ -168,6 +168,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
 
 /** 首屏下方“从哪里看起”：按读者来意给 2–3 个入口（第 10 轮，读者 30 秒走查） */
 const RESUME_PDF = '/resume/kong-weipeng-resume-cn.pdf'
+const RESUME_PDF_JA = '/resume/kong-weipeng-resume-ja.pdf'
 const HMI_PDF = '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf'
 const readerPaths: Record<string, { title: string; note: string; more: string; moreNote: string; paths: { who: string; want: string; links: [string, string][] }[] }> = {
   zh: {
@@ -188,7 +189,7 @@ const readerPaths: Record<string, { title: string; note: string; more: string; m
     more: 'ほか 6 作品',
     moreNote: '探索的なコンセプト、地域連携、企業インターン、授業課題',
     paths: [
-      { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['履歴書 PDF（中国語版）をダウンロード', RESUME_PDF]] },
+      { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['履歴書 PDF（日本語版）をダウンロード', RESUME_PDF_JA]] },
       { who: 'PM・UX の面接官の方', want: 'ニーズの根拠、取捨選択、検証の方法：', links: [['好久没吃 · 公開中のミニプログラム', '/works/taste-again'], ['AI 対話の主導権 · 修士研究', '/works/ai-judgement'], ['言い淀み · Web 試作', '/works/iiyodomi']] },
       { who: '車載 HMI', want: '法規の範囲、注意散漫の抑え方、VR 実験：', links: [['道路への注意に価値を置く HMI', '/works/driving-attention'], ['HMI 版 PDF（中国語）', HMI_PDF]] },
       { who: 'デザイナーの方', want: '検討の過程、捨てた案、画面の細部：', links: [['冷蔵庫ライトナビ', '/works/fridge-timeline'], ['AI 予測画像オーブン', '/works/oven-state-timing'], ['FrameTrace', '/works/frametrace']] },
