@@ -126,7 +126,7 @@ class OfflineHandler(core.Handler):
                     from api.aitest import arc6_level as _lv
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),
                                             list(body.get("userTurns", [])), list(body.get("interview", [])), decided=list(body.get("decided", [])) or None,
-                                            calib=bool(body.get("calib")))
+                                            calib=bool(body.get("calib")), fixed=bool(body.get("fixed")))
                     self.send_json(200, {"got": got, "log": log})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "pick":   # 取り違えの案を作るだけ（点検を含む。12/1、回退の割合を対話なしで測る。開発用）

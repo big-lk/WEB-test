@@ -969,3 +969,12 @@
   （12/10 0:00〜0:35、使用者「安定した梯度ではない」）試作 `cxCalib: "on"`（lvl36、作業版、既定オフ）＝M の配方＋通った案を目安つきの物差しで測って目標に近い案を選ぶ。
   H7・H8 の刺激の場面 58 個で、もとの M・今の M・calib・L を作り直して盲評：luna（目安つき）L 1.79／M 3.72〜3.88、SD 1.1 前後のまま＝**効かなかった**（通る案が 1〜2 個で選べない、M はほぼ正反対寄り、評者で M の位置が違う）。
   開発用：`/_simuser` turn 9 `kind: "lvlgen"`（L・M の刺激だけ作る）、lvlrate の `anchored: true`（三つの目安）。束 `public/aitest/_dev_blind_calib.json`・`tmp_night/blind_calib_key.json`、集計 `tmp_night/calib_sum.py`（Mac の run/）。プロジェクト文書 6.8 節。
+  （12/10 0:35〜3:00、使用者「分けて同時に試す」）二つを別々に試した。
+  ① 試作 `cxFixed: "on"`（lvl37、作業版、既定オフ。`lvlgen` は `fixed: true`）＝M の食い違いの深さを決まった句型で固定：「{core}は{前半だけ｜食後だけ｜半分ほど｜一つだけ}にして、{残りは}{alt}」。
+  モデルが埋めるのは引用・core・alt と scope の選択だけ、受け取りと理由の文は scope ごとに固定（`FIXED_SCOPES`・`fixed_fill`・`fixed_payload`）。同じ 58 場面で 56 個作れた（点検を通った 52）。
+  盲評（目安つき、二人の平均）：今の M 4.13±0.84 → fixed 3.63±0.77。5 点が luna 22/57→9/56、Haiku 30/57→18/56。＝真ん中へ寄り極端は減るが、幅はほとんど狭まらない（A は luna で 1.28→0.86、B は逆に散る、scope「半分ほど」は luna 2.22）。
+  文が不自然（「沈黙の時間は前半だけ」「いつも通りは前半だけ」）で、luna の非常識さ 1 以上が 12→30。
+  ② 事後の測定 `python tools/aitest_analysis/stim_strength.py SESSION.json… --out out/`（手元サーバーの lvlrate・目安つき、評定役 Haiku＋luna×2 回、条件とねらった強さは渡さない。`stim_strength.csv`・`_summary.json`、物差しの名前 `lvlrate-anchored-v1`）。
+  再現性（231 項目を同じ物差しで二回）：同じ評定役 r=0.91・0.92（±1 以内 229・227/231）、二人の平均どうし r=0.95（M だけ 0.92）。評定役のあいだは r=0.65（M だけ 0.52）＝測定は安定だが、評定役の組に固有の物差しで、人の感じ方とは未照合。
+  テスト `test_stim_strength.py`、`test_strength.py` の fixed。集計は Mac の `tmp_night/fix_sum.py`、束 `_dev_blind_fix.json`・`tmp_night/blind_fix_key.json`、記録 `tmp_capture/fixed_gen_1210.json`・`rate_fixA_1207.json`。
+  **lvl37 で指紋が `ce445aa13d` に変わった。main-v2 の凍結（`fc8e685a48`）は置き直していない**（使用者の確認待ち。既定の動きは変わらない）。

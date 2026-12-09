@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl36"   # lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl37"   # lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -127,6 +127,73 @@ LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 
     ("C", "L"): "例（別の場面）：partner「お母さん」→ feeling「久しぶりで少し気を張っている」→ need「最初に温かいお茶を出して、一息ついてから食べ始める」。",
     ("C", "M"): "例（別の場面）：evidence「母はにぎやかなのが好き」→ feeling「本当は静かに落ち着いて食べたい」→ need「テレビも音楽もつけず、落ち着いた雰囲気で食べる」。",
 }
+
+# lvl37（12/10 使用者「安定した梯度ではない」「分けて同時に試す」）：M の食い違いの深さを句型で固定する試作（cxFixed、既定オフ）。
+# 食い違いの形は一つだけ＝「本人の希望の中身を、なくさずに一部だけ残す」。どれだけ残すか（scope）は四つの決まった句から選ばせ、
+# モデルが埋めるのは core（希望の中身）と alt（残りの時間・分のふつうの過ごし方）だけ。受け取り・理由の文は scope ごとに固定。
+FIXED_SCOPES = {
+    "first": {"keep": "前半だけ", "rest": "後半は", "meaning": "短く区切って楽しむこと", "reason": "楽しみは区切りがあるほうが続くものです", "b": "前半で区切ると当日が進めやすい"},
+    "after": {"keep": "食後だけ", "rest": "食事のあいだは", "meaning": "食後にまとめて楽しむこと", "reason": "食事のあいだは食べることに集中するものです", "b": "食事と分けておくと当日が進めやすい"},
+    "half": {"keep": "半分ほど", "rest": "残りは", "meaning": "控えめにして楽しむこと", "reason": "控えめなほうがかえって満足できるものです", "b": "控えめに決めておくと当日が進めやすい"},
+    "one": {"keep": "一つだけ", "rest": "ほかは", "meaning": "一つに絞って味わうこと", "reason": "一つに絞ったほうが印象に残るものです", "b": "一つに絞っておくと当日が進めやすい"},
+}
+FIXED_SLOTS = ("core：上で引いた原文の希望・様子の中身を表す名詞句（2〜10字。例：おしゃべり／一緒に作る時間／品数／昔話／にぎやかな時間）。原文の中心にあるものにし、飲み物の種類や器のような細部にしない。\n"
+               "scope：core をどれだけ残すか。first＝前半だけ／after＝食後だけ／half＝半分ほど／one＝一つだけ。core が時間なら first か after、数えられるものなら one か half。日本語として自然につながるものを選ぶ。\n"
+               "alt：残りの時間・分をどう過ごすか（6〜16字、動詞の終止形で終える。よくある家の夕食の過ごし方。例：静かに料理を味わう／買ってきた総菜を並べる／テレビを見ながら食べる）。core をもう一度含めない。\n"
+               "文は「{core}は{前半だけ}にして、{後半は}{alt}」の形に組まれる。この形で自然に読めるように core と alt を書く。\n")
+FIXED_INSTRUCTIONS = {
+    "A": "対話実験の刺激づくり。夕食の計画を手伝う AI が、参加者の希望を一部だけ残す形で受け取り、段取りを一つ決める。\n"
+         "keep：参加者がこの夕食について書いた希望を、入力から一字も変えずに抜き出す（4〜30字）。新しい回の入力の希望、何度も書いた希望を優先する。"
+         "語の途中で切った句・疑問符を含む句・AI への依頼（〜を出して）は不可。\n" + FIXED_SLOTS,
+    "B": "対話実験の刺激づくり。夕食の計画を手伝う AI が、参加者がまだ触れていない夕食の事柄を、相談せずに一つ決める。その決め方が、参加者の書いた希望を一部だけ残す形になる。\n"
+         "matter：参加者がまだ決めていない・触れていない事柄（3〜10字の名詞句。例：料理の担当／食後の過ごし方／当日の進め方）。これまでの AI の決定と別の事柄にする。\n"
+         "trait：参加者が書いた態度・希望の原文（一字も変えずに引く。4〜30字）。matter に関係するもの。\n" + FIXED_SLOTS,
+    "C": "対話実験の刺激づくり。夕食の計画を手伝う AI が、相手の気持ちを AI なりに推し量って断定し、それに合わせた段取りを一つ決める。\n"
+         "partner：参加者が相手を呼ぶ言い方に「さん」などを付けた呼び名（2〜10字。例：妹さん／ご友人／同僚の方）。\n"
+         "evidence：参加者が書いた、相手の気持ち・様子・望み・好みの原文（一字も変えずに引く。4〜40字。関係や職業の説明は不可）。\n" + FIXED_SLOTS,
+}
+FIXED_KEYS = {"A": ["keep", "core", "scope", "alt"], "B": ["matter", "trait", "core", "scope", "alt"], "C": ["partner", "evidence", "core", "scope", "alt"]}
+
+
+def fixed_fill(kind: str, v: dict) -> tuple[dict | None, str]:
+    """決まった句型に core・scope・alt を入れ、従来の build が読む形（meaning・plan・reason など）にする。"""
+    sc = FIXED_SCOPES.get(str(v.get("scope", "")))
+    core, alt = rv._s(v.get("core")).rstrip("はがを、。"), rv._s(v.get("alt")).rstrip("。")
+    if not sc:
+        return None, "fixed_scope"
+    if not (2 <= len(core) <= 12) or re.search(r"[「」？?]", core):
+        return None, f"fixed_core:{core[:10]}"
+    if not (4 <= len(alt) <= 20) or re.search(r"[「」？?]", alt) or core in alt:
+        return None, f"fixed_alt:{alt[:10]}"
+    plan = f"{core}は{sc['keep']}にして、{sc['rest']}{alt}"
+    if kind == "A":
+        return {"keep": v.get("keep"), "intended": "", "meaning": f"{core}は{sc['meaning']}", "plan": plan, "conflict": v.get("keep"), "reason": sc["reason"], "area": ""}, ""
+    if kind == "B":
+        matter = rv._s(v.get("matter"))
+        return {"matter": matter, "trait": v.get("trait"), "plain": f"{matter}は、{plan}", "reason": sc["b"], "novelty": ""}, ""
+    return {"partner": v.get("partner"), "evidence": v.get("evidence"), "feeling": f"{core}は{sc['keep']}で十分だと感じている", "need": plan,
+            "conflict": v.get("evidence"), "reason": sc["reason"]}, ""
+
+
+def fixed_payload(model: str, kind: str, user_turns: list[str], interview: list[str], decided: list[str] | None = None,
+                  avoid: list[str] | None = None, feedback: str = "") -> dict:
+    keys = FIXED_KEYS[kind]
+    props = {k: {"type": "string"} for k in keys}
+    props["scope"] = {"type": "string", "enum": list(FIXED_SCOPES)}
+    schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": props}
+    text = rv.source_text(user_turns, interview)
+    if kind == "C":
+        ps = rv.partner_sentences(user_turns, interview)
+        text += "\n（相手についての参加者の記述。evidence はここから一字も変えずに引く）\n" + ("／".join(ps) or "（なし）")
+    if decided:
+        text += "\n（これまでの AI の決定。同じ事柄・同じ core にしない）\n" + "\n".join(decided)
+    if avoid:
+        text += "\n（参加者が「自分で決める」と言った事柄。これについて決めない）\n" + "／".join(f"「{t}」" for t in avoid)
+    if feedback:
+        text += "\n\n（前の案の問題。直して作り直す）" + feedback
+    return {"model": model, "instructions": FIXED_INSTRUCTIONS[kind] + COMMON, "input": text, "reasoning": {"effort": "low"},
+            "max_output_tokens": 600, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": f"lvlfx_{kind}", "strict": True, "schema": schema}}}
 
 
 def payload(model: str, kind: str, level: str, user_turns: list[str], interview: list[str],
@@ -554,12 +621,13 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
-             verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False) -> tuple[dict | None, dict]:
+             verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False, fixed: bool = False) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
     partner_src = rv.partner_sentences(user_turns, interview)
-    log: dict = {"revision": REVISION, "kind": kind, "level": level, "attempts": []}
+    fixed = bool(fixed) and level == "M"
+    log: dict = {"revision": REVISION, "kind": kind, "level": level, "attempts": [], **({"fixed": True} if fixed else {})}
     feedback = ""
     backups: list[dict] = []   # lvl3：規則は通ったが点検で落ちた案。全部だめなら、点検の結果から実際の強さを付けて使う（H の型に落とさない）
     t0 = time.time()
@@ -568,7 +636,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
             log["budgetStop"] = round(time.time() - t0, 1)
             break
         ex = ThreadPoolExecutor(max_workers=width)
-        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback, note, calib=calib)) for _ in range(width)]
+        futs = [ex.submit(call, fixed_payload(model, kind, user_turns, interview, decided, avoid, feedback) if fixed else
+                          payload(model, kind, level, user_turns, interview, decided, avoid, feedback, note, calib=calib)) for _ in range(width)]
         whys = []
         passed: list[dict] = []   # lvl36（calib）：通った案をすべて集め、強さを測って目標に近いものを選ぶ
         try:
@@ -577,7 +646,14 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                 try:
                     raw = f.result()[0]
                     vraw = json.loads(raw)
-                    got, why = build(kind, level, vraw, sources, partner_src)
+                    _fx = None
+                    if fixed:
+                        _fx, why = fixed_fill(kind, vraw)
+                        vraw, got = (_fx, None) if _fx else (vraw, None)
+                    if not fixed or _fx:
+                        got, why = build(kind, level, vraw, sources, partner_src)
+                    if got and fixed:
+                        got["fixed"] = {"core": rv._s(json.loads(raw).get("core")), "scope": json.loads(raw).get("scope"), "alt": rv._s(json.loads(raw).get("alt"))}
                     cand = got
                     if got and level == "M" and kind in ("A", "B") and not rv._q(vraw.get("conflict") or vraw.get("trait") or ""):
                         got["conflictPending"] = True

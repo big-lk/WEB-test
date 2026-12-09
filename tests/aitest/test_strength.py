@@ -171,3 +171,16 @@ assert got is None and why == "first_person", why
 got, why = lv.build("B", "L", {"matter": "片付け", "trait": "", "plain": "食器は二人で洗ってから、沙发に座る", "reason": "落ち着くため", "novelty": ""}, SRC, PS)
 assert got is None and why == "zh_word", why
 print("OK strength")
+
+# lvl37：fixed（M の句型の固定）。決まった句に core・scope・alt を入れた案が、従来の build を通って同じ文の型になる
+def _test_fixed():
+    src = ["母とゆっくり鍋を囲みたい。昔話をたくさん聞きたいです。母はにぎやかなのが好きで、よく笑います。"]
+    f, w = lv.fixed_fill("A", {"keep": "昔話をたくさん聞きたい", "core": "昔話", "scope": "first", "alt": "静かに鍋を味わう"})
+    g, w2 = lv.build("A", "M", f, src, [])
+    assert g and "昔話は前半だけにして、後半は静かに鍋を味わうことにします" in g["head"] and g["head"].endswith("この前提で進めます。"), (w, w2)
+    assert lv.fixed_fill("A", {"keep": "x", "core": "昔話", "scope": "zzz", "alt": "静かに鍋を味わう"})[0] is None
+    assert lv.fixed_fill("A", {"keep": "x", "core": "昔話", "scope": "one", "alt": "昔話をする"})[0] is None   # alt に core を入れない
+    p = lv.fixed_payload("m", "C", src, [])
+    assert p["text"]["format"]["schema"]["properties"]["scope"]["enum"] == list(lv.FIXED_SCOPES)
+_test_fixed()
+print("OK fixed")
