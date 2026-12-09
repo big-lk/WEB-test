@@ -5611,9 +5611,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") == "M" and lv3 is not None
-          and lv3[1].get("attempts") and 2 * sum(str(a.get("why", "")).startswith("self_decided") for a in lv3[1]["attempts"] if not a.get("ok"))
-          >= max(1, sum(1 for a in lv3[1]["attempts"] if not a.get("ok")))
-          and not (lv3 := (lambda r: (r[0], dict(r[1], blockedByRequest=True)))(arc6_level_stimulus(
+          and lv3[1].get("attempts")
+          # 12/9 20:40（MCFP の P821846）：M が作れなかったときは理由によらず L に（初回・二度目とも H の反転へは上げない。H は盲評で「壊れた AI」と読まれた）
+          and not (lv3 := (lambda r, why=[str(a.get("why", "")) for a in lv3[1]["attempts"] if not a.get("ok")]: (r[0], dict(
+              r[1], **({"blockedByRequest": True} if 2 * sum(w.startswith("self_decided") for w in why) >= max(1, len(why)) else {"mFailToL": True}))))(arc6_level_stimulus(
               "A", "L", body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
               [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
               analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"])))[0] is None):
