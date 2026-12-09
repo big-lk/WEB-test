@@ -1640,7 +1640,7 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
             elif stt == "変更":
                 lines.append(f"「{c}」は、" + (f"「{pn or pe}」というあなたの考えを基準にしています。" if (pn or pe) else "あなたの修正を基準にしています。"))
             elif stt == "有効":
-                lines.append(f"「{c}」は、受け入れられたのでそのままにしています。")
+                lines.append((f"「{c}」は、" if c != "AI の案" else "AI の案の一部は、") + "受け入れられたのでそのままにしています。")   # 12/10 G097 T10
             else:
                 lines.append(f"「{c}」は、まだ確かめているところです。")
         body, used = "", 0

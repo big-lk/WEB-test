@@ -6820,7 +6820,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
-    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback:
+    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback and "K" not in [cx_level(body, session_id, k) for k in ("A", "C")]:   # 12/10 G097 T11：曲解の版では「反対の形に決めています」のカードを作らない
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, rt, dialogue,
                                                                    user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
