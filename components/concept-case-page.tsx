@@ -172,7 +172,7 @@ function StepIcon({ name }: { name?: string }) {
   const d = name ? iconPaths[name] : undefined
   if (!d) return null
   return (
-    <span className="grid size-11 place-items-center rounded-2xl border border-[#EEAF1C]/45 bg-[#F6ECD2] text-[#A87A07] dark:bg-neutral-900 dark:text-[#EEAF1C]">
+    <span className="grid size-11 place-items-center rounded-2xl border border-[#EEAF1C]/45 bg-[#F6ECD2] text-[#886100] dark:bg-neutral-900 dark:text-[#EEAF1C]">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={d} />
       </svg>
@@ -240,8 +240,8 @@ function SceneCards({ s }: { s: Scenes }) {
     <dl className={`grid ${compact ? 'mt-3 gap-y-1.5' : 'gap-y-0 divide-y divide-black/[0.07] dark:divide-white/10'} grid-cols-[auto_1fr] gap-x-4 text-[14px] leading-6`}>
       {rows.map((r, i) => (
         <div key={i} className={`col-span-2 grid grid-cols-subgrid ${compact ? '' : 'py-2.5'}`}>
-          <dt className="whitespace-nowrap font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{s.rowsK[i]}</dt>
-          <dd className={compact && i === rows.length - 1 ? 'text-[#74777F]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
+          <dt className="whitespace-nowrap font-semibold text-[#886100] dark:text-[#EEAF1C]">{s.rowsK[i]}</dt>
+          <dd className={compact && i === rows.length - 1 ? 'text-[#656870] dark:text-[#74777F]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
         </div>
       ))}
     </dl>
@@ -258,7 +258,7 @@ function SceneCards({ s }: { s: Scenes }) {
           {s.items.map((it) => (
             <section key={it.title} className={`border-t-2 pt-5 ${it.letter === 'C' ? 'border-[#EEAF1C]' : 'border-[#14161B] dark:border-white/70'}`}>
               <h3 className="flex items-baseline gap-3 text-[20px] font-semibold"><span className="text-[30px] font-bold leading-none">{it.letter}</span>{it.title}</h3>
-              {it.level ? <p className="mt-1.5 text-[13px] font-semibold tracking-[0.04em] text-[#A87A07] dark:text-[#EEAF1C]">{it.level}</p> : null}
+              {it.level ? <p className="mt-1.5 text-[13px] font-semibold tracking-[0.04em] text-[#886100] dark:text-[#EEAF1C]">{it.level}</p> : null}
               {it.quote ? <p className="mt-2 text-[15px] leading-7 text-[#3B3E46] dark:text-neutral-300">{it.quote}</p> : null}
               <div className="mt-4 grid items-start gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
                 <Img src={it.img} alt={`${it.letter} ${it.title}`} />
@@ -272,7 +272,7 @@ function SceneCards({ s }: { s: Scenes }) {
             {s.foot.map(([k, v]) => (<div key={k} className="col-span-2 grid grid-cols-subgrid"><dt className="whitespace-nowrap font-semibold">{k}</dt><dd className="text-[#3B3E46] dark:text-neutral-300">{v}</dd></div>))}
           </dl>
         ) : null}
-        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{s.note}</p> : null}
       </div>
     )
   }
@@ -287,7 +287,7 @@ function SceneCards({ s }: { s: Scenes }) {
           </li>
         ))}
       </ol>
-      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#74777F]">{s.note}</p> : null}
+      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{s.note}</p> : null}
     </div>
   )
 }
@@ -311,7 +311,7 @@ function FigItem({ f }: { f: Fig }) {
         />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
       </a>
-      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{f.caption}</figcaption> : null}
+      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption> : null}
     </figure>
   )
 }
@@ -323,7 +323,7 @@ function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster
       {video ? (
         <figure className="min-w-0 sm:col-span-2">
           <LazyVideo src={video.src} poster={video.poster} className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
-          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{video.caption}</figcaption> : null}
+          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{video.caption}</figcaption> : null}
         </figure>
       ) : null}
       {items.map((f, i) => <FigItem key={f.src} f={items.length === 1 ? { ...f, wide: true } : f} />)}
@@ -335,7 +335,7 @@ function Chapter({ id, no, title, children }: { id: string; no: string; title: s
   return (
     <section id={id} data-chapter={id} className="scroll-mt-28 border-t border-black/[0.08] pt-10 first:border-t-0 first:pt-0 dark:border-white/10">
       <h2 className="flex items-baseline gap-4 text-[26px] font-semibold leading-snug tracking-[-0.015em]">
-        <span className="font-mono text-[13px] font-medium tracking-[0.1em] text-[#A87A07] dark:text-[#EEAF1C]">{no}</span>
+        <span className="font-mono text-[13px] font-medium tracking-[0.1em] text-[#886100] dark:text-[#EEAF1C]">{no}</span>
         <span>{title}</span>
       </h2>
       <div className="mt-6">{children}</div>
@@ -396,28 +396,28 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           {work.motto ? (
             <blockquote className="mt-6 max-w-[680px] border-l-2 border-[#EEAF1C] pl-4">
               <p className="text-[18px] leading-8 text-[#14161B] dark:text-white">{work.motto}</p>
-              <p className="mt-1 text-[12px] text-[#9A9CA3]">{t.mottoNote}</p>
+              <p className="mt-1 text-[12px] text-[#656870] dark:text-[#9A9CA3]">{t.mottoNote}</p>
             </blockquote>
           ) : null}
           <dl className="mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 sm:grid-cols-[1.2fr_1.2fr_0.8fr]">
             {[work.role, work.methods, work.period].map((v, i) => (
               <div key={i}>
-                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#A4A6AD]">{c.meta[i]}</dt>
+                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#656870] dark:text-[#A4A6AD]">{c.meta[i]}</dt>
                 <dd className="mt-1.5 text-[#3B3E46] dark:text-neutral-300">{v}</dd>
               </div>
             ))}
           </dl>
-          {work.evidence ? (
-            <dl className="mt-6 grid max-w-4xl gap-6 rounded-[12px] bg-black/[0.03] p-5 text-[14px] leading-6 dark:bg-white/[0.04] sm:grid-cols-[1.4fr_1fr]">
-              {[[c.evidence, work.evidence], [c.stage, work.status]].map(([k, v]) => (
+          {work.evidence || work.status ? (
+            <dl className={`mt-6 grid max-w-4xl gap-6 rounded-[12px] bg-black/[0.03] p-5 text-[14px] leading-6 dark:bg-white/[0.04] ${work.evidence && work.status ? 'sm:grid-cols-[1.4fr_1fr]' : ''}`}>
+              {([[c.evidence, work.evidence], [c.stage, work.status]] as [string, string | undefined][]).filter(([, v]) => v).map(([k, v]) => (
                 <div key={k}>
-                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#A87A07] dark:text-[#EEAF1C]">{k}</dt>
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#886100] dark:text-[#EEAF1C]">{k}</dt>
                   <dd className="mt-1.5 text-[#14161B] dark:text-white">{v}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
-          <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#74777F]">
+          <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#656870] dark:text-[#74777F]">
             <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
@@ -444,7 +444,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           <ol className="sticky top-28 grid gap-1 border-l border-black/[0.08] text-[13px] dark:border-white/10">
             {chapters.map((ch, i) => (
               <li key={ch.id}>
-                <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#9A9CA3] hover:text-[#14161B] dark:hover:text-white'}`}>
+                <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#656870] hover:text-[#14161B] dark:hover:text-white'}`}>
                   <span className="font-mono text-[11px] tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                   <span className="line-clamp-3">{ch.title}</span>
                 </a>
@@ -467,7 +467,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                     <div key={label} className="border-t border-black/[0.1] pt-4 dark:border-white/10">
                       <dt className="text-3xl font-light tabular-nums text-[#14161B] dark:text-white">{value}</dt>
                       <dd className="mt-2 text-[14px] font-semibold leading-6">{label}</dd>
-                      <dd className="mt-1 text-[13px] leading-6 text-[#74777F]">{detail}</dd>
+                      <dd className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{detail}</dd>
                     </div>
                   ))}
                 </dl>
@@ -481,7 +481,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   <ol className="mt-4 grid max-w-[680px] gap-4">
                     {work.research.decisions.map(([title, description], i) => (
                       <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
-                        <span className="font-mono text-[13px] leading-[1.9rem] text-[#A87A07]">{i + 1}.</span>
+                        <span className="font-mono text-[13px] leading-[1.9rem] text-[#886100] dark:text-[#A87A07]">{i + 1}.</span>
                         <span><b className="font-semibold text-[#14161B] dark:text-white">{title}{language === 'en' ? '. ' : '。'}</b>{description}</span>
                       </li>
                     ))}
@@ -497,7 +497,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
                 <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
               </a>
-              <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{visualNotes[id][language]}</figcaption>
+              <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{visualNotes[id][language]}</figcaption>
             </figure>
             {work.hideParts ? null : (<>
             <div className="mt-10"><P>{c.parts}</P></div>
@@ -507,7 +507,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 const target = mi != null && modules[mi] ? `#part-${mi + 1}` : undefined
                 return (
                   <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
-                    <span className="font-mono text-[13px] leading-[1.9rem] text-[#A87A07]">{i + 1}.</span>
+                    <span className="font-mono text-[13px] leading-[1.9rem] text-[#886100] dark:text-[#A87A07]">{i + 1}.</span>
                     <span>{target ? <a href={target} className="font-semibold text-[#14161B] dark:text-white">{title}</a> : <b className="font-semibold text-[#14161B] dark:text-white">{title}</b>}{language === 'en' ? ' — ' : '——'}{description}</span>
                   </li>
                 )
@@ -519,7 +519,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 {work.videos.map((video, vi) => (
                   <figure key={video.src} className={work.videos!.length === 3 && vi === 0 ? 'sm:col-span-2' : ''}>
                     <video src={video.src} poster={video.poster} controls muted playsInline preload="none" className="aspect-video w-full rounded-[14px] bg-black object-contain" />
-                    <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{video.caption}</figcaption>
+                    <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{video.caption}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -543,7 +543,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 <ol className="mt-8 grid gap-3 sm:grid-cols-3">
                   {m.layers.map((l, li) => (
                     <li key={l.no} className={`rounded-[14px] border p-5 ${li === 0 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/[0.08]' : 'border-dashed border-black/15 dark:border-white/15'}`}>
-                      <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#A87A07] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#9A9CA3]">{l.status}</span></p>
+                      <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#886100] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#656870] dark:text-[#9A9CA3]">{l.status}</span></p>
                       <p className="mt-2 text-[17px] font-semibold">{l.title}</p>
                       <p className="mt-2 text-[14px] leading-7 text-[#3B3E46] dark:text-neutral-300">{l.flow}</p>
                     </li>
@@ -574,8 +574,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 {work.comparison.rows.map(([dimension, ours, theirs]) => (
                   <div key={dimension} className="rounded-[12px] bg-white/55 p-4 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10">
                     <h3 className="text-[15px] font-semibold">{dimension}</h3>
-                    <p className="mt-2 text-[14px] leading-6"><span className="text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
-                    <p className="mt-1 text-[14px] leading-6 text-[#74777F]">{work.comparison?.columns[1]}：{theirs}</p>
+                    <p className="mt-2 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
+                    <p className="mt-1 text-[14px] leading-6 text-[#656870] dark:text-[#74777F]">{work.comparison?.columns[1]}：{theirs}</p>
                   </div>
                 ))}
               </div>

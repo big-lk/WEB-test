@@ -3,7 +3,7 @@
 import { useLanguage } from '../../../components/language-context'
 import { MarketBlock } from '../../../components/market-table'
 import { frametraceMarket } from '../../../lib/case-markets'
-import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, Stats, Sub, no } from '../../../components/long-read'
+import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, ReadGuide, Stats, Sub, no } from '../../../components/long-read'
 
 /* 2026-12 版：以手势取景为核心，机位复现作为拍完之后的延伸。
    v2/ 下的图按语言分文件（界面文字随语言变化），由 Web 原型实时渲染；手取自本人概念分镜（AI 生成）合成，背景为 Unsplash 实拍。 */
@@ -275,7 +275,7 @@ function Grid2({ items }: { items: { src: string; caption: string }[] }) {
           <a href={f.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] no-underline ring-1 ring-black/[0.06] dark:ring-white/10">
             <img src={f.src} alt={f.caption} loading="lazy" decoding="async" className="block h-auto w-full" />
           </a>
-          <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{f.caption}</figcaption>
+          <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption>
         </figure>
       ))}
     </div>
@@ -284,22 +284,22 @@ function Grid2({ items }: { items: { src: string; caption: string }[] }) {
 
 /** 逻辑关系图：桌面三栏，手机竖排 */
 function LogicMap({ t }: { t: (typeof copy)[Lang]['logic'] }) {
-  const arrow = <div aria-hidden="true" className="flex items-center justify-center py-2 font-mono text-[18px] text-[#A87A07] md:py-0">
+  const arrow = <div aria-hidden="true" className="flex items-center justify-center py-2 font-mono text-[18px] text-[#886100] dark:text-[#A87A07] md:py-0">
     <span className="md:hidden">↓</span><span className="hidden md:inline">→</span></div>
   return (
     <div className="mt-6 grid items-stretch gap-0 md:grid-cols-[1fr_28px_1.05fr_28px_1.35fr]">
       <div className="grid content-start gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A87A07]">01 · {t.inTitle}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#886100] dark:text-[#A87A07]">01 · {t.inTitle}</p>
         {t.inputs.map(([a, b]) => (
           <div key={a} className="rounded-[10px] border border-black/[0.1] bg-white/60 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
-            <p className="text-[14px] font-semibold">{a}</p><p className="mt-0.5 text-[12.5px] leading-5 text-[#74777F]">{b}</p>
+            <p className="text-[14px] font-semibold">{a}</p><p className="mt-0.5 text-[12.5px] leading-5 text-[#656870] dark:text-[#74777F]">{b}</p>
           </div>
         ))}
         <p className="rounded-[10px] border border-dashed border-black/[0.18] px-3.5 py-2.5 text-[12.5px] leading-5 text-[#3B3E46] dark:border-white/20 dark:text-neutral-300">{t.inNote}</p>
       </div>
       {arrow}
       <div className="grid content-start gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A87A07]">02 · {t.solveTitle}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#886100] dark:text-[#A87A07]">02 · {t.solveTitle}</p>
         <p className="rounded-[10px] border border-black/[0.1] bg-white/60 px-3.5 py-3 text-[13px] leading-6 dark:border-white/10 dark:bg-white/5">{t.solveSummary}</p>
         <div className="rounded-[10px] border-l-[6px] border-[#EEAF1C] bg-[#14161B] px-3.5 py-3 text-white">
           <p className="text-[16px] font-semibold text-[#EEAF1C]">{t.frame}</p>
@@ -308,10 +308,10 @@ function LogicMap({ t }: { t: (typeof copy)[Lang]['logic'] }) {
       </div>
       {arrow}
       <div className="grid content-start gap-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#A87A07]">03 · {t.useTitle}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#886100] dark:text-[#A87A07]">03 · {t.useTitle}</p>
         {t.uses.map(([a, when, b], i) => (
           <div key={a} className={`rounded-[10px] border px-3.5 py-2.5 ${i === 2 ? 'border-[#EEAF1C]/70 bg-[#FFF8E3] dark:bg-[#EEAF1C]/10' : 'border-black/[0.1] bg-white/60 dark:border-white/10 dark:bg-white/5'}`}>
-            <p className="text-[14px] font-semibold">{['A', 'B', 'C'][i]} · {a}<span className="ml-2 text-[12px] font-normal text-[#74777F]">{when}</span></p>
+            <p className="text-[14px] font-semibold">{['A', 'B', 'C'][i]} · {a}<span className="ml-2 text-[12px] font-normal text-[#656870] dark:text-[#74777F]">{when}</span></p>
             <p className="mt-1 text-[12.5px] leading-5 text-[#3B3E46] dark:text-neutral-300">{b}</p>
           </div>
         ))}
@@ -334,6 +334,7 @@ export default function FrameTraceCasePage() {
   return (
     <main>
       <LongReadHeader back={t.back} eyebrow={t.eyebrow} title={t.title} lead={t.summary} meta={[[en ? 'Role & period' : lang === 'ja' ? '担当・期間' : '角色与时间', t.role], [t.statusLabel, t.status]]}
+        guide={<ReadGuide lang={lang} links={[['research', t.ch.research], ['gesture', t.ch.gesture], ['prototype', t.ch.prototype]]} />}
         aside={<img src={v2('lens-native')} alt={t.heroAlt} className="w-full rounded-[16px] ring-1 ring-black/[0.06]" />} />
 
       <LongReadBody chapters={chapters} contentsLabel={t.contents} deps={[language]}>
@@ -365,10 +366,10 @@ export default function FrameTraceCasePage() {
           <Sub>{t.lensTitle}</Sub>
           <div className="mt-3"><P>{t.lensCopy}</P></div>
           <Grid2 items={t.lensFigs.map(([k, c]) => ({ src: v2(k), caption: c }))} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{t.lensNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.lensNote}</p>
           <Sub>{t.casesTitle}</Sub>
           <Figures items={t.cases.map(([k, c]) => ({ src: v2(k), alt: c, caption: c, wide: false }))} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{t.figNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.figNote}</p>
         </Chapter>
 
         <Chapter id="how" no={n('how')} title={t.ch.how}>
@@ -379,7 +380,7 @@ export default function FrameTraceCasePage() {
                 <a href={v2(`step-${i + 1}`)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] no-underline ring-1 ring-black/[0.06] dark:ring-white/10">
                   <img src={v2(`step-${i + 1}`)} alt={title} loading="lazy" className="block h-auto w-full" />
                 </a>
-                <p className="mt-3 text-[15px] font-semibold"><span className="mr-2 font-mono text-[13px] text-[#A87A07]">{i + 1}</span>{title}</p>
+                <p className="mt-3 text-[15px] font-semibold"><span className="mr-2 font-mono text-[13px] text-[#886100] dark:text-[#A87A07]">{i + 1}</span>{title}</p>
                 <p className="mt-1 text-[14px] leading-[1.85] text-[#3B3E46] dark:text-neutral-300">{body}</p>
               </li>
             ))}
@@ -392,7 +393,7 @@ export default function FrameTraceCasePage() {
           <Figures items={[{ src: v2('ghost'), alt: t.ghostCaption, caption: t.ghostCaption }]} />
           <Sub>{t.directionsTitle}</Sub>
           <NumList items={t.directions.map(([a, b]) => [a, b] as [string, string])} en={en} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{t.directionNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.directionNote}</p>
           <Sub>{t.experienceTitle}</Sub>
           <Figures cols={3} items={journeyImages.map((src, i) => ({ src, alt: t.experience[i][0], caption: `${t.experience[i][0]}　${t.experience[i][1]}` }))} />
           <Sub>{t.memoryTitle}</Sub>
@@ -404,11 +405,11 @@ export default function FrameTraceCasePage() {
           <P lead>{t.prototypeTitle}</P>
           <div className="grid gap-x-10 sm:grid-cols-2">
             <div><Sub>{t.mvpTitle}</Sub><Bullets items={[...t.mvp]} mark="✓" /></div>
-            <div><Sub>{t.webTitle}</Sub><Bullets items={[...t.web]} mark="✓" /><p className="mt-3 text-[13px] leading-6 text-[#74777F]">{t.webVerified}</p></div>
+            <div><Sub>{t.webTitle}</Sub><Bullets items={[...t.web]} mark="✓" /><p className="mt-3 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.webVerified}</p></div>
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
             <a href={`${demo}?lang=${language}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-[12px] bg-[#14161B] px-4 py-2.5 text-[13px] font-semibold text-white no-underline transition hover:bg-[#A87A07] dark:bg-white dark:text-[#14161B]">{t.tryIt} ↗</a>
-            <span className="max-w-[520px] text-[13px] leading-6 text-[#74777F]">{t.tryNote}</span>
+            <span className="max-w-[520px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.tryNote}</span>
           </div>
           <Sub>{t.openTitle}</Sub>
           <Bullets items={[...t.open]} mark="?" />

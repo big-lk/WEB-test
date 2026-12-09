@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../../components/language-context'
+import { ReadGuide } from '../../../components/long-read'
 import { tramCopy, tramCover } from '../../../lib/tram-case'
 
 import { tramDecisions } from '../../../lib/tram-decisions'
@@ -37,10 +38,11 @@ export default function TramCasePage() {
   return (
     <div className="overflow-x-clip">
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
-      <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+      <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
       <header className="my-8 max-w-4xl">
         <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2025–2026</p>
         <h1 className={`mt-3 text-4xl font-semibold tracking-tight md:text-6xl ${language === 'ja' ? '[word-break:keep-all]' : ''}`}>{t.title}</h1>
+        <ReadGuide className="mt-4" lang={language} scope="main" links={[['design-highlights', decisions.highlights], ['market', tramMarket[language].title], ['company-survey', decisions.surveyTitle]]} />
       </header>
       {/* Full-bleed stage: the street scene spans the whole window (up to its 2048px source width). */}
       <figure className="relative left-1/2 w-screen -translate-x-1/2">

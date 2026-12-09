@@ -5,7 +5,7 @@ import type { Language } from '../../../components/language-context'
 import { portfolioWorks } from '../../../lib/portfolio-data'
 import { MarketBlock } from '../../../components/market-table'
 import type { Market } from '../../../components/market-table'
-import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, Stats, Sub, no } from '../../../components/long-read'
+import { Bullets, Chapter, Figures, LongReadBody, LongReadHeader, NumList, OtherWorks, P, Quote, ReadGuide, Stats, Sub, no } from '../../../components/long-read'
 
 type CaseCopy = {
   back: string
@@ -309,6 +309,7 @@ export default function TasteAgainCasePage() {
   return (
     <main>
       <LongReadHeader back={t.back} eyebrow={t.eyebrow} title={work.title} lead={t.summary} meta={[[u.role, work.role], [u.period, work.period], [u.evidence, t.evidence], [u.stage, work.status]]}
+        guide={<ReadGuide lang={language} links={(['market', 'ui', 'result'] as const).map((id) => [id, chapters.find((c) => c.id === id)!.title] as [string, string])} />}
         aside={<img src={work.image} alt={work.title} className="w-full rounded-[16px] ring-1 ring-black/[0.06]" />} />
 
       <LongReadBody chapters={chapters} contentsLabel={u.contents} deps={[language]}>
@@ -316,7 +317,7 @@ export default function TasteAgainCasePage() {
           <P lead>{t.problemTitle}</P>
           <div className="mt-5"><P>{t.problemCopy}</P></div>
           <Stats items={t.stats.map(([v, l]) => [v, l] as [string, string])} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#74777F]">{t.limit}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.limit}</p>
           <div className="mt-10"><Quote>{t.insight}</Quote></div>
         </Chapter>
 
@@ -342,13 +343,13 @@ export default function TasteAgainCasePage() {
               <table className="w-full border-collapse text-left text-[14px] leading-7">
                 <thead>
                   <tr className="border-b border-[#14161B] dark:border-white/40">
-                    {t.scenes.columns.map((c, i) => <th key={i} className={`py-3 pr-4 font-semibold ${i === 1 ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{c}</th>)}
+                    {t.scenes.columns.map((c, i) => <th key={i} className={`py-3 pr-4 font-semibold ${i === 1 ? 'text-[#886100] dark:text-[#EEAF1C]' : ''}`}>{c}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {t.scenes.rows.map((row) => (
                     <tr key={row[0]} className="border-b border-black/[0.08] align-top dark:border-white/10">
-                      <th className="w-[16%] py-3 pr-4 font-semibold text-[#74777F]">{row[0]}</th>
+                      <th className="w-[16%] py-3 pr-4 font-semibold text-[#656870] dark:text-[#74777F]">{row[0]}</th>
                       {row.slice(1).map((cell, i) => <td key={i} className="py-3 pr-4 text-[#3B3E46] dark:text-neutral-300">{cell}</td>)}
                     </tr>
                   ))}
@@ -373,9 +374,9 @@ export default function TasteAgainCasePage() {
             {t.uiPoints.map((point, i) => (
               <div key={point.title} className="grid items-center gap-8 sm:grid-cols-[minmax(0,560px)_220px] sm:gap-12">
                 <div>
-                  <h3 className="flex gap-3 text-[18px] font-semibold leading-snug"><span className="font-mono text-[13px] leading-7 text-[#A87A07]">{i + 1}.</span>{point.title}</h3>
+                  <h3 className="flex gap-3 text-[18px] font-semibold leading-snug"><span className="font-mono text-[13px] leading-7 text-[#886100] dark:text-[#A87A07]">{i + 1}.</span>{point.title}</h3>
                   <div className="mt-3"><P>{point.copy}</P></div>
-                  <p className="mt-3 max-w-[680px] text-[14px] leading-7 text-[#74777F]"><b className="font-semibold text-[#3B3E46] dark:text-neutral-200">{u.why}{colon}</b>{strip(point.attraction)}</p>
+                  <p className="mt-3 max-w-[680px] text-[14px] leading-7 text-[#656870] dark:text-[#74777F]"><b className="font-semibold text-[#3B3E46] dark:text-neutral-200">{u.why}{colon}</b>{strip(point.attraction)}</p>
                 </div>
                 <img src={point.image} alt={point.alt} loading="lazy" className="mx-auto w-[220px] rounded-[22px] shadow-[0_18px_40px_rgba(20,22,27,0.14)] ring-1 ring-black/[0.08]" />
               </div>
@@ -402,13 +403,13 @@ export default function TasteAgainCasePage() {
             <tbody>
               {t.fixes.map(([problem, fix]) => (
                 <tr key={problem} className="border-b border-black/[0.08] align-top dark:border-white/10">
-                  <td className="w-1/2 py-3 pr-6 text-[#74777F]">{problem}</td>
-                  <td className="py-3 text-[#14161B] dark:text-neutral-100"><span className="mr-2 text-[#A87A07]">→</span>{fix}</td>
+                  <td className="w-1/2 py-3 pr-6 text-[#656870] dark:text-[#74777F]">{problem}</td>
+                  <td className="py-3 text-[#14161B] dark:text-neutral-100"><span className="mr-2 text-[#886100] dark:text-[#A87A07]">→</span>{fix}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-5 max-w-[680px] text-[14px] leading-7 text-[#74777F]">{t.pending}</p>
+          <p className="mt-5 max-w-[680px] text-[14px] leading-7 text-[#656870] dark:text-[#74777F]">{t.pending}</p>
         </Chapter>
 
         <Chapter id="result" no={n('result')} title={chapters[6].title}>
