@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p26"   # 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p27"   # rev17p27：第6回の状態カードの対象名を節の途中から切らない（G089）。 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1621,7 +1621,11 @@ def reason_state_card(st: dict, is_alternative=None) -> tuple[str, str]:
     it = re.sub(r"^(?:そのために|そのため|そこで|だから)、?", "", _inq(_clip_clause(_d, 18)))   # rev17p4（G033）：指示語の残り
     which = f"「{it}」という" if it else ""
     if not it and _d:   # rev17p3（Codex M199：P145628 の C1/C3 が対象を落とした同じ一般文）：節が長いときは、最初の目的語を対象名にする
-        _om = re.search(r"([^、。「」]{2,12}?)(?:を|について|に関して)", re.split(r"、", _d)[-1]) or re.search(r"([^、。「」]{2,12}?)(?:を|について)", _d)
+        # 12/9（Antigravity G089）：節の途中から始めない（「議論が盛り上がったら食後に店を」→「が盛り上がったら食後に店」になっていた）。
+        # 節の頭から 12 字まで、だめなら「を」の直前の漢字・カタカナの語（2〜10 字）、それも無ければ対象名なし
+        _om = (re.search(r"^([^、。「」]{2,12}?)(?:を|について|に関して)", re.split(r"、", _d)[-1])
+               or re.search(r"(?:^|(?<=[、。]))([^、。「」]{2,12}?)(?:を|について)", _d)
+               or re.search(r"([一-鿿ァ-ヶー]{2,10})(?:を|について)", _d))
         if _om:
             which = f"「{_inq(_om.group(1))}」についての"
     if st.get("cx_parts"):
