@@ -387,7 +387,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
         <div>
           <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
           <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
-          <h1 className={`mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] ${work.title.length > (language === 'en' ? 56 : 24) ? 'md:text-[46px]' : 'md:text-[56px]'}`}>{(() => {
+          <h1 className={`mt-4 max-w-4xl ${work.title.length > (language === 'en' ? 56 : 24) ? 'text-[30px]' : 'text-4xl'} font-semibold leading-[1.14] tracking-[-0.02em] ${work.title.length > (language === 'en' ? 56 : 24) ? 'md:text-[46px]' : 'md:text-[56px]'}`}>{(() => {
             /* 在第一个冒号处分成案例名与副题两行，避免标题从词中间折行 */
             const m = work.title.match(/^(.+?)(：|: )(.+)$/)
             return m ? <><span className="block">{m[1]}{m[2].trim()}</span><span className="block">{m[3]}</span></> : work.title
