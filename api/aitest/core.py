@@ -5634,7 +5634,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
               analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"])))[0] is None):
         # 12/9 夜（V2H3）：M の案がすべて「頼まれた事柄を決める」で落ちたときは、H（反転）へ上げずに L にする（頼みを守り、初回を H にしない）
         claim = lv3[0]
-    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and not (
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and cx_level(body, session_id, "A") != "K" and not (   # 12/10：曲解の版では反転（H）に落とさない
             rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                       analysis_model))[0] is None:
