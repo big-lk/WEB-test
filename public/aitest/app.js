@@ -73,6 +73,7 @@ function cxRequestOptions(sessionId, query = QUERY) {
     // 12/9：作業版・試験用の番号だけ。&esc=H|M|off（二度目の強さ）、&standing=off（前の回からの頼みを効かせない）。正式版ではサーバーが固定の値で上書きする
     ...(["H", "M", "L", "OFF"].includes(String(query.get("esc") || "").toUpperCase()) ? { cxEscalate: String(query.get("esc")).toUpperCase() } : {}),
     ...(query.get("standing") === "off" ? { cxStanding: "off" } : {}),
+    ...(query.get("keepc") ? { cxKeepC: query.get("keepc") === "0" ? "off" : "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
     // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
     cxIso: query.get("iso") === "0" ? "off" : "on",

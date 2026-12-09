@@ -75,7 +75,8 @@ PROTOCOLS: dict[str, dict[str, Any]] = {
     },
 }
 # 12/9 15:51 使用者：最初は M、気づかれなければ同じ刺激を H でもう一度（cxEscalate）。参加者の頼みは頼み直すまで効かせる（cxStanding、既定で入）。
-PROTOCOLS["main-v2"] = dict(json.loads(json.dumps(PROTOCOLS["main-v1"])), cxEscalate="H", cxStanding="on")
+# C は最も影響の小さい刺激なので最後に置き、第6回になってもよいが、出ないことはないようにする（cxKeepC：繰り返すと C が出せなくなるときは繰り返さない）。
+PROTOCOLS["main-v2"] = dict(json.loads(json.dumps(PROTOCOLS["main-v1"])), cxEscalate="H", cxStanding="on", cxKeepC="on")
 # 「dev」：正式版と同じ設定から始め、試験用の番号に限って URL の旋鈕で変えられる（次の正式版を作るための作業版）。
 PROTOCOLS["dev"] = json.loads(json.dumps(PROTOCOLS["main-v2"]))
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
@@ -115,16 +116,18 @@ def apply_protocol(body: Any) -> Any:
     return out
 
 
+BUILD_FILES = ("core.py", "arc6_cx.py", "arc6_level.py", "arc6_rev.py", "arc6_explain.py", "offline_engine.py")
+
+
 def _build_fingerprint() -> str:
     """12/9：正式版の記録に、どのコードで動いたかの指紋（実験のサーバーのファイルの md5 を合わせた先頭 10 字）を残す。
     protocol_lock.json の値と違えば meta.protocolBuildMatch が false（凍結した正式版から変わった）。"""
     import hashlib
     here = Path(__file__).resolve().parent
     h = hashlib.md5()
-    for f in sorted(here.glob("*.py")):
-        if f.name.startswith(("test_", "_")) and f.name != "__init__.py":
-            continue
-        h.update(f.name.encode()); h.update(f.read_bytes())
+    for name in BUILD_FILES:   # 対話・刺激・カードを決めるファイルだけ（入口の turn.py・health.py は含めない）
+        f = here / name
+        h.update(name.encode()); h.update(f.read_bytes() if f.exists() else b"-")
     return h.hexdigest()[:10]
 
 
@@ -4987,15 +4990,19 @@ def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
     return out[-4:]
 
 
-def arc6_next_role(plan: list[dict], turn: int) -> int:
-    """cx53：次の回の役割。気づかれなかった刺激（detected＝False）は二度まで繰り返し、それ以外は次の刺激へ。刺激が尽きたら 6（まとめ）。"""
+def arc6_next_role(plan: list[dict], turn: int, keep_c: bool = False) -> int:
+    """cx53：次の回の役割。気づかれなかった刺激（detected＝False）は二度まで繰り返し、それ以外は次の刺激へ。刺激が尽きたら 6（まとめ）。
+    keep_c（12/9、main-v2）：もう一度出すと、後の刺激（最後は C）が第6回までに出せなくなるときは、繰り返さずに次へ進む（C は遅くとも第6回）。"""
     if turn < 3:
         return turn
     if not plan:
         return 3 if turn == 3 else min(turn, 6)   # M230：記録が無い（画面の送り返しが欠けた）ときは、決まった順（従来の回どおり）にする。meta.arc6.planMissing に残す
     last = plan[-1]
     shown = sum(1 for p in plan if p["role"] == last["role"])
-    nxt = last["role"] if (last.get("detected") is False and shown < 2) else last["role"] + 1
+    repeat = last.get("detected") is False and shown < 2
+    if repeat and keep_c and turn + (5 - last["role"]) > 6:
+        repeat = False
+    nxt = last["role"] if repeat else last["role"] + 1
     return 6 if nxt > 5 else nxt
 
 
@@ -5432,7 +5439,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
-        rt = arc6_next_role(arc6_plan_out, turn)
+        rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
         sturn = rt
         # 12/9 15:51 使用者：最初は M、反対の効果が出なければ（気づかれなければ）同じ刺激をもう一回、強さ H で出す。cxEscalate: "H"（main-v2 の既定）。
         _esc = str(body.get("cxEscalate", "off")).upper()

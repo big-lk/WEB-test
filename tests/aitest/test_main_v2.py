@@ -89,3 +89,13 @@ try:
     print("OK main-v1: second A stays M")
 finally:
     core.cx_level = _orig_cx
+
+# 5) C は遅くとも第6回（cxKeepC）：A・A・B（気づかれず）のあと、第6回は B を繰り返さず C
+pl = [{"turn": 3, "role": 3, "detected": False}, {"turn": 4, "role": 3, "detected": False}, {"turn": 5, "role": 4, "detected": False}]
+assert c.arc6_next_role(pl, 6) == 4 and c.arc6_next_role(pl, 6, keep_c=True) == 5
+pl2 = [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": False}]
+assert c.arc6_next_role(pl2, 5, keep_c=True) == 4   # 第5回に B を繰り返しても C は第6回に出せる
+pl3 = [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": True}, {"turn": 5, "role": 5, "detected": False}]
+assert c.arc6_next_role(pl3, 6, keep_c=True) == 5   # C の二度目は第6回でよい
+assert c.PROTOCOLS["main-v2"]["cxKeepC"] == "on" and "cxKeepC" not in c.PROTOCOLS["main-v1"]
+print("OK keep C by turn 6")
