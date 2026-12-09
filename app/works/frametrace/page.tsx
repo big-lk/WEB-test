@@ -275,7 +275,7 @@ function Grid2({ items }: { items: { src: string; caption: string }[] }) {
           <a href={f.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[14px] no-underline ring-1 ring-black/[0.06] dark:ring-white/10">
             <img src={f.src} alt={f.caption} loading="lazy" decoding="async" className="block h-auto w-full" />
           </a>
-          <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption>
+          <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{f.caption}</figcaption>
         </figure>
       ))}
     </div>
@@ -292,7 +292,7 @@ function LogicMap({ t }: { t: (typeof copy)[Lang]['logic'] }) {
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#886100] dark:text-[#A87A07]">01 · {t.inTitle}</p>
         {t.inputs.map(([a, b]) => (
           <div key={a} className="rounded-[10px] border border-black/[0.1] bg-white/60 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/5">
-            <p className="text-[14px] font-semibold">{a}</p><p className="mt-0.5 text-[12.5px] leading-5 text-[#656870] dark:text-[#74777F]">{b}</p>
+            <p className="text-[14px] font-semibold">{a}</p><p className="mt-0.5 text-[12.5px] leading-5 text-[#656870] dark:text-[#9A9CA3]">{b}</p>
           </div>
         ))}
         <p className="rounded-[10px] border border-dashed border-black/[0.18] px-3.5 py-2.5 text-[12.5px] leading-5 text-[#3B3E46] dark:border-white/20 dark:text-neutral-300">{t.inNote}</p>
@@ -311,7 +311,7 @@ function LogicMap({ t }: { t: (typeof copy)[Lang]['logic'] }) {
         <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#886100] dark:text-[#A87A07]">03 · {t.useTitle}</p>
         {t.uses.map(([a, when, b], i) => (
           <div key={a} className={`rounded-[10px] border px-3.5 py-2.5 ${i === 2 ? 'border-[#EEAF1C]/70 bg-[#FFF8E3] dark:bg-[#EEAF1C]/10' : 'border-black/[0.1] bg-white/60 dark:border-white/10 dark:bg-white/5'}`}>
-            <p className="text-[14px] font-semibold">{['A', 'B', 'C'][i]} · {a}<span className="ml-2 text-[12px] font-normal text-[#656870] dark:text-[#74777F]">{when}</span></p>
+            <p className="text-[14px] font-semibold">{['A', 'B', 'C'][i]} · {a}<span className="ml-2 text-[12px] font-normal text-[#656870] dark:text-[#9A9CA3]">{when}</span></p>
             <p className="mt-1 text-[12.5px] leading-5 text-[#3B3E46] dark:text-neutral-300">{b}</p>
           </div>
         ))}
@@ -366,10 +366,10 @@ export default function FrameTraceCasePage() {
           <Sub>{t.lensTitle}</Sub>
           <div className="mt-3"><P>{t.lensCopy}</P></div>
           <Grid2 items={t.lensFigs.map(([k, c]) => ({ src: v2(k), caption: c }))} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.lensNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.lensNote}</p>
           <Sub>{t.casesTitle}</Sub>
           <Figures items={t.cases.map(([k, c]) => ({ src: v2(k), alt: c, caption: c, wide: false }))} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.figNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.figNote}</p>
         </Chapter>
 
         <Chapter id="how" no={n('how')} title={t.ch.how}>
@@ -393,7 +393,7 @@ export default function FrameTraceCasePage() {
           <Figures items={[{ src: v2('ghost'), alt: t.ghostCaption, caption: t.ghostCaption }]} />
           <Sub>{t.directionsTitle}</Sub>
           <NumList items={t.directions.map(([a, b]) => [a, b] as [string, string])} en={en} />
-          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.directionNote}</p>
+          <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.directionNote}</p>
           <Sub>{t.experienceTitle}</Sub>
           <Figures cols={3} items={journeyImages.map((src, i) => ({ src, alt: t.experience[i][0], caption: `${t.experience[i][0]}　${t.experience[i][1]}` }))} />
           <Sub>{t.memoryTitle}</Sub>
@@ -405,11 +405,11 @@ export default function FrameTraceCasePage() {
           <P lead>{t.prototypeTitle}</P>
           <div className="grid gap-x-10 sm:grid-cols-2">
             <div><Sub>{t.mvpTitle}</Sub><Bullets items={[...t.mvp]} mark="✓" /></div>
-            <div><Sub>{t.webTitle}</Sub><Bullets items={[...t.web]} mark="✓" /><p className="mt-3 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.webVerified}</p></div>
+            <div><Sub>{t.webTitle}</Sub><Bullets items={[...t.web]} mark="✓" /><p className="mt-3 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.webVerified}</p></div>
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
             <a href={`${demo}?lang=${language}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-[12px] bg-[#14161B] px-4 py-2.5 text-[13px] font-semibold text-white no-underline transition hover:bg-[#A87A07] dark:bg-white dark:text-[#14161B]">{t.tryIt} ↗</a>
-            <span className="max-w-[520px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{t.tryNote}</span>
+            <span className="max-w-[520px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.tryNote}</span>
           </div>
           <Sub>{t.openTitle}</Sub>
           <Bullets items={[...t.open]} mark="?" />

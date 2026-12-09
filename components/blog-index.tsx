@@ -50,11 +50,11 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
       ) : null}
 
       <section className="mt-8 border-t border-black/[0.1] dark:border-white/10">
-        {shown.length === 0 && shownWriting.length === 0 ? <p className="py-10 text-[15px] text-[#656870] dark:text-[#74777F]">{t.empty}</p> : null}
+        {shown.length === 0 && shownWriting.length === 0 ? <p className="py-10 text-[15px] text-[#656870] dark:text-[#9A9CA3]">{t.empty}</p> : null}
         {shown.map((post) => {
           const v = pick(post, language)
           const meta = (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] tracking-[0.06em] text-[#656870] dark:text-[#74777F]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] tracking-[0.06em] text-[#656870] dark:text-[#9A9CA3]">
               <time dateTime={post.date} className="md:hidden">{formatDate(post.date, language)}</time>
               {post.topic ? <><TopicLabel topic={post.topic} lang={language} /><span aria-hidden="true">·</span></> : null}
               <span>{post.kind === 'note' ? t.note : t.minutes(v.minutes)}</span>
@@ -63,7 +63,7 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
           )
           return (
             <article key={post.slug} className="grid gap-x-10 border-b border-black/[0.08] py-9 dark:border-white/10 md:grid-cols-[140px_minmax(0,1fr)]">
-              <time dateTime={post.date} className="hidden pt-1 font-mono text-[12.5px] tabular-nums text-[#656870] dark:text-[#74777F] md:block">{formatDate(post.date, language)}</time>
+              <time dateTime={post.date} className="hidden pt-1 font-mono text-[12.5px] tabular-nums text-[#656870] dark:text-[#9A9CA3] md:block">{formatDate(post.date, language)}</time>
               {post.kind === 'note' ? (
                 <div className="min-w-0">
                   {meta}
@@ -88,7 +88,7 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
         <section className="mt-16">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2 className="text-[20px] font-semibold">{t.writingTitle}</h2>
-            <p className="text-[14px] text-[#656870] dark:text-[#74777F]">{t.writingIntro}</p>
+            <p className="text-[14px] text-[#656870] dark:text-[#9A9CA3]">{t.writingIntro}</p>
           </div>
           <ul className="mt-5 grid gap-3 md:grid-cols-2">
             {shownWriting.map((post) => {
@@ -96,7 +96,7 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
               return (
                 <li key={post.slug}>
                   <Link href={`/blog/${post.slug}`} className="block h-full rounded-[16px] border border-dashed border-black/[0.16] p-5 no-underline transition hover:border-[#A87A07] dark:border-white/20 dark:hover:border-[#EEAF1C]">
-                    <div className="flex items-center gap-3 font-mono text-[11px] tracking-[0.08em] text-[#656870] dark:text-[#74777F]">
+                    <div className="flex items-center gap-3 font-mono text-[11px] tracking-[0.08em] text-[#656870] dark:text-[#9A9CA3]">
                       <span className="rounded-full bg-[#F6ECD2] px-2 py-0.5 text-[#886100] dark:bg-[#EEAF1C]/15 dark:text-[#EEAF1C]">{t.writingBadge}</span>
                       <TopicLabel topic={post.topic} lang={language} />
                     </div>
@@ -110,7 +110,7 @@ export default function BlogIndex({ posts }: { posts: BlogPost[] }) {
         </section>
       ) : null}
 
-      <a href="/blog/feed.xml" className="mt-14 inline-block font-mono text-[12px] tracking-[0.1em] text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">{t.rss} ↗</a>
+      <a href="/blog/feed.xml" className="mt-14 inline-block font-mono text-[12px] tracking-[0.1em] text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">{t.rss} ↗</a>
     </main>
   )
 }

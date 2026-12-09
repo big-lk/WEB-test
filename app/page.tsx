@@ -224,7 +224,7 @@ export default function Home() {
         <span className="font-mono text-[12px] tabular-nums text-[#656870] dark:text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
         <span className="min-w-0">
           <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
-          <span className="mt-1 block text-[14px] leading-6 text-[#656870] dark:text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
+          <span className="mt-1 block text-[14px] leading-6 text-[#656870] dark:text-[#9A9CA3] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
         </span>
         <span className={`col-start-2 font-mono text-[11px] tracking-[0.12em] text-[#656870] dark:text-[#9A9CA3] md:col-start-auto ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.status) ? '' : 'uppercase'}`}>{work.year} · {work.status}</span>
         <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
@@ -243,13 +243,13 @@ export default function Home() {
         <section id="start" aria-label={r.title} className="mb-24 grid scroll-mt-24 gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C]">{r.title}</p>
-            <p className="mt-2 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{r.note}</p>
+            <p className="mt-2 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{r.note}</p>
           </div>
           <div className="grid gap-px overflow-hidden rounded-[14px] bg-black/[0.08] ring-1 ring-black/[0.08] dark:bg-white/10 dark:ring-white/10 sm:grid-cols-2">
             {r.paths.map((p) => (
               <div key={p.who} className="bg-[#F6F4EF] p-5 dark:bg-[#141519]">
                 <p className="text-[15px] font-semibold text-[#14161B] dark:text-white">{p.who}</p>
-                <p className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{p.want}</p>
+                <p className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{p.want}</p>
                 <ul className="mt-3 grid gap-1.5">
                   {p.links.map(([label, href]) => (
                     <li key={href}>
@@ -308,7 +308,7 @@ export default function Home() {
             <details className="group/more border-b border-black/[0.08] dark:border-white/10">
               <summary className="flex cursor-pointer list-none items-baseline gap-3 py-5 text-[15px] font-semibold text-[#14161B] dark:text-white [&::-webkit-details-marker]:hidden">
                 <span className="font-mono text-[12px] text-[#886100] dark:text-[#A87A07] transition group-open/more:rotate-90">▸</span>
-                {r.more}<span className="text-[13px] font-normal text-[#656870] dark:text-[#74777F]">{r.moreNote}</span>
+                {r.more}<span className="text-[13px] font-normal text-[#656870] dark:text-[#9A9CA3]">{r.moreNote}</span>
               </summary>
               <ol className="border-t border-black/[0.08] dark:border-white/10">
                 {moreWorks.map((work, i) => renderRow(work, mainWorks.length + i))}
@@ -324,7 +324,7 @@ export default function Home() {
           <div className="max-w-[720px]">
             <p className="text-[17px] leading-[1.95] text-[#3B3E46] dark:text-neutral-300">{t.contactText}</p>
             <a href={`mailto:${t.email}`} className="mt-6 inline-block text-[28px] font-semibold tracking-[-0.01em] text-[#14161B] dark:text-white md:text-[34px]">{t.email}</a>
-            <p className="mt-3 text-[14px] text-[#656870] dark:text-[#74777F]">lkdesigner.top</p>
+            <p className="mt-3 text-[14px] text-[#656870] dark:text-[#9A9CA3]">lkdesigner.top</p>
             <div className="mt-12">
               <p className="text-[16px] text-[#3B3E46] dark:text-neutral-300">{t.sign}</p>
               <p className="mt-1.5 font-mono text-[11px] tracking-[0.18em] text-[#656870] dark:text-[#9A9CA3]">MAKE PRODUCTS ALIVE</p>

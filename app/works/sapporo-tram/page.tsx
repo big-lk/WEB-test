@@ -45,7 +45,7 @@ export default function TramCasePage() {
   return (
     <div className="overflow-x-clip">
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
-      <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+      <Link href="/works" className="text-sm text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
       <header className="my-8 max-w-4xl">
         <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2025–2026</p>
         <h1 className={`mt-3 text-4xl font-semibold tracking-tight md:text-6xl ${language === 'ja' ? '[word-break:keep-all]' : ''}`}>{t.title}</h1>
@@ -92,7 +92,7 @@ export default function TramCasePage() {
                 >
                   <img src={`/exhibits/sapporo-tram/thumbs/${id.toLowerCase()}.webp`} alt={label} width={800} height={172} loading="lazy" className="block h-auto w-full transition duration-300 group-hover:scale-[1.03]" />
                 </button>
-                <p className={`mt-1 font-mono text-xs ${active ? 'text-[#886100] dark:text-[#EEAF1C]' : 'text-neutral-500'}`}>{String(n).padStart(2, '0')}</p>
+                <p className={`mt-1 font-mono text-xs ${active ? 'text-[#886100] dark:text-[#EEAF1C]' : 'text-neutral-600 dark:text-neutral-400'}`}>{String(n).padStart(2, '0')}</p>
               </li>
             )
           })}

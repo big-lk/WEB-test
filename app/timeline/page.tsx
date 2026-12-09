@@ -359,7 +359,7 @@ export default function TimelinePage() {
         <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] md:text-6xl">{t.title}</h1>
         <p className="mt-5 max-w-3xl leading-8 text-neutral-600 dark:text-neutral-300">{t.intro}</p>
-        <p className="mt-8 hidden text-xs font-medium text-neutral-500 md:block">{t.hint}</p>
+        <p className="mt-8 hidden text-xs font-medium text-neutral-600 dark:text-neutral-400 md:block">{t.hint}</p>
       </section>
 
       <ol
@@ -388,7 +388,7 @@ export default function TimelinePage() {
 
               <p className="text-xs font-semibold tracking-[0.12em] text-[#886100] dark:text-[#EEAF1C]">
                 {node.period}
-                <span className="ml-2 rounded border border-[#EEAF1C]/40 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500">{t.kinds[node.kind]}</span>
+                <span className="ml-2 rounded border border-[#EEAF1C]/40 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 dark:text-neutral-400">{t.kinds[node.kind]}</span>
               </p>
               <h2 className="mt-2 text-xl font-semibold leading-snug">{node.title}</h2>
               {node.subtitle && <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{node.subtitle}</p>}
@@ -417,7 +417,7 @@ export default function TimelinePage() {
 
               {node.courses && (
                 <div className="mt-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">{node.coursesLabel}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">{node.coursesLabel}</p>
                   <ul className="mt-2 grid gap-1.5">
                     {node.courses.map((course) => (
                       <li
@@ -429,7 +429,7 @@ export default function TimelinePage() {
                         }`}
                       >
                         <span className="font-medium text-neutral-900 dark:text-neutral-100">{course.name}</span>
-                        {course.note && <span className="mt-0.5 block text-xs leading-5 text-neutral-500 dark:text-neutral-400">{course.note}</span>}
+                        {course.note && <span className="mt-0.5 block text-xs leading-5 text-neutral-600 dark:text-neutral-400">{course.note}</span>}
                       </li>
                     ))}
                   </ul>
@@ -438,7 +438,7 @@ export default function TimelinePage() {
 
               {nodeWorks.length > 0 && (
                 <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">{t.worksLabel}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">{t.worksLabel}</p>
                   <div className={`mt-2 grid gap-2 ${nodeWorks.length > 1 ? 'grid-cols-2' : ''}`}>
                     {nodeWorks.map((work) => (
                       <Link

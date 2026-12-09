@@ -188,7 +188,7 @@ function BarChart({ chart }: { chart: Chart }) {
   return (
     <figure className="rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl p-5 dark:border-white/10 dark:bg-neutral-900">
       <figcaption className="text-sm font-semibold leading-6 text-neutral-900 dark:text-neutral-100">{chart.title}</figcaption>
-      {pctOnly ? null : <p className="text-xs text-neutral-500">N = {chart.total}</p>}
+      {pctOnly ? null : <p className="text-xs text-neutral-600 dark:text-neutral-400">N = {chart.total}</p>}
       <div className="mt-4 grid gap-3">
         {chart.bars.map(([label, value, highlight]) => {
           const pct = pctOnly ? value : Math.round((value / chart.total) * 100)
@@ -208,7 +208,7 @@ function BarChart({ chart }: { chart: Chart }) {
           )
         })}
       </div>
-      {chart.note ? <p className="mt-4 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{chart.note}</p> : null}
+      {chart.note ? <p className="mt-4 text-xs leading-5 text-neutral-600 dark:text-neutral-400">{chart.note}</p> : null}
     </figure>
   )
 }
@@ -241,7 +241,7 @@ function SceneCards({ s }: { s: Scenes }) {
       {rows.map((r, i) => (
         <div key={i} className={`col-span-2 grid grid-cols-subgrid ${compact ? '' : 'py-2.5'}`}>
           <dt className="whitespace-nowrap font-semibold text-[#886100] dark:text-[#EEAF1C]">{s.rowsK[i]}</dt>
-          <dd className={compact && i === rows.length - 1 ? 'text-[#656870] dark:text-[#74777F]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
+          <dd className={compact && i === rows.length - 1 ? 'text-[#656870] dark:text-[#9A9CA3]' : 'text-[#3B3E46] dark:text-neutral-300'}>{r}</dd>
         </div>
       ))}
     </dl>
@@ -272,7 +272,7 @@ function SceneCards({ s }: { s: Scenes }) {
             {s.foot.map(([k, v]) => (<div key={k} className="col-span-2 grid grid-cols-subgrid"><dt className="whitespace-nowrap font-semibold">{k}</dt><dd className="text-[#3B3E46] dark:text-neutral-300">{v}</dd></div>))}
           </dl>
         ) : null}
-        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{s.note}</p> : null}
+        {s.note ? <p className="mt-4 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{s.note}</p> : null}
       </div>
     )
   }
@@ -287,7 +287,7 @@ function SceneCards({ s }: { s: Scenes }) {
           </li>
         ))}
       </ol>
-      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{s.note}</p> : null}
+      {s.note ? <p className="mt-6 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{s.note}</p> : null}
     </div>
   )
 }
@@ -311,7 +311,7 @@ function FigItem({ f }: { f: Fig }) {
         />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
       </a>
-      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption> : null}
+      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{f.caption}</figcaption> : null}
     </figure>
   )
 }
@@ -323,7 +323,7 @@ function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster
       {video ? (
         <figure className="min-w-0 sm:col-span-2">
           <LazyVideo src={video.src} poster={video.poster} className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
-          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{video.caption}</figcaption> : null}
+          {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{video.caption}</figcaption> : null}
         </figure>
       ) : null}
       {items.map((f, i) => <FigItem key={f.src} f={items.length === 1 ? { ...f, wide: true } : f} />)}
@@ -385,7 +385,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
       {/* 页头 */}
       <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-start md:px-8 md:pb-20 md:pt-14">
         <div>
-          <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+          <Link href="/works" className="text-sm text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
           <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
           <h1 className={`mt-4 max-w-4xl ${work.title.length > (language === 'en' ? 56 : 24) ? 'text-[30px]' : 'text-4xl'} font-semibold leading-[1.14] tracking-[-0.02em] ${work.title.length > (language === 'en' ? 56 : 24) ? 'md:text-[46px]' : 'md:text-[56px]'}`}>{(() => {
             /* 在第一个冒号处分成案例名与副题两行，避免标题从词中间折行 */
@@ -399,7 +399,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               <p className="mt-1 text-[12px] text-[#656870] dark:text-[#9A9CA3]">{t.mottoNote}</p>
             </blockquote>
           ) : null}
-          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#656870] dark:text-[#74777F]">
+          <p className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#656870] dark:text-[#9A9CA3]">
             <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
             <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
@@ -444,7 +444,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           <ol className="sticky top-28 grid gap-1 border-l border-black/[0.08] text-[13px] dark:border-white/10">
             {chapters.map((ch, i) => (
               <li key={ch.id}>
-                <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#656870] hover:text-[#14161B] dark:hover:text-white'}`}>
+                <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#656870] hover:text-[#14161B] dark:text-[#9A9CA3] dark:hover:text-white'}`}>
                   <span className="font-mono text-[11px] tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                   <span className="line-clamp-3">{ch.title}</span>
                 </a>
@@ -467,7 +467,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                     <div key={label} className="border-t border-black/[0.1] pt-4 dark:border-white/10">
                       <dt className="text-3xl font-light tabular-nums text-[#14161B] dark:text-white">{value}</dt>
                       <dd className="mt-2 text-[14px] font-semibold leading-6">{label}</dd>
-                      <dd className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{detail}</dd>
+                      <dd className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{detail}</dd>
                     </div>
                   ))}
                 </dl>
@@ -497,7 +497,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 <img src={work.image} alt={`${work.title} ${t.visual}`} className="mx-auto max-h-[640px] w-full object-contain" />
                 <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/35 text-white backdrop-blur-sm md:hidden"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8.5v5M8.5 11h5" /></svg></span>
               </a>
-              <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{visualNotes[id][language]}</figcaption>
+              <figcaption className="mt-2.5 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{visualNotes[id][language]}</figcaption>
             </figure>
             {work.hideParts ? null : (<>
             <div className="mt-10"><P>{c.parts}</P></div>
@@ -519,7 +519,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 {work.videos.map((video, vi) => (
                   <figure key={video.src} className={work.videos!.length === 3 && vi === 0 ? 'sm:col-span-2' : ''}>
                     <video src={video.src} poster={video.poster} controls muted playsInline preload="none" className="aspect-video w-full rounded-[14px] bg-black object-contain" />
-                    <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{video.caption}</figcaption>
+                    <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{video.caption}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -575,16 +575,16 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   <div key={dimension} className="rounded-[12px] bg-white/55 p-4 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10">
                     <h3 className="text-[15px] font-semibold">{dimension}</h3>
                     <p className="mt-2 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{work.comparison?.columns[0]}：</span>{ours}</p>
-                    <p className="mt-1 text-[14px] leading-6 text-[#656870] dark:text-[#74777F]">{work.comparison?.columns[1]}：{theirs}</p>
+                    <p className="mt-1 text-[14px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{work.comparison?.columns[1]}：{theirs}</p>
                   </div>
                 ))}
               </div>
               <table className="mt-8 hidden w-full table-fixed border-collapse text-left text-[14px] md:table">
                 <thead>
                   <tr className="border-b border-[#14161B] dark:border-white/40">
-                    <th className="w-[24%] py-3 pr-5 font-semibold text-[#656870] dark:text-[#74777F]">{t.ruleHead}</th>
+                    <th className="w-[24%] py-3 pr-5 font-semibold text-[#656870] dark:text-[#9A9CA3]">{t.ruleHead}</th>
                     <th className="w-[38%] py-3 pr-4 font-semibold text-[#886100] dark:text-[#EEAF1C]">{work.comparison.columns[0]}</th>
-                    <th className="w-[38%] py-3 font-semibold text-[#656870] dark:text-[#74777F]">{work.comparison.columns[1]}</th>
+                    <th className="w-[38%] py-3 font-semibold text-[#656870] dark:text-[#9A9CA3]">{work.comparison.columns[1]}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -592,7 +592,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                     <tr key={dimension} className="border-b border-black/[0.08] align-top dark:border-white/10">
                       <th className="py-3.5 pr-5 font-semibold leading-6 [text-wrap:pretty]">{dimension}</th>
                       <td className="py-3.5 pr-4 leading-7 text-[#14161B] [text-wrap:pretty] dark:text-neutral-100">{ours}</td>
-                      <td className="py-3.5 leading-7 text-[#656870] dark:text-[#74777F] [text-wrap:pretty]">{theirs}</td>
+                      <td className="py-3.5 leading-7 text-[#656870] dark:text-[#9A9CA3] [text-wrap:pretty]">{theirs}</td>
                     </tr>
                   ))}
                 </tbody>

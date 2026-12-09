@@ -61,7 +61,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
       {m.sceneImage ? (
         <figure className="mb-8">
           <img src={m.sceneImage.src} alt={m.sceneImage.alt} loading="lazy" className="w-full rounded-[14px] object-cover" />
-          {m.sceneImage.note ? <figcaption className="mt-2 text-[13px] text-[#656870] dark:text-[#74777F]">{m.sceneImage.note}</figcaption> : null}
+          {m.sceneImage.note ? <figcaption className="mt-2 text-[13px] text-[#656870] dark:text-[#9A9CA3]">{m.sceneImage.note}</figcaption> : null}
         </figure>
       ) : null}
       <p className="max-w-[680px] text-[19px] leading-[1.85] text-[#14161B] dark:text-neutral-100">{m.scene}</p>
@@ -99,7 +99,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
         <thead>
           <tr className="border-b border-[#14161B] dark:border-white/40">
             <th style={{ width: widths[0] }} className="py-3 pr-4 font-semibold">{head}</th>
-            {rest.map((c, i) => <th key={c} style={{ width: widths[i + 1] }} className="py-3 pr-4 font-semibold text-[#656870] dark:text-[#74777F]">{c}</th>)}
+            {rest.map((c, i) => <th key={c} style={{ width: widths[i + 1] }} className="py-3 pr-4 font-semibold text-[#656870] dark:text-[#9A9CA3]">{c}</th>)}
           </tr>
         </thead>
         <tbody>

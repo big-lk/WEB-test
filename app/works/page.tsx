@@ -105,7 +105,7 @@ export default function WorksPage() {
                 </div>
               )}
               <div className="flex flex-1 flex-col p-6 md:p-7">
-                <div className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-[0.14em] font-mono text-neutral-500 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
+                <div className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-[0.14em] font-mono text-neutral-600 dark:text-neutral-400 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
                   <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#886100] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>

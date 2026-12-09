@@ -57,11 +57,11 @@ function Discussion({ slug, lang }: { slug: string; lang: BlogLang }) {
             <button type="button" onClick={() => setOpen(true)} className="rounded-[12px] border border-black/[0.14] px-4 py-2.5 text-[13px] font-semibold text-[#14161B] transition hover:border-[#14161B] dark:border-white/20 dark:text-white dark:hover:border-white">
               {t.discussLoad}
             </button>
-            <p className="mt-3 text-[12.5px] leading-6 text-[#656870] dark:text-[#74777F]">{t.discussNote}</p>
+            <p className="mt-3 text-[12.5px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{t.discussNote}</p>
           </div>
         )
       ) : null}
-      <p className="mt-5 text-[14px] text-[#656870] dark:text-[#74777F]">
+      <p className="mt-5 text-[14px] text-[#656870] dark:text-[#9A9CA3]">
         {t.discussFallback}
         <a href={`mailto:${contactEmail}?subject=${encodeURIComponent('Re: ' + slug)}`} className="text-[#14161B] dark:text-white">{contactEmail}</a>
       </p>
@@ -81,7 +81,7 @@ export default function BlogArticle({ post, prev, next, related }: { post: BlogP
 
   return (
     <main lang={shownLang === 'zh' ? 'zh-CN' : shownLang} className="mx-auto max-w-6xl px-5 pb-20 pt-10 md:px-8 md:pt-14">
-      <Link href="/blog" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+      <Link href="/blog" className="text-sm text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
 
       <header className="mt-10 grid items-end gap-8 md:grid-cols-[minmax(0,1fr)_180px]">
         <div>
@@ -90,7 +90,7 @@ export default function BlogArticle({ post, prev, next, related }: { post: BlogP
             <span className="text-[#656870] dark:text-[#A4A6AD]">{writing ? t.writingBadge : post.kind === 'note' ? t.note : t.essay}</span>
           </p>
           <h1 className={`mt-4 max-w-[820px] font-semibold leading-[1.2] tracking-[-0.02em] ${post.kind === 'note' ? 'text-3xl md:text-[38px]' : 'text-4xl md:text-[48px]'}`}>{v.title}</h1>
-          <p className="mt-5 flex flex-wrap gap-x-3 font-mono text-[12px] tabular-nums text-[#656870] dark:text-[#74777F]">
+          <p className="mt-5 flex flex-wrap gap-x-3 font-mono text-[12px] tabular-nums text-[#656870] dark:text-[#9A9CA3]">
             <time dateTime={post.date}>{formatDate(post.date, language)}</time>
             {!writing ? <><span aria-hidden="true">·</span><span>{t.minutes(v.minutes)}</span></> : null}
             {post.updated ? <><span aria-hidden="true">·</span><span>{t.updated} {formatDate(post.updated, language)}</span></> : null}
@@ -106,7 +106,7 @@ export default function BlogArticle({ post, prev, next, related }: { post: BlogP
             <p className="mt-2 text-[19px] font-semibold leading-[1.65] text-[#14161B] dark:text-white">{v.point}</p>
           </div>
         ) : null}
-        {fallback ? <p className="mt-5 text-[13px] text-[#656870] dark:text-[#74777F]">{t.onlyIn(t.langName[shownLang])}</p> : null}
+        {fallback ? <p className="mt-5 text-[13px] text-[#656870] dark:text-[#9A9CA3]">{t.onlyIn(t.langName[shownLang])}</p> : null}
       </div>
 
       {writing || !v.html ? (

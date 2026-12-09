@@ -58,7 +58,7 @@ export function Stats({ items }: { items: [string, string, string?][] }) {
         <div key={label} className="border-t border-black/[0.1] pt-4 dark:border-white/10">
           <dt className="text-3xl font-light tabular-nums text-[#14161B] dark:text-white">{value}</dt>
           <dd className="mt-2 text-[14px] font-semibold leading-6">{label}</dd>
-          {detail ? <dd className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{detail}</dd> : null}
+          {detail ? <dd className="mt-1 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{detail}</dd> : null}
         </div>
       ))}
     </dl>
@@ -81,7 +81,7 @@ function FigItem({ f }: { f: Fig }) {
         <img ref={ref} onLoad={check} src={f.src} alt={f.alt} loading="lazy" decoding="async"
           className={`mx-auto block h-auto w-full object-contain ${wide ? 'max-h-[640px]' : 'max-h-[560px]'} ${isSketch(f.src) ? 'mix-blend-multiply dark:bg-white dark:mix-blend-normal' : ''}`} />
       </a>
-      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption> : null}
+      {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{f.caption}</figcaption> : null}
     </figure>
   )
 }
@@ -95,7 +95,7 @@ export function Figures({ items, video, cols }: { items: Fig[]; video?: { src: s
       {items.map((f) => (cols === 3 ? (
         <figure key={f.src} className="min-w-0">
           <img src={f.src} alt={f.alt} loading="lazy" className="w-full rounded-[14px] ring-1 ring-black/[0.06]" />
-          {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#74777F]">{f.caption}</figcaption> : null}
+          {f.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{f.caption}</figcaption> : null}
         </figure>
       ) : <FigItem key={f.src} f={items.length === 1 ? { ...f, wide: true } : f} />))}
     </div>
@@ -121,7 +121,7 @@ export function LongReadHeader({ back, backHref = '/works', eyebrow, title, lead
   return (
     <header className={`mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:px-8 md:pb-20 md:pt-14 ${aside ? 'md:grid-cols-[1fr_minmax(0,0.62fr)] md:items-start' : ''}`}>
       <div>
-        <Link href={backHref} className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {back}</Link>
+        <Link href={backHref} className="text-sm text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">← {back}</Link>
         <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(eyebrow) ? '' : 'uppercase'}`}>{eyebrow}</p>
         <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{title}</h1>
         <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{lead}</p>
@@ -161,7 +161,7 @@ export function LongReadBody({ chapters, contentsLabel, children, deps = [] }: {
         <ol className="sticky top-28 grid gap-1 border-l border-black/[0.08] text-[13px] dark:border-white/10">
           {chapters.map((ch, i) => (
             <li key={ch.id}>
-              <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#656870] hover:text-[#14161B] dark:hover:text-white'}`}>
+              <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#656870] hover:text-[#14161B] dark:text-[#9A9CA3] dark:hover:text-white'}`}>
                 <span className="font-mono text-[11px] tabular-nums">{String(i + 1).padStart(2, '0')}</span>
                 <span className="line-clamp-2">{ch.title}</span>
               </a>

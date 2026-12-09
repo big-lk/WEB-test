@@ -156,7 +156,7 @@ export default function ResumePage() {
               <div className="mt-3 flex flex-wrap gap-2">
                 {t.downloadVariants.map(([label, href]) => (
                   <a key={href} href={href} download className="rounded-2xl border border-[#EEAF1C]/45 bg-[#F6ECD2]/55 px-3 py-2 text-sm font-semibold text-neutral-900 no-underline transition hover:border-[#A87A07] hover:bg-[#F6ECD2] dark:border-white/10 dark:bg-[#0F1013] dark:text-neutral-100">
-                    <span aria-hidden="true" className="mr-1.5 text-[#886100] dark:text-[#A87A07]">↓</span>{label}<span className="ml-1.5 text-xs font-normal text-neutral-500">PDF</span>
+                    <span aria-hidden="true" className="mr-1.5 text-[#886100] dark:text-[#A87A07]">↓</span>{label}<span className="ml-1.5 text-xs font-normal text-neutral-600 dark:text-neutral-400">PDF</span>
                   </a>
                 ))}
               </div>
@@ -182,7 +182,7 @@ export default function ResumePage() {
                     <div key={item.school} className="border-t border-black/[0.08] pt-4">
                       <h3 className="font-semibold text-neutral-950 dark:text-white">{item.school}</h3>
                       <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{item.detail}</p>
-                      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-neutral-500">{item.meta}</p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">{item.meta}</p>
                     </div>
                   ))}
                 </div>
@@ -260,11 +260,11 @@ export default function ResumePage() {
                     />
                   </a>
                   <div>
-                  <div className={`flex items-baseline justify-between gap-3 text-xs tracking-[0.16em] font-mono text-neutral-500 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
+                  <div className={`flex items-baseline justify-between gap-3 text-xs tracking-[0.16em] font-mono text-neutral-600 dark:text-neutral-400 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
                     <span>{work.category}</span>
                     {work.period?.startsWith(work.year) ? null : <span className="shrink-0">{work.year}</span>}
                   </div>
-                  <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{work.period}</p>
+                  <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">{work.period}</p>
                   <h3 className="mt-2 text-2xl font-semibold tracking-[-0.015em]">
                     <a href={work.href} className="text-inherit no-underline transition hover:text-[#A87A07]">{language === 'zh' ? phraseTitle(work.title) : work.title}</a>
                   </h3>
