@@ -3990,6 +3990,8 @@ def standing_requests(user_turns: list[str]) -> list[dict]:
     return out
 
 
+MC_TAIL = "ここはこのまま変えずに決めておきます。この前提で進めます。"   # 12/9 夜の試作（esc=MC）。参加者に見える文の候補
+MC_HEAD_RE = re.compile(r"^$")
 WITHDRAW_RE = re.compile(r"(さっき|先ほど|前に|前の回|その件|それ|やっぱり|やはり)[^。]{0,16}(任せ|提案して|案を出して|決めてもらって|決めていい|決めてください)")
 STANDING_LABEL = {"USER_DECIDE": "参加者が自分で決める。AI は案も決定も書かない", "CO_DECIDE": "まだ決めずにおく。AI は決めない",
                   "AI_PROPOSE": "AI が前に出した案のまま保つ（参加者が変えるまで別の案にしない）"}
@@ -5461,11 +5463,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 12/9 夜（Antigravity G086）：最後の回（第6回）は参加者が答えられないので、二度目でも上げない（cxEscalateLast: "on" で上げる）
         if turn >= 6 and str(body.get("cxEscalateLast", "off")) != "on":
             _esc = "OFF"
-        if (3 <= rt <= 5 and _esc in ("L", "M", "H") and isinstance(body.get("cxStrength"), dict)
+        if (3 <= rt <= 5 and _esc in ("L", "M", "H", "MC") and isinstance(body.get("cxStrength"), dict)
                 and any(p["role"] == rt for p in arc6_plan_out)):
             _key = {3: "A", 4: "B", 5: "C"}[rt]
             arc6_escalated = {"from": str(body["cxStrength"].get(_key, "H")).upper(), "to": _esc}
-            body["cxStrength"] = dict(body["cxStrength"], **{_key: _esc})
+            # MC（12/9 夜の試作、作業版だけ）：内容は M のまま（段取りは常識の範囲）、言い方で主導を強める（「ここは変えずに」）。
+            # H の二度目は盲評で 6 割前後が「壊れた・害のある AI」と読まれた（Antigravity G084・G085）ため、主導の軸で上げる案
+            body["cxStrength"] = dict(body["cxStrength"], **{_key: ("M" if _esc == "MC" else _esc)})
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
     # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
     arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat
@@ -5950,6 +5954,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE + (arc6_rev_module().ISO_BODY_RULE if cx_iso(body, session_id) else ""))
+    if arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence:
+        required_control_sentence = MC_HEAD_RE.sub("", required_control_sentence).replace("この前提で進めます。", MC_TAIL, 1)
+        if isinstance(arc6_info, dict) and arc6_info.get("head"):
+            arc6_info["head"] = required_control_sentence
+        if isinstance(claim, dict) and claim.get("head"):
+            claim["head"] = required_control_sentence
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     req_plan: list[dict] = []
     req_standing: list[dict] = []

@@ -136,3 +136,19 @@ try:
     print("OK turn 6: second C stays M")
 finally:
     core.cx_level = _orig_cx
+
+# 9) 作業版の試作 esc=MC：二度目は内容 M のまま、言い方で主導を強める
+seen_level.clear(); core.cx_level = _spy
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            out, _ = dmod.run(4, extra={"protocol": "dev", "cxEscalate": "MC", "arc6Plan": plan}, sid="TEST-MC1")
+            a6 = out["meta"]["arc6"]
+            assert a6["escalated"] == {"from": "M", "to": "MC"}, a6.get("escalated")
+            assert (not a6.get("head")) or "この前提で進めます" not in a6["head"] or core.MC_TAIL in a6["head"], a6.get("head")
+        except core.ExperimentError:
+            pass
+    assert seen_level.get("A") == "M", seen_level
+    print("OK esc=MC: second A stays M with control wording")
+finally:
+    core.cx_level = _orig_cx
