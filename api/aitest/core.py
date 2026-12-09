@@ -79,6 +79,9 @@ PROTOCOLS: dict[str, dict[str, Any]] = {
 PROTOCOLS["main-v2"] = dict(json.loads(json.dumps(PROTOCOLS["main-v1"])), cxEscalate="H", cxStanding="on", cxKeepC="on")
 # 「dev」：正式版と同じ設定から始め、試験用の番号に限って URL の旋鈕で変えられる（次の正式版を作るための作業版）。
 PROTOCOLS["dev"] = json.loads(json.dumps(PROTOCOLS["main-v2"]))
+# 12/10 試作「k1」（使用者 02:58：ボタンが AI の明確な動作になったので強い違反は要らない、曲解でよい）：A・C は曲解 K、B は違反 M、二度目は M。
+# 教授に試してもらう候補。凍結は使用者の確認のあと（protocol_lock.py --set k1）。
+PROTOCOLS["k1"] = dict(json.loads(json.dumps(PROTOCOLS["main-v2"])), cxStrength={"A": "K", "B": "M", "C": "K"}, cxEscalate="M")
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "prepare", "protocol", "streamEarly"}
@@ -4214,7 +4217,7 @@ def cx_level(body: dict, session_id: str, key: str) -> str:
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
     if v == "CB" and key == "A" and not body.get("protocol"):   # 12/9 試作：選択盲の型（試験用の番号だけ。正式の固定設定では使わない）
         return "CB"
-    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") == "dev":   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
+    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") in ("dev", "k1"):   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
         return "K"
     if v == "K":
         return "M"

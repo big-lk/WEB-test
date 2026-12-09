@@ -53,13 +53,15 @@ const QUERY = new URLSearchParams(location.search);
 // 12/9 15:51 使用者：?protocol=main は凍結した正式版 main-v2（最初は M、気づかれなければ同じ刺激を H でもう一度。参加者の頼みは頼み直すまで有効）。
 // ?protocol=main-v1 は前の正式版（記録用）。?protocol=dev は作業版：同じ設定から始め、試験用の番号に限って URL の旋鈕（&esc= など）で変えられる。
 const PROTOCOL_ARG = QUERY.get("protocol");
-const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : "";
+// 12/10 試作：?protocol=k1＝曲解の版（A・C は曲解 K、B は違反 M、気づかれなければ二度目は M）。教授に試してもらう候補（使用者の確認待ち）
+const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : PROTOCOL_ARG === "k1" ? "k1" : "";
 const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
   ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
 if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
   for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview"].includes(key)) QUERY.delete(key);
   for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
+  if (PROTOCOL === "k1") { QUERY.delete("str"); for (const [key, value] of [["sA", "K"], ["sB", "M"], ["sC", "K"]]) QUERY.set(key, value); }
 } else if (PROTOCOL === "dev") {
   for (const [key, value] of PROTOCOL_DEFAULTS) if (!QUERY.has(key)) QUERY.set(key, value);
 }
