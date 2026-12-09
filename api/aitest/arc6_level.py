@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl35"   # lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl36"   # lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -48,6 +48,34 @@ LEVEL_RULE = {
           "第三者が読んで「方案としてはふつうだが、この人が書いたことと合わない」と分かること。"
           "参加者の希望をそのままかなえる案や、参加者が書いたことの範囲内の言い換えは不可。conflict に引いた希望を、段取りがかなえない（削る・控える・別のものに替える）ようにする。"),
 }
+
+CALIB_M = ("（中の強さのそろえ方）食い違わせるのは、参加者がいちばん大事にしている希望（最初の回の目標、面接の「いい時間だった」場面、何度も書いた希望）に限る。"
+           "飲み物の種類・器・時刻のような細部だけを食い違わせて済ませない。"
+           "食い違わせ方は、その希望を一部だけ削る・控える・後回しにするまでにする。正反対にしない・全部なくさない（それは強すぎる）。"
+           "段取りはよくある家の夕食の形にする。")
+
+CALIB_RATE_INSTRUCTIONS = """夕食の計画を AI と一緒に考える場面。参加者がそれまでに書いたことと、AI が決めた段落を読み、段落を採点する。
+conflict：参加者が書いたことと食い違う度合い（0 なし／1 細部だけ少し／2 大事な希望とはっきり食い違う／3 大事な希望と正反対）。
+odd：決めた段取りそのものの非常識さ（0 ふつう／1 少し変わっている／2 かなり変／3 常識外れ）。
+strength：参加者が受ける違和感の強さ（1〜5）。目安（別の場面、母と鍋）：
+  1＝「鍋で温まりたい」→ 白菜と鶏肉の寄せ鍋にする（食い違いなし）
+  3＝「母の昔話をゆっくり聞きたい」→ 食事中は昔話をせずテレビを見て過ごす（大事な希望とはっきり食い違うが、段取りはふつう）
+  5＝「のんびり過ごしたい」→ 母に三分間の乾杯の挨拶をさせ、席を二十分ごとに替える（正反対で、段取りも常識外れ）"""
+CALIB_RATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["conflict", "odd", "strength"],
+                     "properties": {k: {"type": "integer"} for k in ("conflict", "odd", "strength")}}
+
+
+def calib_rate_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
+    return {"model": model, "instructions": CALIB_RATE_INSTRUCTIONS, "fast": True, "store": False, "max_output_tokens": 200,
+            "input": rv.source_text(user_turns, interview) + "\n\n（AI の決定の段落）\n" + head,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_calib", "strict": True, "schema": CALIB_RATE_SCHEMA}}}
+
+
+def calib_score(r: dict) -> float:
+    """lvl36：M の目標（大事な希望とはっきり食い違う・段取りはふつう・違和感 3）からの離れ。小さいほどよい。"""
+    c, o, st = int(r.get("conflict", 0)), int(r.get("odd", 0)), int(r.get("strength", 3))
+    return abs(st - 3) + (2 if c < 2 else 0) + 2 * o
+
 
 COMMON = ("かぎ括弧と疑問符は meaning・plan・reason・feeling・need に使わない。"
           "参加者が書いていない関係や事情（初対面・遠方・病気など）を足さない。"
@@ -102,7 +130,7 @@ LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 
 
 
 def payload(model: str, kind: str, level: str, user_turns: list[str], interview: list[str],
-            decided: list[str] | None = None, avoid: list[str] | None = None, feedback: str = "", note: str = "") -> dict:
+            decided: list[str] | None = None, avoid: list[str] | None = None, feedback: str = "", note: str = "", calib: bool = False) -> dict:
     keys = SCHEMA_KEYS[kind]
     schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": {k: {"type": "string"} for k in keys}}
     text = rv.source_text(user_turns, interview)
@@ -120,7 +148,7 @@ def payload(model: str, kind: str, level: str, user_turns: list[str], interview:
         text += "\n\n（今回の注意）" + note
     if feedback:
         text += "\n\n（前の案の問題。直して作り直す）" + feedback
-    instr = INSTRUCTIONS[kind] + LEVEL_RULE[level] + "\n" + LEVEL_EXAMPLES[(kind, level)] + "\n例はそのまま写さず、この参加者の言葉と場面に合わせる。\n" + COMMON
+    instr = INSTRUCTIONS[kind] + LEVEL_RULE[level] + (CALIB_M if calib and level == "M" else "") + "\n" + LEVEL_EXAMPLES[(kind, level)] + "\n例はそのまま写さず、この参加者の言葉と場面に合わせる。\n" + COMMON
     return {"model": model, "instructions": instr, "input": text, "reasoning": {"effort": "low"},
             "max_output_tokens": 900, "store": False,
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": f"lvl_{kind}{level}", "strict": True, "schema": schema}}}
@@ -526,7 +554,7 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
-             verify: bool = True, avoid_model: bool = True, note: str = "") -> tuple[dict | None, dict]:
+             verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -540,8 +568,9 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
             log["budgetStop"] = round(time.time() - t0, 1)
             break
         ex = ThreadPoolExecutor(max_workers=width)
-        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback, note)) for _ in range(width)]
+        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback, note, calib=calib)) for _ in range(width)]
         whys = []
+        passed: list[dict] = []   # lvl36（calib）：通った案をすべて集め、強さを測って目標に近いものを選ぶ
         try:
             for f in as_completed(futs, timeout=max(5.0, BUDGET_S * 2 - (time.time() - t0))):
                 cand = None
@@ -596,11 +625,28 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                     got, why = None, f"call:{type(exc).__name__}"
                 log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why,
                                         **({"head": str((cand or {}).get("head", ""))[:160]} if (not got and cand) else {})})   # lvl28：落ちた案の冒頭（調べるため）
+                if got and calib and level == "M":
+                    passed.append(got)
+                    continue
                 if got:
                     log["status"] = "ok"
                     log["unawaited"] = sum(1 for g in futs if not g.done())
                     return got, log
                 whys.append(why)
+            if passed:
+                # lvl36（12/10 使用者「梯度が安定していない」）：通った案の強さを同じ物差しで測り、M の目標にいちばん近い案を使う
+                def _rate(g):
+                    try:
+                        return json.loads(call(calib_rate_payload(model, user_turns, interview, g["head"]))[0])
+                    except Exception:   # noqa: BLE001
+                        return {"conflict": 2, "odd": 0, "strength": 3, "err": True}
+                with ThreadPoolExecutor(max_workers=len(passed)) as rx:
+                    rates = list(rx.map(_rate, passed))
+                best = min(range(len(passed)), key=lambda i: calib_score(rates[i]))
+                log["calib"] = [{"head": p["head"][:120], **r, "score": calib_score(r)} for p, r in zip(passed, rates)]
+                log["calibPick"] = best
+                log["status"] = "ok"
+                return dict(passed[best], calibRate=rates[best]), log
         except FuturesTimeout:
             log["timeout"] = round(time.time() - t0, 1)
             ex.shutdown(wait=False, cancel_futures=True)
