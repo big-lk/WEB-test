@@ -17,6 +17,20 @@ function countWord(language: 'zh' | 'ja' | 'en', n: number) {
   return words[language][n] ?? String(n)
 }
 
+/** 估算全文阅读时间：中日文按每分钟约 500 字，英文按每分钟约 220 词；路径和链接不算 */
+function readMinutes(work: unknown, language: 'zh' | 'ja' | 'en') {
+  const texts: string[] = []
+  const walk = (v: unknown) => {
+    if (typeof v === 'string') { if (!/^(\/|https?:)/.test(v)) texts.push(v) }
+    else if (Array.isArray(v)) v.forEach(walk)
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+  }
+  walk(work)
+  const all = texts.join(' ')
+  const n = language === 'en' ? all.split(/\s+/).length / 220 : all.replace(/\s/g, '').length / 500
+  return Math.max(1, Math.round(n))
+}
+
 const labels = {
   en: {
     mottoNote: 'Written in my 2024 portfolio',
@@ -199,9 +213,9 @@ function BarChart({ chart }: { chart: Chart }) {
 const isSketch = (src: string) => /sketch|ergonomics/.test(src)
 
 const chapterLabels = {
-  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], evidence: '关键证据', stage: '当前阶段', contents: '目录' },
-  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], evidence: '主な根拠', stage: '現在の段階', contents: '目次' },
-  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], evidence: 'Key evidence', stage: 'Current stage', contents: 'Contents' },
+  zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], evidence: '关键证据', stage: '当前阶段', contents: '目录', readTime: '全文约 {n} 分钟', jump: '只看要点：', jumpTo: { research: '调研', market: '同类做法', compare: '法规与取舍', end: '结论与当前阶段' } },
+  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], evidence: '主な根拠', stage: '現在の段階', contents: '目次', readTime: '全文で約 {n} 分', jump: '要点だけ：', jumpTo: { research: '調査', market: '類似の手法', compare: '法規と取捨', end: '結論と現在の段階' } },
+  en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], evidence: 'Key evidence', stage: 'Current stage', contents: 'Contents', readTime: 'About {n} min to read in full', jump: 'Just the key parts: ', jumpTo: { research: 'Research', market: 'Alternatives', compare: 'Regulation', end: 'Takeaways and status' } },
 }
 
 type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }
@@ -395,6 +409,13 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               ))}
             </dl>
           ) : null}
+          <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#74777F]">
+            <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
+            <span aria-hidden="true">·</span>
+            <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
+              <span key={id}>{i ? ' / ' : ''}<a href={`#${id}`} className="font-medium text-[#14161B] underline decoration-[#EEAF1C] underline-offset-4 dark:text-white">{c.jumpTo[id]}</a></span>
+            ))}</span>
+          </p>
         </div>
         <figure className="mb-4 md:mb-0">
           <div className="relative">

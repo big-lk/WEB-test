@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useMemo } from 'react'
 import { useLanguage } from '../components/language-context'
-import { getOrderedPortfolioWorks } from '../lib/portfolio-data'
+import { getOrderedPortfolioWorks, workGroups } from '../lib/portfolio-data'
 import KanseiField from '../components/kansei-field'
 
 const copy = {
@@ -17,14 +17,15 @@ const copy = {
     sign: 'This is not the end, only the beginning.',
     primary: 'View Works',
     secondary: 'Research Focus',
-    status: 'Sapporo City University · Human Information Design',
+    status: 'HCI master’s, Sapporo City University · graduating Apr 2027 · Japanese JLPT N1',
+    resume: 'Résumé',
     heroNote: 'Design research, product meaning, and human-centered technology.',
     exploreTitle: 'Career Information',
     exploreText: 'Industrial Design B.Eng. and Human Information Design master’s student, seeking product manager / interaction design roles.',
     valueTitle: 'How I Work',
     valueText: 'I locate the specific break in use, decide whether the interface should prompt, explain, record, or return the decision, then compare how attention and judgment change.',
     selectedWorks: 'Selected Work',
-    selectedWorksText: 'Ordered by relevance to the roles I am applying for: product and AI cases first, then exploratory concepts, then internship and coursework.',
+    selectedWorksText: 'Ordered by relevance to the roles I am applying for: five main cases first; explorations, an internship and coursework are folded below.',
     researchLink: 'See six research topics',
     about: 'Background and Skills',
     aboutText: 'Work includes a WeChat mini program taken from survey to release, research on who leads an AI conversation (eye-tracking study under way), and concepts and prototypes for a fridge, home appliances, and a driving HMI. Tools: Figma, Adobe, C4D, Blender, After Effects.',
@@ -55,14 +56,15 @@ const copy = {
     sign: 'これは終わりではない。始まりにすぎない。',
     primary: '作品を見る',
     secondary: '研究を見る',
-    status: '札幌市立大学 · 人間情報デザイン',
+    status: '札幌市立大学 人間情報デザイン 修士 · 2027年4月修了予定 · 日本語能力試験 N1',
+    resume: '履歴書',
     heroNote: 'デザインリサーチ、プロダクトの意味、人間中心のテクノロジー。',
     exploreTitle: '応募情報',
     exploreText: '工業デザイン学士、人間情報デザイン修士前期。志望はプロダクトマネージャー / インタラクションデザイン。',
     valueTitle: '仕事の進め方',
     valueText: '具体的な利用の断点を見つけ、UIが提示・説明・記録・本人の判断のどれを担うか決め、注意と判断の変化を比較します。',
     selectedWorks: '作品',
-    selectedWorksText: '志望との関連順：プロダクト体験と AI の主な事例、探索的なコンセプト、インターンと授業課題。',
+    selectedWorksText: '志望との関連順に、主な事例 5 つを先に並べました。探索的なコンセプト、インターン、授業課題は下にまとめています。',
     researchLink: '六つの研究テーマを見る',
     about: '背景とスキル',
     aboutText: 'アンケートから公開まで行った WeChat ミニプログラム、視線計測実験を進めている AI 対話の主導権の研究、冷蔵庫・家電・運転 HMI のコンセプトとプロトタイプがあります。Figma、Adobe、C4D、Blender、After Effects を使います。',
@@ -93,14 +95,15 @@ const copy = {
     sign: '这不是终点，只是开始。',
     primary: '看作品',
     secondary: '看研究课题',
-    status: '札幌市立大学 · 人间情报设计（人机交互 HCI 方向）',
+    status: '札幌市立大学 人间情报设计（HCI）硕士 · 预计 2027.04 毕业 · 日语 N1',
+    resume: '简历',
     heroNote: '前期做产品系统，后期研究人的判断与感受。',
     exploreTitle: '求职信息',
     exploreText: '工业设计（工科）本科，人间情报设计（人机交互 HCI 方向）硕士在读。求职方向：产品经理 / 交互设计。',
     valueTitle: '我的工作方法',
     valueText: '先在具体场景里找到用户卡住的那一刻，再定义要解决的需求，最后做成能被体验和比较的原型。',
     selectedWorks: '代表项目',
-    selectedWorksText: '按求职相关度排序：先是产品体验与 AI 的主案例，再是探索性概念，最后是实习与课程。',
+    selectedWorksText: '按求职相关度排序，先列 5 个主案例；探索性概念、实习与课程收在下面。',
     researchLink: '看六个研究课题',
     about: '背景与能力',
     aboutText: '做过从问卷到上线的微信小程序、正在做眼动实验的 AI 对话主导权研究，也有冰箱、家电和驾驶 HMI 的概念与原型。用 Figma、Adobe、C4D、Blender 和 After Effects 做界面、模型与动画。',
@@ -166,16 +169,103 @@ const homeTeasers: Record<string, Record<string, string>> = {
   },
 }
 
+/** 首屏下方“从哪里看起”：按读者来意给 2–3 个入口（第 10 轮，读者 30 秒走查） */
+const RESUME_PDF = '/resume/kong-weipeng-resume-cn.pdf'
+const HMI_PDF = '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf'
+const readerPaths: Record<string, { title: string; note: string; more: string; moreNote: string; paths: { who: string; want: string; links: [string, string][] }[] }> = {
+  zh: {
+    title: '从哪里看起',
+    note: '按你的来意，30 秒内找到想看的。',
+    more: '另外 6 个项目',
+    moreNote: '探索性概念、校地合作、企业实习与课程',
+    paths: [
+      { who: '招聘 / HR', want: '学历、毕业时间、语言和求职方向，一页看完。', links: [['网页简历', '/resume'], ['下载 PDF 简历（中文）', RESUME_PDF]] },
+      { who: '产品经理 / 交互面试官', want: '需求从哪来、怎么取舍、怎么验证：', links: [['好久没吃 · 已上线的小程序', '/works/taste-again'], ['AI 对话主导权 · 硕士研究', '/works/ai-judgement'], ['自我演说家 · Web 原型', '/works/iiyodomi']] },
+      { who: '汽车 HMI', want: '法规边界、分心控制与 VR 实验：', links: [['道路注意价值 HMI', '/works/driving-attention'], ['HMI 版 PDF 简历', HMI_PDF]] },
+      { who: '设计同行', want: '推导过程、放弃过的方向和界面细节：', links: [['冰箱灯寻', '/works/fridge-timeline'], ['AI 预测图像烤箱', '/works/oven-state-timing'], ['FrameTrace', '/works/frametrace']] },
+    ],
+  },
+  ja: {
+    title: 'どこから見るか',
+    note: 'ご用件ごとに、30 秒で目当ての情報へ。',
+    more: 'ほか 6 作品',
+    moreNote: '探索的なコンセプト、地域連携、企業インターン、授業課題',
+    paths: [
+      { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['PDF をダウンロード（中国語）', RESUME_PDF]] },
+      { who: 'PM・UX の面接官の方', want: 'ニーズの根拠、取捨選択、検証の方法：', links: [['好久没吃 · 公開中のミニプログラム', '/works/taste-again'], ['AI 対話の主導権 · 修士研究', '/works/ai-judgement'], ['言い淀み · Web 試作', '/works/iiyodomi']] },
+      { who: '車載 HMI', want: '法規の範囲、注意散漫の抑え方、VR 実験：', links: [['道路への注意に価値を置く HMI', '/works/driving-attention'], ['HMI 版 PDF（中国語）', HMI_PDF]] },
+      { who: 'デザイナーの方', want: '検討の過程、捨てた案、画面の細部：', links: [['冷蔵庫ライトナビ', '/works/fridge-timeline'], ['AI 予測画像オーブン', '/works/oven-state-timing'], ['FrameTrace', '/works/frametrace']] },
+    ],
+  },
+  en: {
+    title: 'Where to start',
+    note: 'Pick what you came for; each path takes about 30 seconds.',
+    more: 'Six more projects',
+    moreNote: 'Explorations, a university–city project, an internship and coursework',
+    paths: [
+      { who: 'Recruiters', want: 'Education, graduation date, languages and target roles on one page.', links: [['Web résumé', '/resume'], ['Download PDF (Chinese)', RESUME_PDF]] },
+      { who: 'PM / UX interviewers', want: 'Where the need came from, the trade-offs, how it was tested:', links: [['Long Time No Taste · live mini program', '/works/taste-again'], ['Who leads an AI conversation · master’s research', '/works/ai-judgement'], ['Self Speaker · web prototype', '/works/iiyodomi']] },
+      { who: 'Automotive HMI', want: 'Regulatory limits, distraction control and the VR study:', links: [['HMI that values attention to the road', '/works/driving-attention'], ['HMI résumé PDF (Chinese)', HMI_PDF]] },
+      { who: 'Fellow designers', want: 'How it was worked out, the directions dropped, the interface detail:', links: [['Fridge Light Finder', '/works/fridge-timeline'], ['AI Prediction Oven', '/works/oven-state-timing'], ['FrameTrace', '/works/frametrace']] },
+    ],
+  },
+}
+
 export default function Home() {
   const { language } = useLanguage()
   const t = copy[language]
   const works = useMemo(() => getOrderedPortfolioWorks(language), [language])
+  const r = readerPaths[language]
+  const mainIds: readonly string[] = workGroups[0].ids
+  const mainWorks = works.filter((w) => mainIds.includes(w.id))
+  const moreWorks = works.filter((w) => !mainIds.includes(w.id))
+
+  const renderRow = (work: (typeof works)[number], i: number) => (
+    <li key={work.title} className="border-b border-black/[0.08] dark:border-white/10">
+      <Link href={work.href} className="group grid grid-cols-[28px_minmax(0,1fr)_72px] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
+        <span className="font-mono text-[12px] tabular-nums text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
+        <span className="min-w-0">
+          <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
+          <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
+        </span>
+        <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
+        <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
+          {work.image ? <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
+        </span>
+      </Link>
+    </li>
+  )
 
   return (
     <main>
       <KanseiField hero={t} />
 
       <div className="mx-auto max-w-6xl px-5 pb-24 pt-20 md:px-8 md:pt-28">
+        {/* 从哪里看起：按读者来意分流 */}
+        <section aria-label={r.title} className="mb-24 grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{r.title}</p>
+            <p className="mt-2 text-[13px] leading-6 text-[#74777F]">{r.note}</p>
+          </div>
+          <div className="grid gap-px overflow-hidden rounded-[14px] bg-black/[0.08] ring-1 ring-black/[0.08] dark:bg-white/10 dark:ring-white/10 sm:grid-cols-2">
+            {r.paths.map((p) => (
+              <div key={p.who} className="bg-[#F6F4EF] p-5 dark:bg-[#141519]">
+                <p className="text-[15px] font-semibold text-[#14161B] dark:text-white">{p.who}</p>
+                <p className="mt-1 text-[13px] leading-6 text-[#74777F]">{p.want}</p>
+                <ul className="mt-3 grid gap-1.5">
+                  {p.links.map(([label, href]) => (
+                    <li key={href}>
+                      {href.endsWith('.pdf')
+                        ? <a href={href} target="_blank" rel="noreferrer" className="text-[14px] font-medium text-[#14161B] no-underline hover:text-[#A87A07] dark:text-white">{label} ↓</a>
+                        : <Link href={href} className="text-[14px] font-medium text-[#14161B] no-underline hover:text-[#A87A07] dark:text-white">{label} →</Link>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* 关于 */}
         <section className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">01 · {t.about}</p>
@@ -215,22 +305,17 @@ export default function Home() {
           <div>
             <p className="max-w-[720px] text-[17px] leading-[1.95] text-[#3B3E46] dark:text-neutral-300">{t.selectedWorksText}</p>
             <ol className="mt-8 border-t border-black/[0.12] dark:border-white/15">
-              {works.map((work, i) => (
-                <li key={work.title} className="border-b border-black/[0.08] dark:border-white/10">
-                  <Link href={work.href} className="group grid grid-cols-[28px_minmax(0,1fr)_72px] items-center gap-x-4 gap-y-1 py-5 no-underline md:grid-cols-[36px_minmax(0,1fr)_160px_150px] md:gap-x-6">
-                    <span className="font-mono text-[12px] tabular-nums text-[#A4A6AD]">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="min-w-0">
-                      <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
-                      <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
-                    </span>
-                    <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
-                    <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
-                      {work.image ? <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {mainWorks.map((work, i) => renderRow(work, i))}
             </ol>
+            <details className="group/more border-b border-black/[0.08] dark:border-white/10">
+              <summary className="flex cursor-pointer list-none items-baseline gap-3 py-5 text-[15px] font-semibold text-[#14161B] dark:text-white [&::-webkit-details-marker]:hidden">
+                <span className="font-mono text-[12px] text-[#A87A07] transition group-open/more:rotate-90">▸</span>
+                {r.more}<span className="text-[13px] font-normal text-[#74777F]">{r.moreNote}</span>
+              </summary>
+              <ol className="border-t border-black/[0.08] dark:border-white/10">
+                {moreWorks.map((work, i) => renderRow(work, mainWorks.length + i))}
+              </ol>
+            </details>
             <Link href="/works" className="mt-6 inline-block text-[14px] font-semibold text-[#14161B] dark:text-white">{t.primary} →</Link>
           </div>
         </section>

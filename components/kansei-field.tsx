@@ -11,7 +11,7 @@ import { FIELD_IDS, FIELD_SHORT, kansei } from '../lib/kansei'
 import { LOGO_SVG } from '../lib/logo-paths'
 import { VERT, FRAG } from '../lib/field-shaders'
 
-type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; motto?: string; mottoNote?: string; primary: string; secondary: string; status: string }
+type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; motto?: string; mottoNote?: string; primary: string; secondary: string; status: string; resume?: string }
 
 const FC: Record<Language, {
   stir: string; tags: string[]; rail: [string, string]; scroll: string
@@ -358,8 +358,9 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
               <div className="mt-7 flex gap-2.5">
                 <Link href="/works" className="rounded-[13px] bg-[#14161B] px-5 py-3 text-[13px] font-semibold text-white no-underline shadow-[0_6px_18px_rgba(20,22,27,0.18)] transition hover:bg-[#262931] dark:bg-white dark:text-[#14161B]">{hero.primary} →</Link>
                 <Link href="/research" className="glass rounded-[13px] px-5 py-3 text-[13px] font-semibold text-[#14161B] no-underline dark:text-white">{hero.secondary}</Link>
+                {hero.resume ? <Link href="/resume" className="self-center px-2 text-[13px] font-semibold text-[#14161B] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-white">{hero.resume}</Link> : null}
               </div>
-              <p className="mt-7 hidden items-center gap-2 text-[11.5px] text-[#74777F] md:flex"><i className="size-[7px] rounded-full bg-[#5DBB7A] shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
+              <p className="mt-6 flex items-start gap-2 text-[12px] leading-5 text-[#74777F] md:mt-7 md:items-center md:text-[11.5px]"><i className="mt-1.5 size-[7px] shrink-0 rounded-full bg-[#5DBB7A] md:mt-0 shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
             </div>
           </div>
         </div>
