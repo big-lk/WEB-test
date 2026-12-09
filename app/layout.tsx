@@ -13,11 +13,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: '孔维鹏｜产品设计作品集',
     description: portfolioDescription,
-    images: ['/og-kansei.png'],
+    images: ['/og-kansei.jpg'],
     type: 'website',
     url: '/',
   },
-  metadataBase: new URL('https://lkdesigner.top'),
+  metadataBase: new URL('https://www.lkdesigner.top'),
   alternates: {
     canonical: '/',
   },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: '孔维鹏｜产品设计作品集',
     description: portfolioDescription,
-    images: ['/og-kansei.png'],
+    images: ['/og-kansei.jpg'],
   },
 }
 

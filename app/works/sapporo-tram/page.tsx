@@ -78,6 +78,7 @@ export default function TramCasePage() {
                   type="button"
                   onClick={() => showCase(id)}
                   aria-pressed={active}
+                  aria-label={label}
                   className={`group block w-full overflow-hidden rounded-lg bg-neutral-900 text-left ring-offset-2 ring-offset-[#F1EFEA] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b58319] dark:ring-offset-[#0F1013] ${active ? 'ring-2 ring-[#b58319]' : ''}`}
                 >
                   <img src={`/exhibits/sapporo-tram/thumbs/${id.toLowerCase()}.webp`} alt={label} width={800} height={172} loading="lazy" className="block h-auto w-full transition duration-300 group-hover:scale-[1.03]" />

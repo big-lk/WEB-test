@@ -1,17 +1,15 @@
 import type { Metadata } from 'next'
+import { caseMetadata } from '../../../lib/case-metadata'
+
+const base = caseMetadata('frametrace')
+const title = 'FrameTrace｜手势取景 MR 摄影'
+const images = ['/works/frametrace/v2/lens-native.zh.jpg']
 
 export const metadata: Metadata = {
-  title: 'FrameTrace｜手势取景 MR 摄影',
-  description: '双手比出取景框，对照手机镜头给出焦距与绿灯；拍下后机位留在原地，后来的人对齐复拍。',
-  openGraph: {
-    title: 'FrameTrace｜手势取景 MR 摄影',
-    description: '双手比框，框对上手机的镜头就亮绿灯。',
-    images: ['/works/frametrace/v2/lens-native.zh.jpg'],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    images: ['/works/frametrace/v2/lens-native.zh.jpg'],
-  },
+  ...base,
+  title,
+  openGraph: { ...base.openGraph, title, images },
+  twitter: { ...base.twitter, title, images },
 }
 
 export default function FrameTraceLayout({ children }: Readonly<{ children: React.ReactNode }>) {

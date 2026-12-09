@@ -407,7 +407,7 @@ export default function FrameTraceCasePage() {
             <div><Sub>{t.webTitle}</Sub><Bullets items={[...t.web]} mark="✓" /><p className="mt-3 text-[13px] leading-6 text-[#74777F]">{t.webVerified}</p></div>
           </div>
           <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <a href={demo} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-[12px] bg-[#14161B] px-4 py-2.5 text-[13px] font-semibold text-white no-underline transition hover:bg-[#A87A07] dark:bg-white dark:text-[#14161B]">{t.tryIt} ↗</a>
+            <a href={`${demo}?lang=${language}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-[12px] bg-[#14161B] px-4 py-2.5 text-[13px] font-semibold text-white no-underline transition hover:bg-[#A87A07] dark:bg-white dark:text-[#14161B]">{t.tryIt} ↗</a>
             <span className="max-w-[520px] text-[13px] leading-6 text-[#74777F]">{t.tryNote}</span>
           </div>
           <Sub>{t.openTitle}</Sub>
