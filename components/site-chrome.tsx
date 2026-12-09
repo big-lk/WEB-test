@@ -204,12 +204,22 @@ function SiteFooter() {
   )
 }
 
+function SkipLink() {
+  const { language } = useLanguage()
+  return (
+    <a href="#content" className="sr-only z-[80] rounded-[10px] bg-[#14161B] px-4 py-2 text-[13px] font-semibold text-white no-underline focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2">
+      {language === 'en' ? 'Skip to content' : language === 'ja' ? '本文へ移動' : '跳到正文'}
+    </a>
+  )
+}
+
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
     <LanguageProvider>
       <div className="paper-bg" aria-hidden="true" />
+      <SkipLink />
       <SiteHeader />
-      {children}
+      <div id="content" tabIndex={-1} className="outline-none">{children}</div>
       <SiteFooter />
       <LightboxHost />
       <div className="paper-grain" aria-hidden="true" />

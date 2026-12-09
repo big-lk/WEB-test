@@ -343,7 +343,7 @@ export default function TasteAgainCasePage() {
               <table className="w-full border-collapse text-left text-[14px] leading-7">
                 <thead>
                   <tr className="border-b border-[#14161B] dark:border-white/40">
-                    {t.scenes.columns.map((c, i) => <th key={i} className={`py-3 pr-4 font-semibold ${i === 1 ? 'text-[#886100] dark:text-[#EEAF1C]' : ''}`}>{c}</th>)}
+                    {t.scenes.columns.map((c, i) => <th key={i} className={`py-3 pr-4 font-semibold ${i === 1 ? 'text-[#886100] dark:text-[#EEAF1C]' : ''}`}>{c || <span className="sr-only">{en ? 'Item' : language === 'ja' ? '項目' : '项目'}</span>}</th>)}
                   </tr>
                 </thead>
                 <tbody>

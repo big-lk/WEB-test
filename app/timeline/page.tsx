@@ -447,7 +447,7 @@ export default function TimelinePage() {
                         className="group overflow-hidden rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl no-underline transition hover:border-[#A87A07] dark:border-white/10 dark:bg-neutral-900"
                       >
                         {work.image && (
-                          <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full bg-[#F3F0EA] object-cover transition duration-500 group-hover:scale-[1.03]" />
+                          <img src={work.cover ?? work.image} alt="" loading="lazy" className="aspect-[16/10] w-full bg-[#F3F0EA] object-cover transition duration-500 group-hover:scale-[1.03]" />
                         )}
                         <span className="block px-2 py-1.5 text-xs font-medium leading-5 text-neutral-800 dark:text-neutral-200">{work.title}</span>
                       </Link>
