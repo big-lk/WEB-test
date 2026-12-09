@@ -75,6 +75,12 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         works: ['smart-oven-timing'],
       },
       {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785 分',
+        description: 'TOEIC 听力与阅读 IP 考试（线上）。',
+      },
+      {
         period: '2024.09',
         kind: 'milestone',
         title: '日语 JLPT N1',
@@ -167,6 +173,12 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         works: ['smart-oven-timing'],
       },
       {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785点',
+        description: 'TOEIC Listening & Reading IPテスト（オンライン）。',
+      },
+      {
         period: '2024.09',
         kind: 'milestone',
         title: '日本語能力試験 N1',
@@ -257,6 +269,12 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         subtitle: 'Independent project',
         description: 'A side screen shows how the food will look at the current time and temperature, so people adjust while watching. Interface prototype made in Photoshop; a 66-person survey; presented at Kansei Forum Sapporo 2025.',
         works: ['smart-oven-timing'],
+      },
+      {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785',
+        description: 'TOEIC Listening & Reading IP test (online).',
       },
       {
         period: '2024.09',
