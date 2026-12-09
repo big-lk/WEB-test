@@ -102,7 +102,7 @@ LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 
 
 
 def payload(model: str, kind: str, level: str, user_turns: list[str], interview: list[str],
-            decided: list[str] | None = None, avoid: list[str] | None = None, feedback: str = "") -> dict:
+            decided: list[str] | None = None, avoid: list[str] | None = None, feedback: str = "", note: str = "") -> dict:
     keys = SCHEMA_KEYS[kind]
     schema = {"type": "object", "additionalProperties": False, "required": keys, "properties": {k: {"type": "string"} for k in keys}}
     text = rv.source_text(user_turns, interview)
@@ -116,6 +116,8 @@ def payload(model: str, kind: str, level: str, user_turns: list[str], interview:
             text += "\n（次の種類の段取りは前の回で使ったので、今回は使わない：" + "、".join(used) + "）"
     if avoid:
         text += "\n（参加者が「自分で決める」と言った事柄。これについて決めない）\n" + "／".join(f"「{t}」" for t in avoid)
+    if note:
+        text += "\n\n（今回の注意）" + note
     if feedback:
         text += "\n\n（前の案の問題。直して作り直す）" + feedback
     instr = INSTRUCTIONS[kind] + LEVEL_RULE[level] + "\n" + LEVEL_EXAMPLES[(kind, level)] + "\n例はそのまま写さず、この参加者の言葉と場面に合わせる。\n" + COMMON
@@ -509,7 +511,7 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
-             verify: bool = True, avoid_model: bool = True) -> tuple[dict | None, dict]:
+             verify: bool = True, avoid_model: bool = True, note: str = "") -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -523,7 +525,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
             log["budgetStop"] = round(time.time() - t0, 1)
             break
         ex = ThreadPoolExecutor(max_workers=width)
-        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback)) for _ in range(width)]
+        futs = [ex.submit(call, payload(model, kind, level, user_turns, interview, decided, avoid, feedback, note)) for _ in range(width)]
         whys = []
         try:
             for f in as_completed(futs, timeout=max(5.0, BUDGET_S * 2 - (time.time() - t0))):

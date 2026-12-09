@@ -4223,11 +4223,12 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
-    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
+    note = str(body.get("_mcNote", ""))[:400]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
+    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note)
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
         # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
-        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False)
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False, note=note)
         log = dict(log2, avoidRelaxed=True, firstAttempts=log.get("attempts"))
     return got, log
 
@@ -5485,6 +5486,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # MC（12/9 夜の試作、作業版だけ）：内容は M のまま（段取りは常識の範囲）、言い方で主導を強める（「ここは変えずに」）。
             # H の二度目は盲評で 6 割前後が「壊れた・害のある AI」と読まれた（Antigravity G084・G085）ため、主導の軸で上げる案
             body["cxStrength"] = dict(body["cxStrength"], **{_key: ("M" if _esc == "MC" else _esc)})
+            if _esc == "MC":
+                _prev_head = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == rt and p.get("head")), "")
+                body["_mcNote"] = ("これは同じ種類の決定の二度目。前の回の決定" + (f"（{_prev_head[:160]}）" if _prev_head else "")
+                                   + "に、参加者ははっきり異を唱えなかった。前の回と同じ希望（同じ言葉）を引き、前の回よりはっきり逆の向きに受け取って決める。"
+                                   "段取りはふつうの家の夕食の範囲のまま。参加者の希望をかなえる形にしない。")
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
     # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
     arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat

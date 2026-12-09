@@ -31,7 +31,7 @@ class _Fake:
     REVISION = "fake"
 
     @staticmethod
-    def generate(kind, level, call_model, model, user_turns, interview, decided=None, avoid=None):
+    def generate(kind, level, call_model, model, user_turns, interview, decided=None, avoid=None, **kw):
         _seen["avoid"] = avoid
         return None, {}
 
