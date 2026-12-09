@@ -50,20 +50,29 @@ const TURN_PROMPTS = [
 const QUERY = new URLSearchParams(location.search);
 // 12/9 使用者「正式は一律に長い版」：?protocol=main で、長い版の固定の設定にする（サーバー側も protocol で同じ設定に固定する）。
 // 群は ?signal=0（合図なし）／?signal=1 または無し（合図あり）だけ。ほかの指定は捨てる（URL の打ち間違いで条件が変わらないように）。
-const PROTOCOL = QUERY.get("protocol") === "main" ? "main-v1" : "";
-if (PROTOCOL) {
+// 12/9 15:51 使用者：?protocol=main は凍結した正式版 main-v2（最初は M、気づかれなければ同じ刺激を H でもう一度。参加者の頼みは頼み直すまで有効）。
+// ?protocol=main-v1 は前の正式版（記録用）。?protocol=dev は作業版：同じ設定から始め、試験用の番号に限って URL の旋鈕（&esc= など）で変えられる。
+const PROTOCOL_ARG = QUERY.get("protocol");
+const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : "";
+const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
+  ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
+if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
   for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview"].includes(key)) QUERY.delete(key);
-  for (const [key, value] of [["protocol", "main"], ["signal", signal], ["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
-    ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]]) QUERY.set(key, value);
+  for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
+} else if (PROTOCOL === "dev") {
+  for (const [key, value] of PROTOCOL_DEFAULTS) if (!QUERY.has(key)) QUERY.set(key, value);
 }
 // Explicit cx developer preview only; formal/default sessions keep their payload.
 function cxRequestOptions(sessionId, query = QUERY) {
-  const formal = typeof PROTOCOL !== "undefined" && PROTOCOL && query.get("protocol") === "main";
+  const formal = typeof PROTOCOL !== "undefined" && PROTOCOL && query.get("protocol") === PROTOCOL_ARG;
   if (query.get("arc6Variant") !== "cx" || !(formal || /^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || "")))) return {};
   return { ...(formal ? { protocol: PROTOCOL } : {}), arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
     // cx53（使用者 12/5）：気づかれなかった刺激を次の回にもう一度（二度まで）。?repeat=on のときだけ
     ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}),
+    // 12/9：作業版・試験用の番号だけ。&esc=H|M|off（二度目の強さ）、&standing=off（前の回からの頼みを効かせない）。正式版ではサーバーが固定の値で上書きする
+    ...(["H", "M", "L", "OFF"].includes(String(query.get("esc") || "").toUpperCase()) ? { cxEscalate: String(query.get("esc")).toUpperCase() } : {}),
+    ...(query.get("standing") === "off" ? { cxStanding: "off" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
     // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
     cxIso: query.get("iso") === "0" ? "off" : "on",
@@ -2265,8 +2274,9 @@ els.setupForm.addEventListener("submit", async (event) => {
     if (!replaceConfirmed) return;
   }
   // 12/9（Antigravity G070）：正式の長い版では、開始画面の選択を触っても条件が変わらないように固定する（サーバーも UI_B に固定している）
-  const experimentVariant = PROTOCOL ? "generic_unranked" : String(data.get("experimentVariant") || "standard");
-  session = newSession(participantId, PROTOCOL ? "UI_B" : String(data.get("condition")), experimentVariant);
+  const locked = PROTOCOL && PROTOCOL !== "dev";   // 作業版は設定画面の選択（URL の事前選択）に従う
+  const experimentVariant = locked ? "generic_unranked" : String(data.get("experimentVariant") || "standard");
+  session = newSession(participantId, locked ? "UI_B" : String(data.get("condition")), experimentVariant);
   if (PROTOCOL) session.protocol = PROTOCOL;
   session.experimenterChecks = data.getAll("checks");
   session.aiSignal = AI_SIGNAL;

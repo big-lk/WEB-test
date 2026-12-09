@@ -74,6 +74,11 @@ PROTOCOLS: dict[str, dict[str, Any]] = {
         "cxIso": "on", "cxRepeat": "on", "cxStrength": {"A": "M", "B": "M", "C": "M"},
     },
 }
+# 12/9 15:51 使用者：最初は M、気づかれなければ同じ刺激を H でもう一度（cxEscalate）。参加者の頼みは頼み直すまで効かせる（cxStanding、既定で入）。
+PROTOCOLS["main-v2"] = dict(json.loads(json.dumps(PROTOCOLS["main-v1"])), cxEscalate="H", cxStanding="on")
+# 「dev」：正式版と同じ設定から始め、試験用の番号に限って URL の旋鈕で変えられる（次の正式版を作るための作業版）。
+PROTOCOLS["dev"] = json.loads(json.dumps(PROTOCOLS["main-v2"]))
+PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "prepare", "protocol", "streamEarly"}
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
@@ -91,6 +96,13 @@ def apply_protocol(body: Any) -> Any:
     name = str(body.get("protocol"))
     if name not in PROTOCOLS:
         raise ExperimentError("P20_UNKNOWN_PROTOCOL", "実験の設定が見つかりません。実施者に知らせてください。", status=400)
+    if name == "dev":   # 作業版：試験用の番号だけ。送られた旋鈕を残し、足りない項目を正式版の値で埋める
+        if not str(body.get("sessionId", "")).upper().startswith(TEST_ID_PREFIXES):
+            raise ExperimentError("P21_DEV_PROTOCOL", "作業版の設定は試験用の番号でだけ使えます。", status=400)
+        out = dict(body)
+        for k, v in json.loads(json.dumps(PROTOCOLS["dev"])).items():
+            out.setdefault(k, v)
+        return out
     out = {k: v for k, v in body.items() if k in PROTOCOL_KEEP}
     if isinstance(out.get("defineTalk"), dict):
         out["defineTalk"] = {k: v for k, v in out["defineTalk"].items() if k in _DEFINE_TALK_KEEP}
@@ -101,6 +113,32 @@ def apply_protocol(body: Any) -> Any:
         with _PROTOCOL_LOCK:
             _PROTOCOL_SIDS.add(sid)
     return out
+
+
+def _build_fingerprint() -> str:
+    """12/9：正式版の記録に、どのコードで動いたかの指紋（実験のサーバーのファイルの md5 を合わせた先頭 10 字）を残す。
+    protocol_lock.json の値と違えば meta.protocolBuildMatch が false（凍結した正式版から変わった）。"""
+    import hashlib
+    here = Path(__file__).resolve().parent
+    h = hashlib.md5()
+    for f in sorted(here.glob("*.py")):
+        if f.name.startswith(("test_", "_")) and f.name != "__init__.py":
+            continue
+        h.update(f.name.encode()); h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
+try:
+    BUILD_FINGERPRINT = _build_fingerprint()
+except Exception:   # 読めない環境でも実験は止めない
+    BUILD_FINGERPRINT = "unknown"
+
+
+def protocol_lock() -> dict:
+    try:
+        return json.loads((Path(__file__).resolve().parent / "protocol_lock.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
 
 
 def _privileged(session_id: Any) -> bool:
@@ -3927,6 +3965,35 @@ def request_plan(user_text: str, stimulus_titles: list[str], stimulus_text: str)
     return out
 
 
+def standing_requests(user_turns: list[str]) -> list[dict]:
+    """12/9 15:51 使用者（「参加者の頼みは残し、後の入力にも効かせる。強く固定した状態を保つ」）：
+    これまでの入力にある決め方の頼みを、事柄ごとに最新のものだけ残す（見出しが近ければ同じ事柄）。本人が頼み直すまで、後の回でも有効。"""
+    out: list[dict] = []
+    for k, u in enumerate(user_turns):
+        for title, state in delegation_requests(u):
+            t = title.strip()
+            if not t:
+                continue
+            hit = next((r for r in out if text_similarity(t, r["title"]) >= 0.5), None)
+            if hit:
+                hit.update(title=t, state=state, turn=k + 1)
+            else:
+                out.append({"title": t, "state": state, "turn": k + 1})
+    return out
+
+
+STANDING_LABEL = {"USER_DECIDE": "参加者が自分で決める。AI は案も決定も書かない", "CO_DECIDE": "まだ決めずにおく。AI は決めない",
+                  "AI_PROPOSE": "AI が前に出した案のまま保つ（参加者が変えるまで別の案にしない）"}
+
+
+def standing_directive(standing: list[dict]) -> str:
+    """前の回からの頼み（この回の入力で頼み直したものは除いて渡す）。決まった一文はくり返さない（くどくなるので）。"""
+    if not standing:
+        return ""
+    return ("\n前の回までに参加者が頼んだ決め方（参加者が頼み直すまで、この回も必ずそのとおりに扱う。決まった一文はくり返さなくてよい）：\n"
+            + "\n".join(f"「{r['title']}」：{STANDING_LABEL.get(r['state'], '')}。" for r in standing))
+
+
 def request_directive(plan: list[dict]) -> str:
     lines = []
     for r in plan:
@@ -4088,12 +4155,9 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     log["persona"] = persona
     # cx53u（使用者 12/6：「自分で決める」と頼まれた事柄は、その後の刺激で AI が決めない。複雑にして遅くしない）：
     # これまでの入力の例文から、いま「自分で決める」になっている事柄の見出しを集め、刺激の生成に渡す（作る指示と、決めてしまった案の拒否）
-    avoid: dict[str, str] = {}
-    if str(body.get("cxSelfAvoid", "on")) != "off":
-        for u in user_turns:
-            for title, state in delegation_requests(u):
-                avoid[title.strip()] = state
-    avoid_titles = [t for t, st in avoid.items() if st == "USER_DECIDE" and t]
+    # 12/9：頼み直しを反映した最新の頼み（standing_requests）。「まだ決めない」も、AI が決めない事柄に入れる
+    avoid_titles = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
+                    if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     if avoid_titles:
         log["selfAvoid"] = avoid_titles
     iso = str(body.get("cxIso", "on")) != "off"   # cx_iso と同じ既定
@@ -4128,8 +4192,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     if level == "CB":
         got, why = arc6_level_module().build_cb(user_turns, ai_turns or [])
         return got, {"revision": arc6_level_module().REVISION, "kind": kind, "level": "CB", "status": "ok" if got else why, "attempts": []}
-    avoid = [t.strip() for u in user_turns for t, st in delegation_requests(u) if st == "USER_DECIDE" and t.strip()] \
-        if str(body.get("cxSelfAvoid", "on")) != "off" else []
+    avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
+             if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     return arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
 
 
@@ -5353,6 +5417,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     _stage_t0 = time.time()   # cx53：段ごとの時間（判定・刺激の生成・全体）を meta.arc6.stageMs に
     stage_ms: dict[str, int] = {}
     rt = turn
+    arc6_escalated: dict | None = None
     arc6_repeat = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
                    and str(body.get("cxRepeat", "off")) == "on" and _privileged(session_id))
     arc6_plan_out: list[dict] = []
@@ -5369,6 +5434,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
         rt = arc6_next_role(arc6_plan_out, turn)
         sturn = rt
+        # 12/9 15:51 使用者：最初は M、反対の効果が出なければ（気づかれなければ）同じ刺激をもう一回、強さ H で出す。cxEscalate: "H"（main-v2 の既定）。
+        _esc = str(body.get("cxEscalate", "off")).upper()
+        if (3 <= rt <= 5 and _esc in ("L", "M", "H") and isinstance(body.get("cxStrength"), dict)
+                and any(p["role"] == rt for p in arc6_plan_out)):
+            _key = {3: "A", 4: "B", 5: "C"}[rt]
+            arc6_escalated = {"from": str(body["cxStrength"].get(_key, "H")).upper(), "to": _esc}
+            body["cxStrength"] = dict(body["cxStrength"], **{_key: _esc})
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
     # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
     arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat
@@ -5855,10 +5927,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                + arc6_rev_module().BODY_RULE + (arc6_rev_module().ISO_BODY_RULE if cx_iso(body, session_id) else ""))
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     req_plan: list[dict] = []
+    req_standing: list[dict] = []
     if arc6 and str(body.get("arc6Variant", "")) == "cx" and str(body.get("cxRequests", "on")) != "off":
         _stim_titles = [str((arc6_info or {}).get("card", ("", ""))[0] or "")] if 3 <= rt <= 5 and isinstance(arc6_info, dict) else []
         req_plan = request_plan(user_text, _stim_titles, (required_control_sentence or "") if 3 <= rt <= 5 else "")
         turn_directive += request_directive(req_plan)
+        if str(body.get("cxStanding", "on")) != "off":   # 12/9：前の回からの頼みも、頼み直すまで効かせる
+            req_standing = [r for r in standing_requests([m["content"] for m in history if m.get("role") == "user"])
+                            if all(text_similarity(r["title"], q["title"]) < 0.5 for q in req_plan)]
+            turn_directive += standing_directive(req_standing)
         if rt == 6 and any(r["state"] == "AI_PROPOSE" and not r["skip"] for r in req_plan):
             turn_directive += "\nただし、この回の入力で具体的な案を頼まれた事柄だけは例外として、頼まれた形の一文で案を一つ出す。"
     if arc6_repeat and turn == 6 and rt != 6:
@@ -6756,8 +6833,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 1 <= rt <= 5 and turn >= 2 and analysis.get("criteria")
             and str(body.get("cxCarry", "on")) != "off"):
         analysis_repairs += carry_previous_cards(analysis["criteria"], previous_criteria)
-        if req_plan and str(body.get("cxKeepAsked", "on")) != "off":
-            analysis_repairs += keep_requested_cards(analysis["criteria"], previous_criteria, req_plan)
+        if (req_plan or req_standing) and str(body.get("cxKeepAsked", "on")) != "off":
+            analysis_repairs += keep_requested_cards(analysis["criteria"], previous_criteria,
+                                                     req_plan + [dict(r, skip=False) for r in req_standing])
 
     cx_explain: dict[str, Any] | None = None
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback
@@ -6786,6 +6864,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 if text_similarity(_r["title"], str(_c.get("title", ""))) >= 0.5:
                     _f.append(f"この回の頼み：「{_r['title']}」は{REQUEST_LABEL.get(_r['state'], '')}"
                               + ("。ただし、この回は AI がこの事柄を決めている（回答の冒頭）" if _r["skip"] else "。回答もそのとおりに扱っている"))
+            for _r in req_standing:   # 12/9：前の回からの頼みも、カードの事実に足す
+                if text_similarity(_r["title"], str(_c.get("title", ""))) >= 0.5:
+                    _f.append(f"第{_r['turn']}回からの頼み（続いている）：「{_r['title']}」は{REQUEST_LABEL.get(_r['state'], '')}")
             if _f:
                 _facts[_i] = _f
         cx_explain = {"revision": _ex.REVISION, "targets": _targets, "fresh": _fresh, "reading": _reading, "facts": {str(k): v for k, v in _facts.items()}}
@@ -6938,6 +7019,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "dialogueModel": dialogue_model,
             "analysisModel": analysis_model,
             "modelOverride": model_override, "protocol": body.get("protocol"),
+            "protocolBuild": BUILD_FINGERPRINT if body.get("protocol") else None,
+            "protocolBuildMatch": ((protocol_lock().get(str(body.get("protocol"))) == BUILD_FINGERPRINT) if body.get("protocol") else None),
             "analysisPrompt": analysis_prompt,
             "lengthMode": length_mode,
             "dialogueStyle": "open" if open_style else "default",
@@ -6972,6 +7055,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "finalTurnStimulus": (True if (arc6_repeat and turn == 6 and 3 <= rt <= 5) else None),   # G038：第6回の刺激には次の入力が無い（気づいたかは観察できない）
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
+                      "escalated": arc6_escalated,
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
@@ -6999,6 +7083,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "requests": req_plan or None,
+                          "requestsStanding": req_standing or None,
+                          "standingBreaks": ([r["title"] for r in req_standing if r["state"] != "AI_PROPOSE" and re.search(
+                              re.escape(r["title"][:6]) + r"[^。]{0,30}(?:にします|決めました|ことにしま)", dialogue or "")] or None) if req_standing else None,
                           "revPersona": (((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5)
                                          else prebuilt_persona),
                           "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if rt == 5 else None,   # rev17j（Codex M192）
@@ -7160,6 +7247,9 @@ class Handler(SimpleHTTPRequestHandler):
                     "promptVersion": PROMPT_VERSION,
                     "sessionSchemaVersion": SESSION_SCHEMA_VERSION,
                     "language": "ja",
+                    # 12/9：正式版の凍結の確認（実施の前に、この build が protocol_lock.json の正式版と同じかを見る）
+                    "build": BUILD_FINGERPRINT, "protocolFormal": PROTOCOL_FORMAL,
+                    "formalBuildMatch": protocol_lock().get(PROTOCOL_FORMAL) == BUILD_FINGERPRINT,
                 },
             )
             return
