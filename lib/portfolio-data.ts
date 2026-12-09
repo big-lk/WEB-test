@@ -271,7 +271,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'Released WeChat MVP',
       role: 'Solo: product definition, research and UX/UI; built and released with AI development tools',
       methods: 'Formative survey, behavior-loop design, information architecture, and mobile prototyping',
-      next: 'After a formative concept survey, the working WeChat mini program was then built with AI development tools and released. No user testing or usage-data analysis yet.',
+      next: 'After a formative concept survey, the working WeChat mini program was then built with AI development tools and released. Task tests with 5–8 people are under way; usage-data analysis not yet done.',
       description: 'Records when each food was last eaten and lets you set your own interval for it. The log builds up and can be searched any time, so when you can’t decide what to eat, the flavors you haven’t had in a while come back.',
       question: 'What have I not eaten in a while, how long has it been, and is it worth choosing again today?',
       process: [
@@ -1004,7 +1004,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: 'WeChat MVP公開済み',
       role: '一人で担当：プロダクト定義、調査、UX/UI。AI 開発ツールを使って実装し、公開',
       methods: '形成的調査、行動ループ設計、情報設計、モバイルプロトタイピング',
-      next: '形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。ユーザーテストと利用データの分析は未実施。',
+      next: '形成的質問紙で概念を調査し、その後AI開発ツールを使って実際に動くWeChatミニプログラムを制作・公開した。5〜8名のタスクテストを実施中で、利用データの分析は未実施。',
       description: '食べ物ごとに前回いつ食べたかを記録し、自分の目安周期を決める。記録はたまっていつでも探せ、何を食べるか迷った時に久しぶりの味を思い出せる。',
       question: 'しばらく食べていないものを選びたい。何を、どれくらい食べていなくて、今日また食べたいか。',
       process: [
@@ -1664,7 +1664,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       status: '微信小程序 MVP 已上线',
       role: '独立完成：需求定义、调研、UX/UI，借助 AI 开发工具实现并上线',
       methods: '概念问卷、行为流程设计、微信小程序开发',
-      next: '已上线 MVP · 尚未开展用户测试与使用数据分析。',
+      next: '已上线 MVP · 5–8 人真人任务测试进行中，使用数据分析尚未开展。',
       description: '记下每种食物上次是什么时候吃的，再给它设一个自己的周期。记录攒久了随时能查，纠结今天吃什么时，能把好久没吃的味道找回来。',
       question: '决定吃什么时，人往往只想得起最近吃过的几样，喜欢的味道就这样被遗忘；而每种食物多久想吃一次因人而异，统一的提醒并不适用。',
       process: [
