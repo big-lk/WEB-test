@@ -6455,6 +6455,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _missing:
             dialogue = insert_before_closing(dialogue, _missing, define_close[0] if define_close else None)
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "cx_request_sentence_added", "n": len(_missing)}]
+    if arc6 and turn == 6 and req_standing and not (rt == 6 and arc6_info.get("summary")):
+        # 12/9 20:50（MCF・MCFP：第6回が C の回だと、前の回の頼みの一文が 8/19 で無かった）：最後の回は、触れていない頼みを決まった一文で残す
+        _plan_titles = {r["title"] for r in req_plan}
+        _miss = [REQUEST_FIXED[r["state"]].format(t=r["title"]) for r in req_standing
+                 if r["state"] in REQUEST_FIXED and r["title"] not in _plan_titles and r["title"] not in dialogue]
+        if _miss:
+            dialogue = insert_before_closing(dialogue, _miss, TURN_ENDINGS.get(6))
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "standing_request_sentence_added", "n": len(_miss)}]
     if arc6 and rt == 6 and arc6_info.get("summary"):
         if str(body.get("arc6Variant", "")) == "cx":
             # cx1: the classified plan is final; do not invent a second narrative.
@@ -6873,7 +6881,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
         _plan_titles = {r["title"] for r in req_plan}
         for _r in req_standing:
-            if _r["state"] in REQUEST_FIXED and _r["title"] not in _plan_titles and f"「{_r['title']}」" not in dialogue:
+            if _r["state"] in REQUEST_FIXED and _r["title"] not in _plan_titles and _r["title"] not in dialogue:
                 req_tail.append(REQUEST_FIXED[_r["state"]].format(t=_r["title"]))
     if req_tail:
         # G050：文章（まとめ）がすでに同じ事柄の頼みに触れていれば、決まった一文を重ねない（具体案の一文は足す）

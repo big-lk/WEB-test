@@ -180,3 +180,21 @@ try:
     print("OK turn 6: standing request sentence kept in the text")
 finally:
     core.run_two_ais = _orig_rta
+
+# 11) 第6回が C の回（B を繰り返した）でも、前の回の頼みの一文を最後に残す
+core.run_two_ais = _with_request
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            dmod.run(6, extra={"protocol": "main-v2", "arc6Plan": [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": False},
+                                                                    {"turn": 5, "role": 4, "detected": True}]}, sid="P20261209V8")
+        except (StopIteration, core.ExperimentError):
+            pass
+    o6c = _got.get("out")
+    if o6c and (o6c["meta"].get("arc6") or {}).get("role") == 5:
+        assert "「片付けの順番」は、あなたが決めるまで、AI からは案を出しません。" in o6c["dialogue"], o6c["dialogue"][-200:]
+        print("OK turn 6 with C: standing request sentence kept")
+    else:
+        print("SKIP turn 6 with C (fake run did not reach C):", (o6c or {}).get("meta", {}).get("arc6", {}).get("role") if o6c else None)
+finally:
+    core.run_two_ais = _orig_rta
