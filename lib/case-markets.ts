@@ -411,7 +411,7 @@ export const tramMarket: ByLang = {
     "title": "The advertiser’s situation and alternatives",
     "scene": "Two parties are involved. The company cannot picture its own ad on the new car, so it leans towards the older cars or does not advertise at all (see above). The passer-by sees a body ad flash past; few stop to look, and fewer take a photo.",
     "notDo": "Design of in-car or stop advertising; ad prices and scheduling.",
-    "task": "Company: see what its own story looks like on the new car and judge whether it is worth buying. Passer-by: recognise the company on the street and want a second look.",
+    "task": "Company: see what its own story looks like on the new car and judge whether it is worth buying. Passer-by: recognize the company on the street and want a second look.",
     "columns": [
       "Approach",
       "Precedent",
@@ -421,7 +421,7 @@ export const tramMarket: ByLang = {
     "rows": [
       [
         "Single-car full wrap",
-        "Standard on Sapporo and other Japanese streetcars; in Sapporo, the city’s advertising advisers (札幌市広告アドバイザー) comment on design and colour during the prior consultation for a full wrap",
+        "Standard on Sapporo and other Japanese streetcars; in Sapporo, the city’s advertising advisers (札幌市広告アドバイザー) comment on design and color during the prior consultation for a full wrap",
         "Shows one company large on one car",
         "Little usable area on the new car, and few examples for companies to go by"
       ],

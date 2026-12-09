@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../../components/language-context'
-import { ReadGuide } from '../../../components/long-read'
+import { OtherWorks, ReadGuide } from '../../../components/long-read'
 import { tramCopy, tramCover } from '../../../lib/tram-case'
 
 import { tramDecisions } from '../../../lib/tram-decisions'
@@ -14,10 +14,17 @@ import { MarketBlock } from '../../../components/market-table'
 const caseIds = Array.from({ length: 50 }, (_, i) => `No${String(i + 1).padStart(2, '0')}`).filter((id) => id !== 'No07')
 const previewCount = 8
 
+const endCopy = {
+  zh: { title: '现状与下一步', next: '下一步按上面的两套调查推进：先请企业负责人对照自家的单车和双车提案，回答哪种更能传达想要的印象、是否考虑投放；再在校内做模拟路人调查，比较单车和双车在注意、记忆和拍照意愿上的差别。两项都还在计划阶段，结果出来后会补到这一页。', other: '查看其他作品' },
+  ja: { title: '現状と次の段階', next: '次は上の二つの調査を進める。まず企業の担当者に自社の一両案と二両案を見比べてもらい、伝えたい印象に合うか、出稿を考えるかを尋ねる。続いて学内の模擬調査で、一両と二両で注目・記憶・撮影意向に差が出るかを比べる。どちらもまだ計画段階で、結果が出たらこのページに加える。', other: '他の作品を見る' },
+  en: { title: 'Where it stands and what comes next', next: 'Next come the two studies above. Company representatives compare the single-car and paired proposals for their own business and say which conveys the impression they want and whether they would consider buying. Then an on-campus simulated passer-by study compares attention, recall and the wish to take a photo between one car and two. Both are still at the planning stage; results will be added here.', other: 'View other works' },
+}
+
 export default function TramCasePage() {
   const { language } = useLanguage()
   const t = tramCopy[language]
   const decisions = tramDecisions[language]
+  const end = endCopy[language]
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -178,6 +185,12 @@ export default function TramCasePage() {
             </li>
           ))}
         </ol>
+      </section>
+      <section id="status" className="my-12 max-w-3xl space-y-3 border-t pt-8">
+        <h2 className="text-2xl font-semibold md:text-3xl">{end.title}</h2>
+        <p className="leading-8">{t.status}</p>
+        <p className="leading-8 text-neutral-700 dark:text-neutral-300">{end.next}</p>
+        <OtherWorks label={end.other} />
       </section>
     </main>
     </div>
