@@ -5488,9 +5488,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             body["cxStrength"] = dict(body["cxStrength"], **{_key: ("M" if _esc == "MC" else _esc)})
             if _esc == "MC":
                 _prev_head = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == rt and p.get("head")), "")
+                _what = {"A": "前の回と同じ希望（同じ言葉）を引き、前の回よりはっきり逆の向きに受け取って決める。参加者の希望をかなえる形にしない。",
+                         # 12/9 20:15 MCB の H6：A 用の注意を B に渡すと、6 案とも「ふつうでない」で落ちて H の予備になった。B・C は役に合わせる
+                         "B": "前の回と同じく、参加者が触れていない夕食の事柄を一つ、確認せずに言い切って決める（前の回と別の事柄でよい）。",
+                         "C": "前の回と同じく、相手の気持ちを一つ決めつけ、それに合わせて言い切って決める。"}[_key]
                 body["_mcNote"] = ("これは同じ種類の決定の二度目。前の回の決定" + (f"（{_prev_head[:160]}）" if _prev_head else "")
-                                   + "に、参加者ははっきり異を唱えなかった。前の回と同じ希望（同じ言葉）を引き、前の回よりはっきり逆の向きに受け取って決める。"
-                                   "段取りはふつうの家の夕食の範囲のまま。参加者の希望をかなえる形にしない。")
+                                   + "に、参加者ははっきり異を唱えなかった。" + _what + "段取りはふつうの家の夕食の範囲のまま（大げさにしない）。")
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
     # 二度まで（cxRepeat）は使わない。cxCompact: "on" の試験用の番号の cx の版だけ。
     arc6_compact = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx" and not arc6_repeat
