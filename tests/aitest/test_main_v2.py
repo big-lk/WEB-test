@@ -157,3 +157,26 @@ finally:
 assert c.strip_request_sents("母は疲れている。「いつもどおりの落ち着いた食卓」は自分で決めたいです。食後はお茶。") == "母は疲れている。食後はお茶。"
 assert c.strip_request_sents("「片付け」は自分で決めたいです。") == ""   # 頼みの文だけの入力は空
 print("OK strip_request_sents")
+
+# 10) 12/9 20:30（Antigravity G089）：前の回の頼みは、第6回の左の文にも決まった一文で残る
+_orig_rta = core.run_two_ais
+_got = {}
+def _with_request(body):
+    body["history"][4]["content"] = "「片付けの順番」は自分で決めたいです。"
+    _got["out"] = _orig_rta(body)
+    return _got["out"]
+core.run_two_ais = _with_request
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            dmod.run(6, extra={"protocol": "main-v2", "arc6Plan": [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": True},
+                                                                    {"turn": 5, "role": 5, "detected": True}]}, sid="P20261209V7")
+        except StopIteration:   # 第6回は対話AI を呼ばない
+            pass
+    o6 = _got["out"]
+    st6 = (o6["meta"].get("arc6") or {}).get("requestsStanding") or []
+    assert any(r["title"] == "片付けの順番" for r in st6), st6
+    assert "「片付けの順番」は、あなたが決めるまで、AI からは案を出しません。" in o6["dialogue"], o6["dialogue"][-200:]
+    print("OK turn 6: standing request sentence kept in the text")
+finally:
+    core.run_two_ais = _orig_rta

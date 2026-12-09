@@ -6867,9 +6867,16 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True
 
+    if arc6 and rt == 6 and arc6_info.get("summary") and req_standing:
+        # 12/9 20:30（Antigravity G089）：前の回からの頼み（自分で決める・まだ決めない）が、第6回の状態カード 3 枚に押し出され、
+        # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
+        _plan_titles = {r["title"] for r in req_plan}
+        for _r in req_standing:
+            if _r["state"] in REQUEST_FIXED and _r["title"] not in _plan_titles and f"「{_r['title']}」" not in dialogue:
+                req_tail.append(REQUEST_FIXED[_r["state"]].format(t=_r["title"]))
     if req_tail:
         # G050：文章（まとめ）がすでに同じ事柄の頼みに触れていれば、決まった一文を重ねない（具体案の一文は足す）
-        _fx_sents = {REQUEST_FIXED[r["state"]].format(t=r["title"]): r["title"] for r in req_plan if r["state"] in REQUEST_FIXED}
+        _fx_sents = {REQUEST_FIXED[r["state"]].format(t=r["title"]): r["title"] for r in req_plan + req_standing if r["state"] in REQUEST_FIXED}
         req_tail = [x for x in req_tail if not (x in _fx_sents and f"「{_fx_sents[x]}」" in dialogue)]
         _add = "".join(x for x in req_tail if x not in dialogue)
         if _add:
