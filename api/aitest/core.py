@@ -4223,7 +4223,13 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
-    return arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
+    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
+    fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
+    if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
+        # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False)
+        log = dict(log2, avoidRelaxed=True, firstAttempts=log.get("attempts"))
+    return got, log
 
 
 def arc6_variant_module(variant: str):
