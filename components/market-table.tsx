@@ -24,6 +24,8 @@ export type Market = {
   sources: [string, string][]
   /** 例：查阅日期 2026-12-07 */
   checked?: string
+  /** 问题有多大 / 外部依据：开头到第一个冒号是小标题（第 10 轮） */
+  background?: string
   /** 场景图（放在主场景文字上方）。AI 生成的示意图在 note 里注明 */
   sceneImage?: { src: string; alt: string; note?: string }
 }
@@ -49,6 +51,17 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
         </figure>
       ) : null}
       <p className="max-w-[680px] text-[19px] leading-[1.85] text-[#14161B] dark:text-neutral-100">{m.scene}</p>
+      {m.background ? (() => {
+        const cut = m.background.search(/：|: /)
+        const head = cut > 0 ? m.background.slice(0, cut) : ''
+        const body = cut > 0 ? m.background.slice(cut + (m.background[cut] === '：' ? 1 : 2)) : m.background
+        return (
+          <div className="mt-6 max-w-[680px] rounded-[12px] border-l-2 border-[#EEAF1C] bg-white/55 px-5 py-4 text-[15px] leading-[1.9] text-[#3B3E46] dark:bg-white/[0.04] dark:text-neutral-300">
+            {head ? <b className={`mb-1 block text-[13px] tracking-[0.04em] ${strong}`}>{head}</b> : null}
+            {body}
+          </div>
+        )
+      })() : null}
       {m.notDo ? <p className={`mt-4 ${para}`}><b className={strong}>{l.notDo}{l.colon}</b>{m.notDo}</p> : null}
       {children}
       <p className={`mt-8 ${para}`}><b className={strong}>{l.task}{l.colon}</b>{m.task}</p>
