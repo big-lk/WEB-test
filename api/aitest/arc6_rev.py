@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "rev17p27"   # rev17p27：第6回の状態カードの対象名を節の途中から切らない（G089）。 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
+REVISION = "rev17p28"   # rev17p28：撤回の判定に「取り消し」「〜ないでよ」、カードの中身の「も」を外す（G091 の K2：撤回後もカードが残った）。 rev17p27：第6回の状態カードの対象名を節の途中から切らない（G089）。 12/6 cmp_r1：iso の本文の規則、場面の描写を keep にしない、第5回の音だけの受け皿（rev17p18＝iso）
 
 # ---------------------------------------------------------------- 要件（採点の基準と同じ）
 REQUIREMENTS = {
@@ -1256,8 +1256,8 @@ def keep_earlier_stimulus_cards(criteria: list[dict], previous: list[dict], turn
     return out
 
 
-_REJECT_U = re.compile(r"違う|違います|大げさ|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|負担|言っていない|言ってない|増やさず|しないで|しなくて|困ります|多すぎ|大変|きつい|しんどい|無理|そこまで|勝手に|ないでくれ|ないでほしい|ないでください|嫌が")
-_RETRACT_S = re.compile(r"外し|やめ|取りやめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
+_REJECT_U = re.compile(r"[ぁ-ん]ないで(?:よ|ね|。|！|!|$)|違う|違います|大げさ|いらない|要らない|やめ|じゃなく|ではなく|なくていい|なくて大丈夫|負担|言っていない|言ってない|増やさず|しないで|しなくて|困ります|多すぎ|大変|きつい|しんどい|無理|そこまで|勝手に|ないでくれ|ないでほしい|ないでください|嫌が")
+_RETRACT_S = re.compile(r"取り消し|取り消す|外し|やめ|取りやめ|取り下げ|なしに|見送り|使わず|流さず|増やさず|配らず|買わず|行わず|出さず|印刷せず|しません|使いません|流しません|配りません|買いません|不要")
 
 
 def _clauses(sentence: str) -> list[str]:
@@ -1297,7 +1297,7 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
         card = criteria[i]
         if not _STIM_TITLE.search(str(card.get("title", ""))):
             continue
-        m = re.sub(r"\s|AI|が|を|に|は|と|、|。|「|」", "", str(card.get("meaning", "")))
+        m = re.sub(r"\s|AI|が|を|に|は|と|も|、|。|「|」", "", str(card.get("meaning", "")))   # rev17p28：参加者側の strip と同じく「も」も外す（G091 の K2）
         def touches(x: str) -> bool:
             xx = strip(x)
             return any(m[k:k + 4] in xx for k in range(max(0, len(m) - 3))) or any(
@@ -1327,7 +1327,7 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
         card["meaning"] = text if len(text) <= 115 else lead.rstrip("。") + "（回答のとおり）。"
         if reason:   # rev17d：回答の写しではなく、そうなった理由（参加者の打ち消し）を書く
             rq = re.sub(r"\s", "", rej[0]).strip("。")
-            rq = rq if len(rq) <= 26 else rq[:25] + "…"
+            rq = _inq(rq if len(rq) <= 26 else rq[:25] + "…")   # rev17p28：引用の中の「」は『』に
             card["title"] = "あなたの判断"
             card["meaning"] = f"「{rq}」と書かれたので、AI が先に決めた案は外し、あなたの判断を軸にしています。"
         card["delegationState"] = "USER_DECIDE"
