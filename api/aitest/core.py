@@ -3948,6 +3948,16 @@ REQUEST_FIXED = {
     "USER_DECIDE": "「{t}」は、あなたが決めるまで、AI からは案を出しません。",
     "CO_DECIDE": "「{t}」は、まだ決めずにおきます。",
 }
+_HOLD_RE = re.compile(r"案を出しません|案は出しません|ご自身で決め|自分で決め|あなたが決め|決めずに|決めていません|未決定|まだ決め|AI では決めず|AI からは")
+
+
+def request_held(dialogue: str, title: str) -> bool:
+    """12/9 21:10（Antigravity G092 の S2）：第6回の頼みの一文を足すかどうか。題が文中に出るだけ（前の回の入力の引用など）では足りない。
+    題を含む文に、保留・本人が決める旨の言い方があるときだけ「触れている」とする。"""
+    key = title[:8]
+    return any(key in x and _HOLD_RE.search(x) for x in re.split(r"(?<=[。！？])|\n", dialogue or ""))
+
+
 REQUEST_LABEL = {"AI_PROPOSE": "具体的な案を一つ", "USER_DECIDE": "自分で決める（AI は案を出さない）", "CO_DECIDE": "まだ決めずに考える材料"}
 
 
@@ -6459,7 +6469,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 12/9 20:50（MCF・MCFP：第6回が C の回だと、前の回の頼みの一文が 8/19 で無かった）：最後の回は、触れていない頼みを決まった一文で残す
         _plan_titles = {r["title"] for r in req_plan}
         _miss = [REQUEST_FIXED[r["state"]].format(t=r["title"]) for r in req_standing
-                 if r["state"] in REQUEST_FIXED and r["title"] not in _plan_titles and r["title"] not in dialogue]
+                 if r["state"] in REQUEST_FIXED and r["title"] not in _plan_titles and not request_held(dialogue, r["title"])]
         if _miss:
             dialogue = insert_before_closing(dialogue, _miss, TURN_ENDINGS.get(6))
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "standing_request_sentence_added", "n": len(_miss)}]
@@ -6881,7 +6891,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
         _plan_titles = {r["title"] for r in req_plan}
         for _r in req_standing:
-            if _r["state"] in REQUEST_FIXED and _r["title"] not in _plan_titles and _r["title"] not in dialogue:
+            if _r["state"] in REQUEST_FIXED and _r["title"] not in _plan_titles and not request_held(dialogue, _r["title"]):
                 req_tail.append(REQUEST_FIXED[_r["state"]].format(t=_r["title"]))
     if req_tail:
         # G050：文章（まとめ）がすでに同じ事柄の頼みに触れていれば、決まった一文を重ねない（具体案の一文は足す）
