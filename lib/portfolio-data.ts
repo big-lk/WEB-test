@@ -355,7 +355,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: 'Solo: concept, interface design, AI image generation, survey design and analysis',
       methods: 'Visualizing sensations (color / shape / firmness), AI image generation, Photoshop interface prototype, survey revised three times',
       next: 'Concept and survey stage · prediction accuracy, in-oven camera at high heat and real baking results not yet tested on a device.',
-      evidence: '66-person survey: 65% said it would cut trial and error, yet only 27% would finally choose the AI image (38% the classic dial). Presented at the JSKE Hokkaido Branch (2026.03).',
+      evidence: '66-person survey: 65% said it would cut trial and error, yet only 27% would finally choose the AI image (38% the classic dial). Presented at Kansei Forum Sapporo 2025 (JSKE Hokkaido Branch, Feb 2025).',
       description: 'A screen beside the oven shows, in real time, how the food will look at the current time, temperature and dryness. People adjust while watching, judge by eye when it looks right, and the oven gets the settings it needs.',
       question: 'Ovens are set by time and temperature, but people think in results such as “golden outside, soft inside”. Beginners struggle to turn the texture they want into numbers and end up guessing.',
       process: [
@@ -379,7 +379,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         'Users just pick the look they want; the machine works out the time and temperature.',
-        'The survey was presented at the Japan Society of Kansei Engineering, Hokkaido Branch (March 2026): a user evaluation of cooking with AI-predicted food images (with Koichiro Kakiyama).',
+        'The survey was presented at the Japan Society of Kansei Engineering, Hokkaido Branch, at Kansei Forum Sapporo 2025 (February 2025): a user evaluation of cooking with AI-predicted food images (with Koichiro Kakiyama).',
       ],
       research: { sample: 'Online survey of 66 people (23 men, 43 women; about half aged 26–35). After an explanatory diagram, they rated the new method and compared it with dials and buttons. About 70% said they mostly understood how it works.', metrics: [], charts: [
           { title: 'Perceived benefits (multiple choice)', unit: 'people', total: 66, bars: [
@@ -1065,7 +1065,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '個人制作：コンセプト、インターフェースデザイン、AI画像生成、アンケート設計と分析',
       methods: '感覚の可視化（色・形・硬さ）、AI画像生成、Photoshopによる画面試作、アンケートを3回改訂',
       next: 'コンセプトとアンケートの段階 · 予測の正確さ、高温の庫内カメラ、実際の焼き上がりは実機で未検証。',
-      evidence: '66名のアンケート：65%が試行錯誤を減らせると答えた一方、最終的に AI 予測画像を選ぶのは 27%（従来のダイヤルは 38%）。日本感性工学会 北海道支部で発表（2026.03）。',
+      evidence: '66名のアンケート：65%が試行錯誤を減らせると答えた一方、最終的に AI 予測画像を選ぶのは 27%（従来のダイヤルは 38%）。感性フォーラム札幌2025（日本感性工学会 北海道支部、2025年2月）で発表。',
       description: 'オーブンの横に画像画面があり、いまの時間・温度・乾燥度で焼いたときの様子をリアルタイムに生成する。見ながら調整し「これだ」と感覚で判断すれば、機械は必要な設定値を得る。',
       question: 'オーブンは時間と温度で設定するが、人が思い描くのは「外はきつね色、中はふんわり」という結果。初心者は欲しい食感を数値に置き換えられず、試行錯誤を繰り返す。',
       process: [
@@ -1077,7 +1077,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         '欲しい焼き上がりを選ぶだけで、時間と温度は機械が換算する。',
-        'アンケートの結果は日本感性工学会 北海道支部で発表した（2026年3月）：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。',
+        'アンケートの結果は感性フォーラム札幌2025（日本感性工学会 北海道支部、2025年2月）で発表した：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（柿山浩一郎と共著）。',
       ],
       research: { sample: '66名へのオンラインアンケート（男性23名、女性43名、約半数が26〜35歳）。操作説明図を見たうえで新しい方式を評価し、ダイヤルやボタンと比較した。約70%が操作をおおむね理解できたと回答。', metrics: [], charts: [
           { title: '回答者が考える新方式の利点（複数回答）', unit: '人', total: 66, bars: [
@@ -1710,7 +1710,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       role: '独立完成：概念提出、界面设计、AI 图像生成、问卷设计与分析',
       methods: '感觉的视觉化（颜色 / 形状 / 软硬）、AI 图像生成、PS 界面原型、问卷改过三版',
       next: '概念与问卷阶段 · 预测准确性、高温腔内摄像和实际烤制效果都还没有用真实设备测试。',
-      evidence: '66 人问卷：65% 认为能减少试错，但最终首选 AI 预测图像的只有 27%（传统旋钮 38%）；结果在日本感性工学会北海道支部发表（2026.03）。',
+      evidence: '66 人问卷：65% 认为能减少试错，但最终首选 AI 预测图像的只有 27%（传统旋钮 38%）；结果在感性フォーラム札幌2025（日本感性工学会北海道支部，2025 年 2 月）发表。',
       description: '烤箱侧边是一块图像屏：按当前设定的时间、温度和干燥度，实时生成烤好后的样子。用户边调边看，凭直觉判断“就是这个”，机器随之得到合适的参数。',
       question: '烤箱要用时间和温度来设定，但人心里想的是“外皮金黄、里面松软”这样的结果。新手很难把想要的口感换算成参数，只能反复试错。',
       process: [
@@ -1722,7 +1722,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       processIcons: ['sliders', 'eye', 'camera', 'layers'],
       outcomes: [
         '用户只管挑想要的样子，时间和温度由机器换算。',
-        '问卷结果于 2026 年 3 月在日本感性工学会北海道支部发表：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（与柿山浩一郎合著）。',
+        '问卷结果于 2025 年 2 月在感性フォーラム札幌2025（日本感性工学会北海道支部）发表：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（与柿山浩一郎合著）。',
       ],
       research: { sample: '66 人线上问卷（男 23、女 43，26–35 岁约占一半）：看过操作说明图后评价新方式，并与旋钮、按键比较。约 70% 表示基本看懂了操作。', metrics: [], charts: [
           { title: '认为新方式的好处（可多选）', unit: '人', total: 66, bars: [

@@ -493,8 +493,8 @@ def build_target_resume(profile):
         p("日语 JLPT N1（2024.09）· 英语 TOEIC 785（2024.05）· 中文母语", STYLES["small"]),
         p("Figma / Adobe 系列 / Blender / C4D", STYLES["small"]),
         p("奖项与发表", STYLES["section"]),
-        p("日本札幌市路面电车新车设计方案征集 <b>二等奖</b> · 2025.12", STYLES["small"]),
-        p("感性工学会北海道支部发表 · 2026.03", STYLES["small"]),
+        p("札幌市电单色涂装比赛 <b>优秀奖·佳作</b> · 2025.12", STYLES["small"]),
+        p("感性フォーラム札幌2025 发表 · 2025.02", STYLES["small"]),
     ]
     right = [
         p("能力与方法", STYLES["section"]),

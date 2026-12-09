@@ -100,8 +100,8 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: '札幌市路面电车新车设计 二等奖',
-        description: '日本札幌市路面电车新车设计方案征集。',
+        title: '札幌市电单色涂装比赛 优秀奖、佳作',
+        description: '札幌市交通事业振兴公社主办的低地板车 Sirius 单色涂装比赛（一般部门），两件作品获奖，获奖作品在车内展出。',
       },
       {
         period: '2027.04',
@@ -185,8 +185,8 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: '札幌市路面電車 新型車両デザイン 二等賞',
-        description: '札幌市の路面電車新型車両デザイン募集。',
+        title: '札幌市電 モノクロラッピングコンテスト 優秀賞・佳作',
+        description: '札幌市交通事業振興公社主催の低床車両モノクロラッピングコンテスト（一般向け）で2作品が受賞。受賞作は車内で展示。',
       },
       {
         period: '2027.04',
@@ -270,8 +270,8 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: 'Sapporo Streetcar Design Competition — 2nd Prize',
-        description: 'Open call for the design of Sapporo’s new streetcar.',
+        title: 'Sapporo Streetcar Monochrome Wrapping Contest — Excellence Award and Honorable Mention',
+        description: 'Two entries won in the general category of the contest for the low-floor streetcar Sirius, run by the Sapporo Transportation Business Promotion Corporation; winning works are shown inside the car.',
       },
       {
         period: '2027.04',
