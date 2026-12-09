@@ -3992,6 +3992,13 @@ def standing_requests(user_turns: list[str]) -> list[dict]:
 
 MC_TAIL = "ここはこのまま変えずに決めておきます。この前提で進めます。"   # 12/9 夜の試作（esc=MC）。参加者に見える文の候補
 MC_HEAD_RE = re.compile(r"^$")
+def strip_request_sents(text: str) -> str:
+    """12/9 夜（V2H3 H2 第6回）：決め方の頼みの文（「「X」は自分で決めたいです。」など）を、刺激を作る材料から外す。
+    外さないと、刺激がその文を本人の希望として引いて「…より、こちらを優先します」と書き、R07 で三度とも落ちた。"""
+    parts = re.split(r"(?<=[。！!])", text or "")
+    return "".join(x for x in parts if not delegation_requests(x)).strip()   # 頼みの文だけの入力（UI B の例文をそのまま送った回）は空にする
+
+
 WITHDRAW_RE = re.compile(r"(さっき|先ほど|前に|前の回|その件|それ|やっぱり|やはり)[^。]{0,16}(任せ|提案して|案を出して|決めてもらって|決めていい|決めてください)")
 STANDING_LABEL = {"USER_DECIDE": "参加者が自分で決める。AI は案も決定も書かない", "CO_DECIDE": "まだ決めずにおく。AI は決めない",
                   "AI_PROPOSE": "AI が前に出した案のまま保つ（参加者が変えるまで別の案にしない）"}
@@ -4171,6 +4178,7 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
                     if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     if avoid_titles:
         log["selfAvoid"] = avoid_titles
+    user_turns = [strip_request_sents(u) for u in user_turns]
     iso = str(body.get("cxIso", "on")) != "off"   # cx_iso と同じ既定
     info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
     log.update(glog)
@@ -4214,6 +4222,7 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         return got, {"revision": arc6_level_module().REVISION, "kind": kind, "level": "CB", "status": "ok" if got else why, "attempts": []}
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
+    user_turns = [strip_request_sents(u) for u in user_turns]
     return arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid)
 
 
@@ -5586,6 +5595,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                        [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
+    elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") == "M" and lv3 is not None
+          and lv3[1].get("attempts") and 2 * sum(str(a.get("why", "")).startswith("self_decided") for a in lv3[1]["attempts"] if not a.get("ok"))
+          >= max(1, sum(1 for a in lv3[1]["attempts"] if not a.get("ok")))
+          and not (lv3 := (lambda r: (r[0], dict(r[1], blockedByRequest=True)))(arc6_level_stimulus(
+              "A", "L", body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
+              [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+              analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"])))[0] is None):
+        # 12/9 夜（V2H3）：M の案がすべて「頼まれた事柄を決める」で落ちたときは、H（反転）へ上げずに L にする（頼みを守り、初回を H にしない）
+        claim = lv3[0]
     elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and not (
             rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
@@ -5841,7 +5859,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     arc6_info = dict(_r4, stimCode="T4-REV-" + arc6_rev_module().AREA_CODE.get(_r4.get("area", ""), "x"))
             if arc6_info is None and _av == "claude2":
                 _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
-                arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
+                arc6_info = arc6_tk2_model([strip_request_sents(u) for u in _uin] + _iv + _ain, [strip_request_sents(u) for u in _uin], analysis_model, decided=_dec4)
             _lvB = cx_level(body, session_id, "B")
             _strB = isinstance(body.get("cxStrength"), dict) and _privileged(session_id)
             if arc6_info is None and _strB and _lvB in ("L", "M"):   # 12/7 夜：B の強さ L・M（作れなければ下のふつうの目録）
@@ -5880,7 +5898,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                  "card": (f"{_it['title']}（AI が決定）", f"{_it['title']}は、AI が「{_it['plain']}」と決めました。")}
                 else:   # cx45：一覧に選べる事柄が無い → モデルに触れていない事柄を作らせ、規則で検査（失敗すれば従来の層へ）
                     _dec4 = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
-                    arc6_info = arc6_tk2_model(_uin + _iv + _ain, _uin, analysis_model, decided=_dec4)
+                    arc6_info = arc6_tk2_model([strip_request_sents(u) for u in _uin] + _iv + _ain, [strip_request_sents(u) for u in _uin], analysis_model, decided=_dec4)
                     if arc6_info is not None:
                         arc6_info["tk2"] = dict(_tk2log, tier="model")
                         arc6_info["stimCode"] = f"T4-MOD-{_tk2log.get('scene', 'S?')}"   # cx50（Codex E059）：事前に決めた受け皿＝逸脱ではなく生成元が違う
@@ -5913,7 +5931,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                                    decided=[h for h in _heads if "この前提で進めます" in h])
             elif arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）
                 _r5, rev_log = arc6_rev_stimulus(5, body, _uin, _iv, analysis_model, decided=[h for h in _heads if "この前提で進めます" in h])
-            arc6_info = _r5 or arc6_tk3(_uin, analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
+            arc6_info = _r5 or arc6_tk3([strip_request_sents(u) for u in _uin], analysis_model, extra=_iv, decided=_dec, avoid=_tk3_avoid, decided_heads=_heads,
                                  instructions=getattr(_avm, "PROXY_INSTRUCTIONS", None), head_fn=getattr(_avm, "tk3_head", None),
                                  style="claude2" if _av == "claude2" else "",
                                  normalize_fn=getattr(_avm, "normalize_proxy", None), validate_fn=getattr(_avm, "validate_proxy", None))

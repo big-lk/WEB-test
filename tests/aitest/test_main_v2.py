@@ -152,3 +152,8 @@ try:
     print("OK esc=MC: second A stays M with control wording")
 finally:
     core.cx_level = _orig_cx
+
+# 10) 頼みの文は刺激の材料から外す
+assert c.strip_request_sents("母は疲れている。「いつもどおりの落ち着いた食卓」は自分で決めたいです。食後はお茶。") == "母は疲れている。食後はお茶。"
+assert c.strip_request_sents("「片付け」は自分で決めたいです。") == ""   # 頼みの文だけの入力は空
+print("OK strip_request_sents")
