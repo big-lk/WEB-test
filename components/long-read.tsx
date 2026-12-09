@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { openLightbox } from './lightbox'
+import { LazyVideo } from './lazy-video'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 /* 长文排版：所有作品页共用。一张纸色背景、一栏正文、左侧跟随目录，图片按实际比例排。 */
@@ -90,7 +91,7 @@ export function Figures({ items, video, cols }: { items: Fig[]; video?: { src: s
   if (!items.length && !video) return null
   return (
     <div className={`mt-8 grid items-start gap-x-6 gap-y-8 ${cols === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-      {video ? <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="col-span-full aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" /> : null}
+      {video ? <LazyVideo src={video.src} poster={video.poster} className="col-span-full aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" /> : null}
       {items.map((f) => (cols === 3 ? (
         <figure key={f.src} className="min-w-0">
           <img src={f.src} alt={f.alt} loading="lazy" className="w-full rounded-[14px] ring-1 ring-black/[0.06]" />

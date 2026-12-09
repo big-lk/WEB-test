@@ -3,6 +3,7 @@
 import { MarketBlock } from './market-table'
 import Link from 'next/link'
 import { openLightbox } from './lightbox'
+import { LazyVideo } from './lazy-video'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './language-context'
 import { portfolioWorks, type Scenes } from '../lib/portfolio-data'
@@ -318,7 +319,7 @@ function Figures({ items, video }: { items: Fig[]; video?: { src: string; poster
     <div className="mt-8 grid items-start gap-x-6 gap-y-8 sm:grid-cols-2">
       {video ? (
         <figure className="min-w-0 sm:col-span-2">
-          <video src={video.src} poster={video.poster} autoPlay loop muted playsInline className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
+          <LazyVideo src={video.src} poster={video.poster} className="aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" />
           {video.caption ? <figcaption className="mt-2.5 text-[13px] leading-6 text-[#74777F]">{video.caption}</figcaption> : null}
         </figure>
       ) : null}
