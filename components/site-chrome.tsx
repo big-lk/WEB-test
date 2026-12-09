@@ -6,10 +6,13 @@ import { LanguageProvider, useLanguage } from './language-context'
 import LogoMark from './logo-mark'
 import { LightboxHost } from './lightbox'
 import { useEffect } from 'react'
+import { portfolioWorks } from '../lib/portfolio-data'
 
 const navCopy = {
   en: {
-    brandAlt: 'LKD logo',
+    brandName: 'KONG WEIPENG',
+    brandSub: '',
+    brandAlt: 'Kong Weipeng — home',
     timeline: 'Timeline',
     resume: 'Resume',
     works: 'Works',
@@ -23,7 +26,9 @@ const navCopy = {
     dark: 'Dark mode',
   },
   ja: {
-    brandAlt: 'LKD ロゴ',
+    brandName: '孔 維鵬',
+    brandSub: 'KONG WEIPENG',
+    brandAlt: '孔 維鵬 — ホーム',
     timeline: '歩み',
     resume: '履歴書',
     works: '作品',
@@ -37,7 +42,9 @@ const navCopy = {
     dark: 'ダークモード',
   },
   zh: {
-    brandAlt: 'LKD 标志',
+    brandName: '孔维鹏',
+    brandSub: 'KONG WEIPENG',
+    brandAlt: '孔维鹏 — 首页',
     timeline: '时间线',
     resume: '简历',
     works: '作品',
@@ -78,6 +85,15 @@ const pageTitles: Record<string, { ja: string; en: string }> = {
   '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI predictive-image oven | Set time and temperature by the finished look | LKD' },
 }
 
+const sectionTitles: Record<string, { zh: string; ja: string; en: string }> = {
+  '/works': { zh: '作品 ｜ LKD', ja: '作品 ｜ LKD', en: 'Works | LKD' },
+  '/resume': { zh: '简历 ｜ LKD', ja: '履歴書 ｜ LKD', en: 'Resume | LKD' },
+  '/research': { zh: '研究 ｜ LKD', ja: '研究 ｜ LKD', en: 'Research | LKD' },
+  '/blog': { zh: '博客 ｜ LKD', ja: 'ブログ ｜ LKD', en: 'Blog | LKD' },
+  '/timeline': { zh: '时间线 ｜ LKD', ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
+  '/aomori-ar': { zh: '青森 AR ｜ LKD', ja: '青森 AR ｜ LKD', en: 'Aomori AR | LKD' },
+}
+
 function useDocumentTitle() {
   const { language } = useLanguage()
   const pathname = usePathname() ?? '/'
@@ -86,8 +102,13 @@ function useDocumentTitle() {
     const el = document.querySelector('title')
     if (!el) return
     if (!el.dataset.zh || el.dataset.path !== key) { el.dataset.zh = document.title; el.dataset.path = key }
-    const t = pageTitles[key] ?? pageTitles['']
-    document.title = language === 'zh' ? el.dataset.zh : t[language]
+    const t = pageTitles[key]
+    const work = key.startsWith('/works/') ? portfolioWorks[language]?.find((w) => w.href === key) : undefined
+    const section = sectionTitles[key]?.[language]
+    const fallback = language === 'zh' ? el.dataset.zh : pageTitles[''][language]
+    const isDefault = el.dataset.zh?.startsWith('孔维鹏｜')
+    if (language === 'zh') document.title = !isDefault ? el.dataset.zh : work ? `${work.title} ｜ LKD` : section ?? el.dataset.zh
+    else document.title = t?.[language] ?? (work ? `${work.title} ｜ LKD` : section ?? fallback)
   }, [language, pathname])
 }
 
@@ -114,8 +135,8 @@ function SiteHeader() {
         <Link href="/" className="flex min-w-0 items-center gap-3 text-[#14161B] no-underline dark:text-white" aria-label={copy.brandAlt}>
           <LogoMark className="size-7 shrink-0" />
           <span className="hidden leading-tight sm:block">
-            <b className="block text-[13px] font-semibold tracking-[0.04em]">孔维鹏</b>
-            <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#74777F]">KONG WEIPENG</span>
+            <b className="block text-[13px] font-semibold tracking-[0.04em]">{copy.brandName}</b>
+            {copy.brandSub ? <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#74777F]">{copy.brandSub}</span> : null}
           </span>
         </Link>
 

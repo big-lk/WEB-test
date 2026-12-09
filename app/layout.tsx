@@ -18,9 +18,6 @@ export const metadata: Metadata = {
     url: '/',
   },
   metadataBase: new URL('https://www.lkdesigner.top'),
-  alternates: {
-    canonical: '/',
-  },
   icons: {
     icon: '/favicon.png',
   },

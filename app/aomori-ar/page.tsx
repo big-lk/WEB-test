@@ -1,6 +1,23 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../../components/language-context'
+
+const copy = {
+  zh: {
+    map: '青森', title: '青森・ハクチョウ AR', intro: '扫码进入后，点击按钮打开摄像头，再对准卡片右下角的二维码。', start: '开启 AR 摄像头', wait: '正在加载…',
+    msg: { allow: '点击下方按钮，允许使用摄像头', loadFail: '识别程序加载失败，请检查网络后刷新', okSwan: '识别成功：白鸟正在挥动翅膀', okOther: '已识别二维码，AR 动画已启动', aim: '请把卡片右下角的二维码完整放进镜头', loading: '识别程序正在加载，请稍等', camFail: '无法打开摄像头。请在浏览器设置中允许摄像头权限。' },
+  },
+  ja: {
+    map: '青森', title: '青森・ハクチョウ AR', intro: 'ボタンを押してカメラを起動し、カード右下の QR コードに向けてください。', start: 'AR カメラを起動', wait: '読み込み中…',
+    msg: { allow: '下のボタンを押して、カメラの使用を許可してください', loadFail: '認識プログラムを読み込めませんでした。通信状態を確認して再読み込みしてください', okSwan: '認識しました：ハクチョウが羽ばたいています', okOther: 'QR コードを認識しました。AR アニメーションを開始します', aim: 'カード右下の QR コードがすべて映るようにしてください', loading: '認識プログラムを読み込んでいます。少々お待ちください', camFail: 'カメラを起動できません。ブラウザの設定でカメラの使用を許可してください。' },
+  },
+  en: {
+    map: 'Aomori', title: 'Aomori Swan AR', intro: 'Tap the button to open the camera, then point it at the QR code in the lower-right corner of the card.', start: 'Open AR camera', wait: 'Loading…',
+    msg: { allow: 'Tap the button below and allow camera access', loadFail: 'The scanner failed to load. Check your connection and reload', okSwan: 'Recognized: the swan is flapping its wings', okOther: 'QR code recognized, AR animation started', aim: 'Fit the whole QR code in the lower-right corner of the card into the frame', loading: 'The scanner is loading, please wait', camFail: 'Cannot open the camera. Allow camera access in your browser settings.' },
+  },
+}
+type MsgKey = keyof typeof copy.zh.msg
 
 declare global {
   interface Window {
@@ -78,6 +95,8 @@ function Swan() {
 }
 
 export default function AomoriARPage() {
+  const { language } = useLanguage()
+  const t = copy[language]
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const scanCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -87,7 +106,7 @@ export default function AomoriARPage() {
 
   const [ready, setReady] = useState(false)
   const [started, setStarted] = useState(false)
-  const [message, setMessage] = useState('点击下方按钮，允许使用摄像头')
+  const [message, setMessage] = useState<MsgKey>('allow')
   const [pose, setPose] = useState<Pose>({ x: 0, y: 0, width: 180, angle: 0, visible: false })
 
   useEffect(() => {
@@ -100,7 +119,7 @@ export default function AomoriARPage() {
     script.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'
     script.async = true
     script.onload = () => setReady(true)
-    script.onerror = () => setMessage('识别程序加载失败，请检查网络后刷新')
+    script.onerror = () => setMessage('loadFail')
     document.head.appendChild(script)
 
     return () => {
@@ -183,10 +202,10 @@ export default function AomoriARPage() {
         visible: true,
       })
 
-      setMessage(result.data === PAGE_URL ? '识别成功：白鸟正在挥动翅膀' : '已识别二维码，AR 动画已启动')
+      setMessage(result.data === PAGE_URL ? 'okSwan' : 'okOther')
     } else if (performance.now() - lastSeenRef.current > 450) {
       setPose((current) => (current.visible ? { ...current, visible: false } : current))
-      setMessage('请把卡片右下角的二维码完整放进镜头')
+      setMessage('aim')
     }
 
     frameRef.current = requestAnimationFrame(scan)
@@ -194,7 +213,7 @@ export default function AomoriARPage() {
 
   const startCamera = async () => {
     if (!ready) {
-      setMessage('识别程序正在加载，请稍等')
+      setMessage('loading')
       return
     }
 
@@ -214,12 +233,12 @@ export default function AomoriARPage() {
       videoRef.current.srcObject = stream
       await videoRef.current.play()
       setStarted(true)
-      setMessage('请把卡片右下角的二维码完整放进镜头')
+      setMessage('aim')
       lastSeenRef.current = performance.now()
       frameRef.current = requestAnimationFrame(scan)
     } catch (error) {
       console.error(error)
-      setMessage('无法打开摄像头。请在浏览器设置中允许摄像头权限。')
+      setMessage('camFail')
     }
   }
 
@@ -231,11 +250,11 @@ export default function AomoriARPage() {
 
         {!started && (
           <div className="intro-card">
-            <div className="mini-map">青森</div>
-            <h1>青森・ハクチョウ AR</h1>
-            <p>扫码进入后，点击按钮打开摄像头，再对准卡片右下角的二维码。</p>
+            <div className="mini-map">{t.map}</div>
+            <h1>{t.title}</h1>
+            <p>{t.intro}</p>
             <button type="button" onClick={startCamera} disabled={!ready}>
-              {ready ? '开启 AR 摄像头' : '正在加载…'}
+              {ready ? t.start : t.wait}
             </button>
           </div>
         )}
@@ -261,7 +280,7 @@ export default function AomoriARPage() {
 
         <div className="status-bar">
           <span className={`dot ${pose.visible ? 'active' : ''}`} />
-          <span>{message}</span>
+          <span>{t.msg[message]}</span>
         </div>
       </div>
 
