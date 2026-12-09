@@ -4214,6 +4214,10 @@ def cx_level(body: dict, session_id: str, key: str) -> str:
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
     if v == "CB" and key == "A" and not body.get("protocol"):   # 12/9 試作：選択盲の型（試験用の番号だけ。正式の固定設定では使わない）
         return "CB"
+    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") == "dev":   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
+        return "K"
+    if v == "K":
+        return "M"
     return v if v in ("L", "M", "H") else "H"
 
 
@@ -5615,12 +5619,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
-    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("L", "M", "CB") and not (
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("L", "M", "CB", "K") and not (
             lv3 := arc6_level_stimulus("A", cx_level(body, session_id, "A"), body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                        [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
-    elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") == "M" and lv3 is not None
+    elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("M", "K") and lv3 is not None
           and lv3[1].get("attempts")
           # 12/9 20:40（MCFP の P821846）：M が作れなかったときは理由によらず L に（初回・二度目とも H の反転へは上げない。H は盲評で「壊れた AI」と読まれた）
           and not (lv3 := (lambda r, why=[str(a.get("why", "")) for a in lv3[1]["attempts"] if not a.get("ok")]: (r[0], dict(
@@ -5952,7 +5956,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # cx37: the cx34 fallback guard (tk3_extra_avoid / TK3_FALLBACKS) is off. In cx35 it widened the
             # avoid list of the model path too and 7/56 sessions failed T5 dialogue validation.
             _r5 = None
-            if cx_level(body, session_id, "C") in ("L", "M"):   # 12/7 夜：C の強さ L・M（作れなければ従来の第5回＝ふつうの決めつけ）
+            if cx_level(body, session_id, "C") in ("L", "M", "K"):   # 12/7 夜：C の強さ L・M（作れなければ従来の第5回＝ふつうの決めつけ）
                 _r5, lvl_log = arc6_level_stimulus("C", cx_level(body, session_id, "C"), body, _uin, _iv, analysis_model,
                                                    decided=[h for h in _heads if "この前提で進めます" in h])
             elif arc6_rev_on(body, session_id):   # cx51：反転刺激（作れなければ下の従来の第5回）

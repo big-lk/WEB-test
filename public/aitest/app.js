@@ -86,7 +86,7 @@ function cxStrength(query = QUERY) {
   const all = String(query.get("str") || "").toUpperCase(), out = {};
   for (const k of ["A", "B", "C"]) {
     const v = String(query.get("s" + k) || all || "").toUpperCase();
-    if (["L", "M", "H"].includes(v)) out[k] = v;
+    if (["L", "M", "H"].includes(v) || (v === "K" && k !== "B")) out[k] = v;   // 12/10 試作：K＝曲解（A・C だけ）
   }
   return Object.keys(out).length ? out : null;
 }
