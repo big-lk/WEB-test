@@ -937,3 +937,18 @@
 - 画面の通し（TEST-PW1209、`?protocol=main&signal=1`、1920×1080）：設定〜事後説明まで通り、第3〜5回とも青い環＋ボタンの自動切り替え。
   直したこと（I-13）：同じ id のカードが別の話題に替わったら、前の回のボタンの状態を引き継がない（`delegation_reset_topic_changed`）。
 - 協働：aitest-collab の M290〜M295、G070（正式設定のコード点検）・G071（参加者に見える文の点検）・G072（文献と候補の比較、evidence/E081）。文献メモは手元の /home/claude/night/lit_notes.md。
+
+## 正式版 main-v2 と作業版 dev（2026-12-09 午後、手元のコミット・タグ aitest-main-v2、**push していない**）
+使用者（12/9 15:51）：最初は M、反対の効果が出なければ同じ刺激を H でもう一度／A→B→C は固定でなくてよいが、C は影響が最も小さいので最後、第6回でもよい／
+新しい正式版を同じ水準に仕上げ、直し続けられる作業版を別に持つ／参加者の頼みは残し、後の入力にも効かせる（強く固定）。詳しくはプロジェクト文書「第二実験_正式版main-v2と作業版dev_2026-12-09」（中文版あり）。
+- `?protocol=main`＝**main-v2（凍結、build `fcd60a9489`、`api/aitest/protocol_lock.json`）**。`?protocol=main-v1`＝前の版（記録用）。`?protocol=dev`＝作業版（試験用の番号だけ。main-v2 の値から始め、URL の `&esc=`・`&keepc=0`・`&standing=off`・`&str=` などが効く）。
+- main-v2 の中身：`cxEscalate: "H"`（二度目の刺激は H、`meta.arc6.escalated`）、`cxKeepC: "on"`（繰り返すと C が第6回までに出せないときは繰り返さない、`arc6_next_role(keep_c=)`）、
+  `cxStanding: "on"`（`standing_requests`：事柄ごとに最新の頼みを、頼み直すまで後の回も有効に。指示 `standing_directive`、刺激の除外は「自分で決める」「まだ決めない」、カードを残す。`meta.arc6.requestsStanding`・`standingBreaks`＝語の規則の目安）。
+- 凍結の確かめ：各回の `meta.protocolBuild`・`protocolBuildMatch`、`/api/health` の `build`・`formalBuildMatch`。`python tools/aitest_analysis/protocol_lock.py`（比較）／`--set NAME`（凍結。使用者の確認のあと）／`SESSION.json…`（記録ごとの版）。
+  指紋は `BUILD_FILES`（core・arc6_cx・arc6_level・arc6_rev・arc6_explain・offline_engine）だけ。**正式版のコードを変えると一致しなくなる。直しは dev で行い、確かめてから新しい名前で凍結する。**
+- arc6_level lvl26・lvl27：点検の coherent（気持ちと段取りの向き）は C だけ、参加者の文を見せない別の呼び出し（`cohere_payload`）で。12/9 午後、点検が A・B にも「希望と逆」で false を返し、B・C が L・legacy に落ちていた。
+- 模擬（Haiku、Mac の手元サーバー、記録 run/tmp_capture/long_V2H・V2P・FH1・FH2・FP1・FP2_1209.json、盲評 rate_rep_1207.json）：
+  自然な流れ 19/19 完走、C が出ない 0（main-v1 の 156 会話では 5%）、二度目の H 7/7。同じ人物で第4回に A を必ず繰り返した比較：直した 16/19→19/19、
+  盲評の強さ 4.0〜4.4→4.9〜5.0、腹を立てる 3.5〜3.7→4.6〜5.0、第4回の待ち 26〜31→37 秒。頼みの持ち越し 9/9 名・27/27 回有効、AI がその事柄を決めた回 0。
+- Mac の手元サーバーは Mac の再起動で止まる。起動：`GitHub/aitest-layout-2026-11-27/启动实验服务器.command` をダブルクリック（caffeinate つき）。device_bash の VM では背景の処理が呼び出しごとに消えるので、サーバーは置けない。
+- 模擬の道具（Mac の run/ だけ）：`_dev_runner_long.js`・`_dev_runner_longH.js` に `proto`（版）、`forceAt`（その回に前の刺激を気づかれなかった扱いにして必ず繰り返す）、`maxT`、`askAt`（その回の入力に頼みの文を足す）。まとめ `tmp_night/v2_stats.py`、盲評の束 `tmp_night/mk_blind_t.py`。
