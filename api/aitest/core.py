@@ -6855,6 +6855,23 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         analysis_repairs.append(arc6_rev_module().reason_state_cards(analysis["criteria"], arc6_info["states"],
                                                                      getattr(arc6_variant_module("cx"), "_is_alternative", None)))
 
+    if (arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback
+            and str(body.get("cxKeepAsked", "on")) != "off"):
+        # 12/9 夜（Antigravity G086）：第6回の状態のカードに押し出された「自分で決める」「まだ決めない」の頼みのカードを、空いた枠（「ほかの点」・中身の無い枠）に戻す。
+        # 状態のカード（AI の決定がどうなったか）は押し出さない。
+        for _r in req_plan + req_standing:
+            if _r.get("skip") or _r.get("state") not in ("USER_DECIDE", "CO_DECIDE"):
+                continue
+            if any(text_similarity(_r["title"], str(c.get("title", ""))) >= 0.5 for c in analysis["criteria"]):
+                continue
+            _prev = next((p for p in previous_criteria if text_similarity(_r["title"], str(p.get("title", ""))) >= 0.5 and p.get("id")), None)
+            _slot = next((j for j, c in enumerate(analysis["criteria"]) if str(c.get("title", "")).startswith("ほかの点") or is_placeholder_card(c)), None)
+            if _prev and _slot is not None:
+                analysis["criteria"][_slot] = dict(analysis["criteria"][_slot], id=str(_prev["id"]), title=str(_prev.get("title", "")),
+                                                   meaning=str(_prev.get("meaning", "")), carried=True, fresh=False)
+                analysis["criteria"][_slot].pop("aiMark", None)
+                analysis_repairs.append(f"t6_keep_requested:{_slot}:{_prev['id']}")
+
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and 1 <= rt <= 5 and turn >= 2 and analysis.get("criteria")
             and str(body.get("cxCarry", "on")) != "off"):
         analysis_repairs += carry_previous_cards(analysis["criteria"], previous_criteria)
