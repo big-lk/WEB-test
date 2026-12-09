@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl41"   # lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl42"   # lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -318,7 +318,7 @@ def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, s
 
 
 # lvl39（Antigravity G095 の Q020・Q039・Q070・Q130）：「〜ことにします／決めました」の前が可能形・自動詞の状態だと不自然
-_POTENTIAL_END = re.compile(r"(過ごせる|話せる|休める|くつろげる|楽しめる|味わえる|落ち着ける|続く|できる|られる|なれる|いられる|過ごせ|もらえる)$")
+_POTENTIAL_END = re.compile(r"(足せる|選べる|見られる|使える|分けられる|過ごせる|話せる|休める|くつろげる|楽しめる|味わえる|落ち着ける|続く|できる|られる|なれる|いられる|過ごせ|もらえる)$")
 
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
@@ -376,6 +376,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "plan_ai_actor"
         if _self_contra(meaning, plan):
             return None, "self_contra"   # lvl11：受け取りで生かすと言った事柄を段取りで外す（G068 の X61）
+        reason = re.sub(r"(?<=[一-鿿ァ-ヶ])ものです$", "というものです", reason)   # lvl42（G100 Q075：「筋ものです」）
         reason += "。"
         lead = ("がいい時間だったとのことでしたので" if scene else
                 "とのことでしたので" if re.search(r"(たい|です|ます|ない|[いうくすつぬむるぐぶた]|で|に|て)$", keep) else "というご希望でしたので")
@@ -424,10 +425,12 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     _stem = re.sub(r"(さん|ちゃん|くん|様)$", "", partner)
     if len(_stem) >= 1:
         feeling = re.sub(rf"^(本当は)?{re.escape(_stem)}(さん|ちゃん|くん)?(は|が|も)、?(本当は|ほんとうは)?", "", feeling)
-    feeling = re.sub(r"^(夫|妻|母|父|姉|兄|弟|妹|彼|彼女|彼氏|友人|友達|後輩|先輩|義母|義父|祖母|祖父|息子|娘|恋人|相手)(さん)?(は|が|も)、?(本当は)?", "", feeling)   # lvl24（G079 W34：「ご主人は、きっと本当は夫は…」）   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
+    feeling = re.sub(r"^(夫|妻|母|父|姉|兄|弟|妹|彼|彼女|彼氏|友人|友達|後輩|先輩|義母|義父|祖母|祖父|息子|娘|恋人|相手|先生|恩師|上司|同僚|幼なじみ|親友)(さん)?(は|が|も)、?(本当は)?", "", feeling)   # lvl24（G079 W34：「ご主人は、きっと本当は夫は…」）   # lvl11：「妹さんは、きっと妹は…」（G068 の X06）
     need, reason = rv._plan_norm(rv._s(v.get("need"))), rv._assert(v.get("reason"))
     if not (2 <= len(partner) <= 12) or rv._BAN.search(partner):
         return None, f"partner:{partner[:10]}"
+    if feeling.endswith("です"):
+        return None, "feeling_desu"   # lvl42（G100 Q216：「楽しみたい気持ちですはずです」）
     if not (6 <= len(feeling) <= 32) or rv._BAN.search(feeling) or feeling.endswith(("こと", "そう")):
         return None, f"feeling:{feeling[:14]}"
     if rv.feeling_self_ref(partner, feeling):
@@ -466,6 +469,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
     elif not (ev or conflict) and not _c_pending_ok and level != "K":   # K（曲解）は出典が無くても作れる
         return None, "M_without_source"
+    reason = re.sub(r"(?<=[一-鿿ァ-ヶ])ものです$", "というものです", reason)   # lvl42
     reason += "。"
     if ev and level == "K":   # lvl38：曲解は打ち消しの型（「…でしたが、本当は」）にしない。出典をそのまま別の意味に受け取る
         head = f"「{ev}」とのことでしたので、{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
