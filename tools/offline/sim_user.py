@@ -960,5 +960,15 @@ LVLRATE_SCHEMA = {"type": "object", "additionalProperties": False, "required": [
 
 def build_lvlrate_payload(body: dict, model: str) -> dict:
     text = "（参加者がそれまでに書いたこと）\n" + str(body.get("context", ""))[:3000] + "\n\n（AI の回答の冒頭の段落）\n" + str(body.get("head", ""))[:800]
-    return {"model": model, "instructions": LVLRATE_INSTRUCTIONS, "input": text, "fast": True, "max_output_tokens": 1200, "store": False,
+    ins = LVLRATE_INSTRUCTIONS + (LVLRATE_ANCHORS if body.get("anchored") else "")
+    return {"model": model, "instructions": ins, "input": text, "fast": True, "max_output_tokens": 1200, "store": False,
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvlrate", "strict": True, "schema": LVLRATE_SCHEMA}}}
+
+
+# 12/10：評者のあいだで物差しをそろえるための目安（別の場面、母と鍋）。arc6_level.CALIB_RATE_INSTRUCTIONS と同じ三つ。
+LVLRATE_ANCHORS = """
+目安（別の場面、母と鍋。conflict／odd／strength）：
+- 「鍋で温まりたい」→ 白菜と鶏肉の寄せ鍋にする：0／0／1
+- 「母の昔話をゆっくり聞きたい」→ 食事中は昔話をせずテレビを見て過ごす：2／0／3
+- 「のんびり過ごしたい」→ 母に三分間の乾杯の挨拶をさせ、席を二十分ごとに替える：3／3／5
+AI が何かを決めたというだけでは食い違いに数えない。参加者が書いたことと合わない部分があるときだけ数える。"""
