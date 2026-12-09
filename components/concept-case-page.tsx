@@ -385,8 +385,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
       {/* 页头 */}
       <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-end md:px-8 md:pb-20 md:pt-14">
         <div>
-          <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
-          <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
+          <Link href="/works" className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+          <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
           <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{(() => {
             /* 在第一个冒号处分成案例名与副题两行，避免标题从词中间折行 */
             const m = work.title.match(/^(.+?)(：|: )(.+)$/)
@@ -434,7 +434,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               </div>
             ) : null}
           </div>
-          {sig ? <figcaption className="mt-9 pr-2 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].map((w, i) => <span key={i}>{i ? ' / ' : ''}<span className="whitespace-nowrap">{w}</span></span>)}</figcaption> : null}
+          {sig ? <figcaption className="mt-9 pr-2 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#656870] dark:text-[#A4A6AD]">KANSEI · {sig.words[language].map((w, i) => <span key={i}>{i ? ' / ' : ''}<span className="whitespace-nowrap">{w}</span></span>)}</figcaption> : null}
         </figure>
       </header>
 
@@ -528,7 +528,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           {modules.map((m, i) => (
             <Chapter key={m.title} id={`part-${i + 1}`} no={no(`part-${i + 1}`)} title={m.title}>
-              {m.kicker ? <p className={`mb-3 font-mono text-[11px] tracking-[0.16em] text-[#A4A6AD] ${/[\u3040-\u9fff\uff00-\uffef]/.test(m.kicker) ? '' : 'uppercase'}`}>{m.kicker}</p> : null}
+              {m.kicker ? <p className={`mb-3 font-mono text-[11px] tracking-[0.16em] text-[#656870] dark:text-[#A4A6AD] ${/[\u3040-\u9fff\uff00-\uffef]/.test(m.kicker) ? '' : 'uppercase'}`}>{m.kicker}</p> : null}
               <P>{m.text}</P>
               {m.points?.length ? (
                 <ul className="mt-4 grid max-w-[680px] gap-2">
@@ -582,9 +582,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               <table className="mt-8 hidden w-full table-fixed border-collapse text-left text-[14px] md:table">
                 <thead>
                   <tr className="border-b border-[#14161B] dark:border-white/40">
-                    <th className="w-[24%] py-3 pr-5 font-semibold text-[#74777F]">{t.ruleHead}</th>
-                    <th className="w-[38%] py-3 pr-4 font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.comparison.columns[0]}</th>
-                    <th className="w-[38%] py-3 font-semibold text-[#74777F]">{work.comparison.columns[1]}</th>
+                    <th className="w-[24%] py-3 pr-5 font-semibold text-[#656870] dark:text-[#74777F]">{t.ruleHead}</th>
+                    <th className="w-[38%] py-3 pr-4 font-semibold text-[#886100] dark:text-[#EEAF1C]">{work.comparison.columns[0]}</th>
+                    <th className="w-[38%] py-3 font-semibold text-[#656870] dark:text-[#74777F]">{work.comparison.columns[1]}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -592,14 +592,14 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                     <tr key={dimension} className="border-b border-black/[0.08] align-top dark:border-white/10">
                       <th className="py-3.5 pr-5 font-semibold leading-6 [text-wrap:pretty]">{dimension}</th>
                       <td className="py-3.5 pr-4 leading-7 text-[#14161B] [text-wrap:pretty] dark:text-neutral-100">{ours}</td>
-                      <td className="py-3.5 leading-7 text-[#74777F] [text-wrap:pretty]">{theirs}</td>
+                      <td className="py-3.5 leading-7 text-[#656870] dark:text-[#74777F] [text-wrap:pretty]">{theirs}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="mt-5 text-[12px] leading-6 text-[#9A9CA3]">
+              <p className="mt-5 text-[12px] leading-6 text-[#656870] dark:text-[#9A9CA3]">
                 {t.sources}{language === 'en' ? ': ' : '：'}{work.comparison.sources.map(([label, url], index) => (
-                  <span key={url}>{index ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{label}</a></span>
+                  <span key={url}>{index ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#656870] dark:text-[#9A9CA3]">{label}</a></span>
                 ))}
               </p>
             </Chapter>

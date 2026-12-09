@@ -148,15 +148,15 @@ export default function ResumePage() {
         <div className="rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl p-6 shadow-sm shadow-black/[0.06] dark:border-white/10 dark:bg-neutral-900 md:p-10">
           <header className="grid gap-8 border-b border-black/[0.08] pb-8 md:grid-cols-[1fr_auto] md:items-start">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
               <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] text-neutral-950 dark:text-white md:text-6xl">{t.name}</h1>
               <p className="mt-3 text-balance text-base font-semibold text-neutral-950 dark:text-white">{t.graduation}</p>
               <p className="mt-4 text-lg font-medium text-neutral-800 dark:text-neutral-200">{t.headline}</p>
-              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.download}</p>
+              <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.download}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {t.downloadVariants.map(([label, href]) => (
                   <a key={href} href={href} download className="rounded-2xl border border-[#EEAF1C]/45 bg-[#F6ECD2]/55 px-3 py-2 text-sm font-semibold text-neutral-900 no-underline transition hover:border-[#A87A07] hover:bg-[#F6ECD2] dark:border-white/10 dark:bg-[#0F1013] dark:text-neutral-100">
-                    <span aria-hidden="true" className="mr-1.5 text-[#A87A07]">↓</span>{label}<span className="ml-1.5 text-xs font-normal text-neutral-500">PDF</span>
+                    <span aria-hidden="true" className="mr-1.5 text-[#886100] dark:text-[#A87A07]">↓</span>{label}<span className="ml-1.5 text-xs font-normal text-neutral-500">PDF</span>
                   </a>
                 ))}
               </div>

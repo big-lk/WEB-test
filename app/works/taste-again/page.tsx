@@ -327,11 +327,11 @@ export default function TasteAgainCasePage() {
             <div className="mt-4 grid gap-3 md:hidden">
               {t.scenes.columns.slice(1).map((c, ci) => (
                 <div key={ci} className={`rounded-xl border p-4 ${ci === 0 ? 'border-[#EEAF1C]/60 bg-[#FFF8E6] dark:bg-[#EEAF1C]/10' : 'border-black/[0.08] dark:border-white/10'}`}>
-                  <p className={`text-[15px] font-semibold leading-6 ${ci === 0 ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{c}</p>
+                  <p className={`text-[15px] font-semibold leading-6 ${ci === 0 ? 'text-[#886100] dark:text-[#EEAF1C]' : ''}`}>{c}</p>
                   <dl className="mt-2 grid gap-2 text-[14px] leading-6">
                     {t.scenes.rows.map((row) => (
                       <div key={row[0]}>
-                        <dt className="text-[12px] font-semibold text-[#74777F]">{row[0]}</dt>
+                        <dt className="text-[12px] font-semibold text-[#656870] dark:text-[#74777F]">{row[0]}</dt>
                         <dd className="text-[#3B3E46] dark:text-neutral-300">{row[ci + 1]}</dd>
                       </div>
                     ))}

@@ -121,8 +121,8 @@ export function LongReadHeader({ back, backHref = '/works', eyebrow, title, lead
   return (
     <header className={`mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:px-8 md:pb-20 md:pt-14 ${aside ? 'md:grid-cols-[1fr_minmax(0,0.62fr)] md:items-end' : ''}`}>
       <div>
-        <Link href={backHref} className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {back}</Link>
-        <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(eyebrow) ? '' : 'uppercase'}`}>{eyebrow}</p>
+        <Link href={backHref} className="text-sm text-[#656870] dark:text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {back}</Link>
+        <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(eyebrow) ? '' : 'uppercase'}`}>{eyebrow}</p>
         <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{title}</h1>
         <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{lead}</p>
         {guide ? <div className="mt-5">{guide}</div> : null}

@@ -127,7 +127,7 @@ function SiteHeader() {
   ]
   const isActive = (href: string) => href !== '/#contact' && pathname?.startsWith(href)
   const seg = (on: boolean) =>
-    `rounded-[9px] px-2.5 py-1.5 transition ${on ? 'bg-white text-[#14161B] shadow-[0_1px_3px_rgba(0,0,0,0.1)] dark:bg-white/15 dark:text-white' : 'text-[#74777F] hover:text-[#14161B] dark:text-neutral-400 dark:hover:text-white'}`
+    `rounded-[9px] px-2.5 py-1.5 transition ${on ? 'bg-white text-[#14161B] shadow-[0_1px_3px_rgba(0,0,0,0.1)] dark:bg-white/15 dark:text-white' : 'text-[#656870] hover:text-[#14161B] dark:text-neutral-400 dark:hover:text-white'}`
 
   return (
     <nav role="navigation" aria-label="Main navigation" className="sticky top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
@@ -136,7 +136,7 @@ function SiteHeader() {
           <LogoMark className="size-7 shrink-0" />
           <span className="hidden leading-tight sm:block">
             <b className="block text-[13px] font-semibold tracking-[0.04em]">{copy.brandName}</b>
-            {copy.brandSub ? <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#74777F]">{copy.brandSub}</span> : null}
+            {copy.brandSub ? <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#656870] dark:text-[#74777F]">{copy.brandSub}</span> : null}
           </span>
         </Link>
 
@@ -193,10 +193,10 @@ function SiteFooter() {
 
   return (
     <footer className="relative mt-10 border-t border-black/[0.06] dark:border-white/10">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[12.5px] text-[#74777F] md:flex-row md:items-center md:justify-between md:px-8">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[12.5px] text-[#656870] dark:text-[#74777F] md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex items-center gap-3 text-[#14161B] dark:text-white">
           <LogoMark className="size-6" />
-          <span className="text-[#74777F]">© {year} LKD · KONG WEIPENG</span>
+          <span className="text-[#656870] dark:text-[#74777F]">© {year} LKD · KONG WEIPENG</span>
         </div>
         <span className="font-mono text-[11px] tracking-[0.12em]">KANSEI PRODUCT DESIGN · HCI — {copy.built}</span>
       </div>

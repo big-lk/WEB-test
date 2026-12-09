@@ -338,7 +338,7 @@ export default function TimelinePage() {
   return (
     <main className="bg-transparent dark:bg-[#0F1013]">
       <section className="mx-auto max-w-6xl px-5 pt-12 md:px-8 md:pt-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] md:text-6xl">{t.title}</h1>
         <p className="mt-5 max-w-3xl leading-8 text-neutral-600 dark:text-neutral-300">{t.intro}</p>
         <p className="mt-8 hidden text-xs font-medium text-neutral-500 md:block">{t.hint}</p>
@@ -368,7 +368,7 @@ export default function TimelinePage() {
               )}
               <span aria-hidden="true" className={`absolute left-0 top-1 size-4 rounded-full border-2 md:top-0 ${dotStyles[node.kind]}`} />
 
-              <p className="text-xs font-semibold tracking-[0.12em] text-[#A87A07] dark:text-[#EEAF1C]">
+              <p className="text-xs font-semibold tracking-[0.12em] text-[#886100] dark:text-[#EEAF1C]">
                 {node.period}
                 <span className="ml-2 rounded border border-[#EEAF1C]/40 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500">{t.kinds[node.kind]}</span>
               </p>

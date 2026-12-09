@@ -101,7 +101,7 @@ export default function ResearchPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-14 md:px-8 md:py-18">
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
       <h1 className="mt-4 max-w-4xl text-4xl font-semibold tracking-[-0.015em] md:text-6xl">{language === 'zh' ? phraseTitle(t.title) : t.title}</h1>
       <p className="mt-5 max-w-3xl text-lg leading-8 text-neutral-600 dark:text-neutral-300">{t.intro}</p>
 
@@ -111,9 +111,9 @@ export default function ResearchPage() {
           {t.topics.map((topic, index) => (
             <article key={topic.href} className="grid gap-5 rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl p-5 md:grid-cols-[0.9fr_1.1fr] md:p-6 dark:border-white/10 dark:bg-neutral-900">
               <div>
-                <span className="text-sm font-semibold text-[#A87A07] dark:text-[#EEAF1C]">0{index + 1} · {topic.project}</span>
+                <span className="text-sm font-semibold text-[#886100] dark:text-[#EEAF1C]">0{index + 1} · {topic.project}</span>
                 <h3 className="mt-3 text-xl font-semibold leading-snug">{topic.question}</h3>
-                <Link href={topic.href} className="mt-4 inline-block text-sm font-medium text-[#A87A07] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.viewCase} →</Link>
+                <Link href={topic.href} className="mt-4 inline-block text-sm font-medium text-[#886100] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.viewCase} →</Link>
               </div>
               <div>
                 <p className="leading-7 text-neutral-600 dark:text-neutral-300">{topic.text}</p>
@@ -145,7 +145,7 @@ export default function ResearchPage() {
         <div className="rounded-2xl border border-[#EEAF1C]/32 bg-white/60 backdrop-blur-xl p-5 dark:border-white/10 dark:bg-neutral-900">
           <h2 className="text-lg font-semibold">{t.earlyTitle}</h2>
           <p className="mt-2 leading-7 text-neutral-600 dark:text-neutral-300">{t.early}</p>
-          <Link href="/timeline" className="mt-3 inline-block text-sm font-medium text-[#A87A07] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.timelineLink} →</Link>
+          <Link href="/timeline" className="mt-3 inline-block text-sm font-medium text-[#886100] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.timelineLink} →</Link>
         </div>
       </section>
     </main>

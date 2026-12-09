@@ -61,7 +61,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
       {m.sceneImage ? (
         <figure className="mb-8">
           <img src={m.sceneImage.src} alt={m.sceneImage.alt} loading="lazy" className="w-full rounded-[14px] object-cover" />
-          {m.sceneImage.note ? <figcaption className="mt-2 text-[13px] text-[#74777F]">{m.sceneImage.note}</figcaption> : null}
+          {m.sceneImage.note ? <figcaption className="mt-2 text-[13px] text-[#656870] dark:text-[#74777F]">{m.sceneImage.note}</figcaption> : null}
         </figure>
       ) : null}
       <p className="max-w-[680px] text-[19px] leading-[1.85] text-[#14161B] dark:text-neutral-100">{m.scene}</p>
@@ -88,7 +88,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
             <div key={row[0]} className={`rounded-[12px] p-4 ring-1 ${ours ? 'bg-[#FBEFD0] ring-[#EEAF1C]/60 dark:bg-[#EEAF1C]/10' : 'bg-white/55 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10'}`}>
               <h3 className="text-[15px] font-semibold">{row[0]}</h3>
               {row.slice(1).map((cell, i) => (
-                <p key={i} className="mt-1.5 text-[14px] leading-6"><span className="text-[#A87A07]">{rest[i]}{l.colon}</span>{cell}</p>
+                <p key={i} className="mt-1.5 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{rest[i]}{l.colon}</span>{cell}</p>
               ))}
             </div>
           )
@@ -99,7 +99,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
         <thead>
           <tr className="border-b border-[#14161B] dark:border-white/40">
             <th style={{ width: widths[0] }} className="py-3 pr-4 font-semibold">{head}</th>
-            {rest.map((c, i) => <th key={c} style={{ width: widths[i + 1] }} className="py-3 pr-4 font-semibold text-[#74777F]">{c}</th>)}
+            {rest.map((c, i) => <th key={c} style={{ width: widths[i + 1] }} className="py-3 pr-4 font-semibold text-[#656870] dark:text-[#74777F]">{c}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -107,7 +107,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
             const ours = row[0] === m.ours
             return (
               <tr key={row[0]} className={`border-b border-black/[0.08] align-top dark:border-white/10 ${ours ? 'bg-[#FBEFD0]/70 dark:bg-[#EEAF1C]/10' : ''}`}>
-                <th className={`py-3.5 pl-2 pr-4 font-semibold [text-wrap:pretty] ${ours ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
+                <th className={`py-3.5 pl-2 pr-4 font-semibold [text-wrap:pretty] ${ours ? 'text-[#886100] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
                 {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-6 [text-wrap:pretty] ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
               </tr>
             )
@@ -119,16 +119,16 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
       {m.risk ? <p className={`mt-4 ${para}`}><b className={strong}>{l.risk}{l.colon}</b>{m.risk}</p> : null}
       {m.sources.length ? (() => {
         const list = <>{m.sources.map(([name, url], i) => (
-          <span key={url}>{i ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{name}</a></span>
+          <span key={url}>{i ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#656870] dark:text-[#9A9CA3]">{name}</a></span>
         ))}{m.checked ? (lang === 'en' ? ` (${m.checked})` : `（${m.checked}）`) : ''}</>
         return (
           <>
             {/* 手机上来源行很长（十几行小字），默认收起 */}
-            <details className="mt-5 text-[12px] leading-6 text-[#9A9CA3] md:hidden">
+            <details className="mt-5 text-[12px] leading-6 text-[#656870] dark:text-[#9A9CA3] md:hidden">
               <summary className="cursor-pointer">{l.sources}{lang === 'en' ? ` (${m.sources.length})` : `（${m.sources.length}）`}</summary>
               <p className="mt-1">{list}</p>
             </details>
-            <p className="mt-5 hidden text-[12px] leading-6 text-[#9A9CA3] md:block">{l.sources}{l.colon}{list}</p>
+            <p className="mt-5 hidden text-[12px] leading-6 text-[#656870] dark:text-[#9A9CA3] md:block">{l.sources}{l.colon}{list}</p>
           </>
         )
       })() : null}
