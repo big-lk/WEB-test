@@ -130,7 +130,7 @@ function SiteHeader() {
     `rounded-[9px] px-2.5 py-1.5 transition ${on ? 'bg-white text-[#14161B] shadow-[0_1px_3px_rgba(0,0,0,0.1)] dark:bg-white/15 dark:text-white' : 'text-[#656870] hover:text-[#14161B] dark:text-neutral-400 dark:hover:text-white'}`
 
   return (
-    <nav role="navigation" aria-label="Main navigation" className="sticky top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
+    <nav role="navigation" aria-label="Main navigation" className="print:hidden sticky top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
       <div className="glass mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-[18px] py-1.5 pl-3 pr-1.5 md:pl-4">
         <Link href="/" className="flex min-w-0 items-center gap-3 text-[#14161B] no-underline dark:text-white" aria-label={copy.brandAlt}>
           <LogoMark className="size-7 shrink-0" />
@@ -192,7 +192,7 @@ function SiteFooter() {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="relative mt-10 border-t border-black/[0.06] dark:border-white/10">
+    <footer className="print:hidden relative mt-10 border-t border-black/[0.06] dark:border-white/10">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[12.5px] text-[#656870] dark:text-[#9A9CA3] md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex items-center gap-3 text-[#14161B] dark:text-white">
           <LogoMark className="size-6" />

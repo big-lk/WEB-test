@@ -97,3 +97,10 @@ h1, h2, h3 { text-wrap: balance; }
 /* 键盘焦点：统一金色描边，纸色与深色背景上都清楚 */
 :where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #886100; outline-offset: 2px; }
 .dark :where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #EEAF1C; }
+
+/* 打印：去掉纸纹与渐变底，白底黑字，图片不跨页切开 */
+@media print {
+  .paper-bg, .paper-grain { display: none !important; }
+  html, body { background: #fff !important; }
+  img, figure { break-inside: avoid; }
+}
