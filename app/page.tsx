@@ -228,7 +228,7 @@ export default function Home() {
           <span className="block text-[18px] font-semibold leading-snug text-[#14161B] transition group-hover:text-[#A87A07] dark:text-white">{work.title}</span>
           <span className="mt-1 block text-[14px] leading-6 text-[#74777F] md:line-clamp-2">{homeTeasers[language]?.[work.id] ?? work.description}</span>
         </span>
-        <span className="col-start-2 font-mono text-[11px] uppercase tracking-[0.12em] text-[#9A9CA3] md:col-start-auto">{work.year} · {work.status}</span>
+        <span className={`col-start-2 font-mono text-[11px] tracking-[0.12em] text-[#9A9CA3] md:col-start-auto ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.status) ? '' : 'uppercase'}`}>{work.year} · {work.status}</span>
         <span className="col-start-3 row-span-2 row-start-1 self-start overflow-hidden rounded-[8px] bg-[#F7F4EE] ring-1 ring-black/[0.06] md:col-start-auto md:row-span-1 md:row-start-auto md:self-auto md:rounded-[10px] dark:bg-neutral-900">
           {work.image ? <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
         </span>

@@ -257,9 +257,9 @@ export default function ResumePage() {
                     />
                   </a>
                   <div>
-                  <div className="flex items-baseline justify-between gap-3 text-xs uppercase tracking-[0.16em] font-mono text-neutral-500">
+                  <div className={`flex items-baseline justify-between gap-3 text-xs tracking-[0.16em] font-mono text-neutral-500 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
                     <span>{work.category}</span>
-                    <span className="shrink-0">{work.year}</span>
+                    {work.period?.startsWith(work.year) ? null : <span className="shrink-0">{work.year}</span>}
                   </div>
                   <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{work.period}</p>
                   <h3 className="mt-2 text-2xl font-semibold tracking-[-0.015em]">

@@ -42,8 +42,20 @@ const strong = 'font-semibold text-[#14161B] dark:text-white'
 export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja' | 'en'; children?: ReactNode }) {
   const l = label[lang]
   const [head, ...rest] = m.columns
-  /* 固定列宽：自动列宽会把“代表”列挤得很窄、而只有一句话的列很宽 */
-  const widths = rest.length === 4 ? ['18%', '20%', '24%', '22%', '16%'] : rest.length === 3 ? ['22%', '22%', '28%', '28%'] : []
+  /* 列宽按各列文字总量分配（开方压平差距，每列 12%–34%）：自动列宽会把“代表”列挤得很窄，
+     而所有表共用一组固定比例又会让文字最多的那列变成最窄（第 11 轮 V2-02）。 */
+  const widths = (() => {
+    const n = m.columns.length
+    if (n < 3) return [] as string[]
+    const len = m.columns.map((c, i) => c.length + m.rows.reduce((s, r) => s + (r[i]?.length ?? 0), 0))
+    let w = len.map((x) => Math.sqrt(Math.max(x, 1)))
+    for (let k = 0; k < 3; k++) {
+      const sum = w.reduce((a, b) => a + b, 0)
+      w = w.map((x) => Math.min(34, Math.max(12, (x / sum) * 100)))
+    }
+    const sum = w.reduce((a, b) => a + b, 0)
+    return w.map((x) => `${((x / sum) * 100).toFixed(1)}%`)
+  })()
   return (
     <div>
       {m.sceneImage ? (
@@ -95,8 +107,8 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
             const ours = row[0] === m.ours
             return (
               <tr key={row[0]} className={`border-b border-black/[0.08] align-top dark:border-white/10 ${ours ? 'bg-[#FBEFD0]/70 dark:bg-[#EEAF1C]/10' : ''}`}>
-                <th className={`py-3.5 pl-2 pr-4 font-semibold ${ours ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
-                {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-6 ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
+                <th className={`py-3.5 pl-2 pr-4 font-semibold [text-wrap:pretty] ${ours ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
+                {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-6 [text-wrap:pretty] ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
               </tr>
             )
           })}

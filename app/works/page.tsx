@@ -100,12 +100,12 @@ export default function WorksPage() {
                     <div className="mx-auto mb-5 grid size-20 place-items-center rounded-full border border-[#EEAF1C]/55 bg-white/60 backdrop-blur-xl text-4xl font-semibold text-[#A87A07] dark:text-black">
                       +
                     </div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
+                    <p className={`text-sm font-semibold tracking-[0.16em] font-mono text-[#A87A07] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.status) ? '' : 'uppercase'}`}>{work.status}</p>
                   </div>
                 </div>
               )}
               <div className="flex flex-1 flex-col p-6 md:p-7">
-                <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-[0.14em] font-mono text-neutral-500">
+                <div className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-[0.14em] font-mono text-neutral-500 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
                   <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>

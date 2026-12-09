@@ -48,6 +48,7 @@ const labels = {
     videos: 'Process animation',
     modules: 'Design details',
     sources: 'Sources',
+    ruleHead: 'Regulation',
     fullImage: 'View full image',
     other: 'View other works',
   },
@@ -66,6 +67,7 @@ const labels = {
     videos: 'プロセス動画',
     modules: '各部のデザイン',
     sources: '出典',
+    ruleHead: '法規',
     fullImage: '画像を大きく見る',
     other: '他の作品を見る',
   },
@@ -84,6 +86,7 @@ const labels = {
     videos: '流程演示',
     modules: '分项设计',
     sources: '来源',
+    ruleHead: '法规',
     fullImage: '查看原图',
     other: '查看其他作品',
   },
@@ -431,7 +434,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               </div>
             ) : null}
           </div>
-          {sig ? <figcaption className="mt-9 pr-24 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].join(' / ')}</figcaption> : null}
+          {sig ? <figcaption className="mt-9 pr-2 font-mono text-[10px] leading-4 tracking-[0.14em] text-[#A4A6AD]">KANSEI · {sig.words[language].map((w, i) => <span key={i}>{i ? ' / ' : ''}<span className="whitespace-nowrap">{w}</span></span>)}</figcaption> : null}
         </figure>
       </header>
 
@@ -576,20 +579,20 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                   </div>
                 ))}
               </div>
-              <table className="mt-8 hidden w-full border-collapse text-left text-[14px] md:table">
+              <table className="mt-8 hidden w-full table-fixed border-collapse text-left text-[14px] md:table">
                 <thead>
                   <tr className="border-b border-[#14161B] dark:border-white/40">
-                    <th className="w-32 py-3 pr-4" />
-                    <th className="py-3 pr-4 font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.comparison.columns[0]}</th>
-                    <th className="py-3 font-semibold text-[#74777F]">{work.comparison.columns[1]}</th>
+                    <th className="w-[24%] py-3 pr-5 font-semibold text-[#74777F]">{t.ruleHead}</th>
+                    <th className="w-[38%] py-3 pr-4 font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{work.comparison.columns[0]}</th>
+                    <th className="w-[38%] py-3 font-semibold text-[#74777F]">{work.comparison.columns[1]}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {work.comparison.rows.map(([dimension, ours, theirs]) => (
                     <tr key={dimension} className="border-b border-black/[0.08] align-top dark:border-white/10">
-                      <th className="py-3.5 pr-4 font-semibold">{dimension}</th>
-                      <td className="py-3.5 pr-4 leading-7 text-[#14161B] dark:text-neutral-100">{ours}</td>
-                      <td className="py-3.5 leading-7 text-[#74777F]">{theirs}</td>
+                      <th className="py-3.5 pr-5 font-semibold leading-6 [text-wrap:pretty]">{dimension}</th>
+                      <td className="py-3.5 pr-4 leading-7 text-[#14161B] [text-wrap:pretty] dark:text-neutral-100">{ours}</td>
+                      <td className="py-3.5 leading-7 text-[#74777F] [text-wrap:pretty]">{theirs}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -603,7 +606,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           ) : null}
 
           <Chapter id="end" no={no('end')} title={c.end}>
-            <blockquote className="max-w-[680px] border-l-2 border-[#EEAF1C] pl-6 text-[22px] font-semibold leading-[1.6] tracking-[-0.01em]">{work.outcomes[0]}</blockquote>
+            <blockquote className="max-w-[680px] border-l-2 border-[#EEAF1C] pl-6 text-[22px] font-semibold leading-[1.6] tracking-[-0.01em] [text-wrap:pretty]">{work.outcomes[0]}</blockquote>
             <div className="mt-8 grid gap-5">
               {work.outcomes.slice(1).map((o) => <P key={o}>{o}</P>)}
               <P><b className="font-semibold text-[#14161B] dark:text-white">{t.validation}{language === 'en' ? ': ' : '：'}</b>{work.research?.limitation ?? work.next}</P>

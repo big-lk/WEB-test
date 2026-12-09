@@ -141,7 +141,7 @@ export default function TramCasePage() {
         <div className="grid gap-8 md:grid-cols-2">
           {[[t.old,t.oldText,'left'],[t.modern,t.modernText,'right']].map(([heading,body,side]) => (
             <article key={side}>
-              <div className="aspect-[2/1] overflow-hidden rounded-lg bg-neutral-900">
+              <div className="aspect-[679/431] overflow-hidden rounded-lg bg-neutral-900">
                 <img src={tramCover} alt="" loading="lazy" className="h-full w-full object-cover" style={{objectPosition:side}} />
               </div>
               <h3 className="mt-4 text-xl font-semibold">{heading}</h3>

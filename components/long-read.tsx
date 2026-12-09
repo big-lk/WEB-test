@@ -19,7 +19,7 @@ export function P({ children, lead }: { children: ReactNode; lead?: boolean }) {
 }
 
 export function Quote({ children }: { children: ReactNode }) {
-  return <blockquote className="max-w-[680px] border-l-2 border-[#EEAF1C] pl-6 text-[21px] font-semibold leading-[1.65] tracking-[-0.01em]">{children}</blockquote>
+  return <blockquote className="max-w-[680px] border-l-2 border-[#EEAF1C] pl-6 text-[21px] font-semibold leading-[1.65] tracking-[-0.01em] [text-wrap:pretty]">{children}</blockquote>
 }
 
 /** 编号列表：粗体小标题 + 说明，连成一句 */
@@ -90,7 +90,7 @@ function FigItem({ f }: { f: Fig }) {
 export function Figures({ items, video, cols }: { items: Fig[]; video?: { src: string; poster?: string }; cols?: 3 }) {
   if (!items.length && !video) return null
   return (
-    <div className={`mt-8 grid items-start gap-x-6 gap-y-8 ${cols === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+    <div className={`mt-8 grid items-start gap-x-6 gap-y-8 ${cols === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
       {video ? <LazyVideo src={video.src} poster={video.poster} className="col-span-full aspect-video w-full rounded-[14px] bg-[#14161B] object-cover" /> : null}
       {items.map((f) => (cols === 3 ? (
         <figure key={f.src} className="min-w-0">
@@ -104,7 +104,7 @@ export function Figures({ items, video, cols }: { items: Fig[]; video?: { src: s
 
 export function Chapter({ id, no, title, children }: { id: string; no: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} data-chapter={id} className="scroll-mt-28 border-t border-black/[0.08] pt-10 first:border-t-0 first:pt-0 dark:border-white/10">
+    <section id={id} data-chapter={id} className="min-w-0 scroll-mt-28 border-t border-black/[0.08] pt-10 first:border-t-0 first:pt-0 dark:border-white/10">
       <h2 className="flex items-baseline gap-4 text-[26px] font-semibold leading-snug tracking-[-0.015em]">
         <span className="font-mono text-[13px] font-medium tracking-[0.1em] text-[#A87A07] dark:text-[#EEAF1C]">{no}</span>
         <span>{title}</span>
@@ -168,7 +168,7 @@ export function LongReadBody({ chapters, contentsLabel, children, deps = [] }: {
           ))}
         </ol>
       </nav>
-      <article className="grid min-w-0 gap-16">{children}</article>
+      <article className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-16">{children}</article>
     </div>
   )
 }
