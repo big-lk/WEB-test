@@ -99,3 +99,10 @@ pl3 = [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detecte
 assert c.arc6_next_role(pl3, 6, keep_c=True) == 5   # C の二度目は第6回でよい
 assert c.PROTOCOLS["main-v2"]["cxKeepC"] == "on" and "cxKeepC" not in c.PROTOCOLS["main-v1"]
 print("OK keep C by turn 6")
+
+# 6) lvl28：頼まれた事柄を L・M の案が決めたら作り直す（V2P2 P152060 の C）
+from api.aitest import arc6_level as lv   # noqa: E402
+assert lv.self_hit({"need": "食事の前に、仕事の話題を出さないことを二人で決めておく"}, ["仕事の話を避ける配慮"]) == "仕事の話を避ける配慮"
+assert lv.self_hit({"need": "食後は早めに切り上げる"}, ["仕事の話を避ける配慮"]) == ""
+assert lv.self_hit({"plan": "「仕事の話は避けたい」とのことでしたが、音楽を流す"}, ["仕事の話を避ける配慮"]) == ""   # 引用の中は数えない
+print("OK lvl28 self_hit")

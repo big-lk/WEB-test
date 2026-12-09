@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl27"   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl28"   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -224,7 +224,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     _own = " ".join(str(v.get(k, "")) for k in ("meaning", "plan", "need", "plain", "reason", "feeling"))   # lvl25（Antigravity G082 V41・G081）：AI の文の部分だけ
     if re.search(r"私[はがもの]|わたし[はが]", _own):
         return None, "first_person"
-    if re.search(r"[发们这说吗么没让给对时间还过来]", _own):
+    if re.search(r"[发们这说吗么让给对时间还过]", _own):   # lvl28：「来」「没」は日本語でも使う（出来る・没頭）ので外す
         return None, "zh_word"
     conflict = rv._q(v.get("conflict") or v.get("trait") or (v.get("evidence") if kind == "C" else "") or "")
     if level == "M" and conflict and not _quote_ok(conflict, flat):
@@ -392,6 +392,18 @@ def cohere_payload(model: str, head: str) -> dict:
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_cohere", "strict": True, "schema": COHERE_SCHEMA}}}
 
 
+def self_hit(got: dict, avoid: list[str]) -> str:
+    """lvl28：頼まれた事柄（avoid の見出し）を、案の決める部分（引用の外）が決めていれば、その見出しを返す（漢字・カタカナ二字の重なり、一般語を除く）。"""
+    text = " ".join(str(got.get(k, "")) for k in ("plan", "need", "plain", "matter", "meaning"))
+    text = re.sub(r"「[^」]*」", "", text)
+    tb = rv._bigrams(text)
+    for t in avoid:
+        b = rv._bigrams(t) - rv._GENERIC_BG
+        if b and len(b & tb) >= (2 if len(b) >= 3 else 1):
+            return t
+    return ""
+
+
 def verify_ok(level: str, v: dict, flat: str, kind: str = "C") -> tuple[bool, str]:
     if v.get("coherent") is False and kind == "C":   # lvl26：気持ちの断定があるのは C だけ
         return False, "verify_incoherent"   # lvl6（Antigravity G065 X16・X58）：C の気持ちと段取りが逆向き
@@ -489,14 +501,18 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
         whys = []
         try:
             for f in as_completed(futs, timeout=max(5.0, BUDGET_S * 2 - (time.time() - t0))):
+                cand = None
                 try:
                     raw = f.result()[0]
                     vraw = json.loads(raw)
                     got, why = build(kind, level, vraw, sources, partner_src)
+                    cand = got
                     if got and level == "M" and kind in ("A", "B") and not rv._q(vraw.get("conflict") or vraw.get("trait") or ""):
                         got["conflictPending"] = True
                     if got and level == "M" and kind == "C" and not got.get("evidence") and not got.get("conflictQuote"):
                         got["conflictPending"] = True
+                    if got and avoid and (hit := self_hit(got, avoid)):
+                        got, why = None, "self_decided:" + hit[:12]
                     if got and repeats_prior(got, decided):
                         got, why = None, repeats_prior(got, decided)
                     if got and got.get("conflictPending") and not verify:
@@ -530,7 +546,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                             got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
                     got, why = None, f"call:{type(exc).__name__}"
-                log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why})
+                log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why,
+                                        **({"head": str((cand or {}).get("head", ""))[:160]} if (not got and cand) else {})})   # lvl28：落ちた案の冒頭（調べるため）
                 if got:
                     log["status"] = "ok"
                     log["unawaited"] = sum(1 for g in futs if not g.done())
