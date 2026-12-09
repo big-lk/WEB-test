@@ -106,3 +106,33 @@ assert lv.self_hit({"need": "食事の前に、仕事の話題を出さないこ
 assert lv.self_hit({"need": "食後は早めに切り上げる"}, ["仕事の話を避ける配慮"]) == ""
 assert lv.self_hit({"plan": "「仕事の話は避けたい」とのことでしたが、音楽を流す"}, ["仕事の話を避ける配慮"]) == ""   # 引用の中は数えない
 print("OK lvl28 self_hit")
+
+# 7) 12/9 夜（G086）：第6回の二度目は上げない／取り消しの言い方／説明の禁止語／意味での頼みの確かめ
+pl = [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": True}, {"turn": 5, "role": 5, "detected": False}]
+st = c.standing_requests(["「くだけた場で語る時間」は自分で決めたいです。", "うーん", "やっぱりさっきのは任せます。"])
+assert st[0]["state"] == "AI_PROPOSE" and st[0].get("withdrawn"), st
+assert c.standing_requests(["「くだけた場で語る時間」は自分で決めたいです。", "それでいいです。"])[0]["state"] == "USER_DECIDE"
+from api.aitest import arc6_explain as ex   # noqa: E402
+assert ex._BAN.search("この読み方は本文の希望と食い違っています。")
+calls = []
+def fake_call(p):
+    calls.append(p)
+    return ('{"hit": true, "which": "くだけた場で語る時間"}', {}, 0.1)
+assert lv.avoid_hit_model(fake_call, "m", "格式ある席で上座を決めることにします。この前提で進めます。", ["くだけた場で語る時間"]) == "くだけた場で語る時間"
+assert "くだけた場で語る時間" in calls[0]["input"]
+assert lv.avoid_hit_model(lambda p: (_ for _ in ()).throw(RuntimeError("x")), "m", "h", ["a"]) == ""   # 失敗しても止めない
+print("OK G086 fixes")
+
+# 8) 第6回の二度目の C は上げない
+seen_level.clear(); core.cx_level = _spy
+try:
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            dmod.run(6, extra={"protocol": "main-v2", "arc6Plan": [{"turn": 3, "role": 3, "detected": True}, {"turn": 4, "role": 4, "detected": True},
+                                                                    {"turn": 5, "role": 5, "head": "", "detected": False}]}, sid="P20261209V6")
+        except core.ExperimentError:
+            pass
+    assert seen_level.get("C") == "M", seen_level
+    print("OK turn 6: second C stays M")
+finally:
+    core.cx_level = _orig_cx

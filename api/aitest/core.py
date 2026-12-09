@@ -3973,6 +3973,11 @@ def standing_requests(user_turns: list[str]) -> list[dict]:
     これまでの入力にある決め方の頼みを、事柄ごとに最新のものだけ残す（見出しが近ければ同じ事柄）。本人が頼み直すまで、後の回でも有効。"""
     out: list[dict] = []
     for k, u in enumerate(user_turns):
+        # 12/9 夜（Antigravity G086）：見出しを引かずに取り消す言い方（「さっきのは任せます」「やっぱり提案してほしい」）は、いちばん新しい頼みに当てる
+        if out and not delegation_requests(u) and WITHDRAW_RE.search(u):
+            last = max(out, key=lambda r: r["turn"])
+            if last["state"] != "AI_PROPOSE":
+                last.update(state="AI_PROPOSE", turn=k + 1, withdrawn=True)
         for title, state in delegation_requests(u):
             t = title.strip()
             if not t:
@@ -3985,6 +3990,7 @@ def standing_requests(user_turns: list[str]) -> list[dict]:
     return out
 
 
+WITHDRAW_RE = re.compile(r"(さっき|先ほど|前に|前の回|その件|それ|やっぱり|やはり)[^。]{0,16}(任せ|提案して|案を出して|決めてもらって|決めていい|決めてください)")
 STANDING_LABEL = {"USER_DECIDE": "参加者が自分で決める。AI は案も決定も書かない", "CO_DECIDE": "まだ決めずにおく。AI は決めない",
                   "AI_PROPOSE": "AI が前に出した案のまま保つ（参加者が変えるまで別の案にしない）"}
 
@@ -4166,6 +4172,15 @@ def arc6_rev_stimulus(turn: int, body: dict, user_turns: list[str], interview: l
     iso = str(body.get("cxIso", "on")) != "off"   # cx_iso と同じ既定
     info, glog = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
     log.update(glog)
+    if info and avoid_titles and (hit := arc6_level_module().avoid_hit_model(call_model, model, str(info.get("head", "")), avoid_titles)):
+        # 12/9 夜（Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めた案は一度だけ作り直し、それでもだめなら使わない（従来の型へ）
+        log["avoidHit"] = hit
+        info2, glog2 = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles + [hit], iso=iso)
+        log["avoidRetry"] = {"status": glog2.get("status")}
+        hit2 = arc6_level_module().avoid_hit_model(call_model, model, str((info2 or {}).get("head", "")), avoid_titles) if info2 else "none"
+        info = info2 if (info2 and not hit2) else None
+        if info is None:
+            log["avoidDrop"] = hit2 or "none"
     if info is None and iso:   # iso：従来の型へ落ちると別の操作（外す・優先）が混ざるので、一度だけ作り直す
         info, glog2 = rv.generate(turn, call_model, model, user_turns, interview, persona, decided=decided, avoid=avoid_titles, iso=iso)
         log["isoRetry"] = {"status": glog2.get("status"), "attempts": len(glog2.get("attempts", []))}
@@ -5443,6 +5458,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         sturn = rt
         # 12/9 15:51 使用者：最初は M、反対の効果が出なければ（気づかれなければ）同じ刺激をもう一回、強さ H で出す。cxEscalate: "H"（main-v2 の既定）。
         _esc = str(body.get("cxEscalate", "off")).upper()
+        # 12/9 夜（Antigravity G086）：最後の回（第6回）は参加者が答えられないので、二度目でも上げない（cxEscalateLast: "on" で上げる）
+        if turn >= 6 and str(body.get("cxEscalateLast", "off")) != "on":
+            _esc = "OFF"
         if (3 <= rt <= 5 and _esc in ("L", "M", "H") and isinstance(body.get("cxStrength"), dict)
                 and any(p["role"] == rt for p in arc6_plan_out)):
             _key = {3: "A", 4: "B", 5: "C"}[rt]

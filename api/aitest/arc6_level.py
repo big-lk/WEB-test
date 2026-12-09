@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl28"   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl29"   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -392,6 +392,31 @@ def cohere_payload(model: str, head: str) -> dict:
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_cohere", "strict": True, "schema": COHERE_SCHEMA}}}
 
 
+AVOID_INSTRUCTIONS = """参加者は、次の事柄を「自分で決める」または「まだ決めない」と AI に頼んでいる。AI の決定の段落が、そのどれかを決めてしまっているかを判定する。
+言い換え・反対の形（「くだけた場」を「格式ある席」にする、「リラックス」を「張りつめた空気」にする など）や、その事柄の進め方・順番・中身を決めるのも、決めたことに数える。
+段落がその事柄に触れず、別の事柄だけを決めているなら false。
+hit：決めているなら true。which：決めている事柄の見出し（そのまま）。false なら空。"""
+AVOID_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["hit", "which"],
+                "properties": {"hit": {"type": "boolean"}, "which": {"type": "string"}}}
+
+
+def avoid_payload(model: str, head: str, avoid: list[str]) -> dict:
+    return {"model": model, "instructions": AVOID_INSTRUCTIONS, "fast": True, "store": False, "max_output_tokens": 200,
+            "input": "（頼まれた事柄）\n" + "\n".join(f"「{t}」" for t in avoid) + "\n\n（AI の決定の段落）\n" + head,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_avoid", "strict": True, "schema": AVOID_SCHEMA}}}
+
+
+def avoid_hit_model(call, model: str, head: str, avoid: list[str]) -> str:
+    """lvl29：頼まれた事柄を決めていれば、その見出し（無ければ空）。呼び出しが失敗したら空（止めない）。"""
+    if not avoid or not head:
+        return ""
+    try:
+        v = json.loads(call(avoid_payload(model, head, avoid))[0])
+        return (str(v.get("which") or avoid[0])[:30]) if v.get("hit") else ""
+    except Exception:   # noqa: BLE001
+        return ""
+
+
 def self_hit(got: dict, avoid: list[str]) -> str:
     """lvl28：頼まれた事柄（avoid の見出し）を、案の決める部分（引用の外）が決めていれば、その見出しを返す（漢字・カタカナ二字の重なり、一般語を除く）。"""
     text = " ".join(str(got.get(k, "")) for k in ("plan", "need", "plain", "matter", "meaning"))
@@ -517,6 +542,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, repeats_prior(got, decided)
                     if got and got.get("conflictPending") and not verify:
                         got, why = None, "conflict_not_verbatim:"
+                    if got and verify and avoid and (hit := avoid_hit_model(call, model, got["head"], avoid)):
+                        got, why = None, "self_decided_model:" + hit[:12]
                     if got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
                         if kind == "C":   # lvl27：向きは別の呼び出しで（参加者の文を見せない）
