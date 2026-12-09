@@ -33,10 +33,23 @@ export const metadata: Metadata = {
   },
 }
 
+const personJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: '孔维鹏',
+  alternateName: ['Kong Weipeng', '孔 維鵬'],
+  url: 'https://www.lkdesigner.top',
+  jobTitle: '人机交互与产品体验设计',
+  knowsLanguage: ['zh', 'ja', 'en'],
+  affiliation: { '@type': 'CollegeOrUniversity', name: '札幌市立大学' },
+  alumniOf: { '@type': 'CollegeOrUniversity', name: '哈尔滨理工大学' },
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN">
       <body className="min-h-screen antialiased text-[#14161B] dark:text-neutral-100">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />
         <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
