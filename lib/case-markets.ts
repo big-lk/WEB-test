@@ -243,7 +243,7 @@ export const frametraceMarket: ByLang = {
     ],
     "ours": "FrameTrace",
     "gap": "Viewfinder apps answer “what will this frame look like”, photo-spot maps answer “where to shoot”, rephotography apps answer “how to match an old photo”. The three live in separate tools, and all of them start with raising the phone. Using the hands as the viewfinder and leaving the frame and eye position on site, as one flow, was not confirmed in the product sources listed here.",
-    "risk": "A hand-made frame is coarser than a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default. Position drift outdoors and hand-tracking errors in low light have not been tested on site either.",
+    "risk": "Framing with your hands is less precise than framing on a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default. Position drift outdoors and hand-tracking errors in low light have not been tested on site either.",
     "sources": [
       [
         "Cadrage Director’s Viewfinder (App Store)",

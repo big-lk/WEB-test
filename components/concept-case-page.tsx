@@ -218,7 +218,7 @@ const isSketch = (src: string) => /sketch|ergonomics/.test(src)
 
 const chapterLabels = {
   zh: { problem: '问题', research: '调研', solution: '方案', gallery: '过程资料', compare: '对比', end: '结论与当前阶段', parts: '方案包括：', findings: '调研带来{n}条要求：', meta: ['角色', '方法', '时间'], evidence: '关键证据', stage: '当前阶段', contents: '目录', readTime: '全文约 {n} 分钟', jump: '只看要点：', jumpTo: { research: '调研', market: '同类做法', compare: '法规与取舍', end: '结论与当前阶段' } },
-  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], evidence: '主な根拠', stage: '現在の段階', contents: '目次', readTime: '全文で約 {n} 分', jump: '要点だけ：', jumpTo: { research: '調査', market: '類似の手法', compare: '法規と取捨', end: '結論と現在の段階' } },
+  ja: { problem: '課題', research: '調査', solution: '提案', gallery: 'プロセス資料', compare: '比較', end: '結論と現在の段階', parts: '提案の構成：', findings: '調査から加わった{n}つの条件：', meta: ['担当', '方法', '期間'], evidence: '主な根拠', stage: '現在の段階', contents: '目次', readTime: '全文で約 {n} 分', jump: '要点だけ：', jumpTo: { research: '調査', market: '類似の手法', compare: '法規と設計上の判断', end: '結論と現在の段階' } },
   en: { problem: 'Problem', research: 'Research', solution: 'Solution', gallery: 'Process material', compare: 'Comparison', end: 'Takeaways and status', parts: 'The solution in brief:', findings: 'The research added {n} requirements:', meta: ['Role', 'Methods', 'Period'], evidence: 'Key evidence', stage: 'Current stage', contents: 'Contents', readTime: 'About {n} min to read in full', jump: 'Just the key parts: ', jumpTo: { research: 'Research', market: 'Alternatives', compare: 'Regulation', end: 'Takeaways and status' } },
 }
 
