@@ -738,8 +738,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['camera', 'pin', 'light', 'phone'],
       outcomes: [
-        'Items are registered while sorting on the counter after coming home, rather than recognized only once they are inside the fridge.',
         'Order drives efficiency: one rule, new on the right and old on the left, plus two steps of light, so people don\'t need to remember where each item is. In the image-based test, the light-guided group found the named item in 15 s on average, against 44 s for the ordinary-fridge group.',
+        'Registration happens while sorting on the counter after coming home, not after items are already inside. AI fridges with built-in cameras are now tackling registration too, so the part that remains this project\'s own is the light guidance above.',
       ],
       image: '/works/portfolio/redraw/fridge-storyboard-en.jpg',
       cover: '/works/portfolio/covers/fridge.jpg',
@@ -1404,8 +1404,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['camera', 'pin', 'light', 'phone'],
       outcomes: [
-        '帰宅後に調理台で整理するときに登録し、冷蔵庫に入れてから認識するのを待たない。',
         '効率の核は秩序。「新しい物は右、古い物は左」という一つの規則と2段階のライトで、物の位置を覚えなくてよくなる。画像による模擬実験では、指定の食材を見つけるまでの平均時間はライト誘導群が 15 秒、通常の冷蔵庫群が 44 秒だった。',
+        '登録は帰宅後に調理台で整理するときに行い、冷蔵庫に入れてから認識するのを待たない。ただし登録はカメラ付きのAI冷蔵庫も解決し始めているため、この案ならではの部分は上のライト誘導にある。',
       ],
       image: '/works/portfolio/redraw/fridge-storyboard-ja.jpg',
       cover: '/works/portfolio/covers/fridge.jpg',
@@ -2059,8 +2059,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       processIcons: ['camera', 'pin', 'light', 'phone'],
       outcomes: [
-        '把登记放在进家门后的桌面整理这一步，不等东西进了冰箱再去识别。',
         '秩序是效率的核心：一条“新右旧左”的规则加两步灯光，人不必记住每样东西放在哪。图像模拟实验里，灯光指引组平均 15 秒找到指定食材，普通冰箱组平均 44 秒。',
+        '登记放在进家门后的桌面整理这一步，不等东西进了冰箱再去识别。不过登记这一步，带摄像头的 AI 冰箱也已经在解决，本方案真正独有的是上面的灯光指引。',
       ],
       image: '/works/portfolio/redraw/fridge-storyboard-zh.jpg',
       cover: '/works/portfolio/covers/fridge.jpg',
