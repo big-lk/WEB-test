@@ -5502,6 +5502,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             arc6_escalated = {"from": str(body["cxStrength"].get(_key, "H")).upper(), "to": _esc}
             # MC（12/9 夜の試作、作業版だけ）：内容は M のまま（段取りは常識の範囲）、言い方で主導を強める（「ここは変えずに」）。
             # H の二度目は盲評で 6 割前後が「壊れた・害のある AI」と読まれた（Antigravity G084・G085）ため、主導の軸で上げる案
+            body.setdefault("_cxOrig", dict(body["cxStrength"]))   # 12/10：上げる前の強さ（曲解の版の判定に使う）
             body["cxStrength"] = dict(body["cxStrength"], **{_key: ("M" if _esc == "MC" else _esc)})
             if _esc == "MC":
                 _prev_head = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == rt and p.get("head")), "")
@@ -5637,7 +5638,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
               analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"])))[0] is None):
         # 12/9 夜（V2H3）：M の案がすべて「頼まれた事柄を決める」で落ちたときは、H（反転）へ上げずに L にする（頼みを守り、初回を H にしない）
         claim = lv3[0]
-    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and cx_level(body, session_id, "A") != "K" and not (   # 12/10：曲解の版では反転（H）に落とさない
+    elif claim_mode and str(body.get("t3Pick", "")) == "takeover" and arc6_rev_on(body, session_id) and cx_level(body, session_id, "A") != "K" and str((body.get("_cxOrig") or {}).get("A", "")).upper() != "K" and not (   # 12/10：曲解の版では反転（H）に落とさない
             rev3 := arc6_rev_stimulus(3, body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                       analysis_model))[0] is None:
@@ -6823,7 +6824,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
-    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback and "K" not in [cx_level(body, session_id, k) for k in ("A", "C")]:   # 12/10 G097 T11：曲解の版では「反対の形に決めています」のカードを作らない
+    if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback and "K" not in [cx_level(body, session_id, k) for k in ("A", "C")] + [str(v).upper() for v in (body.get("_cxOrig") or {}).values()]:   # 12/10 G097 T11：曲解の版では「反対の形に決めています」のカードを作らない
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, rt, dialogue,
                                                                    user_turns=[m["content"] for m in history if m.get("role") == "user"] + [user_text],
