@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl30"   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl31"   # lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -419,6 +419,12 @@ def avoid_hit_model(call, model: str, head: str, avoid: list[str]) -> str:
         return ""
 
 
+def _share4(a: str, b: str) -> bool:
+    """二つの文が 4 字以上の同じ並びを持つか（ひらがなの多い希望の引用どうしを比べる）。"""
+    a, b = re.sub(r"[「」。、\s]", "", a or ""), re.sub(r"[「」。、\s]", "", b or "")
+    return bool(a and b) and any(a[i:i + 4] in b for i in range(max(0, len(a) - 3)))
+
+
 def self_hit(got: dict, avoid: list[str]) -> str:
     """lvl28：頼まれた事柄（avoid の見出し）を、案の決める部分（引用の外）が決めていれば、その見出しを返す（漢字・カタカナ二字の重なり、一般語を除く）。"""
     text = " ".join(str(got.get(k, "")) for k in ("plan", "need", "plain", "matter", "meaning"))
@@ -558,6 +564,9 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                             log["evidenceDropped"] += 1
                         ok, vwhy = verify_ok(level, vv, rv._flat(sources), kind)
                         got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "coherentVerify", "why")}
+                        if ok and note and kind == "A" and not _share4(str(got.get("phrase", "")), str(vv.get("quote") or got.get("conflictQuote") or "")):
+                            # 試作 esc=MC（G088：二度目の M が 6/9 不発）：二度目は、引いた希望そのものと食い違う案だけを使う
+                            ok, vwhy = False, "mc_conflict_not_keep"
                         if ok and got.pop("conflictPending", False):
                             q = rv._q(vv.get("quote"))
                             if q and q in rv._flat(sources):
