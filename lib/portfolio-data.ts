@@ -66,8 +66,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: 'Graduate study · HCI and AI experience',
       status: 'Master’s research in progress',
       role: 'Solo: research design, survey and study plans, interaction concept, test interface',
-      methods: 'Scenario comparison survey, interface scenario study, live conversation + eye tracking (planned)',
-      next: 'Stage 1 survey done · stage 2 interface study in progress · stage 3 eye-tracking study planned.',
+      methods: 'Scenario comparison survey, interface scenario study, live conversation + eye tracking (in progress)',
+      next: 'Stage 1 survey done · stage 2 interface study in progress · stage 3 eye-tracking study in progress.',
       evidence: 'Stage 1 scenario survey (47 people): the food-first group reacted more to conversation style (condition gap 0.97 vs 0.43, Mann–Whitney U p=.0021; across the three groups, Kruskal–Wallis p=.0078).',
       description: 'Faced with an abstract value word such as “beautiful” or “premium”, an AI quietly infers what it means. The interface makes that inference explicit and guides users to compare it with their own judgment, then decide, item by item, who leads: themselves, a discussion with the AI, or the AI.',
       question: 'Users type affective (kansei) words like “premium” or “cozy”, and AI tends to generate the average reading, so results become ordinary. Users also cannot see how the AI understood them, so they cannot correct it.',
@@ -120,9 +120,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Decide per value item',
             'People value different things, so the choice of who decides should be made for each value item, not once for the whole conversation.',
           ],
-        ], limitation: 'The atmosphere-first group had only 6 people, so its results are exploratory; stage 2 rates impressions of screen scenarios, not real use; the stage 3 eye-tracking study is still planned.' },
+        ], limitation: 'The atmosphere-first group had only 6 people, so its results are exploratory; stage 2 rates impressions of screen scenarios, not real use; the stage 3 eye-tracking study is in progress and not yet analysed.' },
       modules: [
-        { kicker: 'Research process', title: 'Three stages: find the problem, compare interfaces, then watch real conversations', text: 'Three stages build on each other: stage 1 (47 people) is done, the stage 2 interface comparison is in progress, and the stage 3 eye-tracking study is planned. The figure shows what each stage does.', stacked: true, images: [
+        { kicker: 'Research process', title: 'Three stages: find the problem, compare interfaces, then watch real conversations', text: 'Three stages build on each other: stage 1 (47 people) is done, the stage 2 interface comparison is in progress, and the stage 3 eye-tracking study is in progress. The figure shows what each stage does.', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-en.svg', alt: 'Three research stages: scenario comparison, interface scenario study, live conversation with eye tracking', wide: true },
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
@@ -828,8 +828,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '大学院在学中・HCIとAI体験',
       status: '修士研究進行中',
       role: '一人で担当：研究設計、調査・実験計画、インタラクション構想、テスト画面',
-      methods: '対話条件の場面比較調査、UIシナリオ比較調査、実対話＋視線計測（計画）',
-      next: '第1段階の調査完了・第2段階のUI比較調査を実施中・第3段階の視線計測実験を計画中。',
+      methods: '対話条件の場面比較調査、UIシナリオ比較調査、実対話＋視線計測（実施中）',
+      next: '第1段階の調査完了・第2段階のUI比較調査を実施中・第3段階の視線計測実験を実施中。',
       evidence: '第1段階の場面比較調査（47名）：料理重視群は対話条件の違いにより敏感（条件評価差 0.97 vs 0.43、Mann–Whitney の U 検定 p=.0021。3群間は Kruskal–Wallis p=.0078）。',
       description: '「きれい」「高級感」のような抽象的な価値の言葉を、AIは黙って推し量っている。画面はその推論をはっきり示し、ユーザーが自分の判断と比べたうえで、項目ごとに誰が主導するか（自分で判断する・AIと相談する・AIに任せる）を決めるよう導く。',
       question: '「高級感」「温かみ」などの感性語を入れると、AIは一般的な解釈で生成しがちで、結果がありきたりになる。ユーザーにはAIの解釈が見えず、直すこともできない。',
@@ -862,9 +862,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '判断分担を価値項目ごとに',
             '重視するものは人によって違うため、対話全体で一律に決めず、価値項目ごとに誰が判断するかを選べるようにする。',
           ],
-        ], limitation: '食事場面重視群は6名のみで探索的な結果。第2段階は画面シナリオへの印象評価で実際の操作ではなく、第3段階の視線計測実験は計画段階。' },
+        ], limitation: '食事場面重視群は6名のみで探索的な結果。第2段階は画面シナリオへの印象評価で実際の操作ではなく、第3段階の視線計測実験は実施中で、結果は未分析。' },
       modules: [
-        { kicker: '研究の流れ', title: '三段階で検証：課題を見つけ、画面を比べ、実際の対話を見る', text: '三段階で順に進める。第1段階（47名）は完了、第2段階のUI比較は実施中、第3段階の視線計測実験は計画中。各段階の内容は下の図のとおり。', stacked: true, images: [
+        { kicker: '研究の流れ', title: '三段階で検証：課題を見つけ、画面を比べ、実際の対話を見る', text: '三段階で順に進める。第1段階（47名）は完了、第2段階のUI比較は実施中、第3段階の視線計測実験は実施中。各段階の内容は下の図のとおり。', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-ja.svg', alt: '研究の三段階：場面比較調査、UIシナリオ比較、実対話と視線計測', wide: true },
           ] },
         { kicker: 'テスト画面', title: '左に対話、右にAIの解釈と判断分担', text: '視線計測実験用のテスト画面（開発中）。右側の各カードが一つの価値項目で、AI推測・推測理由・確信度・根拠となったターンを示し、下の三つのボタンで誰が判断するかを選ぶ。下部では現在の設定から次に伝える例文を作れる。対話は模擬キャラクターによるもので、実在の参加者データは含まない。', stacked: true, images: [
@@ -1485,8 +1485,8 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       period: '研究生阶段 · 人机交互与 AI 体验',
       status: '硕士研究进行中',
       role: '独立完成：研究设计、调查与实验方案、交互概念、测试界面',
-      methods: '场景比较调查、界面剧本比较、实际对话 + 眼动追踪（计划）',
-      next: '第 1 阶段调查已完成 · 第 2 阶段界面比较调查进行中 · 第 3 阶段眼动实验计划中。',
+      methods: '场景比较调查、界面剧本比较、实际对话 + 眼动追踪（进行中）',
+      next: '第 1 阶段调查已完成 · 第 2 阶段界面比较调查进行中 · 第 3 阶段眼动实验进行中。',
       evidence: '第 1 阶段 47 人场景比较调查：看重料理的一组对对话方式更敏感（条件评价差 0.97 vs 0.43，Mann–Whitney U 检验 p=.0021；三组间 Kruskal–Wallis p=.0078）。',
       description: '面对“好看”“高级感”这类抽象价值词，AI 会先做出自己的推断，却不说出来。界面把这个推断明示出来，引导用户拿自己的判断去比较，再决定每个话题由谁主导：自己判断、和 AI 商量，还是交给 AI。',
       question: '用户输入“高级感”“温馨”等感性词，AI 往往按大众理解生成，结果趋于平庸；用户也看不到 AI 是怎么理解的，无从纠正。',
@@ -1513,9 +1513,9 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         ], decisions: [
           ['让 AI 的理解看得见', '觉得能参与，不等于想继续用。所以要让用户看到 AI 把模糊的词理解成了什么、把哪件事排在了前面。'],
           ['判断分担细到每个项目', '不同的人看重的东西不同，不能整段对话一刀切，要让用户对每个价值项目分别选由谁判断。'],
-        ], limitation: '看重用餐氛围的一组只有 6 人，结果只作探索参考；第 2 阶段是对界面剧本的印象评价，不是实际操作；第 3 阶段的眼动实验还在计划中。' },
+        ], limitation: '看重用餐氛围的一组只有 6 人，结果只作探索参考；第 2 阶段是对界面剧本的印象评价，不是实际操作；第 3 阶段的眼动实验正在进行，结果尚未分析。' },
       modules: [
-        { kicker: '研究过程', title: '分三步验证：先找问题，再比界面，最后看真实对话', text: '三个阶段逐步推进：第 1 阶段（47 人）已完成，第 2 阶段界面比较进行中，第 3 阶段眼动实验计划中。各阶段做什么见下图。', stacked: true, images: [
+        { kicker: '研究过程', title: '分三步验证：先找问题，再比界面，最后看真实对话', text: '三个阶段逐步推进：第 1 阶段（47 人）已完成，第 2 阶段界面比较进行中，第 3 阶段眼动实验进行中。各阶段做什么见下图。', stacked: true, images: [
             { src: '/works/portfolio/ai-research-stages-zh.svg', alt: '研究分三个阶段：场景比较调查、界面剧本比较、实际对话与眼动', wide: true },
           ] },
         { kicker: '测试界面', title: '左边是对话，右边是 AI 的理解和判断分担', text: '眼动实验用的测试界面，还在开发中。右侧每张卡片是一个价值项目：AI 推测、推测理由、可信度和依据的轮次，下面三个按钮选由谁判断；底部可以按当前设定生成下一句例文。对话用的是模拟角色，不含真实参与者数据。', stacked: true, images: [
