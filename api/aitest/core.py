@@ -7091,8 +7091,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "requests": req_plan or None,
                           "requestsStanding": req_standing or None,
-                          "standingBreaks": ([r["title"] for r in req_standing if r["state"] != "AI_PROPOSE" and re.search(
-                              re.escape(r["title"][:6]) + r"[^。]{0,30}(?:にします|決めました|ことにしま)", dialogue or "")] or None) if req_standing else None,
+                          "standingBreaks": ([r["title"] for r in req_standing if r["state"] != "AI_PROPOSE" and any(
+                              not re.search(r"決めるまで|未決|決めず|まだ決め|案を出しません", _m.group(0))
+                              for _m in re.finditer(re.escape(r["title"][:6]) + r"[^。]{0,30}(?:にします|決めました|ことにしま)", dialogue or ""))] or None) if req_standing else None,   # 記録だけ（語の規則による目安）
                           "revPersona": (((rev3[1] if rt == 3 else rev_log).get("persona") or None) if rt in (3, 4, 5)
                                          else prebuilt_persona),
                           "cardReasonSlots": (arc6_info or {}).get("cardReasonSlots") if rt == 5 else None,   # rev17j（Codex M192）
