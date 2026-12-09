@@ -40,7 +40,7 @@ const resumeCopy = {
       focus: 'What I care about',
     },
     education: [
-      { school: 'Sapporo City University', detail: 'Human Information Design (HCI research focus) / Master’s student', meta: 'Apr 2025 - Expected Mar 2027' },
+      { school: 'Sapporo City University', detail: 'Human Information Design (HCI research focus) / Master’s student', meta: 'Apr 2025 – Mar 2027 (expected)' },
       { school: 'Research Student (Japan)', detail: 'Non-degree research student before entering the master’s program', meta: 'Until Mar 2025' },
       { school: 'Harbin University of Science and Technology', detail: 'Industrial Design / Bachelor of Engineering', meta: 'Graduated Jul 2023' },
     ],
@@ -57,7 +57,7 @@ const resumeCopy = {
   ja: {
     eyebrow: '履歴書',
     name: '孔 維鵬',
-    headline: '希望職種：プロダクトマネージャー / インタラクションデザイン（体験設計・AIアプリ・スマートハードウェア・車載HMI）',
+    headline: '希望職種：プロダクトマネージャー / インタラクションデザイン（体験重視のプロダクト・AIアプリ・スマートハードウェア・車載HMI）',
     graduation: '日本の大学院 修士課程在学中｜2027年3月修了見込み',
     download: '履歴書 PDF をダウンロード',
     downloadVariants: [['日本語版', '/resume/kong-weipeng-resume-ja.pdf'], ['中国語・総合版', '/resume/kong-weipeng-resume-cn.pdf'], ['中国語・スマートハードウェア', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['中国語・自動車HMI', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
@@ -100,7 +100,7 @@ const resumeCopy = {
     headline: '求职方向：产品经理 / 交互设计（体验型、AI 应用、智能硬件、汽车 HMI）',
     graduation: '硕士研究生在读（日本）｜预计 2027.03 毕业',
     download: '下载 PDF 简历',
-    downloadVariants: [['通用版', '/resume/kong-weipeng-resume-cn.pdf'], ['智能硬件版', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['智能汽车 HMI 版', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
+    downloadVariants: [['日文版', '/resume/kong-weipeng-resume-ja.pdf'], ['通用版', '/resume/kong-weipeng-resume-cn.pdf'], ['智能硬件版', '/resume/kong-weipeng-resume-shenzhen-smart-hardware-cn.pdf'], ['智能汽车 HMI 版', '/resume/kong-weipeng-resume-shenzhen-automotive-hmi-cn.pdf']],
     collaborationTitle: '奖项、学会发表与校地合作',
     collaboration: ['札幌市电低地板车 Sirius 单色涂装比赛（一般部门）优秀奖、佳作（2025.12）。', '感性フォーラム札幌2025（日本感性工学会北海道支部，2025 年 2 月）发表：「AIによる料理予測画像を活用した操作体験に関するユーザー評価調査」（与柿山浩一郎合著）。', '札幌市电车身广告设计（校地合作）：让旧车讲企业的过去、新车讲下一步，为 50 家企业逐一绘制提案。一般财团法人札幌市交通事业振兴公社（札幌市交通事業振興公社）提供背景与协助。'],
     summary: [

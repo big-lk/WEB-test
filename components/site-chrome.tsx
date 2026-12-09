@@ -14,7 +14,7 @@ const navCopy = {
     brandSub: '',
     brandAlt: 'Kong Weipeng — home',
     timeline: 'Timeline',
-    resume: 'Resume',
+    resume: 'Résumé',
     works: 'Works',
     research: 'Research',
     blog: 'Blog',
@@ -82,12 +82,12 @@ const pageTitles: Record<string, { ja: string; en: string }> = {
   '/timeline': { ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
   '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Long Time No Taste | A WeChat mini program for personal eating cycles | LKD' },
   '/works/frametrace': { ja: 'FrameTrace｜MR で時間をまたぐ撮影 ｜ LKD', en: 'FrameTrace | MR photography across time | LKD' },
-  '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI predictive-image oven | Set time and temperature by the finished look | LKD' },
+  '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI Prediction Oven | Set time and temperature by watching the result | LKD' },
 }
 
 const sectionTitles: Record<string, { zh: string; ja: string; en: string }> = {
   '/works': { zh: '作品 ｜ LKD', ja: '作品 ｜ LKD', en: 'Works | LKD' },
-  '/resume': { zh: '简历 ｜ LKD', ja: '履歴書 ｜ LKD', en: 'Resume | LKD' },
+  '/resume': { zh: '简历 ｜ LKD', ja: '履歴書 ｜ LKD', en: 'Résumé | LKD' },
   '/research': { zh: '研究 ｜ LKD', ja: '研究 ｜ LKD', en: 'Research | LKD' },
   '/blog': { zh: '博客 ｜ LKD', ja: 'ブログ ｜ LKD', en: 'Blog | LKD' },
   '/timeline': { zh: '时间线 ｜ LKD', ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
