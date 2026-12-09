@@ -38,9 +38,9 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "今昔复拍 App",
-        "PastCam、ReShoot（2026）等",
-        "把旧照片半透明叠在取景画面上，对齐后拍下“现在”；ReShoot 还能按 GPS 和朝向找回同一地点的旧照",
-        "只到地点和朝向，没有眼睛高度和取景框；照片属于自己，不形成后来的人可以跟随的机位"
+        "PastCam 等",
+        "把旧照片半透明叠在取景画面上，对齐后拍下“现在”",
+        "所查说明里没有保存眼睛高度和取景框、让后来的人跟随同一机位的做法"
       ],
       [
         "手机 AI 构图",
@@ -86,10 +86,6 @@ export const frametraceMarket: ByLang = {
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
       ],
       [
-        "ReShoot（App Store）",
-        "https://apps.apple.com/app/id6761676222"
-      ],
-      [
         "爱范儿：华为 Pura 90 Pro Max 影像（2026-05）",
         "https://www.ifanr.com/1665732"
       ],
@@ -132,9 +128,9 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "今昔の撮り直しアプリ",
-        "PastCam、ReShoot（2026）など",
-        "古い写真を半透明で画面に重ね、合わせて「今」を撮る。ReShoot は GPS と向きで同じ場所の古い写真を探せる",
-        "分かるのは場所と向きまでで、目の高さや枠はない。写真は自分のもので、後から来た人がたどれる撮影位置にはならない"
+        "PastCam など",
+        "古い写真を半透明で画面に重ね、合わせて「今」を撮る",
+        "目の高さや枠を保存し、後から来た人が同じ撮影位置をたどれるようにする説明は、調べた資料には見当たらない"
       ],
       [
         "スマホの AI 構図補助",
@@ -156,7 +152,7 @@ export const frametraceMarket: ByLang = {
       ]
     ],
     "ours": "FrameTrace",
-    "gap": "ビューファインダーのアプリは「この枠がどう写るか」、撮影スポットの地図は「どこで撮るか」、撮り直しアプリは「古い写真とどう合わせるか」に答える。三つは別々の道具に分かれていて、どれもまずスマートフォンを構える必要がある。両手をファインダーにし、枠と目の位置を一緒に現地に残すやり方は、今回調べた公開資料の範囲では見当たらなかった。",
+    "gap": "ビューファインダーのアプリは「この枠がどう写るか」、撮影スポットの地図は「どこで撮るか」、撮り直しアプリは「古い写真とどう合わせるか」に答える。三つは別々の道具に分かれていて、どれもまずスマートフォンを構える必要がある。両手をファインダーにし、枠と目の位置を一緒に現地に残すやり方は、今回挙げた製品資料では確認できなかった。",
     "risk": "手で作る枠はスマートフォンの画面より粗い。ヘッドセットを着けて撮影に出かける人はまだ少ないので、当面はスマートフォンのカメラで使う形（Web 試作で対応済み）の方が現実的かもしれない。撮影位置を現地に残すと、プライバシーや人の集中の問題も生じるため、新しいトレースは既定で本人だけに表示する。屋外での位置のずれや、暗い場所での手の追跡の誤りも、まだ現地で試していない。",
     "sources": [
       [
@@ -178,10 +174,6 @@ export const frametraceMarket: ByLang = {
       [
         "Meta for Developers：Passthrough Camera API（2025-04）",
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
-      ],
-      [
-        "ReShoot（App Store）",
-        "https://apps.apple.com/app/id6761676222"
       ],
       [
         "爱范儿：ファーウェイ Pura 90 Pro Max の撮影機能（中国語、2026-05）",
@@ -226,9 +218,9 @@ export const frametraceMarket: ByLang = {
       ],
       [
         "Then-and-now rephotography apps",
-        "PastCam, ReShoot (2026) and others",
-        "Overlay an old photo semi-transparently and line up to shoot “now”; ReShoot can also find old photos of the same spot by GPS and heading",
-        "Only location and heading, no eye height or frame; the photos stay personal and never become a spot others can follow"
+        "PastCam and others",
+        "Overlay an old photo semi-transparently and line up to shoot “now”",
+        "The material reviewed does not describe saving eye height and frame so that others can follow the same spot"
       ],
       [
         "Phone AI composition",
@@ -250,7 +242,7 @@ export const frametraceMarket: ByLang = {
       ]
     ],
     "ours": "FrameTrace",
-    "gap": "Viewfinder apps answer “what will this frame look like”, photo-spot maps answer “where to shoot”, rephotography apps answer “how to match an old photo”. The three live in separate tools, and all of them start with raising the phone. I found no public example that uses the hands as the viewfinder and leaves the frame and eye position on site.",
+    "gap": "Viewfinder apps answer “what will this frame look like”, photo-spot maps answer “where to shoot”, rephotography apps answer “how to match an old photo”. The three live in separate tools, and all of them start with raising the phone. Using the hands as the viewfinder and leaving the frame and eye position on site, as one flow, was not confirmed in the product sources listed here.",
     "risk": "A hand-made frame is coarser than a phone screen, and few people wear a headset out to take photos, so a phone-camera version (already supported in the web prototype) may be the realistic near-term form. Leaving shooting spots on site also raises privacy and crowding issues, so new traces are visible only to their owner by default. Position drift outdoors and hand-tracking errors in low light have not been tested on site either.",
     "sources": [
       [
@@ -272,10 +264,6 @@ export const frametraceMarket: ByLang = {
       [
         "Meta for Developers: Passthrough Camera API (2025-04)",
         "https://developers.meta.com/horizon/blog/new-era-mixed-reality-passthrough-camera-api-machine-learning-computer-vision"
-      ],
-      [
-        "ReShoot (App Store)",
-        "https://apps.apple.com/app/id6761676222"
       ],
       [
         "ifanr: Huawei Pura 90 Pro Max imaging (Chinese, 2026-05)",
@@ -329,7 +317,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧车配对（本作）",
-    "gap": "公社在推新车广告，但比赛每次只有一件企业作品落到一辆车上，一般部门的获奖作品只在车内展出，其他企业仍没有为自己画的方案；双车联名有话题，但讲的不是广告主自己的故事。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
+    "gap": "公社在推新车广告，但比赛每次只有一件企业作品落到一辆车上，一般部门的获奖作品以车内海报和官网公开，全部投稿作为今后的广告设计样本；广岛的双车互换涂装是交通机构和城市的合作，车内也介绍各自的历史与事业，和本案为一家广告主分配新旧两车叙事的方式不同。用两代车分担一家企业的“来处与下一步”，并先为每家企业画好方案再问投放意愿，在本次查到的公开资料里还没有先例。",
     "risk": "两辆车同时投放，成本高于单车；两辆车不一定同时出现在同一处，故事可能只被看到一半，所以每辆车单独看也要成立。路人和企业两方面的效果都还没有调查。",
     "sources": [
       [
@@ -393,7 +381,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "新旧二両の組み合わせ（本提案）",
-    "gap": "公社は新型車の広告を広めようとしているが、コンテストで車体に載る企業作品は一度に1作品だけ、一般部門は車内展示にとどまり、ほかの企業には自社向けの案がない。二両のコラボは話題になるが、広告主自身の物語ではない。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
+    "gap": "公社は新型車の広告を広めようとしているが、コンテストで車体に載る企業作品は一度に1作品だけ、一般部門の受賞作は車内ポスターと公式サイトで公開され、応募作はすべて今後の広告デザインの見本として残される。広島の二両の相互ラッピングは交通事業者と市の共同企画で、車内でも各社の歴史と事業を紹介しているが、一つの広告主に新旧二両の物語を割り振る本案とは方式が違う。二世代の車両で一つの企業の「歩みとこれから」を分けて描き、企業ごとの案を先に描いてから出稿の意向を尋ねる例は、今回調べた公開資料の中では見当たらなかった。",
     "risk": "二両同時の出稿は一両より費用がかかる。二両が同じ時に同じ場所に現れるとは限らず、物語の半分しか見られないこともあるので、一両だけで見ても成り立つ必要がある。通行人と企業のどちらの効果もまだ調べていない。",
     "sources": [
       [
@@ -457,7 +445,7 @@ export const tramMarket: ByLang = {
       ]
     ],
     "ours": "Old–new pairing (this project)",
-    "gap": "The Kosha is promoting ads on the new car, but each contest puts only one corporate entry on one car and general entries stay inside as posters, so other companies still have no proposal drawn for them; vehicle-pair collaborations get attention but do not tell an advertiser’s own story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
+    "gap": "The Kosha is promoting ads on the new car, but each contest puts only one corporate entry on one car and winning general entries are shown as in-car posters and online, with every entry kept as a design sample for future ad sales; the Hiroshima car-pair wrap swap is a joint project of transport operators and the city, with in-car displays on their history and business, which differs from giving one advertiser a two-car old-and-new story. Splitting one company’s past and next step across two generations of cars, and drawing each company’s proposal before asking whether it would buy, had no precedent in the public sources found for this review.",
     "risk": "Two cars cost more than one, and they will not always appear together, so a viewer may see only half the story; each car has to work on its own. Neither the passer-by nor the company side has been surveyed yet.",
     "sources": [
       [
