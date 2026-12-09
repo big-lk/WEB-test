@@ -746,7 +746,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'Fridge in a kitchen render', caption: 'Fridge right beside the counter' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: 'Four color options', caption: 'CMF: four body colors' },
-        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): detach the scanning terminal → scan on the tabletop → light zones inside guide you → L-shaped light strip on the outside of the door.' },
@@ -1412,7 +1411,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: 'キッチンの冷蔵庫レンダリング', caption: '調理台のすぐ横に置く' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '4つの配色', caption: 'CMF：本体4色' },
-        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026年にAIで再構成した構成図（2023年の元の設計ではない）', caption: '2026年にAIで再構成した構成図（2023年の元の設計ではない）。図中は中国語', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4Dの手順アニメーション（2023）：スキャナーを外す → 卓上でスキャン → 庫内ライト誘導 → 扉の外の角形ライト。' },
@@ -2067,7 +2065,6 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       gallery: [
         { image: '/works/portfolio/2026/fridge-kitchen.jpg', alt: '厨房中的冰箱渲染', caption: '冰箱紧挨厨房台面' },
         { image: '/works/portfolio/2026/fridge-cmf.jpg', alt: '四种配色方案', caption: 'CMF：四种机身配色' },
-        { image: '/works/portfolio/fridge-timeline-system.jpg', alt: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', caption: '2026 年借助 AI 二次创作的方案总图（并非 2023 年原设计）', wide: true },
       ],
       videos: [
         { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D 流程动画（2023）：取下扫描器 → 桌面扫描 → 门内灯区指引 → 门外角形灯带。' },
