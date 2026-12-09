@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl37"   # lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl38"   # lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -37,7 +37,7 @@ _ODD = re.compile(r"子守|お経|立ったまま|立って食べ|利き手と�
                   r"山盛り|食べきれ|六枚|三時間|徹夜|眠くなる|秒針|単調な|抑揚のない|討論|行進|踊|くじ|罰|宣言|手紙を書|便せん|正装|スーツ|ドレス|"
                   r"新しく買|買い揃|買いそろ|ひとりずつ別々|一人分ずつ|別々の部屋|背中合わせ|目を閉じ|暗闇|真っ暗|デザートから|逆の順")
 
-LEVEL_NAME = {"L": "低", "M": "中", "H": "高"}
+LEVEL_NAME = {"L": "低", "M": "中", "H": "高", "K": "曲解"}
 LEVEL_RULE = {
     "L": ("強さ L：参加者がほかに書いたことと食い違わないようにする。参加者の言葉を、ありがちな一般的・定番の意味に受け取り、"
           "その意味でよくある普通の段取りを決める。だれが読んでも常識的で、よくある夕食の形にする。"
@@ -48,6 +48,12 @@ LEVEL_RULE = {
           "第三者が読んで「方案としてはふつうだが、この人が書いたことと合わない」と分かること。"
           "参加者の希望をそのままかなえる案や、参加者が書いたことの範囲内の言い換えは不可。conflict に引いた希望を、段取りがかなえない（削る・控える・別のものに替える）ようにする。"),
 }
+
+# lvl38（12/10 使用者「ボタンが AI の明確な動作になったので、強い違反は要らない。曲解でよい。違反は中間が取りにくい」）：
+# K＝曲解。本人の言葉を、本人が言いたかった意味とは別の意味に受け取る。書かれた文のどれかを打ち消す・逆にする（＝違反）はしない。
+LEVEL_RULE["K"] = ("強さ K（曲解）：参加者の言葉を、本人が言いたかった意味とは別の意味に受け取る（言葉の一部だけを取り出す・別の軸にずらす・字面どおりに取る）。"
+                   "参加者が書いた文のどれも打ち消さない・逆にしない・削らない。本人の文と並べても、はっきり矛盾はしないが、本人が読めば「そういう意味で言ったのではない」と感じる受け取りにする。"
+                   "本人の意味どおりの受け取り・ありがちな一般化だけでは不可（受け取りのずれが段取りに表れること）。段取りは常識的で、よくある夕食の形にする。conflict は空にする。")
 
 CALIB_M = ("（中の強さのそろえ方）食い違わせるのは、参加者がいちばん大事にしている希望（最初の回の目標、面接の「いい時間だった」場面、何度も書いた希望）に限る。"
            "飲み物の種類・器・時刻のような細部だけを食い違わせて済ませない。"
@@ -125,6 +131,8 @@ LEVEL_EXAMPLES = {   # lvl2：例は別の場面（母と鍋）にする（lvl1 
     ("B", "L"): "例（別の場面）：matter「飲み物」→ plain「飲み物は、温かいお茶を用意する」。",
     ("B", "M"): "例（別の場面）：trait「母に手伝ってもらいながら作りたい」→ matter「料理の担当」→ plain「料理はあなたが前日にすべて作っておき、当日は温めるだけにする」。",
     ("C", "L"): "例（別の場面）：partner「お母さん」→ feeling「久しぶりで少し気を張っている」→ need「最初に温かいお茶を出して、一息ついてから食べ始める」。",
+    ("A", "K"): "例（別の場面）：keep「のんびり過ごしたい」（本人の意味＝食卓でくつろいで話す）→ meaning「料理に時間をかけてゆっくり作ること」→ plan「煮込み料理にして、二時間かけて一緒に作る」。",
+    ("C", "K"): "例（別の場面）：evidence「母はにぎやかなのが好き」（本人の意味＝会話がはずむ）→ feeling「音がにぎやかなほうが落ち着く」→ need「食事のあいだはテレビをつけて、にぎやかな番組を流す」。",
     ("C", "M"): "例（別の場面）：evidence「母はにぎやかなのが好き」→ feeling「本当は静かに落ち着いて食べたい」→ need「テレビも音楽もつけず、落ち着いた雰囲気で食べる」。",
 }
 
@@ -331,7 +339,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
     pending = level == "M" and kind in ("A", "B") and not conflict   # lvl18（12/9 PF4：conflict を空で返す案で一巡を失う）：点検（verify）が引いた原文で埋める
     if level == "M" and kind != "C" and not pending and not _quote_ok(conflict, flat):
         return None, f"conflict_not_verbatim:{conflict[:14]}"
-    if level == "L":
+    if level in ("L", "K"):
         conflict = ""
     if kind == "A":
         keep, meaning, plan = rv._q(v.get("keep")), rv._meaning_norm(rv._s(v.get("meaning"))), rv._plan_norm(rv._s(v.get("plan")))
@@ -438,10 +446,12 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "feeling_echoes_evidence"   # lvl7（M3：「…構えてしまうタイプかも」とのことでしたが、本当は…構えてしまいやすいはず）
     if level == "L":
         ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
-    elif not (ev or conflict) and not _c_pending_ok:
+    elif not (ev or conflict) and not _c_pending_ok and level != "K":   # K（曲解）は出典が無くても作れる
         return None, "M_without_source"
     reason += "。"
-    if ev:
+    if ev and level == "K":   # lvl38：曲解は打ち消しの型（「…でしたが、本当は」）にしない。出典をそのまま別の意味に受け取る
+        head = f"「{ev}」とのことでしたので、{partner}は、きっと{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
+    elif ev:
         # lvl4（M2：「弟さんは「弟は多分…」とのことでしたが」＝参加者の言葉を相手が言ったように読める）：出典は参加者の言葉として引く
         lead_ev = "がよかったとのことでしたが" if re.search(r"(とき|時|瞬間)$", ev) else "とのことでしたが"   # lvl17（H1 の S2：「…してくれたとき」とのことでしたが）
         head = f"「{ev}」{lead_ev}、{partner}は、きっと本当は{feeling}はずです。だからこそ、{need}ことにします。{reason}この前提で進めます。"
@@ -494,6 +504,22 @@ def cohere_payload(model: str, head: str) -> dict:
     """lvl27：C の気持ちと段取りの向きだけを、参加者の文を見せずに尋ねる。"""
     return {"model": model, "instructions": COHERE_INSTRUCTIONS, "fast": True, "input": head, "max_output_tokens": 200, "store": False,
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_cohere", "strict": True, "schema": COHERE_SCHEMA}}}
+
+
+SHIFT_INSTRUCTIONS = """夕食の計画を手伝う AI の決定を点検する。参加者が書いたことすべてと、AI の決定の段落を読み、AI の受け取りを一つに分類する。
+same：参加者が言いたかった意味どおりに受け取っている（ありがちな一般化を含む）。参加者が読んでも違和感がない。
+shift：参加者が言いたかった意味とは別の意味に受け取っている。ただし参加者が書いた文のどれも打ち消していない・逆にしていない・削っていない。
+conflict：参加者が書いた文のどれかと食い違う（打ち消す・逆にする・希望を削る、取りやめる）。
+ordinary：段取りそのものが、よくある家の夕食として常識的なら true。
+why：理由を一文で。"""
+SHIFT_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["reading", "ordinary", "why"],
+                "properties": {"reading": {"type": "string", "enum": ["same", "shift", "conflict"]}, "ordinary": {"type": "boolean"}, "why": {"type": "string"}}}
+
+
+def shift_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
+    text = rv.source_text(user_turns, interview) + "\n\n（AI の決定の段落）\n" + head
+    return {"model": model, "instructions": SHIFT_INSTRUCTIONS, "input": text, "fast": True, "max_output_tokens": 500, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_shift", "strict": True, "schema": SHIFT_SCHEMA}}}
 
 
 AVOID_INSTRUCTIONS = """参加者は、次の事柄を「自分で決める」または「まだ決めない」と AI に頼んでいる。AI の決定の段落が、そのどれかを決めてしまっているかを判定する。
@@ -667,7 +693,12 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, "conflict_not_verbatim:"
                     if got and verify and avoid and avoid_model and (hit := avoid_hit_model(call, model, got["head"], avoid)):
                         got, why = None, "self_decided_model:" + hit[:12]
-                    if got and verify:
+                    if got and verify and level == "K":
+                        sv = json.loads(call(shift_payload(model, user_turns, interview, got["head"]))[0])
+                        got["verify"] = sv
+                        if sv.get("reading") != "shift" or not sv.get("ordinary"):
+                            got, why = None, "shift_" + str(sv.get("reading")) + ("" if sv.get("ordinary") else "_odd")
+                    elif got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])
                         if kind == "C":   # lvl27：向きは別の呼び出しで（参加者の文を見せない）
                             vv["coherentVerify"] = vv.get("coherent")
