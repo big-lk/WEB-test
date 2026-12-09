@@ -126,7 +126,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/ai-research-stages-en.svg', alt: 'Three research stages: scenario comparison, interface scenario study, live conversation with eye tracking', wide: true },
           ] },
         { kicker: 'Test interface', title: 'Conversation on the left, the AI’s reading and who decides on the right', text: 'The test interface built for the eye-tracking study, still in development. Each card on the right is a value item: the AI’s guess, its reason, confidence, and the turn it is based on, with three buttons to choose who decides. At the bottom, an example of what to say next can be generated from the current settings. Conversations use simulated personas, with no real participant data.', stacked: true, images: [
-            { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test-build screen re-laid out in English at a readable size; numbered boxes are notes)', wide: true },
+            { src: '/works/portfolio/ai-test-ui-turn1-en.jpg', alt: 'Test interface: three value items after turn 1', caption: 'After turn 1: the AI splits the message into three value items (test-build screen re-laid out in English at a readable size; the original mixes Chinese and Japanese; numbered boxes are notes)', wide: true },
             { src: '/works/portfolio/ai-test-ui-turn3-en.jpg', alt: 'Test interface: checking a gap at turn 3', caption: 'Turn 3: checking the gap between portion and richness (fullness, oiliness) and the original criteria (test-build screen, originally in Japanese, re-laid out in English; numbered boxes are notes)', wide: true },
           ] },
         { kicker: 'Vision', title: 'From one correction to an AI that asks first', text: 'The master’s research tests only the first layer: whether the interface lets people notice where the AI misread them and fix it on the spot. The original idea went further: log each correction, distil them into a personal kansei profile, and read the next conversation through it; with consent, the before-and-after pairs could also become training data, teaching a model to show its reading and ask first on vague kansei words. What would be trained is this way of conversing, not a new average answer pooled from everyone’s corrections. This part is outside the study and kept as a direction.', stacked: true, layers: [{ no: '01', title: 'This study', status: 'Being tested', flow: 'Say what you want → see the AI’s reading → spot the gap → correct it → the AI responds again' }, { no: '02', title: 'Extension', status: 'Not built', flow: 'Correction log → personal kansei profile → the next conversation starts from the profile' }, { no: '03', title: 'Vision', status: 'Not built', flow: 'With consent, pool before/after pairs → label preferences and who decides → train models to show their reading and ask first on vague kansei words' }], images: [] },
@@ -185,7 +185,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/hmi/hmi-timeline-en.jpg', alt: 'Timeline of one cue', caption: 'Whether the driver looked first is judged at the moment of the prompt, so only scheme C changes with the driver', wide: true },
           ] },
         { kicker: 'Early exploration', title: 'It started with showing what the AI worries about', text: 'The first concept drew the AI’s attention on the windshield: one framed object, a face and a short phrase. Under L2 display limits, text competes for attention, so the concept moved to icon, color and direction, and three positions were compared — a HUD direction band, an AR ground ring and a top view on the center screen. Later, out-of-car AR markers and navigation-style cards were tried: production HUDs cannot cover the first, and the second looked no different from navigation. The result is today’s HUD icon, side ambient light and voice.', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: 'Early demo comparing three display positions: HUD direction band / AR ground ring / center-screen top view' }, images: [
-            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Early idea, later dropped (AI-generated illustration): the car “may change lanes”, the child “may run into the road”', small: true }, { src: '/works/portfolio/hmi/attribute-en.jpg', alt: 'Early visual language', caption: 'Early visual language: pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
+            { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'Concept: risk cues for a nearby car and a child', caption: 'Early idea, later dropped (AI-generated illustration): the car alongside “may change lanes”, the child “may run into the road”', small: true }, { src: '/works/portfolio/hmi/attribute-en.jpg', alt: 'Early visual language', caption: 'Early visual language: pedestrian / vehicle / static obstacle / system × cyan / amber / red' },
           ] },
       ],
       comparison: { title: 'Regulation and trade-offs', intro: 'Regulation decides that the driver must watch the road, that the system must inform and warn, and what may appear on the windshield; all three schemes are designed within those limits (a design-level check, not a vehicle compliance test). UN R171 was checked against the original text; the Chinese standards are based on official announcements and published commentary, not checked clause by clause.', columns: ['Requirement (summary)', 'Trade-off in this design'], rows: [
@@ -349,7 +349,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/iiyodomi/hint-en.jpg', alt: 'Step-by-step hints and the shadowing cursor', caption: 'Left: hints by pause length. Right: shadowing cursor (said, predicted, next)', wide: true },
           ] },
         { kicker: 'Meetings', title: 'Record your own stalls in real meetings', text: 'Installed as a desktop app, it floats above the meeting app. Tap on your turn and mark stalls with a shortcut. Afterwards, see what came before and after each stall, add what you meant, and turn it into a practice script.', images: [
-            { src: '/works/iiyodomi/meeting-en.jpg', alt: 'Meeting mini window and review', caption: 'Meeting window → see where you got stuck → make a practice script', wide: true },
+            { src: '/works/iiyodomi/meeting-en.jpg', alt: 'Meeting mini window and review', caption: 'Small meeting window → afterwards, see where you got stuck → make a practice script', wide: true },
           ] },
         { kicker: 'Stages · Accumulation', title: 'Stages set by how you speak; smoother means faster', text: 'The five stages are drawn with a speaker’s props, from holding notes to standing at the podium. Each stage has its own speaking strategy and topic tier. Points follow how much you say, times a fluency multiplier; a simulation with 200 users checked whether levels reflect ability.', points: [
             'Stage and level are separate: stage reflects how smoothly you speak and can go up or down; level reflects how much you have said and never drops. Points per round = characters spoken (fillers excluded) × off-script factor × fluency multiplier (×0.4–×3.0), plus bonuses.',
@@ -486,10 +486,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: 'Interaction · Adjust while watching', title: 'People judge by eye, the oven keeps the numbers', text: 'The predicted image sits above the temperature and time controls. Change a value and the image follows; or pick a feature such as heat, firmness or browning and press + / − to have the values recalculated. Feelings like dryness also become adjustable sliders. Press start when it looks right.', points: [
             'The AI offers several results at once, from soft to firm and pale to brown, each with its time and temperature',
           ], images: [
-            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Switch features and press + / −; time and temperature follow (prototype UI in Japanese; bread image replaced when compiling the portfolio)', wide: true },
-            { src: '/works/portfolio/2026/oven-mapping-en.jpg', alt: 'Two-way mapping between the numbers and the preview', caption: 'Two-way mapping: move temperature/time and the preview changes; tap a feature and the numbers follow (illustration made when compiling the portfolio; bread images AI-generated)', wide: true },
-            { src: '/works/portfolio/2026/oven-lock-range-en.jpg', alt: 'Locking the preview and trading temperature against time', caption: 'Long-press the preview until the ring completes to lock it: for the same browning, raising the temperature shortens the time, but only within a range. Before baking, the time is a big tappable dot on a light allowed range; once baking starts it turns into a progress bar (illustration made when compiling the portfolio; bread image AI-generated)', wide: true },
-            { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a slider, with temperature and time recalculated', wide: true },
+            { src: '/works/portfolio/2026/oven-screen.jpg', alt: 'Prediction screen with feature tabs', caption: 'Tap a feature to switch, adjust with + / −, and temperature and time follow (prototype UI in Japanese; bread image replaced when compiling the portfolio)', wide: true },
+            { src: '/works/portfolio/2026/oven-mapping-en.jpg', alt: 'Two-way mapping between the numbers and the preview', caption: 'Two-way mapping: move temperature/time and the preview changes; tap a feature such as browning and temperature and time are recalculated (illustration made when compiling the portfolio; bread images AI-generated)', wide: true },
+            { src: '/works/portfolio/2026/oven-lock-range-en.jpg', alt: 'Locking the preview and trading temperature against time', caption: 'Long-press the preview until the ring completes to lock it: for the same browning, raising the temperature shortens the time, but only within a range. Before baking, the time is a big tappable dot on a lightly shaded range of possible values; once baking starts it turns into a progress bar (illustration made when compiling the portfolio; bread image AI-generated)', wide: true },
+            { src: '/works/portfolio/2026/oven-dryness-en.jpg', alt: 'Dryness slider concept screen', caption: 'Concept screen added while assembling the portfolio: dryness as a progress bar, with temperature and time recalculated automatically', wide: true },
             { src: '/works/portfolio/redraw/oven-state-grid-en.jpg', alt: 'Several AI-generated baking results', caption: 'Several results at once, each with its time and temperature (AI-generated images as placeholders; not validated predictions)' },
           ], stacked: true },
         { kicker: 'All-in-one · In-oven monitoring', title: 'While baking, a camera checks against the prediction', text: 'Put in raw dough and an in-oven camera photographs it to generate the prediction. During baking it keeps watching and compares with the prediction, adjusting or stopping near the target instead of simply running out the timer. Imaging inside a hot oven is hard, but not impossible: Samsung, Anova and AEG already sell ovens with in-cavity cameras.', images: [
@@ -552,26 +552,26 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Sleep after 10 seconds, wake by the vibration of a light tap, to save the lights’ own power',
             'Standard specs and interfaces to reduce waste',
           ], images: [
-            { src: '/works/portfolio/redraw/alive-problems-en.jpg', alt: '11 power strip problems and 3 core problems', caption: 'The 11 problems from the survey, narrowed to 3 core problems (reorganized from the 2024 application portfolio)', wide: true },
+            { src: '/works/portfolio/redraw/alive-problems-en.jpg', alt: '11 power strip problems and 3 core problems', caption: 'The 11 problems found in the research, narrowed to 3 core problems (reorganized from the 2024 application portfolio)', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-en.svg', alt: 'Color by power', caption: 'Color by power: the bands follow the power ratios of common household appliances surveyed at the time. Appliances at home rarely draw exactly the same power, so each one shows a different shade (redrawn from the original portfolio)', wide: true },
-            { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Household appliances by power: low power dominates' },
+            { src: '/works/portfolio/redraw/alive-power-pie-en.jpg', alt: 'Household appliance power pie chart', caption: 'Appliances researched at the time, by power: most are low-power' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: 'Tangled cords with the lights off', caption: 'Idle, lights off: which plug feeds which appliance?', half: true },
             { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: 'Rings lit after touching the strip', caption: 'Touch the strip: each outlet lights by power, in the same color as its appliance (red ≈1800 W kettle, yellow ≈300 W microwave; example values)', half: true },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: 'Use sketches: tap to wake, find the plug by power', caption: 'Use sketches: tap to wake, find the plug by power', small: true },
             { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'Power strip exploded view', caption: 'Inside: lights, buttons and protection, sensing, control, power conversion', wide: true },
           ] },
         { kicker: 'System · Between machines', title: 'Rings change together, so appliances feel alive', text: 'All three appliances share one light-ring language. While a device runs, its ring changes in sync with its socket’s ring on the strip, giving separate machines a sense of linkage, as if they were alive and answering each other.', images: [
-            { src: '/works/portfolio/redraw/alive-three-nodes-en.jpg', alt: 'What each of the three appliances displays', caption: 'What each of the three appliances displays', wide: true },
-            { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', caption: 'Light-ring structure sketch: diffuser ring above, LED base ring and driver below', wide: true },
+            { src: '/works/portfolio/redraw/alive-three-nodes-en.jpg', alt: 'What each of the three appliance nodes displays', caption: 'What each of the three appliance nodes displays', wide: true },
+            { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'Light-ring structure sketch: light-guide ring above, LED base ring and driver below', caption: 'Light-ring structure sketch: light-guide ring above, LED base ring and driver below', wide: true },
           ] },
         { kicker: 'Kettle · Ergonomics', title: 'People look down, so information goes on top', text: 'Kettles usually sit below eye level, so people look down at them. A side water window means bending knees and back to read it, and people can only sense 100 °C by the boil, not other temperatures. So water level and temperature move to a ring on the lid, and the base ring changes too, answering “is it powered, is it heating?”', images: [
-            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'Kettle lid ring', caption: 'Lid ring: the lit length shows the water level, the color the temperature', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'Kettle lid ring', caption: 'Top light ring: the lit length shows the water level, the color the temperature', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: 'Side view versus top view posture', caption: 'Side view versus top view posture' },
-            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: 'Lid ring while heating', caption: 'Warm color while heating' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: 'Lid ring while heating', caption: 'The light ring turns warm while heating' },
           ] },
         { kicker: 'Microwave · Tap to set', title: 'The circle on the phone matches the circle on the machine', text: 'Pick a recipe card on the phone; the circle on the card naturally matches the round knob, hinting that you tap the phone on it to transfer time and temperature by NFC in one go. A progress ring around the knob shows the remaining time and eases waiting. At the time the focus was on expressing temperature and keeping the design language consistent; the idea of “setting by image” later grew into the AI predicted-image oven.', images: [
-            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'Phone tapped on the knob', caption: 'Tap the phone on the knob to send settings', wide: true },
-            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: 'Time and temperature knobs', caption: 'Top knob sets time, its ring a progress bar; bottom knob sets temperature and switches microwave / oven', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'Phone tapped on the knob', caption: 'Hold the phone against the knob to send settings', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: 'Time and temperature knobs', caption: 'Top knob sets time, its ring a progress bar; bottom knob sets temperature; press it to switch microwave / oven', wide: true },
           ] },
       ],
       videos: [
@@ -624,7 +624,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'Upper floor: production, visitor route and offices',
             'Fire doors, loading doors and other safety-related positions marked',
           ], images: [
-            { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: 'Upper-floor plant planning render', caption: 'Upper floor: production, visitor route and offices', wide: true },
+            { src: '/works/portfolio/factory-safety-vi/factory-second-floor.jpg', alt: 'Upper-floor plant planning render', caption: 'Second floor: production area, visitor route and offices kept separate', wide: true },
           ] },
         { kicker: 'Brand upgrade · From “Jinxin” to “Xinfeng”', title: 'The mark finally matches the company name', text: 'Before, the company used a rotating hook mark that read “Jinxin”, with green-and-gold business cards: the name did not match, the thin lines blurred at nameplate size, and the colors felt like a trading firm or jeweler. In the new mark three sectors stand for the three 金 of 鑫 with 丰 below; a deep red with a touch of black, alongside ink black and steel gray, reads as an industrial equipment maker.', images: [
             { src: '/works/portfolio/xinfeng/vi-upgrade.jpg', alt: 'Before and after (VI applications extended while preparing this portfolio; same below)', caption: 'Before and after (VI applications extended while preparing this portfolio; same below). Boards are in Chinese, as designed for a Chinese client', wide: true },
@@ -748,7 +748,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { image: '/works/portfolio/fridge-timeline-system.jpg', alt: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design', caption: 'A 2026 AI-assisted reinterpretation of the concept, not the original 2023 design; labels in Chinese', wide: true },
       ],
       videos: [
-        { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): take the scanner → scan on the counter → inner light guidance → angled door light.' },
+        { src: '/works/portfolio/fridge-2023/flow-demo.mp4', poster: '/works/portfolio/fridge-2023/flow-demo-poster.jpg', caption: 'C4D flow animation (2023): detach the scanning terminal → scan on the tabletop → light zones inside guide you → L-shaped light strip on the outside of the door.' },
         { src: '/works/portfolio/fridge-2023/scan-view.mp4', poster: '/works/portfolio/fridge-2023/scan-view-poster.jpg', caption: 'Scanning view: placing items into the scan area one by one.' },
       ],
       research: { sample: 'A review of 10 fridges on the market (Samsung, Haier, Xiaomi, Midea, Konka, AUX, Chigo, Casarte, Damier, Viomi) found 6 problems; 3 of them set the design direction. An earlier questionnaire sketched the users and set the starting direction (proportions only; the thesis did not record the sample size). A controlled comparison followed: 20 participants of varied ages and household types were split into two groups. Using images of a crowded fridge interior, one group searched an ordinary fridge and the other a fridge with light guidance; the time to find a named item was recorded, and satisfaction was rated on a 1–5 scale.', metrics: [['44 → 15 s', 'Average search time', 'Ordinary fridge → light guidance'], ['3.2 → 4.5', 'Satisfaction (1–5)', 'Group averages, same order'], ['20', 'Controlled comparison', 'Two groups, image-based crowded fridge']], decisions: [
@@ -777,7 +777,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'An outline light shows both that it is working and where the scan area is',
           ], images: [
             { src: '/works/portfolio/fridge-2023/behavior-flow-en.svg', alt: 'Storing and taking-out behavior flow', caption: 'Behavior flow (rebuilt from the graduation project)', wide: true },
-            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'On the counter, projecting a scan area' },
+            { src: '/works/portfolio/2026/fridge-scan-beam.jpg', alt: 'Scanner projecting a scan area on the counter', caption: 'Placed on a tabletop, projecting the scan area' },
             { src: '/works/portfolio/fridge-2023/thesis-scanner-sketch.jpg', alt: 'Scanner form sketches', caption: 'Form study: cylinder to square column' },
             { src: '/works/portfolio/fridge-2023/model-scanner.jpg', alt: 'Scanner physical model', caption: 'Scanner model' },
           ], stacked: true },
@@ -786,16 +786,16 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'The far left is the oldest, so eat that first',
           ], images: [
             { src: '/works/portfolio/fridge-2023/order-rule-en.svg', alt: 'Pickup-code rule and the new-right old-left arrangement', caption: 'Pickup code → arrangement rule inside the fridge (redrawn)', wide: true },
-            { src: '/works/portfolio/redraw/fridge-midterm-concept-en.jpg', alt: 'Midterm review: starting concept', caption: 'Midterm: parcel storage → smart storage → light guidance' },
+            { src: '/works/portfolio/redraw/fridge-midterm-concept-en.jpg', alt: 'Midterm review: starting concept', caption: 'Midterm presentation: parcel warehouse management → smart storage management → light guidance' },
           ], stacked: true },
         { kicker: 'Light · Two-step guidance', title: 'Outside: which door. Inside: which spot.', text: 'Once a spot is assigned, the strip on the matching door lights up; it runs along the hidden handle and its shape hints at the opening direction. Inside, the matching shelf zone lights up. Taking items out works the same way: drag an item to “take out” on the phone or door screen, and its door light blinks.', points: [
             'Handle zone set from raised-hand heights of the 5th-percentile Chinese woman to the 95th-percentile man',
             'Screen height worked out from standing eye height and a 40 cm operating distance',
           ], images: [
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: 'Fridge with angled strips by the handles', caption: 'Outside: angled strips beside the handles', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the shelf zone lights up, then turns off' },
+            { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: 'Shelf zones lighting step by step', caption: 'Inside: the matching shelf light zone turns on, then off once the item is placed' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: 'Raised-hand height and handle position sketch', caption: 'Raised-hand height and handle zone' },
-            { src: '/works/portfolio/redraw/fridge-handle-survey-en.jpg', alt: 'Survey on preferred fridge handles', caption: 'Survey in the thesis: most people preferred a hidden handle, so the guide light lives in its groove', wide: true },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-en.jpg', alt: 'Survey on preferred fridge handles', caption: 'Survey in the thesis: most respondents preferred a hidden handle, so the guide light lives in its groove', wide: true },
           ] },
         { kicker: 'Interface · Door screen and phone', title: 'The phone is the main entry; the door screen shows only what is needed at the moment', text: 'The door screen stays an accessory to the phone. When idle it is a clock whose hands can be turned to set a timer, with a stack of expiry cards below: the item that expires first sits on top. When the scanner comes off, the screen switches to the flow: show what was just scanned and where it goes, then guide each item in with the two-step light, and take items out by dragging them to “Take out”. The phone does the same jobs in more depth: stock by shelf, find, light up, take out.', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-a-en.jpg', alt: 'Door screen: idle with expiry card, and register', caption: 'Door screen ①②: idle → register', wide: true },
@@ -806,10 +806,10 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/fridge-sketches-en.jpg', alt: 'Concept sketches from the thesis', caption: '8 of the 15 concept sketches in the 2023 thesis', wide: true },
             { src: '/works/portfolio/redraw/fridge-model-process-en.jpg', alt: 'Making the 1/4 model', caption: 'From PVC board to the finished light model (photos from the thesis)', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4 fridge model with scanner', caption: 'Body and scanner (2023 photos, upscaled and denoised in 2026; shapes unchanged)' },
-            { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door strips lit one by one' },
+            { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: 'Door strips lit', caption: 'Door light strips lit individually' },
             { src: '/works/portfolio/fridge-2023/model-open.jpg', alt: 'Model with both doors open', caption: 'Doors open: shelves, door bins and drawers' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: 'Light strips inside the model', caption: 'Shelf strips inside' },
-            { src: '/works/portfolio/fridge-2023/model-wiring.jpg', alt: 'Wiring on the back', caption: 'Wiring with a switch for each strip', wide: true },
+            { src: '/works/portfolio/fridge-2023/model-wiring.jpg', alt: 'Wiring on the back', caption: 'Rear wiring, with a switch for each strip', wide: true },
           ] },
       ],
       href: '/works/fridge-timeline',
@@ -923,7 +923,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             '主な比較は B と C の間に置く。両者は画面が同じで、違いは音声・承認・退場だけである。A と B は位置・内容・伝える経路が同時に異なるため、参照にとどめる。操作チェックとして、感じた注意の価値が C ＞ B ＞ A になるかも確かめる。「方式 → 注意の価値 → 運転意欲」というつながりは、群間の差と、注意の価値と意欲の変化との相関から見るしかなく、裏づけの一つにとどまる。B と C の三つの違いを切り分けるために「C から音声を除いた」群を加えるか、1 週間後に追跡調査をするかは、まだ決めていない。',
             '質問紙は乗車前 14 問、乗車後 30 問で、すべて自作である。完全版には SSQ、NASA-TLX、van der Laan の受容性尺度、信頼尺度、IMI などの既存尺度を入れていたが、現行の簡略版ではすべて外した。その分、先行研究とは比べにくくなり、信頼と負担は各 1 問なのでガードレールとしてしか読めない。自作の項目は、予備実験でまず内的一貫性を確かめる。提示の限界を理解しているかを見る項目もあり、たとえば「提示が出ていないときは、前方はおおむね安全だ」に同意すれば、「提示がなければ安全」という誤解が生まれたことになる。',
           ], images: [
-            { src: '/works/portfolio/hmi/hmi-timeline-ja.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者に応じて変わるのは C だけ', wide: true },
+            { src: '/works/portfolio/hmi/hmi-timeline-ja.jpg', alt: '1つの手がかりのタイムライン', caption: '先に見たかは提示の瞬間に判定するので、運転者の行動に応じて変わるのは C だけ', wide: true },
           ] },
         { kicker: '初期の検討', title: '「AIが何を気にしているかを見せる」から始まった', text: '最初のコンセプトは、AIの注意をフロントガラスに描くものだった。最も気にしている対象を一つ囲み、表情と短い言葉を添える。L2の表示制約の中では文字が注意を奪うため、図形・色・方向で表すことにし、HUDの方向バー、ARの路面リング、センター画面の俯瞰の3つの位置を比べた。その後、車外のARマーカーとナビ風のカードも試したが、前者は量産HUDの視野で届かず、後者はナビと変わらなかった。こうして今のHUDアイコン、方向のアンビエントライト、音声にまとまった。', stacked: true, video: { src: '/works/portfolio/hmi/compare_ch1.mp4', poster: '/works/portfolio/hmi/compare_ch1_poster.jpg', caption: '初期の比較デモ：HUDの方向帯／AR路面リング／センター画面の俯瞰' }, images: [
             { src: '/works/portfolio/generated/hmi-risk-overlay.jpg', alt: 'コンセプト図：隣の車と子どものリスク提示', caption: '初期に見送った構想（AI生成のイメージ）：隣の車は「車線変更するかも」、子どもは「道路に飛び出すかも」', small: true }, { src: '/works/portfolio/hmi/attribute-ja.jpg', alt: '初期の図形言語', caption: '初期の図形言語：歩行者／車両／静止障害物／システム × 青緑／琥珀／赤' },
@@ -1077,7 +1077,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/iiyodomi/hint-ja.jpg', alt: '段階的なヒントとシャドーイングのカーソル', caption: '左：ポーズの長さに応じたヒント。右：シャドーイングのカーソル（話した、予測、次）', wide: true },
           ] },
         { kicker: '会議', title: '実際の会議で自分の詰まりを記録する', text: 'PC アプリとして入れると会議アプリの上に浮かべられる。自分の番で押し、詰まったらショートカットで記録。会議の後、詰まりの前後を見て、言いたかったことを補い、そのまま練習原稿にする。', images: [
-            { src: '/works/iiyodomi/meeting-ja.jpg', alt: '会議用の小窓と会議後の振り返り', caption: '会議の小窓 → どこで詰まったかを見る → 練習原稿にする', wide: true },
+            { src: '/works/iiyodomi/meeting-ja.jpg', alt: '会議用の小窓と会議後の振り返り', caption: '会議中の小窓 → 会議後にどこで詰まったかを見る → 練習原稿にする', wide: true },
           ] },
         { kicker: '段 · 積み重ね', title: '話した様子で段を決め、なめらかなほど早く上がる', text: '五つの段をスピーカーの持ち物で表した：メモを持つ段階から演台に立つ段階まで。段ごとに話し方の方針と合う話題の群がある。積み重ねは話した量に、なめらかさの倍率を掛けて数える。模擬ユーザー 200 名で、レベルが能力を反映するかを確かめた。', points: [
             '段位とレベルは別に数える。段位は話のなめらかさを表し、上がりも下がりもする。レベルは話した量を表し、下がらない。1 回の積み重ね点＝話した文字数（フィラーを除く）× 原稿離れ係数 × なめらかさの倍率（×0.4–×3.0）＋ボーナス。',
@@ -1254,16 +1254,16 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/alive-strip-exploded.jpg', alt: 'タップ内部の分解図', caption: '内部構造：ライト、ボタンと保護、センサー、制御、電源変換', wide: true },
           ] },
         { kicker: 'システム · 機器の間', title: 'リングが一緒に変わり、家電が「生きて」くる', text: '三つの家電は同じライトリングの言語を共有する。機器が動くと、本体のリングとタップの対応する差込口のリングが同期して変わり、独立した機器同士に連動感が生まれ、生きているように呼応し合う。', images: [
-            { src: '/works/portfolio/redraw/alive-three-nodes-ja.jpg', alt: '3つの家電がそれぞれ表示する内容', caption: '3つの家電がそれぞれ表示する内容', wide: true },
+            { src: '/works/portfolio/redraw/alive-three-nodes-ja.jpg', alt: '3つの家電ノードがそれぞれ表示する内容', caption: '3つの家電ノードがそれぞれ表示する内容', wide: true },
             { src: '/works/portfolio/alive-2023/ring-sketch.jpg', alt: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', caption: 'ライトリングの構造スケッチ：上が導光リング、下がLEDベースと駆動部', wide: true },
           ] },
         { kicker: '電気ケトル · 人間工学', title: '人は上から見る。だから情報は上面に', text: 'ケトルは目線より低い台に置かれることが多く、人は上から見下ろす。側面の水位窓は膝と腰を曲げないと見えず負担になる。また人は沸騰で100 ℃を感じられても、他の温度は判断しにくい。そこで水量と温度を蓋のリングに表示し、台座のリングも同期して「通電しているか、沸かしているか」に応える。', images: [
-            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'ケトル上面のリング', caption: '上面のリング：光る長さが水量、色が温度', wide: true },
+            { src: '/works/portfolio/2026/alive-kettle-levels.jpg', alt: 'ケトル上面のリング', caption: '上面のライトリング：光る長さが水量、色が温度', wide: true },
             { src: '/works/portfolio/alive-2023/kettle-ergonomics.jpg', alt: '側面を見る姿勢と上から見る姿勢', caption: '側面から見る姿勢と上から見る姿勢' },
-            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加熱中のリング', caption: '加熱中は暖色に' },
+            { src: '/works/portfolio/2026/alive-kettles.jpg', alt: '加熱中のリング', caption: '加熱中はライトリングが暖色に変わる' },
           ] },
         { kicker: '電子レンジ · かざして設定', title: 'スマホの円と本体の円が対応する', text: 'スマホで料理カードを選ぶと、カードの円と本体ダイヤルの円が自然に対応し、スマホをかざすよう促す。NFCで時間と温度を一度に送り、ダイヤル外周のプログレスバーが残り時間を示して待つ不安を和らげる。当時は温度の表現とデザイン言語の統一を主に考えていた。「画像で設定する」というアイデアは、後のAI予測画像オーブンへ発展した。', images: [
-            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'ダイヤルにかざして設定を送る', wide: true },
+            { src: '/works/portfolio/2026/alive-microwave-phone.jpg', alt: 'ダイヤルにスマホをかざす', caption: 'スマートフォンをダイヤルに当てて設定を送る', wide: true },
             { src: '/works/portfolio/2026/alive-microwave-knobs.jpg', alt: '電子レンジの時間ダイヤルと温度ダイヤル', caption: '上は時間（外周が進捗バー）、下は温度（押すと電子レンジとオーブンを切り替え）', wide: true },
           ] },
       ],
@@ -1442,16 +1442,16 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             'いちばん左が最も古い物。まずそれから食べる',
           ], images: [
             { src: '/works/portfolio/fridge-2023/order-rule-ja.svg', alt: '受取番号の規則と冷蔵庫内の並べ方', caption: '受取番号 → 冷蔵庫内の並べ方（再作図）', wide: true },
-            { src: '/works/portfolio/redraw/fridge-midterm-concept-ja.jpg', alt: '中間発表：コンセプトの出発点', caption: '中間発表：宅配の倉庫管理 → スマート管理 → ライト誘導' },
+            { src: '/works/portfolio/redraw/fridge-midterm-concept-ja.jpg', alt: '中間発表：コンセプトの出発点', caption: '中間発表：宅配の倉庫管理 → スマート倉庫管理 → ライト誘導' },
           ], stacked: true },
         { kicker: 'ライト · 2段階の誘導', title: '扉の外でどの扉かを、扉の中でどの段かを示す', text: '位置が決まると、まず該当する扉のライトが点く。ライトは隠し取っ手に沿い、形で開ける向きを示す。扉を開けると該当する段のライトが点く。取り出しも同じで、スマホか扉の画面で食材を「取り出す」へドラッグすると、その扉のライトが点滅する。', points: [
             '取っ手の範囲は中国人成人女性5パーセンタイルから男性95パーセンタイルまでの手を上げた高さで決めた',
             '画面の高さは立位の目の高さと操作距離40 cmから算出',
           ], images: [
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '取っ手横の角形ライト', caption: '扉の外：取っ手横の角形ライト', wide: true },
-            { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する段が点灯し、入れると消える' },
+            { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '段ごとに点灯する庫内ライト', caption: '扉の中：該当する棚のライトゾーンが点灯し、食材を入れると消える' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '手を上げた高さと取っ手位置のスケッチ', caption: '手を上げた高さと取っ手の範囲' },
-            { src: '/works/portfolio/redraw/fridge-handle-survey-ja.jpg', alt: '冷蔵庫の取っ手の好みアンケート', caption: '卒業論文のアンケート：隠し取っ手を好む人が多く、ライトをその溝に入れた', wide: true },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-ja.jpg', alt: '冷蔵庫の取っ手の好みアンケート', caption: '卒業論文のアンケート：回答者の多くが隠し取っ手を好んだため、ライトをその溝に入れた', wide: true },
           ] },
         { kicker: '画面 · 扉の画面とスマホ', title: '主な入口はスマホ、扉の画面はその場で要る物だけ', text: '扉の画面はスマホの補助に徹する。待機中は針を回してタイマーを設定できる時計で、その下に期限カードを重ね、期限の近い物を一番上に置く。スキャナーを外すと流れの画面に切り替わり、いまスキャンした物と置き場所を示し、2段階のライトで一つずつ収納を案内する。取り出すときは「取り出す」へドラッグする。スマホは同じことをより詳しく行う：段ごとの在庫、検索、ライト、取り出し。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-a-ja.jpg', alt: '扉の画面：待機の期限カードと登録', caption: '扉の画面 ①②：待機 → 登録', wide: true },
@@ -1462,7 +1462,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/redraw/fridge-sketches-ja.jpg', alt: '卒業論文の案スケッチ', caption: '2023年の卒業論文にある15枚の案スケッチから8枚', wide: true },
             { src: '/works/portfolio/redraw/fridge-model-process-ja.jpg', alt: '1/4模型の制作', caption: 'PVC板から完成したライトモデルまで（卒業論文の写真）', wide: true },
             { src: '/works/portfolio/fridge-2023/model-full.jpg', alt: '1/4冷蔵庫模型とスキャナー', caption: '本体とスキャナー（2023年の写真は解像度が低く、2026年に拡大・ノイズ除去。形は変えていない）' },
-            { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを1本ずつ点灯' },
+            { src: '/works/portfolio/fridge-2023/model-lit.jpg', alt: '扉のライトが点灯', caption: '扉のライトを個別に点灯' },
             { src: '/works/portfolio/fridge-2023/model-open.jpg', alt: '両扉を開けた模型', caption: '扉を開けた状態：棚、ドアポケット、引き出し' },
             { src: '/works/portfolio/fridge-2023/model-interior.jpg', alt: '模型内部のライト', caption: '庫内の段のライト' },
             { src: '/works/portfolio/fridge-2023/model-wiring.jpg', alt: '背面の配線', caption: '背面の配線、1本ずつスイッチで制御', wide: true },
@@ -1901,7 +1901,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
         { kicker: '起点 · 插排', title: '颜色说出功耗，在乱线里找到插头', text: '调研归纳了 11 个插座使用问题，例如“线乱了找不到对应插头”“看不出哪个插孔在用电”。插孔灯环按功率变色：家里低功率电器更多，所以 0–300 W 区间的颜色变化更密集，方便区分。顺带也能一眼看出此刻哪台用电最多。', points: ['线材混乱时，按功耗推断对应插头', '闲置 10 秒休眠，轻碰的震动唤醒，减少灯本身的耗电', '规格和接口沿用通用标准，减少浪费'], images: [
             { src: '/works/portfolio/redraw/alive-problems-zh.jpg', alt: '插排使用中的 11 个问题与 3 个核心问题', caption: '调研列出的 11 个问题，归纳为 3 个核心问题（据 2024 年留学申请作品集重整）', wide: true },
             { src: '/works/portfolio/alive-2023/power-color-zh.svg', alt: '颜色与功率的对应', caption: '颜色与功率的对应：按当时调研的常见家电功率比例划分颜色带。家里的电器功率几乎不会完全相同，所以每台电器的颜色深浅都不一样（据原作品集重绘）', wide: true },
-            { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '家用电器按功率分布：低功率占多数' },
+            { src: '/works/portfolio/redraw/alive-power-pie-zh.jpg', alt: '家用电器功率分布饼图', caption: '当时调研的家用电器按功率分布：低功率占多数' },
             { src: '/works/portfolio/2026/alive-mess-off.jpg', alt: '灯灭时缠在一起的线', caption: '平时熄灯：分不出哪个插头通到哪台电器', half: true },
             { src: '/works/portfolio/2026/alive-mess-on.jpg', alt: '碰一下插排后灯环亮起', caption: '碰一下插排：每一路按功率亮起，和对应电器同色（红约 1800 W 热水壶，黄约 300 W 微波炉；示例数值）', half: true },
             { src: '/works/portfolio/alive-2023/strip-sketch-use.jpg', alt: '使用方式草图：轻碰唤醒、按功耗找插头', caption: '使用方式草图：轻碰唤醒、按功耗找插头', small: true },
@@ -2102,7 +2102,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
             { src: '/works/portfolio/2026/fridge-door.jpg', alt: '整机与门把手旁的角形灯条', caption: '门外：把手旁的角形灯条', wide: true },
             { src: '/works/portfolio/fridge-2023/render-interior-sequence.jpg', alt: '门内灯区逐步亮起', caption: '门内：对应层架灯区亮起，放入后熄灭' },
             { src: '/works/portfolio/fridge-2023/thesis-ergonomics-sketch.jpg', alt: '抬手高与把手位置草图', caption: '抬手高与把手区域' },
-            { src: '/works/portfolio/redraw/fridge-handle-survey-zh.jpg', alt: '冰箱把手偏好问卷', caption: '毕业论文问卷：多数人更喜欢暗把手，所以提示灯条做在它的凹槽里', wide: true },
+            { src: '/works/portfolio/redraw/fridge-handle-survey-zh.jpg', alt: '冰箱把手偏好问卷', caption: '毕业论文问卷：受访者中多数更喜欢暗把手，所以提示灯条做在它的凹槽里', wide: true },
           ] },
         { kicker: '界面 · 门屏与手机', title: '手机是主入口，门屏只显示当下用得上的', text: '门屏只做手机的附属。待机时是一块可以拨指针定时的钟，下方叠着临期卡片，最先到期的排在最上面。取下扫描器后切换成流程界面：显示刚扫到的东西和该放的位置，再用两步灯光逐件引导放入；取出时把食材拖到“取出”。手机做同样的事，但更完整：按层看库存、搜索、亮灯、取出。', images: [
             { src: '/works/portfolio/2026/fridge-ui-door-a-zh.jpg', alt: '门屏：待机临期卡片与登记', caption: '门屏 ①②：待机 → 登记', wide: true },
