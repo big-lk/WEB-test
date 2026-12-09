@@ -355,12 +355,12 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
                   <span key={tag} className={`rounded-full border px-3 py-1.5 text-[11.5px] ${i < 2 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/12 text-[#7A5806] dark:text-[#EEAF1C]' : 'border-black/15 text-[#3B3E46] dark:border-white/15 dark:text-neutral-300'}`}>{tag}</span>
                 ))}
               </div>
-              <div className="mt-7 flex gap-2.5">
-                <Link href="/works" className="rounded-[13px] bg-[#14161B] px-5 py-3 text-[13px] font-semibold text-white no-underline shadow-[0_6px_18px_rgba(20,22,27,0.18)] transition hover:bg-[#262931] dark:bg-white dark:text-[#14161B]">{hero.primary} →</Link>
-                <Link href="/research" className="glass rounded-[13px] px-5 py-3 text-[13px] font-semibold text-[#14161B] no-underline dark:text-white">{hero.secondary}</Link>
+              <div className="mt-7 flex flex-wrap items-center gap-2.5">
+                <Link href="/works" className="whitespace-nowrap rounded-[13px] bg-[#14161B] px-4 py-3 md:px-5 text-[13px] font-semibold text-white no-underline shadow-[0_6px_18px_rgba(20,22,27,0.18)] transition hover:bg-[#262931] dark:bg-white dark:text-[#14161B]">{hero.primary} →</Link>
+                <Link href="/research" className="glass whitespace-nowrap rounded-[13px] px-4 py-3 md:px-5 text-[13px] font-semibold text-[#14161B] no-underline dark:text-white">{hero.secondary}</Link>
                 {hero.resume ? <Link href="/resume" className="self-center px-2 text-[13px] font-semibold text-[#14161B] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-white">{hero.resume}</Link> : null}
               </div>
-              <p className="mt-6 flex items-start gap-2 text-[12px] leading-5 text-[#656870] dark:text-[#74777F] md:mt-7 md:items-center md:text-[11.5px]"><i className="mt-1.5 size-[7px] shrink-0 rounded-full bg-[#5DBB7A] md:mt-0 shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
+              <p className="relative z-10 mt-6 flex w-fit items-start gap-2 rounded-[10px] bg-[#F1EFEA]/85 px-2.5 py-1.5 text-[12px] leading-5 text-[#4a4d55] backdrop-blur-sm dark:bg-[#0d0e11]/70 dark:text-[#A4A6AD] md:mt-7 md:items-center md:bg-transparent md:p-0 md:text-[11.5px] md:text-[#656870] md:backdrop-blur-none md:dark:bg-transparent md:dark:text-[#74777F]"><i className="mt-1.5 size-[7px] shrink-0 rounded-full bg-[#5DBB7A] md:mt-0 shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
               <a href="#start" className="mt-4 hidden text-[12px] font-medium text-[#50535C] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-neutral-300 md:inline-block">{c.skip} ↓</a>
             </div>
           </div>
