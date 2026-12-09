@@ -22,4 +22,4 @@ Longer pieces are essays; a paragraph or two is a short note. Short notes are un
 
 ## Disagree with me
 
-If you see it differently, leave a comment at the end of a post or email me. Being argued with is one of the reasons I write these.
+If you see it differently, email me. Being argued with is one of the reasons I write these.

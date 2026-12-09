@@ -73,7 +73,7 @@ function MoonIcon() {
 const pageTitles: Record<string, { ja: string; en: string }> = {
   '': { ja: '孔維鵬｜ヒューマンコンピュータインタラクションと製品体験デザイン', en: 'Kong Weipeng | HCI and Product Experience Design' },
   '/timeline': { ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
-  '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Haojiu Meichi | A WeChat mini program for personal eating cycles | LKD' },
+  '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Long Time No Taste | A WeChat mini program for personal eating cycles | LKD' },
   '/works/frametrace': { ja: 'FrameTrace｜MR で時間をまたぐ撮影 ｜ LKD', en: 'FrameTrace | MR photography across time | LKD' },
   '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI predictive-image oven | Set time and temperature by the finished look | LKD' },
 }

@@ -121,11 +121,11 @@ export function LongReadHeader({ back, backHref = '/works', eyebrow, title, lead
     <header className={`mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:px-8 md:pb-20 md:pt-14 ${aside ? 'md:grid-cols-[1fr_minmax(0,0.62fr)] md:items-end' : ''}`}>
       <div>
         <Link href={backHref} className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {back}</Link>
-        <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{eyebrow}</p>
+        <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(eyebrow) ? '' : 'uppercase'}`}>{eyebrow}</p>
         <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{title}</h1>
         <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{lead}</p>
         {meta.length ? (
-          <dl className={`mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 ${meta.length === 3 ? 'sm:grid-cols-[1.2fr_1.2fr_0.8fr]' : meta.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+          <dl className={`mt-10 grid max-w-4xl gap-6 border-t border-black/[0.1] pt-5 text-[14px] leading-6 dark:border-white/10 ${meta.length === 3 ? 'sm:grid-cols-[1.2fr_1.2fr_0.8fr]' : meta.length === 2 || meta.length === 4 ? 'sm:grid-cols-2' : ''}`}>
             {meta.map(([k, v]) => (
               <div key={k}>
                 <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#A4A6AD]">{k}</dt>

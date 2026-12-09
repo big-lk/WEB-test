@@ -31,7 +31,7 @@ export type Market = {
 }
 
 const label = {
-  zh: { task: '用户要完成的事', notDo: '不做的场景', gap: '空在哪', risk: '代价与风险', sources: '来源', colon: '：' },
+  zh: { task: '用户要完成的事', notDo: '不做的场景', gap: '空白在哪', risk: '代价与风险', sources: '来源', colon: '：' },
   ja: { task: 'ユーザーが済ませたいこと', notDo: '扱わない場面', gap: 'どこが空いているか', risk: '代償とリスク', sources: '出典', colon: '：' },
   en: { task: 'The job to be done', notDo: 'Out of scope', gap: 'The gap', risk: 'Cost and risk', sources: 'Sources', colon: ': ' },
 } as const
@@ -42,6 +42,8 @@ const strong = 'font-semibold text-[#14161B] dark:text-white'
 export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja' | 'en'; children?: ReactNode }) {
   const l = label[lang]
   const [head, ...rest] = m.columns
+  /* 固定列宽：自动列宽会把“代表”列挤得很窄、而只有一句话的列很宽 */
+  const widths = rest.length === 4 ? ['18%', '20%', '24%', '22%', '16%'] : rest.length === 3 ? ['22%', '22%', '28%', '28%'] : []
   return (
     <div>
       {m.sceneImage ? (
@@ -56,7 +58,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
         const head = cut > 0 ? m.background.slice(0, cut) : ''
         const body = cut > 0 ? m.background.slice(cut + (m.background[cut] === '：' ? 1 : 2)) : m.background
         return (
-          <div className="mt-6 max-w-[680px] rounded-[12px] border-l-2 border-[#EEAF1C] bg-white/55 px-5 py-4 text-[15px] leading-[1.9] text-[#3B3E46] dark:bg-white/[0.04] dark:text-neutral-300">
+          <div className="mt-6 max-w-[680px] rounded-[12px] border-l-2 border-[#EEAF1C] bg-white/55 px-5 py-4 text-[14px] leading-[1.75] text-[#3B3E46] md:text-[15px] md:leading-[1.9] dark:bg-white/[0.04] dark:text-neutral-300">
             {head ? <b className={`mb-1 block text-[13px] tracking-[0.04em] ${strong}`}>{head}</b> : null}
             {body}
           </div>
@@ -81,11 +83,11 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
         })}
       </div>
 
-      <table className="mt-6 hidden w-full border-collapse text-left text-[14px] md:table">
+      <table className="mt-6 hidden w-full table-fixed border-collapse text-left text-[14px] md:table">
         <thead>
           <tr className="border-b border-[#14161B] dark:border-white/40">
-            <th className="w-[22%] py-3 pr-4 font-semibold">{head}</th>
-            {rest.map((c) => <th key={c} className="py-3 pr-4 font-semibold text-[#74777F]">{c}</th>)}
+            <th style={{ width: widths[0] }} className="py-3 pr-4 font-semibold">{head}</th>
+            {rest.map((c, i) => <th key={c} style={{ width: widths[i + 1] }} className="py-3 pr-4 font-semibold text-[#74777F]">{c}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -94,7 +96,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
             return (
               <tr key={row[0]} className={`border-b border-black/[0.08] align-top dark:border-white/10 ${ours ? 'bg-[#FBEFD0]/70 dark:bg-[#EEAF1C]/10' : ''}`}>
                 <th className={`py-3.5 pl-2 pr-4 font-semibold ${ours ? 'text-[#A87A07] dark:text-[#EEAF1C]' : ''}`}>{row[0]}</th>
-                {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-7 ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
+                {row.slice(1).map((cell, i) => <td key={i} className={`py-3.5 pr-4 leading-6 ${ours ? 'text-[#14161B] dark:text-neutral-100' : 'text-[#3B3E46] dark:text-neutral-300'}`}>{cell}</td>)}
               </tr>
             )
           })}
@@ -103,13 +105,21 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
 
       <p className={`mt-8 ${para}`}><b className={strong}>{l.gap}{l.colon}</b>{m.gap}</p>
       {m.risk ? <p className={`mt-4 ${para}`}><b className={strong}>{l.risk}{l.colon}</b>{m.risk}</p> : null}
-      {m.sources.length ? (
-        <p className="mt-5 text-[12px] leading-6 text-[#9A9CA3]">
-          {l.sources}{l.colon}{m.sources.map(([name, url], i) => (
-            <span key={url}>{i ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{name}</a></span>
-          ))}{m.checked ? (lang === 'en' ? ` (${m.checked})` : `（${m.checked}）`) : ''}
-        </p>
-      ) : null}
+      {m.sources.length ? (() => {
+        const list = <>{m.sources.map(([name, url], i) => (
+          <span key={url}>{i ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{name}</a></span>
+        ))}{m.checked ? (lang === 'en' ? ` (${m.checked})` : `（${m.checked}）`) : ''}</>
+        return (
+          <>
+            {/* 手机上来源行很长（十几行小字），默认收起 */}
+            <details className="mt-5 text-[12px] leading-6 text-[#9A9CA3] md:hidden">
+              <summary className="cursor-pointer">{l.sources}{lang === 'en' ? ` (${m.sources.length})` : `（${m.sources.length}）`}</summary>
+              <p className="mt-1">{list}</p>
+            </details>
+            <p className="mt-5 hidden text-[12px] leading-6 text-[#9A9CA3] md:block">{l.sources}{l.colon}{list}</p>
+          </>
+        )
+      })() : null}
     </div>
   )
 }

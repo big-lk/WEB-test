@@ -41,7 +41,7 @@ const labels = {
     methods: 'Methods and tools',
     process: 'Scenario, solution, and validation steps',
     value: 'Design value',
-    validation: 'Validation boundary',
+    validation: 'Status and limitations',
     gallery: 'Design development',
     research: 'Research evidence',
     videos: 'Process animation',
@@ -59,7 +59,7 @@ const labels = {
     methods: '方法・ツール',
     process: '場面・提案・検証のステップ',
     value: 'デザイン価値',
-    validation: '検証範囲',
+    validation: '現状と限界',
     gallery: 'デザインの展開',
     research: '調査結果',
     videos: 'プロセス動画',
@@ -77,12 +77,12 @@ const labels = {
     methods: '方法',
     process: '设计方案',
     value: '设计要点',
-    validation: '当前阶段',
+    validation: '现状与局限',
     gallery: '设计过程与应用',
     research: '调研',
     videos: '流程演示',
     modules: '分项设计',
-    sources: '资料来源',
+    sources: '来源',
     fullImage: '查看原图',
     other: '查看其他作品',
   },
@@ -90,13 +90,13 @@ const labels = {
 
 const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   iiyodomi: {
-    en: 'Screens from the web prototype. From left: today’s plan, a hint while speaking (reading of the next word), and the stall map and rhythm after a round; lower left, the always-on-top meeting window. Japanese content, Chinese interface.',
-    ja: 'Web 試作の画面。左から、今日の練習、話している途中のヒント（次の語の読み）、一回終えた後の詰まりとリズム。左下は会議用の最前面の小窓。内容は日本語、画面の言語は中国語。',
+    en: 'Screens from the web prototype. From left: today’s practice, a hint while speaking (reading of the next word), and the stall map and rhythm after a round; lower left, the always-on-top meeting window. Japanese content, Chinese interface.',
+    ja: 'Web プロトタイプの画面。左から、今日の練習、話している途中のヒント（次の語の読み）、一回終えた後の詰まりとリズム。左下は会議中に常に最前面に表示する小窓。内容は日本語、画面の言語は中国語。',
     zh: '网页原型的界面。从左到右：今日练习、说话中途的提示（下一个词的读音）、一轮结束后的卡点和节奏；左下是会议置顶小窗。练习内容为日语，界面为中文。',
   },
   'co-creative-ai-training': {
     en: 'The dinner example is an illustrative scenario. The side panel lists the AI’s reading item by item; users can add a sentence to correct it, or change who decides an item.',
-    ja: '夕食の例は説明用の想定場面。右側パネルがAIの読み取りを項目ごとに示し、ユーザーは一文を補って直すか、項目ごとに誰が判断するかを変えられる。',
+    ja: '夕食の例は説明用の想定場面。右側パネルがAIの解釈を項目ごとに示し、ユーザーは一文を補って直すか、項目ごとに誰が判断するかを変えられる。',
     zh: '晚餐示例为说明用的设想场景。右侧面板逐项列出 AI 的理解，用户可以补一句话修正，或改某一项由谁判断。',
   },
   'transparent-driving-hud': {
@@ -189,8 +189,8 @@ function BarChart({ chart }: { chart: Chart }) {
         {chart.bars.map(([label, value, highlight]) => {
           const pct = pctOnly ? value : Math.round((value / chart.total) * 100)
           return (
-            <div key={label} className="group grid grid-cols-[minmax(0,7.5rem)_1fr] items-center gap-3" title={pctOnly ? `${label}：${value}%` : `${label}：${value} ${chart.unit}（${pct}%）`}>
-              <span className="truncate text-xs text-neutral-600 dark:text-neutral-300">{label}</span>
+            <div key={label} className="group grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-3 sm:grid-cols-[minmax(0,11rem)_1fr]" title={pctOnly ? `${label}：${value}%` : `${label}：${value} ${chart.unit}（${pct}%）`}>
+              <span className="text-xs leading-4 text-neutral-600 [overflow-wrap:anywhere] dark:text-neutral-300">{label}</span>
               <div className="flex items-center gap-2">
                 <div className="h-3 flex-1 rounded-r bg-neutral-100 dark:bg-neutral-800">
                   <div
@@ -366,7 +366,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
   const modules = work.modules ?? []
   const chapters: { id: string; title: string }[] = [
     { id: 'problem', title: c.problem },
-    ...(work.research ? [{ id: 'research', title: c.research }] : []),
+    ...(work.research ? [{ id: 'research', title: work.research.title ?? c.research }] : []),
     { id: 'solution', title: c.solution },
     ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
@@ -382,8 +382,12 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
       <header className="mx-auto grid max-w-6xl gap-10 px-5 pb-14 pt-10 md:grid-cols-[1fr_340px] md:items-end md:px-8 md:pb-20 md:pt-14">
         <div>
           <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
-          <p className="mt-12 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{work.category}</p>
-          <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{work.title}</h1>
+          <p className={`mt-12 font-mono text-[11px] font-medium tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>{work.category}</p>
+          <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-[1.14] tracking-[-0.02em] md:text-[56px]">{(() => {
+            /* 在第一个冒号处分成案例名与副题两行，避免标题从词中间折行 */
+            const m = work.title.match(/^(.+?)(：|: )(.+)$/)
+            return m ? <><span className="block">{m[1]}{m[2].trim()}</span><span className="block">{m[3]}</span></> : work.title
+          })()}</h1>
           <p className="mt-6 max-w-[680px] text-[19px] leading-[1.8] text-[#3B3E46] dark:text-neutral-300">{work.description}</p>
           {work.motto ? (
             <blockquote className="mt-6 max-w-[680px] border-l-2 border-[#EEAF1C] pl-4">
@@ -411,9 +415,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           ) : null}
           <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-[#74777F]">
             <span>{c.readTime.replace('{n}', String(readMinutes(work, language)))}</span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
             <span>{c.jump}{(['research', 'market', 'compare', 'end'] as const).filter((id) => chapters.some((ch) => ch.id === id)).map((id, i) => (
-              <span key={id}>{i ? ' / ' : ''}<a href={`#${id}`} className="font-medium text-[#14161B] underline decoration-[#EEAF1C] underline-offset-4 dark:text-white">{c.jumpTo[id]}</a></span>
+              <span key={id}>{i ? ' / ' : ''}<a href={`#${id}`} className="font-medium text-[#14161B] underline decoration-[#EEAF1C] underline-offset-4 dark:text-white">{id === 'research' && work.research?.title ? work.research.title : c.jumpTo[id]}</a></span>
             ))}</span>
           </p>
         </div>
@@ -438,7 +442,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               <li key={ch.id}>
                 <a href={`#${ch.id}`} className={`-ml-px flex gap-3 border-l py-1.5 pl-4 leading-5 no-underline transition ${active === ch.id ? 'border-[#EEAF1C] text-[#14161B] dark:text-white' : 'border-transparent text-[#9A9CA3] hover:text-[#14161B] dark:hover:text-white'}`}>
                   <span className="font-mono text-[11px] tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="line-clamp-2">{ch.title}</span>
+                  <span className="line-clamp-3">{ch.title}</span>
                 </a>
               </li>
             ))}
@@ -451,7 +455,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
           </Chapter>
 
           {work.research ? (
-            <Chapter id="research" no={no('research')} title={c.research}>
+            <Chapter id="research" no={no('research')} title={work.research.title ?? c.research}>
               <P>{work.research.sample}</P>
               {work.research.metrics.length ? (
                 <dl className="mt-8 grid gap-6 sm:grid-cols-3">
@@ -469,7 +473,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
               ) : null}
               {work.research.decisions.length ? (
                 <>
-                  <div className="mt-10"><P>{c.findings.replace('{n}', countWord(language, work.research.decisions.length))}</P></div>
+                  <div className="mt-10"><P>{(work.research.findings ?? c.findings).replace('{n}', countWord(language, work.research.decisions.length))}</P></div>
                   <ol className="mt-4 grid max-w-[680px] gap-4">
                     {work.research.decisions.map(([title, description], i) => (
                       <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
@@ -520,7 +524,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
 
           {modules.map((m, i) => (
             <Chapter key={m.title} id={`part-${i + 1}`} no={no(`part-${i + 1}`)} title={m.title}>
-              {m.kicker ? <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.16em] text-[#A4A6AD]">{m.kicker}</p> : null}
+              {m.kicker ? <p className={`mb-3 font-mono text-[11px] tracking-[0.16em] text-[#A4A6AD] ${/[\u3040-\u9fff\uff00-\uffef]/.test(m.kicker) ? '' : 'uppercase'}`}>{m.kicker}</p> : null}
               <P>{m.text}</P>
               {m.points?.length ? (
                 <ul className="mt-4 grid max-w-[680px] gap-2">
@@ -590,7 +594,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 </tbody>
               </table>
               <p className="mt-5 text-[12px] leading-6 text-[#9A9CA3]">
-                {t.sources}：{work.comparison.sources.map(([label, url], index) => (
+                {t.sources}{language === 'en' ? ': ' : '：'}{work.comparison.sources.map(([label, url], index) => (
                   <span key={url}>{index ? ' · ' : ''}<a href={url} target="_blank" rel="noreferrer" className="text-[#9A9CA3]">{label}</a></span>
                 ))}
               </p>

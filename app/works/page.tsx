@@ -4,14 +4,21 @@ import Link from 'next/link'
 import { useLanguage } from '../../components/language-context'
 import { getOrderedPortfolioWorks, workGroups } from '../../lib/portfolio-data'
 
+/** 中文标题在第一个全角冒号处优先断行（日文交给 CSS 的 word-break: auto-phrase） */
+function phraseTitle(title: string) {
+  const i = title.indexOf('：')
+  if (i < 0) return title
+  return <><span className="inline-block">{title.slice(0, i + 1)}</span><span className="inline-block">{title.slice(i + 1)}</span></>
+}
+
 const copy = {
   en: {
     eyebrow: 'Portfolio',
     title: 'Selected Works',
-    intro: 'Eleven projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then collaboration, internship and coursework. Each one states how far it has gone.',
+    intro: 'Eleven projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then collaboration, internship and coursework. Each one states how far it has gone. Some screenshots show the Chinese-language interface.',
     groups: [['Main cases', 'Product experience and AI: from defining the need to a prototype people can try.'], ['Explorations and early concepts', 'MR photography, driving HMI, and an early appliance system.'], ['University–city collaboration, internship and coursework', 'Vehicle advertising, B2B communication, brand and identity.']],
     timelineLink: 'View everything by date',
-    detailLabels: { role: 'My contribution', method: 'Methods and tools', next: 'Current scope and next step' },
+    detailLabels: { role: 'My contribution', method: 'Methods', next: 'Current stage' },
     processTitle: 'Process',
     valueTitle: 'Value',
     researchTitle: 'Research evidence',
@@ -24,10 +31,10 @@ const copy = {
   ja: {
     eyebrow: 'ポートフォリオ',
     title: '作品',
-    intro: '11作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、地域連携・インターン・課題の順です。各作品でどこまで進んだかを明記しています。',
-    groups: [['主な事例', '製品体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['地域連携・企業インターン・課題', '車体広告、BtoB のコミュニケーション、ブランドと VI。']],
+    intro: '11作品を志望職種との関連順に並べています。プロダクト体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、地域連携・インターン・授業課題の順です。各作品でどこまで進んだかを明記しています。一部の画像は中国語版の画面です。',
+    groups: [['主な事例', 'プロダクト体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['地域連携・企業インターン・授業課題', '車体広告、BtoB のコミュニケーション、ブランドと VI。']],
     timelineLink: '時系列で見る',
-    detailLabels: { role: '担当', method: '方法・ツール', next: '現在の範囲と次のステップ' },
+    detailLabels: { role: '担当', method: '方法', next: '現在の段階' },
     processTitle: 'プロセス',
     valueTitle: '価値',
     researchTitle: '調査エビデンス',
@@ -102,7 +109,7 @@ export default function WorksPage() {
                   <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>
-                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{work.title}</h3>
+                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{language === 'zh' ? phraseTitle(work.title) : work.title}</h3>
                 <p className="mt-2 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
                 <p className="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">{work.description}</p>
                 <dl className="mb-auto mt-6 grid gap-4 text-sm">

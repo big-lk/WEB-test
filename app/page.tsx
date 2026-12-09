@@ -11,19 +11,19 @@ const copy = {
     eyebrow: 'Product Manager / Interaction Design · HCI',
     title: 'KONG WEIPENG',
     role: 'I start from a concrete scenario, define the need, make the trade-offs, and build something people can try and test.',
-    intro: 'Industrial design graduate, now an HCI master’s student at Sapporo City University. I shipped a WeChat mini program on my own; my research is a UI that guides who leads an AI conversation.',
+    intro: 'Industrial design graduate, now an HCI master’s student at Sapporo City University. I shipped a WeChat mini program on my own; my master’s research designs and tests a UI that guides who leads an AI conversation.',
     motto: 'Let the machine handle the data; people only need to choose by feel.',
     mottoNote: '2024 · from the last page of my first portfolio',
     sign: 'This is not the end, only the beginning.',
     primary: 'View Works',
     secondary: 'Research Focus',
-    status: 'HCI master’s, Sapporo City University · graduating Apr 2027 · Japanese JLPT N1',
+    status: 'HCI master’s student, Sapporo City University · graduating Apr 2027 · Japanese JLPT N1',
     resume: 'Résumé',
     heroNote: 'Design research, product meaning, and human-centered technology.',
     exploreTitle: 'Career Information',
     exploreText: 'Industrial Design B.Eng. and Human Information Design master’s student, seeking product manager / interaction design roles.',
     valueTitle: 'How I Work',
-    valueText: 'I locate the specific break in use, decide whether the interface should prompt, explain, record, or return the decision, then compare how attention and judgment change.',
+    valueText: 'I first find the moment where people get stuck in a concrete situation, then define the need to solve, and finally build a prototype people can try and compare.',
     selectedWorks: 'Selected Work',
     selectedWorksText: 'Ordered by relevance to the roles I am applying for: five main cases first; explorations, an internship and coursework are folded below.',
     researchLink: 'See six research topics',
@@ -32,18 +32,18 @@ const copy = {
     contact: 'Contact',
     previousWork: 'Previous work',
     nextWork: 'Next work',
-    contactText: 'Open to product manager and interaction design roles: experience, AI apps, smart hardware, and automotive HMI.',
+    contactText: 'Open to product manager and interaction design roles in experience-focused products, AI apps, smart hardware and automotive HMI.',
     email: 'littlekeen@outlook.com',
     phone: 'Mobile / WeChat: +86 18475264028',
     explore: [
-      ['Education', 'Industrial Design B.Eng. / Human Information Design master’s candidate', '/resume'],
+      ['Education', 'Industrial Design B.Eng. / Human Information Design master’s student', '/resume'],
       ['Seeking', 'Product manager / interaction design', '/works'],
       ['Contact', 'Mobile and WeChat: +86 18475264028', '#contact'],
     ],
     process: [
-      ['Question', 'How can vague preferences become concrete design material?'],
-      ['Method', 'Combine interviews, scenario design, system mapping, interface prototypes, and visual storytelling.'],
-      ['Observe', 'Use comparative prototypes, choice tasks, or eye tracking to see whether attention and judgment change.'],
+      ['Ask people first', 'in this situation, why did the user stop?'],
+      ['Then build the interface', 'put prompts, records, review and the final say where they belong.'],
+      ['Finally, watch behavior', 'use comparative prototypes, choice tasks or eye tracking to see whether attention and judgment change.'],
     ],
   },
   ja: {
@@ -56,33 +56,33 @@ const copy = {
     sign: 'これは終わりではない。始まりにすぎない。',
     primary: '作品を見る',
     secondary: '研究を見る',
-    status: '札幌市立大学 人間情報デザイン 修士 · 2027年4月修了予定 · 日本語能力試験 N1',
+    status: '札幌市立大学 人間情報デザイン 修士課程 · 2027年4月修了予定 · 日本語能力試験 N1',
     resume: '履歴書',
     heroNote: 'デザインリサーチ、プロダクトの意味、人間中心のテクノロジー。',
     exploreTitle: '応募情報',
-    exploreText: '工業デザイン学士、人間情報デザイン修士前期。志望はプロダクトマネージャー / インタラクションデザイン。',
+    exploreText: '工業デザイン学士、人間情報デザイン修士課程在学中。志望はプロダクトマネージャー / インタラクションデザイン。',
     valueTitle: '仕事の進め方',
-    valueText: '具体的な利用の断点を見つけ、UIが提示・説明・記録・本人の判断のどれを担うか決め、注意と判断の変化を比較します。',
+    valueText: 'まず具体的な場面でユーザーの手が止まる瞬間を見つけ、解くべきニーズを定め、体験して比べられるプロトタイプにします。',
     selectedWorks: '作品',
     selectedWorksText: '志望との関連順に、主な事例 5 つを先に並べました。探索的なコンセプト、インターン、授業課題は下にまとめています。',
     researchLink: '六つの研究テーマを見る',
     about: '背景とスキル',
     aboutText: 'アンケートから公開まで行った WeChat ミニプログラム、視線計測実験を進めている AI 対話の主導権の研究、冷蔵庫・家電・運転 HMI のコンセプトとプロトタイプがあります。Figma、Adobe、C4D、Blender、After Effects を使います。',
-    contact: '連絡',
+    contact: '連絡先',
     previousWork: '前の作品',
     nextWork: '次の作品',
     contactText: 'プロダクトマネージャー、インタラクションデザイン職（体験・AI アプリ・スマートハードウェア・車載 HMI）のご連絡をお待ちしています。',
     email: 'littlekeen@outlook.com',
     phone: '携帯 / WeChat（同一番号）：+86 18475264028',
     explore: [
-      ['学歴', '工業デザイン（工学）/ 人間情報デザイン修士前期', '/resume'],
+      ['学歴', '工業デザイン（工学）/ 人間情報デザイン 修士課程在学中', '/resume'],
       ['志望', 'プロダクトマネージャー / インタラクションデザイン', '/works'],
-      ['連絡', '携帯 / WeChat：+86 18475264028', '#contact'],
+      ['連絡先', '携帯 / WeChat（同一番号）：+86 18475264028', '#contact'],
     ],
     process: [
-      ['問い', '曖昧な好みを、どのように具体的なデザイン材料へ変換できるか。'],
-      ['方法', 'インタビュー、シナリオ設計、システムマッピング、UIプロトタイプ、ビジュアル表現を組み合わせる。'],
-      ['観察', '比較UI、選択課題、アイトラッキングで注意と判断の変化を見る。'],
+      ['まず人に聞く', 'この場面で、ユーザーはなぜ次の行動に進まなかったのか。'],
+      ['次に画面をつくる', 'ヒント、記録、振り返り、決定権をそれぞれふさわしい場所に置く。'],
+      ['最後に行動を見る', '比較用プロトタイプ、選択課題、視線計測で、注意と判断が変わったかを確かめる。'],
     ],
   },
   zh: {
@@ -187,11 +187,11 @@ const readerPaths: Record<string, { title: string; note: string; more: string; m
   },
   ja: {
     title: 'どこから見るか',
-    note: 'ご用件ごとに、30 秒で目当ての情報へ。',
+    note: '目的別に、30 秒で目当ての情報へ。',
     more: 'ほか 6 作品',
     moreNote: '探索的なコンセプト、地域連携、企業インターン、授業課題',
     paths: [
-      { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['PDF をダウンロード（中国語）', RESUME_PDF]] },
+      { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['履歴書 PDF（中国語版）をダウンロード', RESUME_PDF]] },
       { who: 'PM・UX の面接官の方', want: 'ニーズの根拠、取捨選択、検証の方法：', links: [['好久没吃 · 公開中のミニプログラム', '/works/taste-again'], ['AI 対話の主導権 · 修士研究', '/works/ai-judgement'], ['言い淀み · Web 試作', '/works/iiyodomi']] },
       { who: '車載 HMI', want: '法規の範囲、注意散漫の抑え方、VR 実験：', links: [['道路への注意に価値を置く HMI', '/works/driving-attention'], ['HMI 版 PDF（中国語）', HMI_PDF]] },
       { who: 'デザイナーの方', want: '検討の過程、捨てた案、画面の細部：', links: [['冷蔵庫ライトナビ', '/works/fridge-timeline'], ['AI 予測画像オーブン', '/works/oven-state-timing'], ['FrameTrace', '/works/frametrace']] },
@@ -242,7 +242,7 @@ export default function Home() {
 
       <div className="mx-auto max-w-6xl px-5 pb-24 pt-20 md:px-8 md:pt-28">
         {/* 从哪里看起：按读者来意分流 */}
-        <section aria-label={r.title} className="mb-24 grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
+        <section id="start" aria-label={r.title} className="mb-24 grid scroll-mt-24 gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-12">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#A87A07] dark:text-[#EEAF1C]">{r.title}</p>
             <p className="mt-2 text-[13px] leading-6 text-[#74777F]">{r.note}</p>
@@ -291,7 +291,7 @@ export default function Home() {
               {t.process.map(([title, description], i) => (
                 <li key={title} className="grid grid-cols-[28px_1fr] text-[16px] leading-[1.9] text-[#3B3E46] dark:text-neutral-300">
                   <span className="font-mono text-[13px] leading-[1.9rem] text-[#A87A07]">{i + 1}.</span>
-                  <span><b className="font-semibold text-[#14161B] dark:text-white">{title}</b>{language === 'en' ? ' — ' : '——'}{description}</span>
+                  <span><b className="font-semibold text-[#14161B] dark:text-white">{title}</b>{language === 'en' ? ' — ' : language === 'ja' ? '：' : '——'}{description}</span>
                 </li>
               ))}
             </ol>

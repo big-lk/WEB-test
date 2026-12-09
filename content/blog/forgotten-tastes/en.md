@@ -1,4 +1,4 @@
 ---
 title: "Why do foods we like get forgotten?"
-point: "When deciding what to eat, people only recall the last few meals."
+point: "When deciding what to eat, people tend to recall only the last few things they ate."
 ---
