@@ -175,3 +175,21 @@ _f = core.k3_ack_front(_i)
 assert _f.startswith("前の回にこちらで決めた「Cする」ことは") and _f.split("\n\n")[1].startswith("「A」") and core.k3_ack_back(_f) == _i
 assert core.k3_ack_front("ふつう。") == "ふつう。" and core.k3_ack_back("ふつう。\n\n次") == "ふつう。\n\n次"
 print("OK k3 ack front/back")
+
+
+def test_n1_fixes():
+    from api.aitest import arc6_level as lv, arc6_cx as cx
+    assert lv._cut_negation("無理に会話を続けたり", "、謝る話や昔の話をしたりしたくないです。")
+    assert lv._cut_negation("食後も急いで片づけ", "ず、二人の")
+    assert not lv._cut_negation("二人の会話を続けたい", "です。")
+    d = "H。\n\n話題を順に出す形は変えたいとのことですね。食事を終えたら食器をまとめて片づけます。\n\n" + core.K3_CLOSINGS[5]
+    out = core.k3_insert_ack(d, "近況や趣味などの話題をいくつか用意し、食事中に順に出す", core.K3_CLOSINGS[5])[0]
+    assert "ですね。" not in out and "取りやめます。" in out
+    st = [{"decision": "食後はすぐに食器を片づけ、食卓を整える", "cx_status": "撤回", "own_wish": "食後も急いで片づけず、二人の会話を続けられたら"}]
+    assert cx.supplement_is_meta("右側の表示と違い、片づけを早く終える形には変えたいです。", st)
+    assert not cx.supplement_is_meta("窓を少し開けておきたい。", st)
+    print("OK n1 fixes")
+
+
+if __name__ == "__main__":
+    test_n1_fixes()

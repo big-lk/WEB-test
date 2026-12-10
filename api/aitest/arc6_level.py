@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl51"   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl52"   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -211,6 +211,7 @@ WHY_TEXT = {
     "keep_not_verbatim": "keep が入力の原文どおりでない",
     "keep_scene": "keep が過去の場面の描写で終わっている。望んでいることの言い方を引く",
     "keep_cut": "keep が語の途中で切れている",
+    "keep_cut_negation": "keep の直後に打ち消し（したくない・避けたい など）が続いている。参加者が避けたいことを希望として引いている。打ち消しまで含めて引くか、別の言葉を引く",
     "plan_not_meaning": "受け取り（meaning）と段取り（plan）が別の事柄か逆向きになっていた。plan は meaning をそのまま形にする",
     "keep_assent": "keep に同意やお任せの言葉（それでいい・お任せ・変えなくていい 等）を使った。中身のある希望や、面接で答えた好きな場面から引く",
     "meaning_negates_keep": "受け取り方が keep の言葉そのものを打ち消している。打ち消しではなく、別の意味に受け取る",
@@ -372,6 +373,18 @@ def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, s
 # lvl39（Antigravity G095 の Q020・Q039・Q070・Q130）：「〜ことにします／決めました」の前が可能形・自動詞の状態だと不自然
 _POTENTIAL_END = re.compile(r"(足せる|選べる|見られる|使える|分けられる|過ごせる|話せる|休める|くつろげる|楽しめる|味わえる|落ち着ける|続く|できる|られる|なれる|いられる|過ごせ|もらえる)$")
 
+_NEG_HEAD = re.compile(r"\s*(?:したく|たく|は?しない|しな(?:い|く)|せず|ず[、。]|はやめ|は避け|を避け|のは避け|だけは避け|はいや|は嫌|いらない|要らない|なくて)")
+_NEG_TAIL = re.compile(r"(?:したくない|たくない|は?しない|避けたい|やめたい|いやです|嫌です|いらない|要らない)(?:です|。|$)")
+
+
+def _cut_negation(keep: str, after: str) -> bool:
+    """12/11：引用の直後に打ち消しが続く（「…続けたり｜したくない」）、または「〜たり・〜とか」で並べた節の終わりが打ち消し。"""
+    if _NEG_HEAD.match(after[:8]):
+        return True
+    clause = re.split(r"[。！!？?\n]", after, maxsplit=1)[0]
+    return bool(re.search(r"(?:たり|とか|や|も)$", keep) and _NEG_TAIL.search(clause))
+
+
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
     flat = rv._flat(sources)
@@ -409,6 +422,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "keep_assent"   # lvl46（12/10 V3d の H1・K3h の H2：「うん、それでいい」「特に変えなくていいと思います」を引いて反対した。同意・お任せは希望ではない）   # lvl17（H1 の K6：「献立を出せ。買い物リストも」を希望として受け取り、AI が頼まれた仕事を断る形になった）
         if _negates_keep(keep, meaning):
             return None, "meaning_negates_keep"   # lvl17（H1 の H8：「お茶か汁物を出すところから始めたい」→「お茶や汁物を省き」は受け取りではなく打ち消し）
+        if any(_cut_negation(keep, src[i + len(keep):]) for src in sources for i in [m_.start() for m_ in re.finditer(re.escape(keep), src)]):
+            return None, "keep_cut_negation"   # 12/11 N1 の S4：「無理に会話を続けたり｜したくない」を希望として引いた
         scene = bool(re.search(r"(瞬間|とき|時)$", keep)) and not re.search(r"気をつか|気を遣|疲れ|困|嫌|いや|苦手|つら", keep)
         if re.search(r"(瞬間|とき|時|場面|頃|ころ|でした|ました|だった)$", keep) and not scene:
             return None, "keep_scene"

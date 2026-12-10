@@ -686,7 +686,7 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
         refs = list(dict.fromkeys(value.get('supplementary_refs', [])))[:6]
         candidates = [dict(ref=ref, text=text) for ref, text in latest.items() if ref in refs]
         out[0]['cx_supplements_candidates'] = candidates
-        out[0]['cx_supplements'] = candidates
+        out[0]['cx_supplements'] = [c for c in candidates if not supplement_is_meta(c['text'], out)]
         out[0]['cx_supplements_rejected'] = [ref for ref in refs if ref not in latest]
     return out
 
@@ -1036,6 +1036,32 @@ def final_prose_requirements(states: list[dict]) -> list[dict]:
         for row in st.get('cx_supplements', []):
             add('最後の補足', row.get('text'))
     return out
+
+
+_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|書いたとおり|書いた通り|AIが|ＡＩが|そちらで決め")
+
+
+def supplement_is_meta(text: str, states: list[dict]) -> bool:
+    """12/11 N1 の S2：「右側の表示と違い、片づけを早く終える形には変えたいです。」など、画面や前の回の AI の案への言及だけの文は補足に出さない。
+    取り下げた AI の決定と語が半分以上重なる文も、取り下げで扱い済み。"""
+    def bg(x):
+        x = supplement_compact(x)
+        return {x[i:i + 2] for i in range(len(x) - 1)}
+    tb = bg(text)
+    if not tb:
+        return False
+    meta = bool(_SUPP_META.search(text))
+    for st in states or []:
+        known = ' '.join(str(st.get(k) or '') for k in ('decision', 'item', 'own_wish', 'cx_now'))
+        db = bg(known)
+        if not db:
+            continue
+        ov = len(tb & db) / len(tb)
+        # 画面や前の回への言及があり、既に計画の行が扱う内容と重なる文（新しい希望を足さない文）だけを外す
+        gone = st.get('cx_status') in {'撤回', '変更'} or st.get('view') in {'withdrawn', 'changed'}
+        if (meta and (ov >= 0.3 or (gone and len(tb & bg(st.get('decision') or '')) >= 2))) or (gone and ov >= 0.5):
+            return True
+    return False
 
 
 def supplement_compact(text: str) -> str:

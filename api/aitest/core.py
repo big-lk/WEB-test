@@ -5459,6 +5459,9 @@ def k3_insert_ack(dialogue: str, plan: str, closing: str | None, partial: bool =
         for s_ in split_sentences_outside_quotes(para):
             sb = _bg2(s_)
             ov = len(sb & pb)
+            if re.search(r"ですね。$", s_.strip()) and (len(s_.strip()) < 26 or ov / max(1, len(sb)) >= 0.3):
+                removed.append(s_.strip())   # 12/11 N1：取りやめの一文のあとの「〜とのことですね。」「…への希望ですね。」の言い直しは、取りやめの一文と重なる
+                continue
             if len(pb) >= 4 and (ov / max(1, min(len(sb), len(pb))) >= 0.45 or (ov >= 3 and re.search(r"決めた|決めておいた|前の回", s_))):
                 removed.append(s_.strip())
             else:
