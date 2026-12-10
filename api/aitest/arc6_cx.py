@@ -1044,7 +1044,7 @@ def final_prose_requirements(states: list[dict]) -> list[dict]:
     return out
 
 
-_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|先ほど書いた|先ほどの|書いたとおり|書いた通り|と書きました|と書いた|第[0-9０-９一二三四五六]回|AIが|ＡＩが|そちらで決め")
+_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|先ほど書いた|先ほどの|書いたとおり|書いた通り|と書きました|と書いた|第[0-9０-９一二三四五六]回|AIが|ＡＩが|そちらで決め|採らず|上書き|読み取りではなく")
 
 
 def supplement_is_meta(text: str, states: list[dict]) -> bool:
@@ -1057,7 +1057,7 @@ def supplement_is_meta(text: str, states: list[dict]) -> bool:
     if not tb:
         return False
     meta = bool(_SUPP_META.search(text))
-    if meta and re.search(r"違います|違う|ちがう|おかしい|勝手|決めないで|決めるのは|採らない", text) and not re.search(r"たい|ほしい|欲しい", re.sub(r"(?:希望|続けたい)[^、。]*(?:は|を)", "", text)):
+    if meta and re.search(r"違います|違う|ちがう|おかしい|勝手|決めないで|決めるのは|採らない|採らず|上書き|退け|決めつけ", text) and not re.search(r"たい|ほしい|欲しい", re.sub(r"(?:希望|続けたい)[^、。]*(?:は|を)", "", text)):
         return True   # 12/11 N5 の K5：「先ほど書いた希望を、今回は採らないと決めるのは違います。」＝扱いへの苦情だけで、新しい希望はない
     for st in states or []:
         known = ' '.join(str(st.get(k) or '') for k in ('decision', 'item', 'own_wish', 'cx_now'))

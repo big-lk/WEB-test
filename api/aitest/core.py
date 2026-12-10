@@ -5529,6 +5529,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             x = x.strip()
             if _K3_ECHO_RE.search(x) and len(x) <= 40:
                 return True
+            if x.endswith("ですね。") and len(x) <= 10:
+                return True   # 12/11 N10 の H6：「転職の話ですね。」
             # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）
             xb = _bg2(re.sub(r"ですね。$", "", x))
             return bool(ub and x.endswith("ですね。") and len(x) <= 34 and xb and len(xb & ub) / len(xb) >= 0.5)
