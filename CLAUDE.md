@@ -1118,3 +1118,13 @@
   一部受け入れの直し（`K3_PARTIAL_RE`）には「いったん決めずにおき、いただいたご希望に合わせて整えます」（候補）。
   新しい記録 `tmp_capture/k3sc_L3_1211.json`（S2 夫婦・S4 弟、gpt-6-luna）：S2 は三段とも価値の水準、中に取りやめの一文、強に詫び。S4 は強の生成が call:ExperimentError ×6 で予備の型（「中心にすると決めた」）に落ち、詫びなし。
   シナリオ v4（S2|L3）：`/mnt/user-data/outputs/k3_scenario/k3_シナリオ_20261211_v4.pdf`、協働の `evidence/E086_k3_シナリオv4/`、M329（G108 待ち）。作り方は /home/claude/k3v（annot2.py・mk5.py・pdfbase.py、リポジトリ外）。
+  最終版 `k3_シナリオ_20261211_最終.pdf`（G108 承認、使用者が教授に送付）。
+
+## 12/11 夜間（03:36〜10:00、使用者「Gemini と luna で調整、費用を抑える」。手元のコミットのみ、**push していない**）
+- 予算（Claude が決めた）：6 回の通し 20 会話・刺激の生成だけの呼び出し 100 回まで。
+- luna の call:ExperimentError の正体は T04_INCOMPLETE_API_RESPONSE（reasoning のある gpt-6 で max_output_tokens が小さい）。`call_model` で gpt-6 系の出力の下限 2400（`OPENAI_OUTPUT_FLOOR`、`EXPERIMENT_OPENAI_FLOOR=0` で外す）、fast の補助呼び出しは reasoning effort low。直した後の N1（3 会話）で呼び出しの失敗 0。
+- 取りやめの一文は画面では先頭の段落（`k3_ack_front`、`cxK3AckFront: "off"` で従来）。サーバー内部と履歴は刺激の段落が先頭の形に戻す（`k3_ack_back`）。採点の道具（arc6_score の head_of、stim_response の first_paragraph）は先頭の取りやめの段落を飛ばす。
+- lvl52：打ち消しの直前で切った引用（「無理に会話を続けたり｜したくない」）を希望として使わない（`_cut_negation`、`keep_cut_negation`）。
+- 取りやめの一文の後の「〜ですね。」の言い直しを外す（`k3_insert_ack`）。第6回の補足から、画面や前の回への言及で既存の行と重なる文を外す（`arc6_cx.supplement_is_meta`）。
+- 記録：Mac の run/tmp_capture/k3sc_N1_1211.json ほか、協働の `evidence/E087_k3_夜間_luna/`、M330〜。
+
