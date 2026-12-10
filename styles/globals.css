@@ -91,3 +91,16 @@ a { @apply underline underline-offset-4 decoration-[#EEAF1C]/45 hover:decoration
 
 /* 标题均衡断行，避免单字孤行 */
 h1, h2, h3 { text-wrap: balance; }
+/* 日文：按词组断行（Chrome/Edge 119+；其他浏览器忽略），避免把片假名词和助词切开 */
+:is(h1, h2, h3):lang(ja) { word-break: auto-phrase; overflow-wrap: anywhere; }
+
+/* 键盘焦点：统一金色描边，纸色与深色背景上都清楚 */
+:where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid #886100; outline-offset: 2px; }
+.dark :where(a, button, [role="button"], input, select, textarea, summary, [tabindex]):focus-visible { outline-color: #EEAF1C; }
+
+/* 打印：去掉纸纹与渐变底，白底黑字，图片不跨页切开 */
+@media print {
+  .paper-bg, .paper-grain { display: none !important; }
+  html, body { background: #fff !important; }
+  img, figure { break-inside: avoid; }
+}

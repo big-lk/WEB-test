@@ -17,18 +17,18 @@ export const kansei: Record<string, KanseiEntry> = {
   'taste-again': { v: [0.75, 0.85, 0.6], words: { zh: ['怀念', '节奏', '自己做主'], ja: ['懐かしさ', 'リズム', '自分で決める'], en: ['Nostalgia', 'Rhythm', 'Self-directed'] } },
   iiyodomi: { v: [0.35, 0.75, 0.15], words: { zh: ['安心开口', '被托住', '积累'], ja: ['安心して話す', '支えられる', '積み重ね'], en: ['Safe to speak', 'Supported', 'Accumulation'] } },
   'factory-planning': { v: [-0.6, -0.6, -0.8], words: { zh: ['秩序', '安全', '效率'], ja: ['秩序', '安全', '効率'], en: ['Order', 'Safety', 'Efficiency'] } },
-  'corporate-vi': { v: [-0.3, -0.2, -0.3], words: { zh: ['可信', '秩序', '识别'], ja: ['信頼', '秩序', '識別'], en: ['Credible', 'Order', 'Recognition'] } },
+  'corporate-vi': { v: [-0.3, -0.2, -0.3], words: { zh: ['可信', '秩序', '识别'], ja: ['信頼', '秩序', '識別'], en: ['Credibility', 'Order', 'Recognition'] } },
 }
 
 /** 首页「感性场」展示的 7 件作品（按时间） */
 export const FIELD_SHORT: Record<string, Record<Language, string>> = {
-  'fridge-timeline': { zh: 'Fridge Timeline', ja: 'Fridge Timeline', en: 'Fridge Timeline' },
+  'fridge-timeline': { zh: '冰箱灯寻', ja: '冷蔵庫ライトナビ', en: 'Fridge Light Finder' },
   'alive-energy-link': { zh: 'ALIVE', ja: 'ALIVE', en: 'ALIVE' },
-  'smart-oven-timing': { zh: 'AI 预测图像烤箱', ja: 'AI 予測画像オーブン', en: 'AI Preview Oven' },
-  'co-creative-ai-training': { zh: 'AI 共创界面', ja: 'AI 共創インターフェース', en: 'AI Co-Creation UI' },
-  'transparent-driving-hud': { zh: '驾驶 HMI', ja: '運転 HMI', en: 'Driving HMI' },
+  'smart-oven-timing': { zh: 'AI 预测图像烤箱', ja: 'AI 予測画像オーブン', en: 'AI Prediction Oven' },
+  'co-creative-ai-training': { zh: 'AI 主导权引导界面', ja: 'AI 主導権ガイド UI', en: 'AI Lead-Guiding UI' },
+  'transparent-driving-hud': { zh: '道路注意 HMI', ja: '道路注意 HMI', en: 'Road-Attention HMI' },
   frametrace: { zh: 'FrameTrace', ja: 'FrameTrace', en: 'FrameTrace' },
-  'taste-again': { zh: '好久没吃', ja: 'Long Time No Taste', en: 'Long Time No Taste' },
+  'taste-again': { zh: '好久没吃', ja: '好久没吃', en: 'Long Time No Taste' },
 }
 
 export const FIELD_IDS = ['fridge-timeline', 'alive-energy-link', 'smart-oven-timing', 'co-creative-ai-training', 'transparent-driving-hud', 'frametrace', 'taste-again']

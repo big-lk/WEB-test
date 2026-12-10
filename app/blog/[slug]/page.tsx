@@ -18,7 +18,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
     title: v.title,
     description: v.point || undefined,
     alternates: { canonical: `/blog/${post.slug}` },
-    openGraph: { title: v.title, description: v.point || undefined, type: 'article', url: `/blog/${post.slug}`, images: ['/og-kansei.png'] },
+    openGraph: { title: v.title, description: v.point || undefined, type: 'article', url: `/blog/${post.slug}`, images: ['/og-kansei.jpg'] },
     robots: post.status === 'writing' ? { index: false, follow: true } : undefined,
   }
 }

@@ -11,17 +11,17 @@ import { FIELD_IDS, FIELD_SHORT, kansei } from '../lib/kansei'
 import { LOGO_SVG } from '../lib/logo-paths'
 import { VERT, FRAG } from '../lib/field-shaders'
 
-type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; motto?: string; mottoNote?: string; primary: string; secondary: string; status: string }
+type HeroCopy = { eyebrow: string; title: string; role: string; intro: string; motto?: string; mottoNote?: string; primary: string; secondary: string; status: string; resume?: string }
 
 const FC: Record<Language, {
-  stir: string; tags: string[]; rail: [string, string]; scroll: string
+  stir: string; tags: string[]; rail: [string, string]; scroll: string; skip: string
   s1: [string, string, string, string, string]; s2: [string, string, string, string, string]
   panelEyebrow: string; panelTitle: string; panelSub: string; poles: [string, string][]; enc: [string, string, string]; youIdle: string; youDone: string; go: string
   legendTitle: string; legend: string; legend2: string; warm: string; agency: string; linger: string; click: string; nogl: string
   snd: { listen: string; off: string; loading: string; prep: string; now: string; cancel: string; credit: string }
 }> = {
   zh: {
-    stir: '试着搅动它', tags: ['产品经理', '交互设计', '感性工学'], rail: ['介绍', '感性场'], scroll: '滚动',
+    stir: '试着搅动它', tags: ['产品经理', '交互设计', '感性工学'], rail: ['介绍', '感性场'], scroll: '滚动', skip: '跳到正文',
     s1: ['01 / 映射', '感性工学，是把感受', '翻译', '成形状。', '同一团粒子散成 7 件作品，每件的形态都由它的感性向量算出来——不是画出来的。'],
     s2: ['02 / 潜在关系', '作品之间，有看不见的', '流', '。', '共享同一个感性词的作品之间有粒子流动：2022 年的冰箱和 2025 年的驾驶 HMI，在回应同一种「安心」。'],
     panelEyebrow: 'SD · 心印', panelTitle: '三尺量心', panelSub: '浮尘万点，循一法而聚，自成其形。',
@@ -32,7 +32,7 @@ const FC: Record<Language, {
     snd: { listen: '以声感之', off: '归于寂静', loading: '琴声渐醒…', prep: '{n} 秒后，琴音将起', now: '即刻聆之', cancel: '且慢', credit: '谱出 Mutopia（公有领域）· 琴音采自 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   ja: {
-    stir: 'かき混ぜてみて', tags: ['プロダクトマネージャー', 'インタラクションデザイン', '感性工学'], rail: ['紹介', '感性場'], scroll: 'スクロール',
+    stir: 'かき混ぜてみて', tags: ['プロダクトマネージャー', 'インタラクションデザイン', '感性工学'], rail: ['紹介', '感性場'], scroll: 'スクロール', skip: '本文へ',
     s1: ['01 / 写像', '感性工学とは、感じたことを', '形', 'に訳すこと。', '同じ粒子が 7 つの作品に分かれ、それぞれの形は感性ベクトルから計算されます。'],
     s2: ['02 / 潜在的な関係', '作品のあいだには、見えない', '流れ', 'がある。', '同じ感性語を共有する作品のあいだを粒子が流れます。'],
     panelEyebrow: 'SD · 心のしるし', panelTitle: '三つの尺で、心を測る', panelSub: '散る塵は一つの理に従い、やがてあなたの形を結ぶ。',
@@ -43,7 +43,7 @@ const FC: Record<Language, {
     snd: { listen: '音で感じる', off: '静けさへ', loading: 'ピアノが目覚めてゆく…', prep: '{n} 秒ののち、ピアノの音が立ちのぼる', now: 'いま聴く', cancel: 'しばし待つ', credit: '譜 Mutopia（パブリックドメイン）· 音 Salamander Grand Piano / Alexander Holm, CC BY 3.0' },
   },
   en: {
-    stir: 'Try stirring it', tags: ['Product Manager', 'Interaction Design', 'Kansei Engineering'], rail: ['Intro', 'Kansei field'], scroll: 'Scroll',
+    stir: 'Try stirring it', tags: ['Product Manager', 'Interaction Design', 'Kansei Engineering'], rail: ['Intro', 'Kansei field'], scroll: 'Scroll', skip: 'Skip to content',
     s1: ['01 / Mapping', 'Kansei engineering ', 'translates', ' feeling into form.', 'One cloud of particles becomes 7 works — each shape computed from its kansei vector, not drawn.'],
     s2: ['02 / Latent links', 'Between the works runs an unseen ', 'flow', '.', 'Works that share a kansei word exchange particles: a 2022 fridge and a 2025 driving HMI answer the same need for reassurance.'],
     panelEyebrow: 'SD · The mark of a feeling', panelTitle: 'Three measures of the heart', panelSub: 'Scattered dust, bound by one grammar, gathers into a shape that is yours.',
@@ -94,7 +94,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
     return FIELD_IDS.map((id) => {
       const w = all.find((x) => x.id === id)!
       const k = kansei[id]
-      return { id, title: FIELD_SHORT[id]?.[language] ?? id, full: w?.title ?? id, year: w?.year ?? '', href: w?.href ?? '/works', desc: w?.description ?? '', v: k.v, words: k.words[language], cover: k.cover ?? COVER_FALLBACK[id] ?? w?.image ?? '' }
+      return { id, title: FIELD_SHORT[id]?.[language] ?? id, full: w?.title ?? id, year: w?.year ?? '', href: w?.href ?? '/works', desc: w?.description ?? '', v: k.v, words: k.words[language], cover: k.cover?.replace('-zh.', `-${language}.`) ?? COVER_FALLBACK[id] ?? w?.image ?? '' }
     })
   }, [language])
   const worksRef = useRef(works); worksRef.current = works
@@ -321,7 +321,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
     audioRef.current.moved += Math.min(80, Math.abs(val - youRef.current[i]) * 400)
     youRef.current = next; youOnRef.current = true; setYou(next)
     const wrap = wrapRef.current
-    if (wrap && morph < 0.6) window.scrollTo({ top: wrap.offsetTop + (wrap.offsetHeight - window.innerHeight) * 0.45, behavior: 'smooth' })
+    if (wrap && morph < 0.6) window.scrollTo({ top: wrap.offsetTop + (wrap.offsetHeight - window.innerHeight) * 0.45, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   const yv = you ?? [0, 0, 0]
   const encs = [`${Math.round(((yv[0] + 1) / 2 * 0.85 + 0.06) * 100)}%`, `${2 + Math.floor((yv[1] + 1) * 1.5 + 0.5)}×`, (0.018 + 0.152 * (yv[2] + 1) / 2).toFixed(3)]
@@ -330,7 +330,7 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
   const cap = stage === 2 ? c.s2 : c.s1
 
   return (
-    <section ref={wrapRef} className="relative" style={{ height: '290vh' }} aria-label="Kansei field">
+    <section ref={wrapRef} className="relative" style={{ height: noGL ? '100svh' : '290vh' }} aria-label="Kansei field">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 size-full touch-pan-y" style={{ cursor: 'grab' }} aria-label={c.legend} />
         {noGL ? <LogoMark className="absolute right-[12%] top-1/2 size-[30vmin] -translate-y-1/2 text-[#14161B] dark:text-white" /> : null}
@@ -339,15 +339,15 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         <div className={`pointer-events-none absolute inset-0 transition-all duration-700 ${morph > 0.12 ? '-translate-y-6 opacity-0' : 'opacity-100'}`}>
           <div className="mx-auto flex h-full max-w-6xl items-center px-5 md:px-8">
             <div className={`${morph > 0.12 ? 'pointer-events-none' : 'pointer-events-auto'} mt-[-30vh] max-w-[540px] md:mt-0`}>
-              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#74777F]">{hero.eyebrow}</p>
+              <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#656870] dark:text-[#9A9CA3]">{hero.eyebrow}</p>
               <h1 className="mt-4 text-5xl font-semibold leading-none tracking-[-0.02em] md:mt-5 md:text-7xl">{hero.title}</h1>
-              {hero.title !== 'KONG WEIPENG' ? <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#A4A6AD]">KONG WEIPENG</p> : null}
+              {hero.title !== 'KONG WEIPENG' ? <p className="mt-2 font-mono text-[12px] tracking-[0.32em] text-[#656870] dark:text-[#A4A6AD]">KONG WEIPENG</p> : null}
               <p className="mt-6 text-lg font-medium leading-relaxed md:text-xl">{hero.role}</p>
               <p className="mt-3 hidden max-w-md text-[14px] leading-7 text-[#50535C] dark:text-neutral-400 md:block">{hero.intro}</p>
               {hero.motto ? (
                 <div className="mt-5 hidden border-l-2 border-[#EEAF1C] pl-3.5 md:block">
-                  <p className="text-[16px] leading-7 text-[#14161B] dark:text-white">“{hero.motto}”</p>
-                  <p className="mt-1 text-[11.5px] tracking-[0.04em] text-[#9A9CA3]">{hero.mottoNote}</p>
+                  <p className="text-[16px] leading-7 text-[#14161B] dark:text-white">{language === 'ja' ? `「${hero.motto}」` : `“${hero.motto}”`}</p>
+                  <p className="mt-1 text-[11.5px] tracking-[0.04em] text-[#656870] dark:text-[#9A9CA3]">{hero.mottoNote}</p>
                 </div>
               ) : null}
               <div className="mt-5 hidden flex-wrap gap-2 md:flex">
@@ -355,50 +355,52 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
                   <span key={tag} className={`rounded-full border px-3 py-1.5 text-[11.5px] ${i < 2 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/12 text-[#7A5806] dark:text-[#EEAF1C]' : 'border-black/15 text-[#3B3E46] dark:border-white/15 dark:text-neutral-300'}`}>{tag}</span>
                 ))}
               </div>
-              <div className="mt-7 flex gap-2.5">
-                <Link href="/works" className="rounded-[13px] bg-[#14161B] px-5 py-3 text-[13px] font-semibold text-white no-underline shadow-[0_6px_18px_rgba(20,22,27,0.18)] transition hover:bg-[#262931] dark:bg-white dark:text-[#14161B]">{hero.primary} →</Link>
-                <Link href="/research" className="glass rounded-[13px] px-5 py-3 text-[13px] font-semibold text-[#14161B] no-underline dark:text-white">{hero.secondary}</Link>
+              <div className="mt-7 flex flex-wrap items-center gap-2.5">
+                <Link href="/works" className="whitespace-nowrap rounded-[13px] bg-[#14161B] px-4 py-3 md:px-5 text-[13px] font-semibold text-white no-underline shadow-[0_6px_18px_rgba(20,22,27,0.18)] transition hover:bg-[#262931] dark:bg-white dark:text-[#14161B]">{hero.primary} →</Link>
+                <Link href="/research" className="glass whitespace-nowrap rounded-[13px] px-4 py-3 md:px-5 text-[13px] font-semibold text-[#14161B] no-underline dark:text-white">{hero.secondary}</Link>
+                {hero.resume ? <Link href="/resume" className="self-center px-2 text-[13px] font-semibold text-[#14161B] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-white">{hero.resume}</Link> : null}
               </div>
-              <p className="mt-7 hidden items-center gap-2 text-[11.5px] text-[#74777F] md:flex"><i className="size-[7px] rounded-full bg-[#5DBB7A] shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
+              <p className="relative z-10 mt-6 flex w-fit items-start gap-2 rounded-[10px] bg-[#F1EFEA]/85 px-2.5 py-1.5 text-[12px] leading-5 text-[#4a4d55] backdrop-blur-sm dark:bg-[#0d0e11]/70 dark:text-[#A4A6AD] md:mt-7 md:items-center md:bg-transparent md:p-0 md:text-[11.5px] md:text-[#656870] md:backdrop-blur-none md:dark:bg-transparent md:dark:text-[#9A9CA3]"><i className="mt-1.5 size-[7px] shrink-0 rounded-full bg-[#5DBB7A] md:mt-0 shadow-[0_0_0_3px_rgba(93,187,122,0.18)]" />{hero.status}</p>
+              <a href="#start" className="mt-4 hidden text-[12px] font-medium text-[#50535C] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-neutral-300 md:inline-block">{c.skip} ↓</a>
             </div>
           </div>
         </div>
-        <div ref={stirRef} className="pointer-events-none absolute left-0 top-0 hidden items-center gap-2 font-mono text-[11px] text-[#74777F] transition-opacity duration-500 md:flex"><span className="h-px w-5 bg-[#A4A6AD]" />{c.stir}</div>
+        <div ref={stirRef} className="pointer-events-none absolute left-0 top-0 hidden items-center gap-2 font-mono text-[11px] text-[#656870] dark:text-[#9A9CA3] transition-opacity duration-500 md:flex"><span className="h-px w-5 bg-[#A4A6AD]" />{c.stir}</div>
 
         {/* 第二屏：叙事字幕 / 悬停卡片 */}
         <div className={`pointer-events-none absolute left-[max(20px,calc(50%-36rem))] top-24 w-[min(300px,80vw)] transition-all duration-500 md:top-1/2 md:-translate-y-1/2 ${morph > 0.6 && !hw ? 'opacity-100' : 'opacity-0'}`}>
-          <p className="font-mono text-[11px] text-[#A4A6AD]">{cap[0]}</p>
-          <p className="mt-3 text-2xl font-light leading-snug tracking-[-0.02em] md:text-[34px] md:leading-[1.2]">{cap[1]}<b className="font-semibold text-[#A87A07] dark:text-[#EEAF1C]">{cap[2]}</b>{cap[3]}</p>
+          <p className="font-mono text-[11px] text-[#656870] dark:text-[#A4A6AD]">{cap[0]}</p>
+          <p className="mt-3 text-2xl font-light leading-snug tracking-[-0.02em] md:text-[34px] md:leading-[1.2]">{cap[1]}<b className="font-semibold text-[#886100] dark:text-[#EEAF1C]">{cap[2]}</b>{cap[3]}</p>
           <p className="mt-3 hidden text-[13px] leading-7 text-[#50535C] dark:text-neutral-400 md:block">{cap[4]}</p>
         </div>
         {hw ? (
           <div className="glass pointer-events-none absolute left-4 right-4 top-24 rounded-[20px] p-5 md:left-[max(20px,calc(50%-36rem))] md:right-auto md:top-1/2 md:w-[290px] md:-translate-y-1/2">
-            <div className="flex justify-between font-mono text-[10px] tracking-[0.12em] text-[#74777F]"><span>No.{String(hovered + 1).padStart(2, '0')}</span><em className="not-italic font-semibold text-[#A87A07]">{hw.year}</em></div>
+            <div className="flex justify-between font-mono text-[10px] tracking-[0.12em] text-[#656870] dark:text-[#9A9CA3]"><span>No.{String(hovered + 1).padStart(2, '0')}</span><em className="not-italic font-semibold text-[#886100] dark:text-[#A87A07]">{hw.year}</em></div>
             <h3 className="mt-2 text-base font-semibold leading-snug">{hw.full}</h3>
             <p className="mt-2 hidden text-[12.5px] leading-6 text-[#4A4D57] dark:text-neutral-300 md:block">{hw.desc}</p>
             <div className="mt-3 grid grid-cols-3 gap-1.5 font-mono">
               {[c.warm, c.agency, c.linger].map((lab, i) => (
-                <div key={lab} className="rounded-[9px] bg-black/[0.04] px-2 py-1.5 text-[10px] text-[#A4A6AD] dark:bg-white/[0.06]">{lab}<b className="block text-[12px] text-[#14161B] dark:text-white">{hw.v[i] > 0 ? '+' : ''}{hw.v[i].toFixed(2)}</b></div>
+                <div key={lab} className="rounded-[9px] bg-black/[0.04] px-2 py-1.5 text-[10px] text-[#656870] dark:text-[#A4A6AD] dark:bg-white/[0.06]">{lab}<b className="block text-[12px] text-[#14161B] dark:text-white">{hw.v[i] > 0 ? '+' : ''}{hw.v[i].toFixed(2)}</b></div>
               ))}
             </div>
-            <p className="mt-3 text-[11.5px] font-semibold">{c.click} <span className="font-normal text-[#A4A6AD]">{hw.words.join(' / ')}</span></p>
+            <p className="mt-3 text-[11.5px] font-semibold">{c.click} <span className="font-normal text-[#656870] dark:text-[#A4A6AD]">{hw.words.join(' / ')}</span></p>
           </div>
         ) : null}
 
         {/* 签名标签 */}
         {works.map((w, i) => (
           <div key={w.id} ref={(el) => { labelRefs.current[i] = el }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap text-center opacity-0">
-            <span className="font-mono text-[9.5px] text-[#A4A6AD]">{String(i + 1).padStart(2, '0')} · {w.year}</span>
+            <span className="font-mono text-[9.5px] text-[#656870] dark:text-[#A4A6AD]">{String(i + 1).padStart(2, '0')} · {w.year}</span>
             <b className="block text-[11px] font-semibold md:text-[12px]">{w.title}</b>
-            <small className="block text-[10px] tracking-[0.06em] text-[#A87A07] dark:text-[#EEAF1C]">{w.words.slice(0, 2).join(' · ')}</small>
+            <small className="block text-[10px] tracking-[0.06em] text-[#886100] dark:text-[#EEAF1C]">{w.words.slice(0, 2).join(' · ')}</small>
           </div>
         ))}
 
         {/* SD 面板 */}
         <aside ref={panelRef} className={`glass absolute bottom-16 left-3 right-3 rounded-[22px] p-4 transition-opacity duration-500 md:bottom-auto md:left-auto md:right-[max(20px,calc(50%-36rem))] md:top-1/2 md:w-[280px] md:-translate-y-1/2 md:p-5 ${morph > 0.45 ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-          <p className="font-mono text-[10px] tracking-[0.2em] text-[#74777F]">{c.panelEyebrow}</p>
+          <p className="font-mono text-[10px] tracking-[0.2em] text-[#656870] dark:text-[#9A9CA3]">{c.panelEyebrow}</p>
           <h3 className="mt-1.5 hidden text-[15px] font-semibold md:block">{c.panelTitle}</h3>
-          <p className="mt-1 hidden text-[11.5px] leading-5 text-[#74777F] md:block">{c.panelSub}</p>
+          <p className="mt-1 hidden text-[11.5px] leading-5 text-[#656870] dark:text-[#9A9CA3] md:block">{c.panelSub}</p>
           <button type="button" onClick={toggleSound} aria-pressed={sound !== 'off'} aria-label={sound === 'off' ? c.snd.listen : sound === 'arming' ? c.snd.cancel : c.snd.off}
             title={sound === 'off' ? c.snd.listen : sound === 'arming' ? c.snd.cancel : c.snd.off} className={`absolute right-16 top-3 flex items-center gap-2 rounded-full px-3 py-2 text-[11px] font-semibold transition-colors md:static md:mt-3 md:px-3 md:py-1.5 ${sound === 'on' ? 'bg-[#EEAF1C]/15 text-[#8A6405] dark:text-[#EEAF1C]' : 'bg-black/[0.05] dark:bg-white/10'}`}>
             <span className="flex h-3 items-end gap-[2px]" aria-hidden>
@@ -409,18 +411,18 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
             <span className="hidden md:inline">{sound === 'on' ? c.snd.off : sound === 'loading' ? c.snd.loading : sound === 'arming' ? c.snd.cancel : c.snd.listen}</span>
           </button>
           {sound === 'on' && (
-            <p className={`mt-2 text-[11px] leading-5 text-[#74777F] ${panelOpen ? 'block' : 'hidden md:block'}`}>
-              <b className="font-semibold text-[#14161B] dark:text-white">{piece.name[language]}</b> <span className="text-[#A87A07] dark:text-[#EEAF1C]">{piece.mood[language]}</span><br />
-              <span className="text-[9.5px] leading-4 opacity-60">{c.snd.credit}</span>
+            <p className={`mt-2 text-[11px] leading-5 text-[#656870] dark:text-[#9A9CA3] ${panelOpen ? 'block' : 'hidden md:block'}`}>
+              <b className="font-semibold text-[#14161B] dark:text-white">{piece.name[language]}</b> <span className="text-[#886100] dark:text-[#EEAF1C]">{piece.mood[language]}</span><br />
+              <span className="text-[9.5px] leading-4 opacity-80">{c.snd.credit}</span>
             </p>
           )}
-          <button type="button" onClick={() => setPanelOpen((o) => !o)} className="absolute right-4 top-3.5 rounded-full bg-black/[0.05] px-3 py-1 text-[11px] font-medium dark:bg-white/10 md:hidden">{panelOpen ? '−' : '+'}</button>
+          <button type="button" aria-expanded={panelOpen} aria-label={{ zh: panelOpen ? '收起感性设置' : '展开感性设置', ja: panelOpen ? '感性設定を閉じる' : '感性設定を開く', en: panelOpen ? 'Collapse Kansei settings' : 'Expand Kansei settings' }[language]} onClick={() => setPanelOpen((o) => !o)} className="absolute right-4 top-3.5 rounded-full bg-black/[0.05] px-3 py-1 text-[11px] font-medium dark:bg-white/10 md:hidden">{panelOpen ? '−' : '+'}</button>
           {c.poles.map(([l, r], i) => (
             <label key={l} className={`mt-3 md:mt-4 ${panelOpen ? 'block' : 'hidden md:block'}`}>
-              <span className="flex justify-between text-[11.5px] font-semibold"><span>{l}</span><span className="text-[#A87A07] dark:text-[#EEAF1C]">{r}</span></span>
+              <span className="flex justify-between text-[11.5px] font-semibold"><span>{l}</span><span className="text-[#886100] dark:text-[#EEAF1C]">{r}</span></span>
               <input type="range" min={-100} max={100} defaultValue={0} onInput={(e) => onSlide(i, Number((e.target as HTMLInputElement).value) / 100)}
                 className="mt-1 h-5 w-full cursor-ew-resize appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-px [&::-webkit-slider-runnable-track]:bg-black/20 dark:[&::-webkit-slider-runnable-track]:bg-white/25 [&::-webkit-slider-thumb]:-mt-[7px] [&::-webkit-slider-thumb]:size-[15px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[4px] [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-[#EEAF1C] [&::-webkit-slider-thumb]:shadow-[0_0_0_0.5px_rgba(20,22,27,0.3),0_2px_6px_rgba(20,22,27,0.15)]" />
-              <span className="hidden justify-between font-mono text-[10px] text-[#A4A6AD] md:flex"><span>{c.enc[i]}</span><span>{encs[i]}</span></span>
+              <span className="hidden justify-between font-mono text-[10px] text-[#656870] dark:text-[#A4A6AD] md:flex"><span>{c.enc[i]}</span><span>{encs[i]}</span></span>
             </label>
           ))}
           <div className="mt-3 border-t border-black/[0.08] pt-3 text-[12px] leading-6 dark:border-white/10 md:mt-4 md:pt-4">
@@ -430,11 +432,11 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
                 <span className="flex items-baseline justify-between"><strong className="text-[15px]">{works[nearest.i].title}</strong><span className="text-[22px] font-light tabular-nums">{nearest.pct}%</span></span>
                 <Link href={works[nearest.i].href} className="mt-1 inline-block text-[12px] font-semibold text-[#14161B] no-underline decoration-[#EEAF1C] dark:text-white" style={{ textDecorationLine: 'underline' }}>{c.go}</Link>
               </>
-            ) : <span className="text-[#74777F]">{c.youIdle}</span>}
+            ) : <span className="text-[#656870] dark:text-[#9A9CA3]">{c.youIdle}</span>}
           </div>
         </aside>
 
-        <div className={`pointer-events-none absolute bottom-7 right-[max(20px,calc(50%-36rem))] hidden text-right text-[10.5px] leading-5 text-[#74777F] transition-opacity duration-500 md:block ${morph > 0.6 ? 'opacity-100' : 'opacity-0'}`}>
+        <div className={`pointer-events-none absolute bottom-7 right-[max(20px,calc(50%-36rem))] hidden text-right text-[10.5px] leading-5 text-[#656870] dark:text-[#9A9CA3] transition-opacity duration-500 md:block ${morph > 0.6 ? 'opacity-100' : 'opacity-0'}`}>
           <b className="font-semibold text-[#14161B] dark:text-white">{c.legendTitle}</b><br />{c.legend}<br />{c.legend2}
         </div>
 
@@ -459,16 +461,16 @@ export default function KanseiField({ hero }: { hero: HeroCopy }) {
         )}
 
         {/* 进度 */}
-        <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-3 text-[11px] text-[#74777F]">
+        <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-3 text-[11px] text-[#656870] dark:text-[#9A9CA3]">
           <span className={stage === 0 ? 'font-semibold text-[#14161B] dark:text-white' : ''}>{c.rail[0]}</span>
           <span className="relative h-0.5 w-28 rounded bg-black/10 dark:bg-white/15 md:w-40">
             <i className="absolute inset-y-0 left-0 rounded bg-[#14161B] dark:bg-white" style={{ width: `${morph * 100}%` }} />
             <b className="absolute top-1/2 -ml-[5px] -mt-[5px] size-2.5 rounded-full bg-[#EEAF1C] shadow-[0_0_10px_#EEAF1C]" style={{ left: `${morph * 100}%` }} />
           </span>
           <span className={stage > 0 ? 'font-semibold text-[#14161B] dark:text-white' : ''}>{c.rail[1]}</span>
-          <span className="hidden opacity-60 md:inline">{c.scroll} ↓</span>
+          <a href="#start" className="whitespace-nowrap font-medium text-[#14161B] underline decoration-[#EEAF1C] decoration-2 underline-offset-4 dark:text-white">{c.skip} ↓</a>
         </div>
-        {noGL ? <p className="absolute bottom-16 left-1/2 -translate-x-1/2 text-[11px] text-[#74777F]">{c.nogl}</p> : null}
+        {noGL ? <p className="absolute bottom-16 left-1/2 -translate-x-1/2 text-[11px] text-[#656870] dark:text-[#9A9CA3]">{c.nogl}</p> : null}
       </div>
     </section>
   )

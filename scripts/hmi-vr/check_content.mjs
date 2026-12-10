@@ -1,6 +1,6 @@
 // 检查三个方案说的内容和线索、车的动作是否对得上（静态检查 config.js；给了数据目录时再对照日志里实际说出的语音）
 // 用法：node check_content.mjs [数据目录 被试编号]
-import { CONFIG, CUE_TYPES } from '../vr/config.js';
+import { CONFIG, CUE_TYPES } from '../../public/hmi-vr/config.js';
 import fs from 'fs';
 let ok = true; const fail = (m) => { ok = false; console.log('  失败 ' + m); };
 const SIDE_CH = { 'left': ['左'], 'right': ['右'], 'front-left': ['左'], 'front-right': ['右'] };

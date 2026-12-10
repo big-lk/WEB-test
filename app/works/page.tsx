@@ -4,14 +4,21 @@ import Link from 'next/link'
 import { useLanguage } from '../../components/language-context'
 import { getOrderedPortfolioWorks, workGroups } from '../../lib/portfolio-data'
 
+/** 中文标题在第一个全角冒号处优先断行（日文交给 CSS 的 word-break: auto-phrase） */
+function phraseTitle(title: string) {
+  const i = title.indexOf('：')
+  if (i < 0) return title
+  return <><span className="inline-block">{title.slice(0, i + 1)}</span><span className="inline-block">{title.slice(i + 1)}</span></>
+}
+
 const copy = {
   en: {
     eyebrow: 'Portfolio',
     title: 'Selected Works',
-    intro: 'Eleven projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then collaboration, internship and coursework. Each one states how far it has gone.',
+    intro: 'Eleven projects, ordered by relevance to product-experience roles: main cases in product experience and AI first, then explorations and early industrial design, then collaboration, internship and coursework. Each one states how far it has gone. Some screenshots show the Chinese-language interface.',
     groups: [['Main cases', 'Product experience and AI: from defining the need to a prototype people can try.'], ['Explorations and early concepts', 'MR photography, driving HMI, and an early appliance system.'], ['University–city collaboration, internship and coursework', 'Vehicle advertising, B2B communication, brand and identity.']],
     timelineLink: 'View everything by date',
-    detailLabels: { role: 'My contribution', method: 'Methods and tools', next: 'Current scope and next step' },
+    detailLabels: { role: 'My contribution', method: 'Methods', next: 'Current stage' },
     processTitle: 'Process',
     valueTitle: 'Value',
     researchTitle: 'Research evidence',
@@ -24,10 +31,10 @@ const copy = {
   ja: {
     eyebrow: 'ポートフォリオ',
     title: '作品',
-    intro: '11作品を志望職種との関連順に掲載：製品体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、地域連携・インターン・課題の順です。各作品でどこまで進んだかを明記しています。',
-    groups: [['主な事例', '製品体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['地域連携・企業インターン・課題', '車体広告、BtoB のコミュニケーション、ブランドと VI。']],
+    intro: '11作品を志望職種との関連順に並べています。プロダクト体験と AI の主な事例、探索的なコンセプトと初期の工業デザイン、地域連携・インターン・授業課題の順です。各作品でどこまで進んだかを明記しています。一部の画像は中国語版の画面です。',
+    groups: [['主な事例', 'プロダクト体験と AI：ニーズの判断から体験できる試作まで。'], ['探索と初期コンセプト', 'MR 撮影、運転 HMI、初期の家電システム。'], ['地域連携・企業インターン・授業課題', '車体広告、BtoB のコミュニケーション、ブランドと VI。']],
     timelineLink: '時系列で見る',
-    detailLabels: { role: '担当', method: '方法・ツール', next: '現在の範囲と次のステップ' },
+    detailLabels: { role: '担当', method: '方法', next: '現在の段階' },
     processTitle: 'プロセス',
     valueTitle: '価値',
     researchTitle: '調査エビデンス',
@@ -62,10 +69,10 @@ export default function WorksPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-14 md:px-8 md:py-18">
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
       <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] md:text-6xl">{t.title}</h1>
       <p className="mt-5 max-w-3xl text-lg leading-8 text-neutral-600 dark:text-neutral-300">{t.intro}</p>
-      <Link href="/timeline" className="mt-5 inline-block text-sm font-medium text-[#A87A07] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.timelineLink} →</Link>
+      <Link href="/timeline" className="mt-5 inline-block text-sm font-medium text-[#886100] no-underline hover:text-neutral-950 dark:text-[#EEAF1C] dark:hover:text-white">{t.timelineLink} →</Link>
 
       {workGroups.map((group, groupIndex) => {
         const groupWorks = works.filter((work) => (group.ids as readonly string[]).includes(work.id))
@@ -90,20 +97,20 @@ export default function WorksPage() {
               ) : (
                 <div className="grid min-h-[320px] place-items-center bg-[#F6ECD2] px-8 text-center dark:bg-[#0F1013]">
                   <div>
-                    <div className="mx-auto mb-5 grid size-20 place-items-center rounded-full border border-[#EEAF1C]/55 bg-white/60 backdrop-blur-xl text-4xl font-semibold text-[#A87A07] dark:text-black">
+                    <div className="mx-auto mb-5 grid size-20 place-items-center rounded-full border border-[#EEAF1C]/55 bg-white/60 backdrop-blur-xl text-4xl font-semibold text-[#886100] dark:text-black">
                       +
                     </div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.16em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
+                    <p className={`text-sm font-semibold tracking-[0.16em] font-mono text-[#886100] dark:text-[#EEAF1C] ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.status) ? '' : 'uppercase'}`}>{work.status}</p>
                   </div>
                 </div>
               )}
               <div className="flex flex-1 flex-col p-6 md:p-7">
-                <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs uppercase tracking-[0.14em] font-mono text-neutral-500">
-                  <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#A87A07] dark:text-[#EEAF1C]">{work.year}</span>
+                <div className={`mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tracking-[0.14em] font-mono text-neutral-600 dark:text-neutral-400 ${/[\u3040-\u9fff\uff00-\uffef]/.test(work.category) ? '' : 'uppercase'}`}>
+                  <span className="rounded-full border border-[#EEAF1C]/45 px-2 py-0.5 text-[#886100] dark:text-[#EEAF1C]">{work.year}</span>
                   <span>{work.category}</span>
                 </div>
-                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{work.title}</h3>
-                <p className="mt-2 text-sm font-medium text-[#A87A07] dark:text-[#EEAF1C]">{work.status}</p>
+                <h3 className="text-2xl font-semibold leading-snug tracking-[-0.015em]">{language === 'zh' ? phraseTitle(work.title) : work.title}</h3>
+                <p className="mt-2 text-sm font-medium text-[#886100] dark:text-[#EEAF1C]">{work.status}</p>
                 <p className="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">{work.description}</p>
                 <dl className="mb-auto mt-6 grid gap-4 text-sm">
                   <div className="grid gap-1 border-t border-black/[0.08] pt-4 dark:border-white/10"><dt className="font-semibold text-neutral-950 dark:text-white">{t.detailLabels.role}</dt><dd className="text-neutral-600 dark:text-neutral-400">{work.role}</dd></div>
@@ -167,13 +174,13 @@ export default function WorksPage() {
               <section className="border-t border-black/[0.08] bg-transparent px-6 py-8 md:px-8 md:py-10 dark:bg-[#0F1013]">
                 <div className="grid gap-8 md:grid-cols-[0.36fr_1fr]">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">MVP 0.2.0</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] font-mono text-[#886100] dark:text-[#EEAF1C]">MVP 0.2.0</p>
                     <h3 className="mt-3 text-2xl font-semibold">{t.deliveryTitle}</h3>
                   </div>
                   <div className="grid gap-0">
                     {work.delivery.map(([title, description], index) => (
                       <div key={title} className="grid gap-3 border-t border-black/[0.08] py-5 first:pt-4 md:grid-cols-[4rem_10rem_1fr]">
-                        <span className="text-sm font-semibold text-[#A87A07] dark:text-[#EEAF1C]">0{index + 1}</span>
+                        <span className="text-sm font-semibold text-[#886100] dark:text-[#EEAF1C]">0{index + 1}</span>
                         <h4 className="font-semibold">{title}</h4>
                         <p className="text-sm leading-7 text-neutral-600 dark:text-neutral-300">{description}</p>
                       </div>
@@ -190,7 +197,7 @@ export default function WorksPage() {
                 <div className="mt-5 grid gap-4">
                   {work.process.map(([title, description], index) => (
                     <div key={title} className="grid gap-2 border-t border-black/[0.08] pt-4">
-                      <span className="text-sm font-semibold text-[#A87A07] dark:text-[#EEAF1C]">0{index + 1} · {title}</span>
+                      <span className="text-sm font-semibold text-[#886100] dark:text-[#EEAF1C]">0{index + 1} · {title}</span>
                       <p className="leading-7 text-neutral-600 dark:text-neutral-300">{description}</p>
                     </div>
                   ))}

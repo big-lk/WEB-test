@@ -71,14 +71,27 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         kind: 'project',
         title: 'AI 预测图像烤箱',
         subtitle: '独立作品',
-        description: '先看成品预想图挑出想要的样子，得到参考时间，再微调时长看细微变化；用 PS 做了界面原型。',
+        description: '烤箱侧屏按当前的时间和温度显示烤好后的预想图，边调边看。用 PS 做了界面原型，做了 66 人问卷，并在感性フォーラム札幌2025 发表。',
         works: ['smart-oven-timing'],
+      },
+      {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785 分',
+        description: 'TOEIC 听力与阅读 IP 考试（线上）。',
       },
       {
         period: '2024.09',
         kind: 'milestone',
         title: '日语 JLPT N1',
-        description: '日本语能力考试最高级别。',
+        description: '日本语能力测试的最高级别。',
+      },
+      {
+        period: '– 2025.03',
+        kind: 'education',
+        title: '研究生（日本）',
+        subtitle: '硕士入学前',
+        description: '按日本制度，以研究生身份在大学院做研究准备（非学位）。',
       },
       {
         period: '2025.04 – 至今',
@@ -100,11 +113,11 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: '札幌市路面电车新车设计 二等奖',
-        description: '日本札幌市路面电车新车设计方案征集。',
+        title: '札幌市电单色涂装比赛 优秀奖、佳作',
+        description: '札幌市交通事业振兴公社主办的低地板车 Sirius 单色涂装比赛（一般部门），两件作品获奖，获奖作品在车内展出。',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: '预计硕士毕业',
         description: '求职方向：产品经理 / 交互设计。',
@@ -113,11 +126,11 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
   },
   ja: {
     eyebrow: 'Timeline',
-    title: 'インダストリアルデザインからHCIへ',
+    title: '工業デザインからHCIへ',
     intro: '学部でプロダクトと構造の基礎を学び、卒業後は個人制作とJLPT N1取得、その後日本でHCI分野の修士課程に進みました。各時期に学んだこと・つくったものを時系列で並べています。作品をクリックすると詳細へ移動します。',
     hint: '横にスクロールして全体を見る →',
     worksLabel: 'この時期の作品',
-    kinds: { education: '学び', project: '作品', milestone: '節目', future: '予定' },
+    kinds: { education: '在学', project: '作品', milestone: '節目', future: '予定' },
     nodes: [
       {
         period: '2019.09 – 2023.07',
@@ -131,7 +144,7 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
           { name: 'システムプロダクトデザイン', key: true },
           { name: 'コーポレートアイデンティティデザイン' },
           { name: 'パラメトリックデザインと製造' },
-          { name: '機構運動設計（課題設計）' },
+          { name: '機構運動設計（設計演習）' },
         ],
         works: ['fridge-timeline', 'corporate-vi'],
       },
@@ -156,8 +169,14 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         kind: 'project',
         title: 'AI予測画像オーブン',
         subtitle: '個人制作',
-        description: '予測された焼き上がり画像から仕上がりを選んで目安時間を得て、時間を微調整しながら変化を確認する。Photoshopで制作した画面構想。',
+        description: 'オーブン横の画面に、いまの時間と温度で焼いたときの予測画像を表示し、見ながら調整する。Photoshopで画面を試作し、66名にアンケートを行い、感性フォーラム札幌2025で発表。',
         works: ['smart-oven-timing'],
+      },
+      {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785点',
+        description: 'TOEIC Listening & Reading IPテスト（オンライン）。',
       },
       {
         period: '2024.09',
@@ -166,10 +185,17 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: '日本語能力試験の最上級。',
       },
       {
+        period: '– 2025.03',
+        kind: 'education',
+        title: '研究生（日本）',
+        subtitle: '修士課程入学前',
+        description: '日本の制度で、修士課程入学前に研究生として大学院で研究準備（学位なし）。',
+      },
+      {
         period: '2025.04 – 現在',
         kind: 'education',
         title: '札幌市立大学',
-        subtitle: 'デザイン研究科 人間情報デザイン（HCI）修士前期課程',
+        subtitle: 'デザイン研究科 人間情報デザイン（HCI）修士課程',
         coursesLabel: '履修科目',
         courses: [
           { name: 'デザイン研究法', note: '統計解析、テキストマイニング、コンジョイント分析、実験計画、生理・心理計測など感性工学系の研究法', key: true },
@@ -185,14 +211,14 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: '札幌市路面電車 新型車両デザイン 二等賞',
-        description: '札幌市の路面電車新型車両デザイン募集。',
+        title: '札幌市電 モノクロラッピングコンテスト 優秀賞・佳作',
+        description: '札幌市交通事業振興公社主催の低床車両シリウス モノクロラッピングコンテスト（一般部門）で2作品が受賞。受賞作は車内で展示。',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: '修士課程修了予定',
-        description: '志望：プロダクトマネージャー / インタラクションデザイン。',
+        description: '希望職種：プロダクトマネージャー / インタラクションデザイン。',
       },
     ],
   },
@@ -211,12 +237,12 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         subtitle: 'B.Eng. in Industrial Design · 4 years',
         coursesLabel: 'Core courses most related to my current work',
         courses: [
-          { name: 'Human Engineering', key: true },
-          { name: 'Product Semantics Design', key: true },
+          { name: 'Ergonomics (Human Factors)', key: true },
+          { name: 'Product Semantics', key: true },
           { name: 'System Product Design', key: true },
           { name: 'Corporate Identity Design' },
           { name: 'Product Parametric Design & Manufacturing' },
-          { name: 'Course Design: Mechanical Motion Structure' },
+          { name: 'Mechanism Design (course project)' },
         ],
         works: ['fridge-timeline', 'corporate-vi'],
       },
@@ -241,8 +267,14 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         kind: 'project',
         title: 'AI Prediction Oven',
         subtitle: 'Independent project',
-        description: 'Pick the finish you want from predicted baking-state images to get a reference time, then fine-tune the duration to preview subtle changes. A Photoshop interface concept.',
+        description: 'A side screen shows how the food will look at the current time and temperature, so people adjust while watching. Interface prototype made in Photoshop; a 66-person survey; presented at Kansei Forum Sapporo 2025.',
         works: ['smart-oven-timing'],
+      },
+      {
+        period: '2024.05',
+        kind: 'milestone',
+        title: 'TOEIC L&R 785',
+        description: 'TOEIC Listening & Reading IP test (online).',
       },
       {
         period: '2024.09',
@@ -251,10 +283,17 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
         description: 'Highest level of the Japanese-Language Proficiency Test.',
       },
       {
+        period: '– 2025.03',
+        kind: 'education',
+        title: 'Research Student (Japan)',
+        subtitle: 'Before the master’s program',
+        description: 'A non-degree research student at a Japanese graduate school before entering the master’s program.',
+      },
+      {
         period: '2025.04 – Now',
         kind: 'education',
         title: 'Sapporo City University (Japan)',
-        subtitle: 'M.Des. candidate, Human Information Design (HCI)',
+        subtitle: 'Master’s student, Human Information Design (HCI)',
         coursesLabel: 'Courses taken (Japanese title · what it covers)',
         courses: [
           { name: 'デザイン研究法', note: 'Design research methods: statistics, text mining, conjoint analysis, experiment design, and physiological / psychological measurement for kansei research', key: true },
@@ -270,11 +309,11 @@ const copy: Record<Language, { eyebrow: string; title: string; intro: string; hi
       {
         period: '2025.12',
         kind: 'milestone',
-        title: 'Sapporo Streetcar Design Competition — 2nd Prize',
-        description: 'Open call for the design of Sapporo’s new streetcar.',
+        title: 'Sapporo Streetcar Monochrome Wrapping Contest — Excellence Award and Honorable Mention',
+        description: 'Two entries won in the general category of the contest for the low-floor streetcar Sirius, run by Sapporo-shi Kotsu Jigyo Shinko Kosha, the foundation that runs Sapporo’s streetcars; winning works are shown inside the car.',
       },
       {
-        period: '2027.04',
+        period: '2027.03',
         kind: 'future',
         title: 'Expected graduation',
         description: 'Seeking product manager / interaction design roles.',
@@ -317,10 +356,10 @@ export default function TimelinePage() {
   return (
     <main className="bg-transparent dark:bg-[#0F1013]">
       <section className="mx-auto max-w-6xl px-5 pt-12 md:px-8 md:pt-16">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#A87A07] dark:text-[#EEAF1C]">{t.eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] font-mono text-[#886100] dark:text-[#EEAF1C]">{t.eyebrow}</p>
         <h1 className="mt-4 text-4xl font-semibold tracking-[-0.015em] md:text-6xl">{t.title}</h1>
         <p className="mt-5 max-w-3xl leading-8 text-neutral-600 dark:text-neutral-300">{t.intro}</p>
-        <p className="mt-8 hidden text-xs font-medium text-neutral-500 md:block">{t.hint}</p>
+        <p className="mt-8 hidden text-xs font-medium text-neutral-600 dark:text-neutral-400 md:block">{t.hint}</p>
       </section>
 
       <ol
@@ -347,9 +386,9 @@ export default function TimelinePage() {
               )}
               <span aria-hidden="true" className={`absolute left-0 top-1 size-4 rounded-full border-2 md:top-0 ${dotStyles[node.kind]}`} />
 
-              <p className="text-xs font-semibold tracking-[0.12em] text-[#A87A07] dark:text-[#EEAF1C]">
+              <p className="text-xs font-semibold tracking-[0.12em] text-[#886100] dark:text-[#EEAF1C]">
                 {node.period}
-                <span className="ml-2 rounded border border-[#EEAF1C]/40 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500">{t.kinds[node.kind]}</span>
+                <span className="ml-2 rounded border border-[#EEAF1C]/40 px-1.5 py-0.5 text-[10px] font-medium text-neutral-600 dark:text-neutral-400">{t.kinds[node.kind]}</span>
               </p>
               <h2 className="mt-2 text-xl font-semibold leading-snug">{node.title}</h2>
               {node.subtitle && <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{node.subtitle}</p>}
@@ -378,7 +417,7 @@ export default function TimelinePage() {
 
               {node.courses && (
                 <div className="mt-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">{node.coursesLabel}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">{node.coursesLabel}</p>
                   <ul className="mt-2 grid gap-1.5">
                     {node.courses.map((course) => (
                       <li
@@ -390,7 +429,7 @@ export default function TimelinePage() {
                         }`}
                       >
                         <span className="font-medium text-neutral-900 dark:text-neutral-100">{course.name}</span>
-                        {course.note && <span className="mt-0.5 block text-xs leading-5 text-neutral-500 dark:text-neutral-400">{course.note}</span>}
+                        {course.note && <span className="mt-0.5 block text-xs leading-5 text-neutral-600 dark:text-neutral-400">{course.note}</span>}
                       </li>
                     ))}
                   </ul>
@@ -399,7 +438,7 @@ export default function TimelinePage() {
 
               {nodeWorks.length > 0 && (
                 <div className="mt-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">{t.worksLabel}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">{t.worksLabel}</p>
                   <div className={`mt-2 grid gap-2 ${nodeWorks.length > 1 ? 'grid-cols-2' : ''}`}>
                     {nodeWorks.map((work) => (
                       <Link
@@ -408,7 +447,7 @@ export default function TimelinePage() {
                         className="group overflow-hidden rounded-2xl border border-black/[0.08] bg-white/60 backdrop-blur-xl no-underline transition hover:border-[#A87A07] dark:border-white/10 dark:bg-neutral-900"
                       >
                         {work.image && (
-                          <img src={work.cover ?? work.image} alt={work.title} loading="lazy" className="aspect-[16/10] w-full bg-[#F3F0EA] object-cover transition duration-500 group-hover:scale-[1.03]" />
+                          <img src={work.cover ?? work.image} alt="" loading="lazy" className="aspect-[16/10] w-full bg-[#F3F0EA] object-cover transition duration-500 group-hover:scale-[1.03]" />
                         )}
                         <span className="block px-2 py-1.5 text-xs font-medium leading-5 text-neutral-800 dark:text-neutral-200">{work.title}</span>
                       </Link>

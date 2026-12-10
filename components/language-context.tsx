@@ -61,11 +61,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>('system')
 
   useEffect(() => {
-    const savedLanguage = readStorage('lkd-language')
+    const urlLanguage = new URLSearchParams(window.location.search).get('lang')
+    const savedLanguage = urlLanguage === 'en' || urlLanguage === 'ja' || urlLanguage === 'zh' ? urlLanguage : readStorage('lkd-language')
     const initialLanguage: Language =
       savedLanguage === 'en' || savedLanguage === 'ja' || savedLanguage === 'zh' ? savedLanguage : resolveBrowserLanguage()
     setLanguageState(initialLanguage)
     document.documentElement.lang = documentLanguage(initialLanguage)
+    // 从 ?lang= 进入时也记住，之后点到不带参数的页面仍是同一语言
+    if (urlLanguage === initialLanguage) writeStorage('lkd-language', initialLanguage)
 
     const savedTheme = readStorage('lkd-theme')
     const nextTheme = savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system' ? savedTheme : 'system'
@@ -86,6 +89,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     setLanguageState(nextLanguage)
     document.documentElement.lang = documentLanguage(nextLanguage)
     writeStorage('lkd-language', nextLanguage)
+    // 地址里带 ?lang= 时同步改掉，复制出去的链接与当前显示的语言一致
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', nextLanguage)
+      window.history.replaceState(window.history.state, '', url.toString())
+    }
   }
 
   const setTheme = (nextTheme: Theme) => {

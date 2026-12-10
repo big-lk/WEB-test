@@ -16,9 +16,11 @@ const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
 
 // ---------------- 设置 ----------------
-const DEF = { lang: (navigator.language || 'zh').startsWith('ja') ? 'ja' : (navigator.language || 'zh').startsWith('zh') ? 'zh' : 'en', loc: 'p-odori', ghosts: true, device: 'xiaomi17u', dwell: 0.9, aspect: 'auto', thirds: true, sound: true, strict: true, camFov: 62, xrHfov: 73, xrOffX: -0.032, xrOffY: -0.02, xrPitch: 0, xrYaw: 0 };
+const siteLang = (() => { try { const q = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lkd-language'); return ['zh', 'ja', 'en'].includes(q) ? q : null; } catch { return null; } })();
+const DEF = { lang: siteLang || ((navigator.language || 'zh').startsWith('ja') ? 'ja' : (navigator.language || 'zh').startsWith('zh') ? 'zh' : 'en'), loc: 'p-odori', ghosts: true, device: 'xiaomi17u', dwell: 0.9, aspect: 'auto', thirds: true, sound: true, strict: true, camFov: 62, xrHfov: 73, xrOffX: -0.032, xrOffY: -0.02, xrPitch: 0, xrYaw: 0 };
 const cfg = { ...DEF };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('frametrace.cfg') || '{}')); } catch {}
+try { const q = new URLSearchParams(location.search).get('lang'); if (['zh', 'ja', 'en'].includes(q)) cfg.lang = q; } catch {}
 const saveCfg = () => { try { localStorage.setItem('frametrace.cfg', JSON.stringify(cfg)); } catch {} };
 
 // ---------------- 状态 ----------------
