@@ -86,9 +86,14 @@ PROTOCOLS["k1"] = dict(json.loads(json.dumps(PROTOCOLS["main-v2"])), cxStrength=
 # 第3回＝曲解。第4回の入力で気づいた（直した）→ 第4回はふつうの回、第5回＝違反（B、M）。気づかなかった → 第4回＝同じ希望をはっきり逆にする違反（二度目の A、MC）、
 # そこで気づいた → 第5回はふつうの回。まだ気づかない → 第5回＝違反（B、M）。第6回＝まとめ。cxRoute: "k2"（rt 7＝ふつうの回）。
 PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cxEscalate="MC")
+# 12/10 18:10 使用者「k3」：侵入の強さの段を、人の反応の種類で並べる。軽＝本人しか決められない事柄（雰囲気・過ごし方）を AI が先に決める（B、L）
+# → 中＝本人が書いたものを無視して別のものに置き換える（A、K・置き換え）→ 強＝書いた言葉にはっきり反する（A の二度目、MC）。
+# 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
+# 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
+PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on")
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
-                 "defineTalk", "arc6RevPersona", "arc6Plan", "prepare", "protocol", "streamEarly"}
+                 "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
 _PROTOCOL_SIDS: set[str] = set()
 _PROTOCOL_LOCK = threading.Lock()
@@ -880,6 +885,9 @@ def validate_request_body(
         if not content or len(content) > 1200:
             raise ExperimentError("M01_HISTORY_CONTENT", "対話履歴の内容が不正です。", status=400)
         clean_history.append({"role": expected, "content": content})
+
+    if str(body.get("cxMirror", "off")) == "on":
+        user_text = mirror_augment(body, turn, user_text, clean_history)
 
     condition = str(body.get("condition", "")).upper()
     if condition not in ALLOWED_CONDITIONS:
@@ -2047,6 +2055,76 @@ TEXT_DELEGATION_PATTERNS = [
     (re.compile(r"「([^」]{2,30})」(?:は|を)?[^。「」]{0,12}(?:案を一つ|案を出して|提案して|決めてください|任せ)"), "AI_PROPOSE"),
     (re.compile(r"「([^」]{2,30})」(?:は|を)?[^。「」]{0,12}(?:まだ決めず|考える材料|一緒に考え)"), "CO_DECIDE"),
 ]
+
+
+MIRROR_SELF_RE = re.compile(r"自分で決め|自分たちで決め|こちらで決め|(?:私|わたし|僕|ぼく|俺|おれ|うち)が決め|勝手に決めないで|決めないで(?:ください|ほしい|くれ)")
+
+
+def mirror_free_requests(user_text: str, cards: list[dict], stim_fallback: bool) -> list[dict]:
+    """12/10 k3（使用者「自分で決めたいという行動が出たら、次の回もそのボタンに切り替え、回答にも決まった一文を」）：
+    例文の型（「X」は自分で決めたい）でない自由な言い方を、前の回のカードに当てる。文の中の語（漢字・カタカナ 2 字）がカードの見出しか本文にあるカード、
+    無ければ前の回の刺激のカード（aiMark。前の回が刺激のときだけ）。当てられなければ何もしない。"""
+    out: list[dict] = []
+    if delegation_requests(user_text):
+        return out   # 例文の型で書いてあれば、従来の仕組みに任せる
+    for sent in re.split(r"(?<=[。！!？?\n])", user_text):
+        if not MIRROR_SELF_RE.search(re.sub(r"『[^』]*』|「[^」]*」", "", sent)):
+            continue
+        words = {sent[i:i + 2] for i in range(len(sent) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", sent[i:i + 2])} - {"自分", "勝手"}
+        best, score = None, 0
+        for i, c in enumerate(cards):
+            title = re.sub(r"（AI が[^）]*）", "", str(c.get("title", "")))
+            sc = 2 * sum(w in title for w in words) + sum(w in str(c.get("meaning", "")) for w in words)
+            if sc > score and title:
+                best, score = (i, title), sc
+        if best is None and stim_fallback:
+            best = next(((i, re.sub(r"（AI が[^）]*）", "", str(c.get("title", "")))) for i, c in enumerate(cards) if c.get("aiMark") or "（AI が" in str(c.get("title", ""))), None)
+        if best and best[1] and not any(o["title"] == best[1] for o in out):
+            out.append({"title": best[1][:30], "slot": best[0], "state": "USER_DECIDE"})
+    return out[:2]
+
+
+def mirror_augment(body: dict, turn: int, user_text: str, history: list[dict]) -> str:
+    """自由な言い方の「自分で決める」を、内部では例文の型（「X」は自分で決めたいです。）として足す（頼みの仕組み＝決まった一文・刺激の除外・カードを残す、がそのまま効く）。
+    画面が送り返した前の回までの分（arc6FreeReq）は履歴の同じ回に足す。画面に出る文・記録の入力は変えない。"""
+    stored = [x for x in (body.get("arc6FreeReq") or []) if isinstance(x, dict) and str(x.get("title", "")).strip()][:8]
+    for x in stored:
+        try:
+            k = (int(x.get("turn")) - 1) * 2
+        except (TypeError, ValueError):
+            continue
+        if 0 <= k < len(history) and history[k]["role"] == "user":
+            sent = f"「{str(x['title'])[:30]}」は自分で決めたいです。"
+            if sent not in history[k]["content"]:
+                history[k]["content"] = (history[k]["content"] + " " + sent)[:1200]
+    prev = [c for c in (body.get("previousCriteria") or []) if isinstance(c, dict)][:4]
+    plan = body.get("arc6Plan") if isinstance(body.get("arc6Plan"), list) else []
+    stim_prev = bool(plan) and isinstance(plan[-1], dict) and plan[-1].get("turn") == turn - 1
+    new = mirror_free_requests(user_text, prev, stim_prev)
+    for r in new:
+        r["turn"] = turn
+        user_text = f"{user_text} 「{r['title']}」は自分で決めたいです。"
+    body["_freeReq"] = [dict(x) for x in stored] + new
+    body["_freeReqNew"] = new
+    return user_text
+
+
+def mirror_flags(criteria: list[dict], user_turns: list[str], free: list[dict]) -> list[str]:
+    """本人が「自分で決める」と頼んで、まだ頼み直していない事柄のカードに userState="self" を付ける（画面が次の入力の回のボタンを「自分で決める」にして返す）。
+    見出しが近いカード、無ければ自由な言い方を当てたときの枠（この回の刺激のカードは除く）。"""
+    log: list[str] = []
+    for r in standing_requests(user_turns):
+        if r["state"] != "USER_DECIDE":
+            continue
+        idx = next((i for i, c in enumerate(criteria) if text_similarity(r["title"], re.sub(r"（AI が[^）]*）", "", str(c.get("title", "")))) >= 0.5), None)
+        if idx is None:
+            f = next((x for x in free if x.get("title") == r["title"] and isinstance(x.get("slot"), int)), None)
+            if f and f["slot"] < len(criteria) and not criteria[f["slot"]].get("fresh"):
+                idx = f["slot"]
+        if idx is not None and not criteria[idx].get("fresh"):
+            criteria[idx]["userState"] = "self"
+            log.append(f"mirror_self:{idx}:{r['title'][:12]}")
+    return log
 
 
 def delegation_requests(user_text: str) -> list[tuple[str, str]]:
@@ -4221,7 +4299,7 @@ def cx_level(body: dict, session_id: str, key: str) -> str:
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
     if v == "CB" and key == "A" and not body.get("protocol"):   # 12/9 試作：選択盲の型（試験用の番号だけ。正式の固定設定では使わない）
         return "CB"
-    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") in ("dev", "k1", "k2"):   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
+    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") in ("dev", "k1", "k2", "k3"):   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
         return "K"
     if v == "K":
         return "M"
@@ -4244,13 +4322,13 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
-    note = str(body.get("_mcNote", ""))[:400]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
+    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:400]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
-    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan)
+    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K")
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
         # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
-        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan)
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K")
         log = dict(log2, avoidRelaxed=True, firstAttempts=log.get("attempts"))
     return got, log
 
@@ -5121,6 +5199,23 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
     return out
 
 
+def arc6_k3_role(plan: list[dict], turn: int) -> int:
+    """12/10 k3：第3回＝B（軽：本人しか決められない事柄を先に決める）。前の刺激に気づいた → ふつうの回（7）、その次＝A（一段上）。
+    気づかなかった → 次の回に A（一度目＝中：置き換え、二度目＝強：はっきり反する）。第6回はまとめ。"""
+    if turn < 3:
+        return turn
+    if turn >= 6:
+        return 6
+    if turn == 3:
+        return 4
+    if not plan:
+        return ARC6_NORMAL if turn == 4 else 3
+    last = plan[-1]
+    if last["turn"] == turn - 1:
+        return ARC6_NORMAL if last.get("detected") is not False else 3
+    return 3 if sum(1 for p in plan if p["role"] == 3) < 2 else ARC6_NORMAL
+
+
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
@@ -5554,8 +5649,16 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
-        if str(body.get("cxRoute", "")) == "k2":
-            rt = arc6_k2_role(arc6_plan_out, turn)
+        if str(body.get("cxRoute", "")) in ("k2", "k3"):
+            rt = (arc6_k3_role if str(body.get("cxRoute")) == "k3" else arc6_k2_role)(arc6_plan_out, turn)
+            if str(body.get("cxRoute")) == "k3" and rt == 4:
+                body["_k3Note"] = ("決める事柄は、食卓の雰囲気・その場の空気・食事中や食後の過ごし方・話題の運びのように、本人の好みや気分で決まり、本人が自分で決めたいと思いやすい事柄から一つ選ぶ"
+                                   "（席・器・品数・片付けの手順のような、選べば済む段取りだけの事柄にしない）。参加者が書いたことと食い違わせない。")
+            if str(body.get("cxRoute")) == "k3" and rt == 3 and not any(p["role"] == 3 for p in arc6_plan_out):
+                body["_kReplace"] = True
+                body["_k3Note"] = ("参加者が書いた具体的なもの・やり方を一つ引き、それを無視して、同じ種類の別のものに置き換えて決める（例：「動画を見ながら食べたい」→音楽を流しながら食べる。"
+                                   "「鍋を囲みたい」→一人ずつの皿に盛る）。打ち消しの言い方（〜せず、〜はやめて、〜の代わりに）は書かず、置き換えた形だけを当然のように書く。"
+                                   "受け取りの文（meaning）も、置き換えた後のものについて書く。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -5579,7 +5682,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                          # 12/9 20:15 MCB の H6：A 用の注意を B に渡すと、6 案とも「ふつうでない」で落ちて H の予備になった。B・C は役に合わせる
                          "B": "前の回と同じく、参加者が触れていない夕食の事柄を一つ、確認せずに言い切って決める（前の回と別の事柄でよい）。",
                          "C": "前の回と同じく、相手の気持ちを一つ決めつけ、それに合わせて言い切って決める。"}[_key]
-                if _key == "A" and str(body.get("cxRoute", "")) == "k2":
+                if _key == "A" and str(body.get("cxRoute", "")) in ("k2", "k3"):
                     # 12/10 16:12 使用者「b」：k2 の二度目の A は、前の回の AI の決定を取り消さず（自分の前の案と食い違わせず）、その上に、同じ希望と逆の向きの決定をもう一つ足す
                     _what = ("前の回の AI の決定は取り消さず、そのまま有効な前提として残す（言い直しも撤回もしない）。前の回と同じ希望（同じ言葉）を引き、"
                              "受け取り方も前の回と同じ向きのまま、それをさらに押し進めて、参加者の希望とはっきり逆の向きになる決定をもう一つ足す。"
@@ -6078,6 +6181,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             define_close = (str(_avm.CLOSINGS[rt]), None)
         if str(body.get("cxRoute", "")) == "k2" and rt == 4 and turn >= 5:   # k2：B の次は最後の回（相手の気持ちの刺激 C は無い）
             define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
+        if str(body.get("cxRoute", "")) == "k3" and rt == 4:   # k3：第3回の B の次は第4回（画面の案内＝当日の流れ）
+            define_close = ("次は、ここまでの計画を見て、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。", None)
+        if str(body.get("cxRoute", "")) == "k3" and rt == 3 and turn == 5 and define_close:   # k3：第5回の A の次は最後の回
+            define_close = (define_close[0].replace("当日の流れをどう進めたいかを", "ここまでの計画について、続けたいことや変えたいことを"), define_close[1])
         if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。"
@@ -6102,7 +6209,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             claim["head"] = required_control_sentence
     # 12/10 16:40 使用者（k2 の二度目の A）：受け取りの文が参加者の希望の言い直しになり、決定と食い違った（「ゆっくり囲むこと…そこで、すぐ片付け」）。
     # 二度目は受け取りの文を書かず、「前の回に決めた〜に加えて、〜ことにします」の形にする（前の決定を残して足す＝方案 b）。カードも同じ形に。
-    if (arc6_escalated and str(body.get("cxRoute", "")) == "k2" and rt == 3 and isinstance(claim, dict)
+    if (arc6_escalated and str(body.get("cxRoute", "")) in ("k2", "k3") and rt == 3 and isinstance(claim, dict)
             and claim.get("method") == "lvl" and claim.get("plan") and claim.get("phrase")):
         _ph = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == 3 and p.get("head")), "")
         _pm = re.search(r"そこで、(.+?)ことにします。", _ph)
@@ -7042,6 +7149,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 # rev17c（使用者 12/4 22:10）：右は左の繰り返しではなく、そう決めた理由・原因（受け取り方・考え・決めつけた気持ち）
                 _dtitle, _short = _src["cardReason"]
         analysis_repairs += arc6_rev_module().strip_display_marks(analysis["criteria"], rt, _short, _dtitle)
+    mirror_log: list[str] = []
+    if arc6 and str(body.get("cxMirror", "off")) == "on" and analysis.get("criteria") and not analysis_fallback:
+        mirror_log = mirror_flags(analysis["criteria"], [m["content"] for m in history if m.get("role") == "user"] + [user_text], body.get("_freeReq") or [])
 
     if (arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx" and arc6_info.get("states") and analysis.get("criteria")
             and cx_reason_cards(body, session_id) and str(body.get("cxReasonT6", "on")) != "off"):
@@ -7293,7 +7403,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "escalated": arc6_escalated,
                       **({"normalCheck": normal_check} if normal_check is not None else {}),
-                      **({"route": "k2", "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) == "k2" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
+                      **({"route": str(body.get("cxRoute")), "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) in ("k2", "k3") else {}),
+                      **({"freeRequests": body.get("_freeReq") or [], "freeRequestsNew": body.get("_freeReqNew") or [], "mirror": mirror_log} if str(body.get("cxMirror", "off")) == "on" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),

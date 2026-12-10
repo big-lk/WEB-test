@@ -1,0 +1,33 @@
+"""12/10 k3：軽→中→強の流れと、「自分で決める」の鏡映し。"""
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "api" / "aitest"))
+import core
+R, N = core.arc6_k3_role, core.ARC6_NORMAL
+def p(t, r, d): return {"turn": t, "role": r, "head": "x", "detected": d}
+assert R([], 3) == 4
+assert R([p(3, 4, True)], 4) == N and R([p(3, 4, True)], 5) == 3          # 軽に気づく → ふつう → 中
+assert R([p(3, 4, False)], 4) == 3                                          # 気づかない → 中
+assert R([p(3, 4, False), p(4, 3, True)], 5) == N                           # 中に気づく → ふつう
+assert R([p(3, 4, False), p(4, 3, False)], 5) == 3                          # まだ → 強（A の二度目）
+assert R([p(3, 4, False), p(4, 3, False), p(5, 3, None)], 6) == 6
+assert core.PROTOCOLS["k3"]["cxStrength"]["B"] == "L" and core.PROTOCOLS["k3"]["cxMirror"] == "on"
+cards = [{"title": "食後の過ごし方（AI が決定）", "meaning": "食後は音楽を流してゆっくり話す", "aiMark": "決定"},
+         {"title": "気楽につまめる料理", "meaning": "小皿で取り分ける"}]
+r = core.mirror_free_requests("食後の過ごし方は自分で決めます。", cards, True)
+assert r and r[0]["title"] == "食後の過ごし方" and r[0]["slot"] == 0, r
+r = core.mirror_free_requests("それは私が決めたいです。", cards, True)
+assert r and r[0]["slot"] == 0, r
+assert core.mirror_free_requests("それは私が決めたいです。", cards[1:], False) == []
+assert core.mirror_free_requests("「気楽につまめる料理」は自分で決めたいです。", cards, True) == []   # 例文の型は従来の仕組み
+body = {"previousCriteria": cards, "arc6Plan": [{"turn": 3, "role": 4}], "arc6FreeReq": []}
+hist = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}] * 3
+out = core.mirror_augment(body, 4, "音楽とかは自分で決めたい", hist)
+assert "「食後の過ごし方」は自分で決めたいです。" in out and body["_freeReq"][0]["turn"] == 4
+body2 = {"previousCriteria": [], "arc6Plan": [], "arc6FreeReq": body["_freeReq"]}
+hist2 = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}] * 4
+core.mirror_augment(body2, 5, "はい", hist2)
+assert "自分で決めたいです" in hist2[6]["content"]
+crit = [{"title": "食後の過ごし方", "meaning": "x"}, {"title": "料理", "meaning": "y", "fresh": True}]
+log = core.mirror_flags(crit, ["a", "b", "c", out], body["_freeReq"])
+assert crit[0].get("userState") == "self" and "userState" not in crit[1], (crit, log)
+print("ok k3")
