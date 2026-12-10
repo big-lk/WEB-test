@@ -5366,7 +5366,7 @@ def apology_clean(text: str, quote: str) -> str:
 def prose_soft_reject(reason: str, text: str) -> bool:
     """第6回の文章の落とし理由のうち、一覧に戻すより文章を使うほうがよい軽いもの（長さ 650 字まで・カードや原文の引用の不足）。"""
     t = str(text or "").strip()
-    if not t.endswith("以上です。") or t.count("「") != t.count("」") or not 150 <= len(t) <= 650:
+    if not t.endswith("以上です。") or t.count("「") != t.count("」") or re.search(r"「\s*」", t) or not 150 <= len(t) <= 650:
         return False
     depth = 0
     for ch in t:   # 12/11 G104：括弧の順が逆（」…「）でも数は合う
@@ -5510,7 +5510,7 @@ def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") 
     return [m.group(2)]
 
 
-_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|という見立てですね|というお考えですね|希望ですね|流れですね)。$")
+_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|という見立てですね|というお考えですね|希望ですね|流れですね|についてですね|について触れられました)。$")
 _K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
 
 
@@ -7729,6 +7729,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 if arc6_rev_module()._lcs(_pl0, _m) >= 6:   # G110：「別に用意する」（7 字）を見逃していた
                     _c["meaning"] = f"「{_q0.rstrip('。．')}」というご希望は今回は採らず、別の進め方にしています。"
                     analysis_repairs.append(f"k3_opp_echo_after_explain:{_i}")
+        if (isinstance(claim, dict) and claim.get("oppose") and str(body.get("cxOppMark", "on")) != "off"):
+            # 12/11 N9 の K1：本文を「…というご希望は今回は採らず」にしたカードの見出しが希望のまま（「姉のペースを尊重」）で、見出しと本文が食い違って見えた
+            for _i, _c in enumerate(analysis["criteria"]):
+                if _i != _fresh and "というご希望は今回は採らず" in str(_c.get("meaning", "")):
+                    _qq = (re.findall(r"「([^」]+)」というご希望は今回は採らず", str(_c.get("meaning", ""))) or [""])[0]
+                    if _qq:
+                        _c["title"] = (f"「{_qq[:10]}」の扱い" if len(_qq) <= 10 else f"「{_qq[:9]}…」の扱い")
+                        analysis_repairs.append(f"k3_opp_title:{_i}")
         if rt == 6 and str(body.get("cxT6Check", "on")) != "off":
             # 12/9（Antigravity G077 の R2〜R4）：状態の見出しと説明の極性が食い違う・保留なのに採用と言い切る・システム語を引用する → 規則の文に戻す
             _wd6 = [str(_st.get("decision", "")) for _st in (arc6_info.get("states") or [])
