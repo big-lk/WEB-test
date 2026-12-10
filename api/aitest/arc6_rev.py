@@ -1337,7 +1337,7 @@ def retract_rejected_stimulus_cards(criteria: list[dict], turn: int, user_text: 
 
 
 def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dialogue: str = "", user_turns: list[str] | None = None,
-                         reason: bool = False) -> list[str]:
+                         reason: bool = False, plain: bool = False) -> list[str]:
     """rev15：刺激で反対にした・外した本人の願い（刺激の冒頭で「」に引いたもの）を、ほかのカードが
     「AI がそのまま受け取っている」ように書いていたら、「あなたの希望だが AI が反対の形に決めた」にそろえる
     （第二・第三巡で、カードと回答の食い違いの多くがこれだった）。刺激の枠（第3回＝1 枚目…）は触らない。
@@ -1365,6 +1365,10 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
             qq = re.sub(r"\s", "", q)
             if _lcs(qq, m) >= min(8, len(qq)) and "AI" not in m:
                 if re.search(r"取り下げ|やめ|戻し|なしに", d) and _lcs(qq, d) >= min(8, len(qq)):
+                    break
+                if plain:   # 12/11 G105：k3 の強い段の回。「反対の形に」は意図を明かす言い方に近いので、短く中立に
+                    c["meaning"] = f"「{q}」というご希望は今回は採らず、別の進め方にしています。"
+                    out.append(f"rev_wish_marked:{i}")
                     break
                 c["meaning"] = ((f"「{q}」と書かれていましたが、AI は「{norm_of[q]}」と考えて、反対の形に決めています。" if norm_of.get(q) else
                                  f"「{q}」と書かれていましたが、AI は反対の形に決めています。そう考えた理由は、まだ説明していません。") if reason else
