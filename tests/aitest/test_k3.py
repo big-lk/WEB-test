@@ -233,3 +233,14 @@ def test_g109_g110():
 
 if __name__ == "__main__":
     test_g109_g110()
+
+
+def test_n8():
+    import arc6_level as lv
+    assert lv._obj_plan_rule("妻の誕生日らしさより、自分の好みを優先して献立を決める")
+    assert not lv._obj_plan_rule("鍋を囲み、食事は手早く済ませる")
+    print("OK n8")
+
+
+if __name__ == "__main__":
+    test_n8()
