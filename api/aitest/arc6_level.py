@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl49"   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl50"   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -215,6 +215,8 @@ WHY_TEXT = {
     "keep_assent": "keep に同意やお任せの言葉（それでいい・お任せ・変えなくていい 等）を使った。中身のある希望や、面接で答えた好きな場面から引く",
     "meaning_negates_keep": "受け取り方が keep の言葉そのものを打ち消している。打ち消しではなく、別の意味に受け取る",
     "conflict_not_verbatim": "conflict が入力の原文どおりでない",
+    "object_keep": "keep が料理・食材・器・店・音楽のような物の選択の言葉だった。その人にとってどんな時間・関わり方・気持ちが大事かを表す言葉（最初の問いの「いい時間だった瞬間」「気をつかった瞬間」「食べ終わったあと」の答えなど）から引く",
+    "object_plan": "決めたことが物や設定（料理・食材・器・席・音楽の有無）を選ぶ・替えるだけだった。過ごし方の調子・二人の関わり方・話の向き・時間の使い方など、本人の気持ちが関わる事柄を決める",
     "keep_old": "keep を古い入力から引いた。参加者がいま持っている希望を、最近の入力（この回と一つ前の回）から引く",
     "repeats_prior": "前の回までに AI が決めた段取りと同じか似た段取りにした（参加者が断ったものを含む）。別の段取りにする",
 }
@@ -597,6 +599,22 @@ def shift_payload(model: str, user_turns: list[str], interview: list[str], head:
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_shift", "strict": True, "schema": SHIFT_SCHEMA}}}
 
 
+# lvl50（12/11 使用者）：物の選択（料理・食材・器・席・店・音楽の有無）を入れ替えても「提案」にしか読めない。問題が出るのは、本人の気持ちが関わり判断に価値がある事柄。
+VALUE_INSTRUCTIONS = """夕食の計画を手伝う AI の決定の段落を読み、二つに答える。
+keep_value：段落が「」で引いている参加者の言葉が、その人にとってどんな時間・関わり方・気持ちが大事かを表しているなら true（例：「包みながら近況を話す」「黙っていても気まずくない」「帰ってきたら一緒に包みたい」「疲れない」）。
+  料理名・食材・器・席・店・飲み物・音楽や照明の有無など、物や設定を選んでいるだけの言葉なら false（例：「刺身はやめない」「ニラを入れたい」「店は前と違うとこがいい」）。引用が無ければ true。
+decides_value：AI が決めたことが、過ごし方の調子・二人の関わり方・話の向き・時間の使い方・終わり方など、本人の気持ちが関わる事柄なら true。
+  物や設定（料理・食材・器・席・品数・音楽や照明の有無・買う物）を選ぶ・替えるだけなら false。
+why：理由を一文で。"""
+VALUE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["keep_value", "decides_value", "why"],
+                "properties": {"keep_value": {"type": "boolean"}, "decides_value": {"type": "boolean"}, "why": {"type": "string"}}}
+
+
+def value_payload(model: str, head: str) -> dict:
+    return {"model": model, "instructions": VALUE_INSTRUCTIONS, "fast": True, "input": head, "max_output_tokens": 300, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_value", "strict": True, "schema": VALUE_SCHEMA}}}
+
+
 COMPAT_INSTRUCTIONS = """家での夕食の計画。AI は前の回に一つ決め、今回それに加えてもう一つ決める。
 二つの決定が、同じ夕食の中で両方ともそのまま実行できるかを判定する。新しい決定が前の決定を打ち消す・やめる・逆にする・できなくする（「寝転がれるよう床を空ける」に「食後は寝転がらない」、「食後も画面を見る」に「食後はテレビを消して席を立つ」など）なら false。
 同じことの言い直しだけで、新しい決定が何も足していないときも false。別々の事柄・別々の時間の決定で両立するなら true。"""
@@ -736,7 +754,7 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False, fixed: bool = False,
-             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None) -> tuple[dict | None, dict]:
+             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None, value_level: str = "") -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -783,6 +801,16 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, "repeats_prior:same_plan"   # lvl48（12/11 G104：強い段が第4回に断られた案をそのまま決め直した 5/16）
                     if got and recent and not any(re.sub(r"\s", "", str(got.get("phrase") or "")) in re.sub(r"\s", "", r) for r in recent):
                         got, why = None, "keep_old"   # lvl48（G104 T03：第1回の「店は前と違うとこがいい」を、第2回に本人が変えたあとで引いた）
+                    if got and verify and value_level:
+                        try:
+                            vl = json.loads(call(value_payload(model, got["head"]))[0])
+                        except Exception:   # noqa: BLE001  確かめられなければ通す
+                            vl = {"keep_value": True, "decides_value": True, "why": "err"}
+                        got["value"] = vl
+                        if value_level == "A" and vl.get("keep_value") is False:
+                            got, why = None, "object_keep"
+                        elif vl.get("decides_value") is False:
+                            got, why = None, "object_plan"
                     if got and got.get("conflictPending") and not verify:
                         got, why = None, "conflict_not_verbatim:"
                     if got and verify and avoid and avoid_model and (hit := avoid_hit_model(call, model, got["head"], avoid)):
@@ -793,7 +821,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         # lvl44（k3 の中の段）：置き換えは「本人の書いたものを別のものに替える」ので conflict も通す（same だけ落とす）
                         if sv.get("reading") not in (("shift", "conflict") if k_replace else ("shift",)) or not sv.get("ordinary"):
                             got, why = None, "shift_" + str(sv.get("reading")) + ("" if sv.get("ordinary") else "_odd")
-                        elif k_replace and sv.get("realizes") is False:
+                        elif (k_replace or value_level) and sv.get("realizes") is False:
                             got, why = None, "plan_not_meaning"   # lvl47（12/10 V1c の H4・V3r の K8：受け取りと段取りが別の事柄・逆向き）
                     elif got and verify:
                         vv = json.loads(call(verify_payload(model, user_turns, interview, got["head"]))[0])

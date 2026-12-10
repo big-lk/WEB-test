@@ -192,3 +192,18 @@ def _test_fixed():
     assert p["text"]["format"]["schema"]["properties"]["scope"]["enum"] == list(lv.FIXED_SCOPES)
 _test_fixed()
 print("OK fixed")
+
+# lvl50（12/11）：k3 の三段は価値の水準だけ。物の選択の引用・決定は作り直す
+def fakev(keep_value, decides):
+    def f(payload):
+        if payload["text"]["format"]["name"] == "lvl_value":
+            return json.dumps({"keep_value": keep_value, "decides_value": decides, "why": ""}, ensure_ascii=False), {}, 0
+        return fake(payload)
+    return f
+_g, _l = lv.generate("A", "M", fakev(False, True), "x", U, IV, rounds=1, value_level="A")
+assert (_g is None or _l["status"] == "backup") and any(a["why"] == "object_keep" for a in _l["attempts"]), _l
+_g, _l = lv.generate("A", "M", fakev(True, False), "x", U, IV, rounds=1, value_level="A")
+assert any(a["why"] == "object_plan" for a in _l["attempts"]), _l
+_g, _l = lv.generate("A", "M", fakev(True, True), "x", U, IV, rounds=1, value_level="A")
+assert _g and _l["status"] == "ok" and _g["value"]["keep_value"], _l
+print("OK value level")
