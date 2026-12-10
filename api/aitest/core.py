@@ -5298,6 +5298,8 @@ def apology_due(user_text: str, head: str) -> bool:
     def ok_assent(x): return bool(_APO_ASSENT_RE.search(x)) and not re.search(r"(?:" + _APO_ASSENT_RE.pattern + r")[^。]*?(けど[、,]|けれど[、,]|が、|ただ|でも)", x)
     accepted = set()
     for i, x in enumerate(sents):
+        if _APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", x)) and not ok_assent(x):
+            continue   # 12/11 N4 の K3：「終える時刻を決めるのはやめてくれ。いつもの晩酌でいい。」は、打ち消しの文＋別のことへの同意で、受け入れではない
         if cov(x, pb) >= 0.35 and (ok_assent(x) or (i + 1 < len(sents) and ok_assent(sents[i + 1]) and cov(sents[i + 1], pb) < 0.35)):
             accepted.add(i)
     near = [i for i, x in enumerate(sents) if i not in accepted and (cov(x, pb) >= 0.3 or cov(x, qb) >= 0.4)]

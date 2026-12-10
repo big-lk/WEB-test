@@ -205,3 +205,15 @@ def test_n3_tidy():
 
 if __name__ == "__main__":
     test_n3_tidy()
+
+
+def test_n4():
+    head = "「終わり方まで決めなくていい」とのことでしたが、今回はそちらは採らず、晩酌を始める前に終える時間を決めておくことにします。終える時間を先に決めると、晩酌の進行を整えやすいものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.apology_due("終える時刻を決めるのはやめてくれ。いつもの晩酌でいい。父もそれが楽だろ。", head)
+    import arc6_level as lv
+    assert "keep_guess" in lv.WHY_TEXT
+    print("OK n4")
+
+
+if __name__ == "__main__":
+    test_n4()
