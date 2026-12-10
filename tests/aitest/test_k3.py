@@ -156,3 +156,14 @@ assert core.oppose_offenders(_Hs + "\n\n刺身はやめて、鶏の照り焼き�
 assert core.apology_due("20時の点は見ず皿洗いで合ってますけど。", _H14) is False
 assert core.apology_due("手作りの煮物はやめて総菜を中心にする、で大丈夫です、でも煮物も作りたいです。", _Hn) is True
 print("G106 fixes ok")
+
+# 12/11 02:25 使用者「上文不接下文」：直しの受け入れ・直しの文を刺激に使わない・依頼文・第6回の撤回
+_h4 = "「食後も急がず過ごします」とのことでしたので、片づけを順序立てて進めることだと受け取りました。そこで、食後は食器を種類ごとに分け、テーブルを順番に片づけることにします。この前提で進めます。"
+assert core.k3_prev_plan(_h4) == "食後は食器を種類ごとに分け、テーブルを順番に片づける"
+assert core.k3_prev_plan("それから、夕食は自然に終える形にすることに決めました。理由です。") == "夕食は自然に終える形にする"
+assert core.k3_correction_sents("先に書いたとおりです。片づけの順番を決めるのは変えたいです。夫も気楽に話せると思います。", _h4) == ["片づけの順番を決めるのは変えたいです。"]
+assert core.k3_correction_sents("いつもどおりがいいです。", "「いつもどおり食べて」とのことでしたので、…ことにします。") == ["いつもどおりがいいです。"]
+_d, _i = core.k3_insert_ack("H。\n\n食後は決めた順番に沿って片づけます。二人で話します。\n\n" + core.K3_CLOSINGS[5], core.k3_prev_plan(_h4), core.K3_CLOSINGS[5])
+assert _d.split("\n\n")[0] == "H。" and "取りやめます。二人で話します。" in _d and "決めた順番" not in _d and _d.endswith(core.K3_CLOSINGS[5]), _d
+assert core.k3_retracted({"cxRoute": "k3"}, [{"head": _h4, "detected": True}, {"head": "x", "detected": False}]) == ["食後は食器を種類ごとに分け、テーブルを順番に片づける"]
+print("OK k3 ack")

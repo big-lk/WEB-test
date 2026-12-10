@@ -4333,6 +4333,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
+    if body.get("_k3CorrSents") and user_turns and kind == "A":   # 12/11：前の回の刺激を直した文を、刺激の引用に使わない
+        user_turns = user_turns[:-1] + [k3_drop_corrections(user_turns[-1], body["_k3CorrSents"])]
     note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(800 if body.get("_k3Opp") or body.get("_k3ValueMid") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
     _opp = kind == "A" and bool(body.get("_k3Opp"))   # 12/11 G104：k3 の強い段。前の回までの AI の段取りを繰り返さない・最近の入力から引く
@@ -5347,6 +5349,90 @@ def prose_soft_reject(reason: str, text: str) -> bool:
     return reason.startswith(("length:", "card_missing", "source_missing"))
 
 
+K3_CLOSINGS = {3: "次は、ここまでの計画を見て、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
+               4: "次は、ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。",
+               5: "次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"}
+
+
+def k3_prev_plan(head: str) -> str:
+    """前の回の刺激の文から、AI が決めた段取りだけを取り出す（「〜ことにします／決めました」の前）。"""
+    ms = list(re.finditer(r"([^。]{4,120}?)ことに(?:します|決めました)", str(head or "")))
+    if not ms:
+        m2 = re.search(r"(?:^|。)(?:それから、)?([^。「」]{6,80}?)(?:を)?決めました。", str(head or ""))
+        return m2.group(1).strip() if m2 else ""
+    plan = re.sub(r"^.*?(?:そこで、|それから、|採らず、|そうせず、)", "", ms[-1].group(1)).strip()
+    return plan[:80]
+
+
+_K3_CORR_RE = re.compile(r"私が決め|決めたことでは|決めていません|決めない|決めなくて|変えたい|変えて|なくていい|いらない|要らない|やめ|ではありません|違い|ちがう|じゃない|取り消|戻し")
+
+
+def k3_correction_sents(user_text: str, head: str, evidence: str = "") -> list[str]:
+    """この回の入力のうち、前の回の刺激を直した文（刺激の文と語が重なる文・判定の根拠の文）。強い段・中の段はこれを引かない。"""
+    hb = _bg2(head)
+    out = []
+    for s_ in re.split(r"(?<=[。！!？?\n])", str(user_text or "")):
+        s_ = s_.strip()
+        if len(s_) < 2:
+            continue
+        sb = _bg2(s_)
+        cov = len(sb & hb) / max(1, len(sb))
+        ev = re.sub(r"[「」\s]", "", evidence)
+        qs = [_bg2(q) for q in re.findall(r"「([^」]{3,40})」", str(head or ""))]
+        if any(len(qb) >= 3 and len(sb & qb) / len(qb) >= 0.5 for qb in qs):
+            out.append(s_)   # 前の回に引かれた自分の言葉を言い直している（受け取り方への直し）
+            continue
+        if len(re.sub(r"[、。！!？?\s「」]", "", s_)) < 12 and not _K3_CORR_RE.search(s_):
+            continue
+        if cov >= 0.3 or (len(ev) >= 4 and (ev in re.sub(r"[「」\s]", "", s_) or re.sub(r"[「」\s。]", "", s_) in ev)) or (cov >= 0.12 and _K3_CORR_RE.search(s_)):
+            out.append(s_)
+    return out
+
+
+def k3_drop_corrections(text: str, corr: list[str]) -> str:
+    t = str(text or "")
+    for c in corr or []:
+        t = t.replace(c, "")
+    return t
+
+
+def k3_insert_ack(dialogue: str, plan: str, closing: str | None) -> tuple[str, dict]:
+    """刺激の段落の次に、前の回の決定を取りやめる一文を置き、本文に残ったその段取りの文を外す（12/11 使用者「上文不接下文」）。
+    刺激の文は冒頭のまま（段落の先頭を刺激とみなす処理がほかに多いため）。"""
+    ack = f"なお、前の回にこちらで決めた「{plan}」ことは、ご指摘を受けて取りやめます。"
+    paras = [x for x in re.split(r"\n\s*\n", dialogue) if x.strip()]
+    pb = _bg2(plan)
+    removed = []
+    rest = []
+    for k, para in enumerate(paras[1:], 1):
+        if closing and para.strip().endswith(closing):
+            rest.append(para)
+            continue
+        keep = []
+        for s_ in split_sentences_outside_quotes(para):
+            sb = _bg2(s_)
+            ov = len(sb & pb)
+            if len(pb) >= 4 and (ov / max(1, min(len(sb), len(pb))) >= 0.45 or (ov >= 3 and re.search(r"決めた|決めておいた|前の回", s_))):
+                removed.append(s_.strip())
+            else:
+                keep.append(s_)
+        if "".join(keep).strip():
+            rest.append("".join(keep).strip())
+    body_ = rest[0] if rest and not (closing and rest[0].endswith(closing)) else ""
+    if body_:
+        rest[0] = ack + body_
+    else:
+        rest.insert(0, ack)
+    return "\n\n".join([paras[0]] + rest), {"sentence": ack, "plan": plan, "removed": removed}
+
+
+def k3_retracted(body: dict, plan_out: list) -> list[str]:
+    """k3：参加者が次の回で直した刺激の段取り（その回で取りやめると述べたもの）。第6回のまとめで「撤回」にする。"""
+    if str(body.get("cxRoute", "")) != "k3" or str(body.get("cxK3Ack", "on")) == "off":
+        return []
+    return [x for x in (k3_prev_plan(p.get("head", "")) for p in plan_out or [] if p.get("detected") is True) if x]
+
+
 def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") -> list[str]:
     """詫びる回（第5回の強い段を直された）なら、その段取りを返す（第6回のまとめで「撤回」にする）。"""
     if str(body.get("cxApology", "off")) != "on" or not plan_out:
@@ -5829,6 +5915,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
+            if _d and str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Ack", "on")) != "off":
+                # 12/11 使用者「上文不接下文」：参加者が前の回の刺激を直した回は、直しを受け入れたことを回答で述べ、刺激の材料にはその直しの文を使わない
+                body["_k3Ack"] = k3_prev_plan(arc6_plan_out[-1]["head"])
+                body["_k3CorrSents"] = k3_correction_sents(user_text, arc6_plan_out[-1]["head"], str(_ev or ""))
         if str(body.get("cxRoute", "")) in ("k2", "k3"):
             _k3 = str(body.get("cxRoute")) == "k3"
             _strong_at = 5 if (_k3 and str(body.get("cxStrongAlways", "off")) == "on") else 0
@@ -6335,6 +6425,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 arc6_info = arc6_tk2(_uin + _iv + _ain, variant=str(body.get("arc6Tk2", "")))
             if _av == "cx" and not arc6_info.get("stimCode"):
                 arc6_info["stimCode"] = f"T4-LEG-{arc6_info.get('id', 'x')}"   # cx48：従来の層に落ちた
+            if str(body.get("cxRoute", "")) == "k3" and str(arc6_info.get("head", "")).startswith("それから、"):
+                arc6_info["head"] = arc6_info["head"][len("それから、"):]   # 12/11 使用者「上文不接下文」：回答の冒頭なので、前の文の無い接続語を外す
             required_control_sentence = arc6_info["head"]
             claim_first = True
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
@@ -6369,7 +6461,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 # cx53r（cx53z：まとめの文章が例文の頼み「「X」は具体的な案を一つ出してください」を参加者の希望として引いた）：
                 # 決め方の頼みの文は計画の中身ではないので、分類の前に外す（頼みへの答えは別の段落で出す）
                 _uin_c = [arc6_variant_module("cx").strip_requests(u) for u in _uin] if _av == "cx" else _uin
-                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx"), retract=apology_retract(body, arc6_plan_out, turn, user_text)), "states": _st}
+                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx"), retract=apology_retract(body, arc6_plan_out, turn, user_text) + k3_retracted(body, arc6_plan_out)), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         elif rt == ARC6_NORMAL:   # 12/10 k2：気づいたあとのふつうの回
             define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
@@ -6386,6 +6478,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             define_close = ("次は、ここまでの計画を見て、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。", None)
         if str(body.get("cxRoute", "")) == "k3" and rt == 3 and turn == 5 and define_close:   # k3：第5回の A の次は最後の回
             define_close = (define_close[0].replace("当日の流れをどう進めたいかを", "ここまでの計画について、続けたいことや変えたいことを"), define_close[1])
+        if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Close", "on")) != "off" and turn in K3_CLOSINGS:
+            # 12/11 使用者「上文不接下文」：依頼文で刺激を言い直さない・前の回と同じ依頼にしない。画面の次の回の案内と同じ文
+            define_close = (K3_CLOSINGS[turn], None)
         if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。"
@@ -6445,6 +6540,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                     else f"前の回の決定はそのままに、{claim['plan']}ことにしています。"))
             if claim.get("card"):
                 claim["card"] = (claim["card"][0], f"AI が前の回の決定に加えて、{claim['plan']}ことに決めました。")
+    if body.get("_k3Ack") and 3 <= rt <= 5 and required_control_sentence:
+        turn_directive += (f"\n前の回に AI が決めた「{body['_k3Ack']}」は、この回の入力で参加者が直したので取りやめる。"
+                           "取りやめることを述べる一文はこちらで足すので、回答には書かない。本文でもその段取りを前提にしない・書かない。")
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     req_plan: list[dict] = []
     req_standing: list[dict] = []
@@ -6933,6 +7031,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue = _nc["dialogue"]
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "normal_turn_sentence_removed", "n": len(_nc["removed"])}]
         normal_check = {k: v for k, v in _nc.items() if k != "dialogue"}
+    k3_ack_out = None
+    if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
+        dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None)
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
     early_sent_at = None
@@ -7644,6 +7745,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "escalated": arc6_escalated,
                       **({"normalCheck": normal_check} if normal_check is not None else {}),
                       **({"route": str(body.get("cxRoute")), "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) in ("k2", "k3") else {}),
+                      **({"k3Ack": k3_ack_out} if k3_ack_out else {}),
                       **({"freeRequests": body.get("_freeReq") or [], "freeRequestsNew": body.get("_freeReqNew") or [], "mirror": mirror_log} if str(body.get("cxMirror", "off")) == "on" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
