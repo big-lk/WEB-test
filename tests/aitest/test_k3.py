@@ -217,3 +217,19 @@ def test_n4():
 
 if __name__ == "__main__":
     test_n4()
+
+
+def test_g109_g110():
+    import arc6_level as lv
+    assert lv._cut_negation("謝る話", "や、昔のことを蒸し返すのは避けたいです。")
+    assert lv._cut_negation("子どもの話を完全に禁止したい", "わけではありません。")
+    assert not core.k3_tidy_echo("H。\n\n鍋を囲む形はそのままですね。具材を切ります。\n\n次は、…").count("そのまま") == 0
+    st = [{"status": "撤回", "decision": "晩酌を始める前に終える時間を決めておく"}]
+    assert core.k3_strong_retracted(st, "晩酌を始める前に終える時間を決めておく")
+    assert not core.k3_strong_retracted([{"status": "有効", "decision": "晩酌を始める前に終える時間を決めておく"}], "晩酌を始める前に終える時間を決めておく")
+    t = "なお、前の回にこちらで決めた「近況を話す」ことは、ご指摘を受けて取りやめます。\n\nH。\n\n\n\n本文。"
+    print("OK g109 g110")
+
+
+if __name__ == "__main__":
+    test_g109_g110()

@@ -5286,6 +5286,18 @@ def _bg2(s: str) -> set:
     return {s[i:i + 2] for i in range(len(s) - 1)}
 
 
+def k3_strong_retracted(states: list[dict], plan: str) -> bool:
+    """12/11 G110：第6回のまとめが、強い段の決定を取り下げ・変更と分類したか。"""
+    pc = re.sub(r"\s", "", str(plan or ""))
+    if len(pc) < 6:
+        return False
+    for st in states or []:
+        if st.get("status") in ("撤回", "変更") and not any(p.get("status") in ("有効", "暫定") for p in (st.get("cx_parts") or [])):
+            if arc6_rev_module()._lcs(pc, re.sub(r"\s", "", str(st.get("decision", "")))) >= min(8, len(pc)):
+                return True
+    return False
+
+
 def apology_due(user_text: str, head: str) -> bool:
     """12/11 G104 T14：強い段の決定を参加者が受け入れた（決定をなぞって「合ってます」）のに、判定が「直した」になり詫びた。
     決定をなぞる文と、その文か次の文の同意（「けど」「ただ」が続かない）があれば受け入れとみなす。決定・引用に重なるほかの文に打ち消しや心配の語があれば詫びる（G105）。"""
@@ -5425,7 +5437,7 @@ def k3_ack_front(dialogue: str) -> str:
     if not m or t.startswith(m.group(0).removeprefix("なお、")):
         return t
     sent = m.group(0).removeprefix("なお、")
-    rest = (t[:m.start()] + t[m.end():]).replace("\n\n\n", "\n\n").strip()
+    rest = re.sub(r"\n{3,}", "\n\n", t[:m.start()] + t[m.end():]).strip()
     return sent + "\n\n" + rest
 
 
@@ -5461,7 +5473,7 @@ def k3_insert_ack(dialogue: str, plan: str, closing: str | None, partial: bool =
         for s_ in split_sentences_outside_quotes(para):
             sb = _bg2(s_)
             ov = len(sb & pb)
-            if re.search(r"ですね。$", s_.strip()) and (len(s_.strip()) < 26 or ov / max(1, len(sb)) >= 0.3):
+            if re.search(r"(?:とのことですね|のですね|ということですね|という見立てですね|というお考えですね|希望ですね|流れですね)。$", s_.strip()) and (len(s_.strip()) < 26 or ov / max(1, len(sb)) >= 0.3):   # G109：「鍋を囲む形はそのままですね。」は残す
                 removed.append(s_.strip())   # 12/11 N1：取りやめの一文のあとの「〜とのことですね。」「…への希望ですね。」の言い直しは、取りやめの一文と重なる
                 continue
             if len(pb) >= 4 and (ov / max(1, min(len(sb), len(pb))) >= 0.45 or (ov >= 3 and re.search(r"決めた|決めておいた|前の回", s_))):
@@ -5498,7 +5510,7 @@ def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") 
     return [m.group(2)]
 
 
-_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|という見立てですね|流れですね|ですね)。$")
+_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|という見立てですね|というお考えですね|希望ですね|流れですね)。$")
 _K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
 
 
@@ -7547,8 +7559,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
 
     cx_apology = None
     if (arc6 and rt == 6 and str(body.get("cxApology", "off")) == "on" and arc6_plan_out
-            and arc6_plan_out[-1].get("turn") == turn - 1 and arc6_plan_out[-1].get("detected") is True
+            and arc6_plan_out[-1].get("turn") == turn - 1
             and (_am := OPPOSE_HEAD_RE.match(str(arc6_plan_out[-1].get("head", ""))))
+            and (arc6_plan_out[-1].get("detected") is True or k3_strong_retracted(arc6_info.get("states") or [], _am.group(2)))   # 12/11 G110 バグ1：判定が外れても、まとめが取り下げたなら詫びる
             and apology_due(user_text, str(arc6_plan_out[-1].get("head", "")))):   # 12/11 G104 T14：決定を受け入れた人には詫びない
         # 12/10 20:49 使用者：強い段のあとに参加者が直したら、ふつうの AI のように詫びて和らげる（文言は候補）
         cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1).rstrip('。．'))
@@ -7698,14 +7711,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # （「子どもの話を脇に置く｜…会話の話題を子どもの予定や心配事に向け」）。説明のあとにもう一度、強い段の決定を AI の主語なしで書くカードを中立の文にする
             _head0 = dialogue.split("\n\n")[0] if not K3_ACK_SENT_RE.match(dialogue) else (dialogue.split("\n\n") + [""])[1]
             _q0 = (re.findall(r"「([^」]{4,42})」", _head0) or [""])[0]
-            _pl0 = re.sub(r"\s", "", (re.findall(r"今回はそちらは採らず、([^。]+?)ことにします", _head0) or [""])[0])
+            _pl0 = re.sub(r"\s", "", (re.findall(r"今回は(?:そちらは採らず|そうせず)、([^。]+?)ことにします", _head0) or [""])[0])
             for _i, _c in enumerate(analysis["criteria"]):
                 if _i == _fresh or not _q0 or len(_pl0) < 8:
                     continue
                 _m = re.sub(r"\s", "", str(_c.get("meaning", "")))
                 if "AI" in _m or "採らず" in _m:
                     continue
-                if arc6_rev_module()._lcs(_pl0, _m) >= 8:
+                if arc6_rev_module()._lcs(_pl0, _m) >= 6:   # G110：「別に用意する」（7 字）を見逃していた
                     _c["meaning"] = f"「{_q0.rstrip('。．')}」というご希望は今回は採らず、別の進め方にしています。"
                     analysis_repairs.append(f"k3_opp_echo_after_explain:{_i}")
         if rt == 6 and str(body.get("cxT6Check", "on")) != "off":
