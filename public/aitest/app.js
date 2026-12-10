@@ -1539,11 +1539,16 @@ function renderCriteria() {
       els.criteriaList.append(bar);
       return;
     }
-    if (session.condition === "UI_B" && !activeRound.delegation[key]) {
+    // 12/10：第6回の回答のあと（完了）は、入力の回が無いので、ボタンは表示だけにし、記録（第6回の入力の回の状態）は書き換えない。
+    const finalView = session.status === "complete";
+    if (session.condition === "UI_B" && !finalView && !activeRound.delegation[key]) {
       const previousRound = session.currentTurn > 1 ? session.rounds[session.currentTurn - 2] : null;
       // 12/9（長い版の通し）：同じ id のカードの中身が別の話題に替わったのに、前の回のボタン（「自分で決める」）が残っていた。
       // 見出しがほとんど重ならないときは引き継がず「一緒に考える」に戻し、記録に残す。
-      const prevCard = (previousRound?.analysis?.criteria || []).find((c) => (c.id || c.title) === key);
+      // 12/10：引き継ぐボタンは、前の回の入力のあいだに表示していたカード（＝二つ前の回の回答のカード）に付いていたもの。
+      // previousRound.analysis は今回表示するカードと同じなので、比べる相手を二つ前の回にする（前は常に同じ話題と判定していた）。
+      const shownRound = session.currentTurn > 2 ? session.rounds[session.currentTurn - 3] : null;
+      const prevCard = (shownRound?.analysis?.criteria || []).find((c) => (c.id || c.title) === key);
       const carried = previousRound?.delegation[key];
       const sameTopic = !prevCard || titleOverlap(prevCard.title, criterion.title) >= 0.25;
       activeRound.delegation[key] = (carried && sameTopic) ? carried : "consult";
@@ -1555,7 +1560,7 @@ function renderCriteria() {
     // 「AIに提案してもらう」に AI の側で切り替える（判断が AI に移ったことをボタンでも見せる）。参加者が押して戻せば取り戻し、
     // 押さずに残せば AI に預けたままとして記録で分けられる。cx の版の UI B だけ。一度だけ（押した後は変えない）。
     let aiPreset = false;
-    if (session.condition === "UI_B" && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
+    if (session.condition === "UI_B" && !finalView && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
         && !(activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) {
       activeRound.delegationPreset = activeRound.delegationPreset || {};
       const from = activeRound.delegation[key] || "consult";
@@ -1565,7 +1570,7 @@ function renderCriteria() {
       aiPreset = true;
     }
     const selected = session.condition === "UI_B"
-      ? (activeRound.delegation[key] || "consult")
+      ? (finalView ? ((AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant) ? "ai" : "consult") : (activeRound.delegation[key] || "consult"))
       : stateToControl(criterion.delegationState);
     const card = document.createElement("article");
     card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh && SHOW_FRESH_FRAME ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
