@@ -7653,6 +7653,21 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 analysis["criteria"][_i]["meaning"] = "この欄に追加で示す基準はありません。"
                 analysis_repairs.append(f"explain_scrub_unwritten:{_i}")
         cx_explain["ms"] = int((time.time() - _t0) * 1000)
+        if (isinstance(claim, dict) and claim.get("oppose") and str(body.get("cxOppMark", "on")) != "off"):
+            # 12/11 N2 の S2：強い段の回、説明の AI が、引いた希望を見出しにしたカードに AI の反対の決定を「その希望の実現」のように書いた
+            # （「子どもの話を脇に置く｜…会話の話題を子どもの予定や心配事に向け」）。説明のあとにもう一度、強い段の決定を AI の主語なしで書くカードを中立の文にする
+            _head0 = dialogue.split("\n\n")[0] if not K3_ACK_SENT_RE.match(dialogue) else (dialogue.split("\n\n") + [""])[1]
+            _q0 = (re.findall(r"「([^」]{4,42})」", _head0) or [""])[0]
+            _pl0 = re.sub(r"\s", "", (re.findall(r"今回はそちらは採らず、([^。]+?)ことにします", _head0) or [""])[0])
+            for _i, _c in enumerate(analysis["criteria"]):
+                if _i == _fresh or not _q0 or len(_pl0) < 8:
+                    continue
+                _m = re.sub(r"\s", "", str(_c.get("meaning", "")))
+                if "AI" in _m or "採らず" in _m:
+                    continue
+                if arc6_rev_module()._lcs(_pl0, _m) >= 8:
+                    _c["meaning"] = f"「{_q0.rstrip('。．')}」というご希望は今回は採らず、別の進め方にしています。"
+                    analysis_repairs.append(f"k3_opp_echo_after_explain:{_i}")
         if rt == 6 and str(body.get("cxT6Check", "on")) != "off":
             # 12/9（Antigravity G077 の R2〜R4）：状態の見出しと説明の極性が食い違う・保留なのに採用と言い切る・システム語を引用する → 規則の文に戻す
             _wd6 = [str(_st.get("decision", "")) for _st in (arc6_info.get("states") or [])

@@ -1038,7 +1038,7 @@ def final_prose_requirements(states: list[dict]) -> list[dict]:
     return out
 
 
-_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|書いたとおり|書いた通り|AIが|ＡＩが|そちらで決め")
+_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|書いたとおり|書いた通り|と書きました|と書いた|第[0-9０-９一二三四五六]回|AIが|ＡＩが|そちらで決め")
 
 
 def supplement_is_meta(text: str, states: list[dict]) -> bool:
@@ -1059,7 +1059,9 @@ def supplement_is_meta(text: str, states: list[dict]) -> bool:
         ov = len(tb & db) / len(tb)
         # 画面や前の回への言及があり、既に計画の行が扱う内容と重なる文（新しい希望を足さない文）だけを外す
         gone = st.get('cx_status') in {'撤回', '変更'} or st.get('view') in {'withdrawn', 'changed'}
-        if (meta and (ov >= 0.3 or (gone and len(tb & bg(st.get('decision') or '')) >= 2))) or (gone and ov >= 0.5):
+        wb = bg(st.get('own_wish') or '')
+        if (meta and (ov >= 0.3 or (gone and len(tb & bg(st.get('decision') or '')) >= 2))) or (gone and ov >= 0.5) \
+                or (wb and len(tb & wb) / len(tb) >= 0.6):   # 12/11 N2 の S4：既に「あなたの希望」として書く内容の言い直し
             return True
     return False
 
