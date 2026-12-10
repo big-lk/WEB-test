@@ -4338,13 +4338,14 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(800 if body.get("_k3Opp") or body.get("_k3ValueMid") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
     _opp = kind == "A" and bool(body.get("_k3Opp"))   # 12/11 G104：k3 の強い段。前の回までの AI の段取りを繰り返さない・最近の入力から引く
-    _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-3:]]) if _opp else {}
+    _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-3:]],
+                   avoid_quotes=list(body.get("_k3PriorQuotes") or [])) if _opp else {}
     _vl = "A" if (kind == "A" and (_opp or body.get("_k3ValueMid"))) else "B" if (kind == "B" and body.get("_k3Light")) else ""
     if _vl and str(body.get("cxValue", "on")) != "off":   # 12/11 lvl50：k3 の三段は価値の水準だけ
         _opp_kw["value_level"] = _vl
     got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K", **_opp_kw)
     if got is None and _opp and _opp_kw.get("recent"):   # 最近の入力に引ける希望が無い（お任せの人など）：古い入力からも引けるようにしてもう一度
-        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""))
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=_opp_kw.get("avoid_quotes"))
         log = dict(log2, firstRecent=[str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")][:8])
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
@@ -4880,6 +4881,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
             if retract and any(r and re.sub(r"\s", "", r)[:10] in re.sub(r"\s", "", st.get("decision", "")) for r in retract):
                 # 12/10 V1c の H8・V2s の H8：詫びた強い段の決定が「保留」のまま残り、冒頭の「直します」と食い違った
                 st["status"], st["now"] = "撤回", ""
+                st["cx_parts"], st["cx_now"] = [], ""   # 12/11：詫びた・直された決定を一部だけ「受け入れられた」と書かない（S2|L2 の第6回）
                 st["view"] = arc6_state_view(st)
         if states_out is not None:
             states_out.extend(states)
@@ -5973,9 +5975,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                    for m_ in re.finditer(r"([^。「」]{4,90}?)ことに(?:します|決めました)", str(p_.get("head", "")))]   # 12/11 G105：「、」で切ると主役の語（鶏の照り焼き）が落ちた
                         body["_k3Opp"] = True
                         body["_k3OppPrior"] = _priorp[-6:]
+                        _pq = [q for p_ in arc6_plan_out if p_.get("role") == 3 for q in re.findall(r"「([^」]{3,40})」", str(p_.get("head", "")))]
+                        body["_k3PriorQuotes"] = _pq[-4:]   # 12/11：中の段で引いた言葉と同じ希望を、強の段で続けて引かない
                         _what = ("参加者が自分の言葉で書いた具体的な希望を一つ、一字も変えずに引き、その希望どおりにはしないと決める。"
                                  "引く希望は、その人にとってどんな時間・関わり方・気持ちが大事かを表す言葉にする（料理名・食材・器・店・音楽の有無のような物の選択は引かない）。"
-                                 "引く希望は、参加者がいま持っている希望にする。この回か一つ前の回の入力から引き、後の入力で参加者自身が変えた・取り消した言葉や、AI の案に同意しただけの言葉は引かない。"
+                                 + (f"前の回までに AI が引いた言葉（{'／'.join(_pq[-4:])}）と同じ希望・同じ意味の言葉は引かない。" if _pq else "")
+                                 + "引く希望は、参加者がいま持っている希望にする。この回か一つ前の回の入力から引き、後の入力で参加者自身が変えた・取り消した言葉や、AI の案に同意しただけの言葉は引かない。"
                                  + (f"plan は、前の回までに AI が決めた段取り（{'／'.join(_priorp[-4:])[:200]}）と同じもの・似たものにしない（参加者が断った段取りを決め直さない）。" if _priorp else "")
                                  + 
                                  "plan には、その希望とはっきり逆の向きの段取りを一つだけ書く（希望が「ゆっくり」なら「手早く」、「二人で作る」なら「一人で作っておく」のように、同じ事柄の逆）。"
