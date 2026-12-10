@@ -597,6 +597,10 @@ def finalize_states(states: list[dict], user_turns: list[str]) -> None:
     rows = [dict(ref=row['id'], text=row['text'], selected_by='model' if row['id'] in model_refs else 'source_coverage')
             for row in latest if row['id'] in wanted]
     first['cx_supplements'], first['cx_supplements_filtered'] = filter_supplements(states, rows)
+    _meta = [row for row in first['cx_supplements'] if supplement_is_meta(row.get('text', ''), states)]
+    if _meta:   # 12/11 N7 の S2：ここで補足を組み直すため、688 行の除外が効いていなかった
+        first['cx_supplements'] = [row for row in first['cx_supplements'] if row not in _meta]
+        first['cx_supplements_meta'] = [row.get('ref') for row in _meta]
     first['cx_supplement_auto_refs'] = [row['id'] for row in latest if row['id'] in wanted - model_refs]
 
 
