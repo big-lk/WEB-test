@@ -30,4 +30,6 @@ assert "自分で決めたいです" in hist2[6]["content"]
 crit = [{"title": "食後の過ごし方", "meaning": "x"}, {"title": "料理", "meaning": "y", "fresh": True}]
 log = core.mirror_flags(crit, ["a", "b", "c", out], body["_freeReq"])
 assert crit[0].get("userState") == "self" and "userState" not in crit[1], (crit, log)
+assert core.mirror_free_requests("音楽のことは、こちらで決めたもので大丈夫です。", cards, True) == []
+assert core.mirror_free_requests("それは私が決めたことではないので撤回してください。", cards, True) == []
 print("ok k3")

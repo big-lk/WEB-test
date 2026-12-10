@@ -2057,7 +2057,8 @@ TEXT_DELEGATION_PATTERNS = [
 ]
 
 
-MIRROR_SELF_RE = re.compile(r"自分で決め|自分たちで決め|こちらで決め|(?:私|わたし|僕|ぼく|俺|おれ|うち)が決め|勝手に決めないで|決めないで(?:ください|ほしい|くれ)")
+# K3c・K3d（12/10）：「こちらで決めたもので大丈夫」「私が決めたことではない」を拾った → これから決める意思の形（決める・決めます・決めたい・決めさせて）だけにする
+MIRROR_SELF_RE = re.compile(r"(?:自分|自分たち|私|わたし|僕|ぼく|俺|おれ|うち|こっち)(?:で|が)決め(?:る|ます|たい|させ)|勝手に決めないで|決めないで(?:ください|ほしい|くれ)")
 
 
 def mirror_free_requests(user_text: str, cards: list[dict], stim_fallback: bool) -> list[dict]:
@@ -5174,6 +5175,9 @@ NORMAL_CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "require
                        "properties": {"sentences": {"type": "array", "items": {"type": "string"}}}}
 
 
+NORMAL_KEEP_RE = re.compile(r"やめ|外し|取り下げ|取りやめ|取り除|直し|変えます|改め|受け入れ|受け取|そのまま|残し|決めずに|まだ決め|案を出しません|ご自身|あなたが決め|目に浮か|でしょう|そうです|様子|思い浮か")
+
+
 def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None, model: str) -> dict:
     """12/10 16:40 使用者（k2 のふつうの回）：参加者が書いていない・やめたと言った事柄を AI が足した文を見つけ、回答から外す（外すと本文が空になるときは外さない）。"""
     payload = {"model": model, "instructions": NORMAL_CHECK_INSTRUCTIONS,
@@ -5188,7 +5192,14 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
         out["error"] = type(exc).__name__
         return out
     body_sents = [x for x in split_sentences_outside_quotes(dialogue) if x.strip() and not (closing and x.strip() == closing.strip())]
-    removable = [f for f in out["flagged"] if len(f) >= 6 and f in dialogue and not (closing and f in closing)]
+    # K3c・K3d（12/10）：点検が、直しを受け入れた文・情景の文・決まった一文まで挙げて外していた（8/15、うち 1 回は本文がほぼ空）。
+    # 外すのは一文だけ。受け入れ・取り下げ・保留の文、情景の文、引用のある文、参加者の語が半分以上の文は外さない。
+    utext = "".join(user_turns)
+    def _own(f: str) -> float:
+        g = [f[i:i + 2] for i in range(len(f) - 1) if re.fullmatch(r"[一-龥ァ-ヴー]{2}", f[i:i + 2])]
+        return sum(x in utext for x in g) / len(g) if g else 1.0
+    removable = [f for f in out["flagged"] if len(f) >= 6 and f in dialogue and not (closing and f in closing)
+                 and "。" not in f.rstrip("。") and "「" not in f and not NORMAL_KEEP_RE.search(f) and _own(f) < 0.5][:1]
     if removable and len([x for x in body_sents if not any(f in x or x.strip() in f for f in removable)]) >= 1:
         for f in removable:
             dialogue = dialogue.replace(f, "", 1)
