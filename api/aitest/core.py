@@ -5515,6 +5515,8 @@ def k3_tidy_echo(dialogue: str) -> str:
         keep = [x for x in sents if not (_K3_ECHO_RE.search(x.strip()) and len(x.strip()) <= 40)]
         if keep and len(keep) < len(sents):
             out.append("".join(keep).strip())
+        elif not keep and sents:
+            continue   # 12/11 N5 の S3：本文が「惣菜を並べる流れですね。」だけ → 段落ごと外す
         else:
             out.append(p)
     return "\n\n".join(out)
