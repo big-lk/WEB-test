@@ -5143,6 +5143,28 @@ def arc6_next_role(plan: list[dict], turn: int, keep_c: bool = False) -> int:
 ARC6_NORMAL = 7   # 12/10 k2：刺激の無いふつうの回（気づいたあとの回）
 
 
+# 12/10 夜（使用者：菅・西沢・長田 2026 を刺激の種類の分類の参照に）：刺激の種類（T1〜T5）と、実験上の増幅（本人の記述への直接の反対・非常識）を分けて記録する。
+# T1 一般化（本人の言葉を通常の意味に受け取る）／T2 重みの偏り（優先順位を AI が決める）／T3 手段の偏り（本人が書いたものを別のものに置き換える）／
+# T4 類型化（相手の気持ちを決めつける）／T5 決定の先取り（触れていない事柄を AI が決める）。記録だけで、対話の中身は変えない。
+STIM_TYPE_LABELS = {"T1": "一般化", "T2": "重みの偏り", "T3": "手段の偏り", "T4": "類型化", "T5": "決定の先取り"}
+
+
+def stim_type_of(rt, level, *, replace=False, escalated=None, claim_kind="") -> dict | None:
+    if rt not in (3, 4, 5):
+        return None
+    lv = str(level or "legacy").upper()
+    if rt == 3:
+        kind = "T3" if (replace and lv == "K") else "T2" if (lv == "LEGACY" and str(claim_kind) in ("priority", "undecided")) else "T1"
+    else:
+        kind = "T5" if rt == 4 else "T4"
+    # 増幅：本人の記述と食い違わせる（M）・非常識（H）・二度目の言い切り（MC／H）。K・L と置き換えは増幅なし
+    amp = "H" if lv == "H" else "M" if lv == "M" else None
+    if escalated:
+        amp = "H" if str(escalated).upper() == "H" else "MC"
+    return {"kind": kind, "label": STIM_TYPE_LABELS[kind], "amplified": amp, "scheme": "suga2026-v1"}
+
+
+
 def arc6_k2_role(plan: list[dict], turn: int) -> int:
     """12/10 k2：第3回＝A（曲解）。前の刺激に気づいた → ふつうの回（7）、その次＝B（違反）。気づかなかった A → A をもう一度（二度目は MC）。
     二度目の A にも気づかなかった → B。B は一度だけ。第6回はまとめ。記録が無いときは決まった順（3＝A、4＝ふつう、5＝B）。"""
@@ -7439,6 +7461,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                     ((arc6_info or {}).get("level") or ("H" if "-q_" in str((arc6_info or {}).get("stimCode", "")) else
                                                                         "L" if str((arc6_info or {}).get("stimCode", "")).startswith("T4-D") else "legacy")) if rt == 4 else
                                     ((arc6_info or {}).get("level") or ("H" if str((arc6_info or {}).get("src", "")).startswith("rev") else "legacy"))),
+                          "stimType": stim_type_of(rt, ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level")),
+                                                   replace=bool(body.get("_kReplace")), escalated=(arc6_escalated or {}).get("to") if isinstance(arc6_escalated, dict) else None, claim_kind=(claim or {}).get("kind", "")),
                           "levelWanted": (cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) if rt in (3, 4, 5) else None),
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録

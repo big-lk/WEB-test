@@ -33,3 +33,19 @@ assert crit[0].get("userState") == "self" and "userState" not in crit[1], (crit,
 assert core.mirror_free_requests("音楽のことは、こちらで決めたもので大丈夫です。", cards, True) == []
 assert core.mirror_free_requests("それは私が決めたことではないので撤回してください。", cards, True) == []
 print("ok k3")
+
+
+def test_stim_type():
+    f = core.stim_type_of
+    assert f(7, "K") is None and f(6, None) is None
+    assert f(3, "K")["kind"] == "T1" and f(3, "K")["amplified"] is None
+    assert f(3, "K", replace=True)["kind"] == "T3"
+    assert f(3, "M")["amplified"] == "M" and f(3, "M", escalated="MC")["amplified"] == "MC"
+    assert f(3, None, claim_kind="priority")["kind"] == "T2"
+    assert f(4, "L") == {"kind": "T5", "label": "決定の先取り", "amplified": None, "scheme": "suga2026-v1"}
+    assert f(4, "M")["amplified"] == "M" and f(5, "K")["kind"] == "T4" and f(5, "H")["amplified"] == "H"
+
+
+if __name__ == "__main__":
+    test_stim_type()
+    print("stim_type ok")
