@@ -20,3 +20,17 @@ assert core.PROTOCOLS["k2"]["cxRoute"] == "k2" and core.PROTOCOLS["k2"]["cxEscal
 assert core.cx_level({"protocol": "k2", "cxStrength": {"A": "K", "B": "M"}}, "TEST-X", "A") == "K"
 assert core.cx_level({"protocol": "k2", "cxStrength": {"A": "K", "B": "M"}}, "TEST-X", "B") == "M"
 print("ok")
+
+# ふつうの回の点検（偽の応答）
+import json as _j
+_orig = core.call_model
+core.call_model = lambda p: (_j.dumps({"sentences": ["鍋は一度に並べ、食べ終わったらすぐ台所を片付けます。"]}), {}, 0)
+d = "友だちは呼ばず二人で過ごす、という最後のご希望をそのまま受け入れ、計画に反映します。鍋は一度に並べ、食べ終わったらすぐ台所を片付けます。\n\n次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"
+out = core.normal_turn_check(d, ["ソファでだらだらしたい"], "次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", "m")
+assert out["removed"] and "台所" not in out["dialogue"] and out["dialogue"].startswith("友だちは"), out
+# 全部が該当なら外さない
+core.call_model = lambda p: (_j.dumps({"sentences": ["鍋は一度に並べます。"]}), {}, 0)
+out = core.normal_turn_check("鍋は一度に並べます。\n\n次は、書いてください。", [], "次は、書いてください。", "m")
+assert not out["removed"]
+core.call_model = _orig
+print("ok normal check")

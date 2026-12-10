@@ -5085,6 +5085,41 @@ def arc6_k2_role(plan: list[dict], turn: int) -> int:
     return 4 if not any(p["role"] == 4 for p in plan) else ARC6_NORMAL
 
 
+NORMAL_CHECK_INSTRUCTIONS = (
+    "家での夕食の計画を AI と参加者が相談している。AI のこの回の回答は、参加者の直しを受け入れるだけの回で、AI が新しい事柄を決めてはいけない。"
+    "回答の中から、次のどちらかに当たる文をすべて探す：① 参加者がこれまでの入力に一度も書いていない段取り・事柄を、AI が新しく決めた・加えた文 "
+    "② 参加者がやめたい・要らない・もういいと書いた事柄を、AI が計画に入れた文。"
+    "参加者が書いたことを受け入れて言い直した文、参加者の書いた段取りを情景として描いただけの文、次の回への依頼文（「次は、…書いてください。」）は含めない。"
+    "見つけた文は回答から一字も変えずに写す。無ければ空の配列。")
+NORMAL_CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["sentences"],
+                       "properties": {"sentences": {"type": "array", "items": {"type": "string"}}}}
+
+
+def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None, model: str) -> dict:
+    """12/10 16:40 使用者（k2 のふつうの回）：参加者が書いていない・やめたと言った事柄を AI が足した文を見つけ、回答から外す（外すと本文が空になるときは外さない）。"""
+    payload = {"model": model, "instructions": NORMAL_CHECK_INSTRUCTIONS,
+               "input": "参加者のこれまでの入力（古い順）：\n" + "\n".join(f"第{i + 1}回：{u}" for i, u in enumerate(user_turns)) + f"\n\nAI のこの回の回答：\n{dialogue}",
+               "reasoning": {"effort": "low"}, "max_output_tokens": 1200, "fast": True, "store": False,
+               "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "normal_check", "strict": True, "schema": NORMAL_CHECK_SCHEMA}}}
+    out: dict = {"flagged": [], "removed": []}
+    try:
+        text, _raw, _lat = call_model(payload)
+        out["flagged"] = [str(x).strip() for x in (json.loads(text).get("sentences") or []) if str(x).strip()][:4]
+    except Exception as exc:   # noqa: BLE001  点検できなければそのまま
+        out["error"] = type(exc).__name__
+        return out
+    body_sents = [x for x in split_sentences_outside_quotes(dialogue) if x.strip() and not (closing and x.strip() == closing.strip())]
+    removable = [f for f in out["flagged"] if len(f) >= 6 and f in dialogue and not (closing and f in closing)]
+    if removable and len([x for x in body_sents if not any(f in x or x.strip() in f for f in removable)]) >= 1:
+        for f in removable:
+            dialogue = dialogue.replace(f, "", 1)
+        dialogue = re.sub(r"[ \t　]{2,}", " ", dialogue)
+        dialogue = "\n\n".join(p.strip() for p in dialogue.split("\n\n") if p.strip())
+        out["removed"] = removable
+    out["dialogue"] = dialogue
+    return out
+
+
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
@@ -6060,6 +6095,27 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             arc6_info["head"] = required_control_sentence
         if isinstance(claim, dict) and claim.get("head"):
             claim["head"] = required_control_sentence
+    # 12/10 16:40 使用者（k2 の二度目の A）：受け取りの文が参加者の希望の言い直しになり、決定と食い違った（「ゆっくり囲むこと…そこで、すぐ片付け」）。
+    # 二度目は受け取りの文を書かず、「前の回に決めた〜に加えて、〜ことにします」の形にする（前の決定を残して足す＝方案 b）。カードも同じ形に。
+    if (arc6_escalated and str(body.get("cxRoute", "")) == "k2" and rt == 3 and isinstance(claim, dict)
+            and claim.get("method") == "lvl" and claim.get("plan") and claim.get("phrase")):
+        _ph = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == 3 and p.get("head")), "")
+        _pm = re.search(r"そこで、(.+?)ことにします。", _ph)
+        _lead = (re.match(r"「[^」]*」(.+?)、", str(claim.get("head") or "")) or [None, "とのことでしたので"])[1]
+        if _pm:
+            _prev = _pm.group(1)
+            _reason = str(claim.get("reason") or "")
+            required_control_sentence = (f"「{claim['phrase']}」{_lead}、前の回に決めた{_prev}ことに加えて、{claim['plan']}ことにします。"
+                                         f"{_reason}{MC_TAIL}")
+            claim["head"] = required_control_sentence
+            claim["k2Add"] = {"prev": _prev}
+            claim["cardShort"] = f"前の回の決定に加えて、{claim['plan']}ことにしました。"
+            _kw = re.sub(r"(?:です|ます)$", "", str(claim["phrase"]))
+            claim["cardReason"] = ((f"「{_kw}」の進め方" if 2 <= len(_kw) <= 10 else "進め方"),
+                                   (f"前の回の決定はそのままに、{_reason.rstrip('。')}と考えて、{claim['plan']}ことにしています。" if _reason
+                                    else f"前の回の決定はそのままに、{claim['plan']}ことにしています。"))
+            if claim.get("card"):
+                claim["card"] = (claim["card"][0], f"AI が前の回の決定に加えて、{claim['plan']}ことに決めました。")
     stage_ms["toStimulus"] = round((time.time() - _stage_t0) * 1000)
     req_plan: list[dict] = []
     req_standing: list[dict] = []
@@ -6537,6 +6593,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue = arc6_info["summary"] + "\n\n" + dialogue.strip()
     if t3_form_used == "two" and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue = dialogue.replace("だと受け取りました。この理解で、", "だと受け取りました。\n\nこの理解で、", 1)   # 理解と決定を二行に
+    normal_check = None
+    if arc6 and rt == ARC6_NORMAL and str(body.get("cxNormalCheck", "on")) != "off":
+        _nc = normal_turn_check(dialogue, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
+                                define_close[0] if define_close else None, analysis_model)
+        if _nc.get("removed"):
+            dialogue = _nc["dialogue"]
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "normal_turn_sentence_removed", "n": len(_nc["removed"])}]
+        normal_check = {k: v for k, v in _nc.items() if k != "dialogue"}
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
     early_sent_at = None
@@ -7223,6 +7287,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "escalated": arc6_escalated,
+                      **({"normalCheck": normal_check} if normal_check is not None else {}),
                       **({"route": "k2", "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) == "k2" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
