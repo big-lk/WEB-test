@@ -824,7 +824,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         sv = json.loads(call(shift_payload(model, user_turns, interview, got["head"]))[0])
                         got["verify"] = sv
                         # lvl44（k3 の中の段）：置き換えは「本人の書いたものを別のものに替える」ので conflict も通す（same だけ落とす）
-                        if sv.get("reading") not in (("shift", "conflict") if k_replace else ("shift",)) or not sv.get("ordinary"):
+                        # lvl50：k3 の中（価値の一般化）も conflict を通す（大事にしていた中身を抜くと、本人の文のどれかとは食い違いやすい。強との違いは「採らず」と言い切らず受け取りで済ませる形）
+                        if sv.get("reading") not in (("shift", "conflict") if (k_replace or value_level) else ("shift",)) or not sv.get("ordinary"):
                             got, why = None, "shift_" + str(sv.get("reading")) + ("" if sv.get("ordinary") else "_odd")
                         elif (k_replace or value_level) and sv.get("realizes") is False:
                             got, why = None, "plan_not_meaning"   # lvl47（12/10 V1c の H4・V3r の K8：受け取りと段取りが別の事柄・逆向き）
