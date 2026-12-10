@@ -972,6 +972,9 @@ document.documentElement.dataset.layout = LAYOUT_VARIANT;
 if (FLOW2) document.documentElement.dataset.flow2 = "1";
 // 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
 if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
+// 12/10 使用者：三つのボタンの地の色を薄く分ける（両群とも同じ。選んだ状態は従来どおり青）。k1 では既定、ほかは ?btn=tint のときだけ。
+const BUTTON_TINT = PROTOCOL === "k1" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
+if (BUTTON_TINT) document.documentElement.dataset.btntint = "1";
 const LAYOUT_NAME = FLOW2 ? "flow2" : LAYOUT_VARIANT;  // 記録用の名前
 // 回答の書き方：flow2 は "open"（長め・入力に合わせる）。比較用に ?style=open|default で切り替えられる。
 const DIALOGUE_STYLE = ["open", "default"].includes(QUERY.get("style")) ? QUERY.get("style") : (FLOW2 ? "open" : "default");
@@ -2295,6 +2298,7 @@ els.setupForm.addEventListener("submit", async (event) => {
   const experimentVariant = locked ? "generic_unranked" : String(data.get("experimentVariant") || "standard");
   session = newSession(participantId, locked ? "UI_B" : String(data.get("condition")), experimentVariant);
   if (PROTOCOL) session.protocol = PROTOCOL;
+  if (BUTTON_TINT) session.buttonTint = "v1";
   session.experimenterChecks = data.getAll("checks");
   session.aiSignal = AI_SIGNAL;
   session.freshFrame = SHOW_FRESH_FRAME;
