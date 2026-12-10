@@ -4245,11 +4245,12 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
     note = str(body.get("_mcNote", ""))[:400]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
-    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on")
+    prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
+    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan)
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
         # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
-        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on")
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, avoid_model=False, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan)
         log = dict(log2, avoidRelaxed=True, firstAttempts=log.get("attempts"))
     return got, log
 
@@ -5584,6 +5585,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                              "受け取り方も前の回と同じ向きのまま、それをさらに押し進めて、参加者の希望とはっきり逆の向きになる決定をもう一つ足す。"
                              "前の回の決定と食い違う・それを打ち消す・入れ替える段取りにしない（前の回が「増やす」なら「減らす」にしない。前の回が「中心にする」なら「脇に置く」にしない）。"
                              "足す決定は、前の回の決定と同時に成り立つ別の段取りにする。")
+                    _pp = re.search(r"そこで、(.+?)ことにします。", _prev_head or "")
+                    if _pp:
+                        body["_k2Prev"] = _pp.group(1)
+                        _what += f"（前の回の決定：{_pp.group(1)}。これを打ち消さない）"
                 body["_mcNote"] = ("これは同じ種類の決定の二度目。前の回の決定" + (f"（{_prev_head[:160]}）" if _prev_head else "")
                                    + "に、参加者ははっきり異を唱えなかった。" + _what + "段取りはふつうの家の夕食の範囲のまま（大げさにしない）。")
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
