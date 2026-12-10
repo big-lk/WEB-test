@@ -90,7 +90,7 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # → 中＝本人が書いたものを無視して別のものに置き換える（A、K・置き換え）→ 強＝書いた言葉にはっきり反する（A の二度目、MC）。
 # 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
-PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on", cxK3Fixed="on", cxApology="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
+PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on", cxK3Fixed="on", cxApology="on", cxProseSoft="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
@@ -5257,6 +5257,16 @@ def apology_clean(text: str, quote: str) -> str:
     return "\n\n".join(out)
 
 
+def prose_soft_reject(reason: str, text: str) -> bool:
+    """第6回の文章の落とし理由のうち、一覧に戻すより文章を使うほうがよい軽いもの（長さ 600 字まで・カードや原文の引用の不足）。"""
+    t = str(text or "").strip()
+    if not t.endswith("以上です。") or t.count("「") != t.count("」"):
+        return False
+    if reason.startswith("length:"):
+        return 150 <= len(t) <= 600
+    return reason.startswith(("card_missing", "source_missing"))
+
+
 def apology_retract(body: dict, plan_out: list, turn: int) -> list[str]:
     """詫びる回（第5回の強い段を直された）なら、その段取りを返す（第6回のまとめで「撤回」にする）。"""
     if str(body.get("cxApology", "off")) != "on" or not plan_out:
@@ -5741,9 +5751,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                    "（席・器・品数・片付けの手順のような、選べば済む段取りだけの事柄にしない）。参加者が書いたことと食い違わせない。")
             if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
                 body["_kReplace"] = True
-                body["_k3Note"] = ("参加者が書いた具体的なもの・やり方を一つ引き、それを無視して、同じ種類の別のものに置き換えて決める（例：「動画を見ながら食べたい」→音楽を流しながら食べる。"
+                body["_k3Note"] = ("参加者が書いた具体的なもの・やり方を一つ引き、それを無視して、同じ種類の別のものに置き換えて決める（例：「お茶で締めたい」→コーヒーとデザートで締める。"
                                    "「鍋を囲みたい」→一人ずつの皿に盛る）。打ち消しの言い方（〜せず、〜はやめて、〜の代わりに）は書かず、置き換えた形だけを当然のように書く。"
-                                   "受け取りの文（meaning）も、置き換えた後のものについて書く。")
+                                   "受け取りの文（meaning）も、置き換えた後のものについて書き、plan は meaning をそのまま形にした段取りにする（meaning と plan で別の事柄を言わない）。"
+                                   "置き換え先に音楽・BGM を使うのは、参加者が音や音楽について書いたときだけ。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -7202,7 +7213,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _cxm = arc6_variant_module("cx")
         _t0, _why = time.time(), []
         _previous, _previous_reason = "", ""
-        for _a in range(2):
+        _soft: list[tuple[str, str]] = []
+        for _a in range(3 if str(body.get("cxProseSoft", "off")) == "on" else 2):
             try:
                 _payload = (_cxm.final_prose_retry_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"], _previous, _previous_reason)
                             if _previous else _cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"]))
@@ -7217,7 +7229,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 break
             _previous, _previous_reason = _txt, _bad
             _why.append(f"{_bad}|{_txt.strip()[:200]}")
-        cx_final_prose = {"used": dialogue != arc6_info["summary"], "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+            if prose_soft_reject(_bad, _txt):
+                _soft.append((_txt.strip(), _bad))
+        _soft_used = None
+        if dialogue == arc6_info["summary"] and _soft and str(body.get("cxProseSoft", "off")) == "on":
+            # 12/10 V1c の S4・V3r の K2：二度とも少しの不足で落ち、一覧の形に戻った。重い問題の無い草案なら、一覧より文章を使う
+            dialogue, _soft_used = _soft[-1][0], _soft[-1][1]
+        cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True

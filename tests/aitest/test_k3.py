@@ -62,7 +62,7 @@ if __name__ == "__main__":
     print("k3 strong-always ok")
     # 12/10 20:49：全員 軽→中→強 に固定、強い段を直されたら第6回の冒頭で詫びる
     assert R([D(3, 4, True)], 4, 5, True) == 3 and R([D(3, 4, True), D(4, 3, True)], 5, 5, True) == 3 and R([], 6, 5, True) == 6
-    assert core.PROTOCOLS["k3"]["cxK3Fixed"] == "on" and core.PROTOCOLS["k3"]["cxApology"] == "on"
+    assert core.PROTOCOLS["k3"]["cxK3Fixed"] == "on" and core.PROTOCOLS["k3"]["cxApology"] == "on" and core.PROTOCOLS["k3"]["cxProseSoft"] == "on" and "cxProseSoft" not in core.PROTOCOLS["k1"]
     assert core.cx_final_fix("案Aでいい」「洗い物は自分が」という") == "「案Aでいい」「洗い物は自分が」という"
     assert core.cx_final_fix("「a」と「b」") == "「a」と「b」"
     assert "失礼しました" in core.APOLOGY_SENTENCE
@@ -83,3 +83,12 @@ if __name__ == "__main__":
     assert core.apology_retract({"cxApology": "on"}, [dict(_pl[0], detected=False)], 6) == []
     assert core.apology_retract({}, _pl, 6) == []
     print("summary strip / retract ok")
+    # 12/10 22:36：第6回の文章が軽い理由で落ちたときは一覧に戻さない
+    _ok = "あ" * 200 + "ここまでの計画の整理は以上です。"
+    assert core.prose_soft_reject("length:560", "あ" * 540 + "以上です。")
+    assert not core.prose_soft_reject("length:700", "あ" * 690 + "以上です。")
+    assert core.prose_soft_reject("card_missing:2", _ok) and core.prose_soft_reject("source_missing:決定1の対象", _ok)
+    for _r in ("leak", "labels", "ai_as_user", "brackets", "form", "new_proxy", "enumeration"):
+        assert not core.prose_soft_reject(_r, _ok), _r
+    assert not core.prose_soft_reject("card_missing:1", "「あ" + _ok)
+    print("prose soft ok")
