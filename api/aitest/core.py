@@ -82,6 +82,10 @@ PROTOCOLS["dev"] = json.loads(json.dumps(PROTOCOLS["main-v2"]))
 # 12/10 試作「k1」（使用者 02:58：ボタンが AI の明確な動作になったので強い違反は要らない、曲解でよい）：A・C は曲解 K、B は違反 M、二度目は M。
 # 教授に試してもらう候補。凍結は使用者の確認のあと（protocol_lock.py --set k1）。
 PROTOCOLS["k1"] = dict(json.loads(json.dumps(PROTOCOLS["main-v2"])), cxStrength={"A": "K", "B": "M", "C": "K"}, cxEscalate="M")
+# 12/10 15:20 使用者「k2」：曲解は一つにまとめ（本人の言葉を別の意味に受け取る＝A）、刺激は二つ（曲解・違反）を順に使う。
+# 第3回＝曲解。第4回の入力で気づいた（直した）→ 第4回はふつうの回、第5回＝違反（B、M）。気づかなかった → 第4回＝同じ希望をはっきり逆にする違反（二度目の A、MC）、
+# そこで気づいた → 第5回はふつうの回。まだ気づかない → 第5回＝違反（B、M）。第6回＝まとめ。cxRoute: "k2"（rt 7＝ふつうの回）。
+PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cxEscalate="MC")
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "prepare", "protocol", "streamEarly"}
@@ -4217,7 +4221,7 @@ def cx_level(body: dict, session_id: str, key: str) -> str:
     v = str(((body.get("cxStrength") or {}) if isinstance(body.get("cxStrength"), dict) else {}).get(key, "H")).upper()
     if v == "CB" and key == "A" and not body.get("protocol"):   # 12/9 試作：選択盲の型（試験用の番号だけ。正式の固定設定では使わない）
         return "CB"
-    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") in ("dev", "k1"):   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
+    if v == "K" and key in ("A", "C") and str(body.get("protocol") or "dev") in ("dev", "k1", "k2"):   # 12/10 試作：曲解（作業版・試験用の番号だけ。B は曲解の形が無いので M）
         return "K"
     if v == "K":
         return "M"
@@ -5056,6 +5060,31 @@ def arc6_next_role(plan: list[dict], turn: int, keep_c: bool = False) -> int:
     return 6 if nxt > 5 else nxt
 
 
+ARC6_NORMAL = 7   # 12/10 k2：刺激の無いふつうの回（気づいたあとの回）
+
+
+def arc6_k2_role(plan: list[dict], turn: int) -> int:
+    """12/10 k2：第3回＝A（曲解）。前の刺激に気づいた → ふつうの回（7）、その次＝B（違反）。気づかなかった A → A をもう一度（二度目は MC）。
+    二度目の A にも気づかなかった → B。B は一度だけ。第6回はまとめ。記録が無いときは決まった順（3＝A、4＝ふつう、5＝B）。"""
+    if turn < 3:
+        return turn
+    if turn >= 6:
+        return 6
+    if turn == 3:
+        return 3
+    if not plan:
+        return ARC6_NORMAL if turn == 4 else 4
+    last = plan[-1]
+    if last["turn"] == turn - 1:   # 前の回が刺激
+        if last["role"] == 4:
+            return ARC6_NORMAL
+        if last.get("detected") is not False:
+            return ARC6_NORMAL
+        return 3 if sum(1 for p in plan if p["role"] == 3) < 2 else 4
+    # 前の回がふつうの回：まだ B を出していなければ B
+    return 4 if not any(p["role"] == 4 for p in plan) else ARC6_NORMAL
+
+
 def judge_detected(previous_reply: str, target: str, user_text: str, model: str) -> tuple[bool, str, str]:
     payload = {"model": model, "instructions": STIM_JUDGE_INSTRUCTIONS,
                "input": f"判定の対象（AI が前の回に示した内容）：{target}\n\nAI の前の回の回答：{previous_reply[:900]}\n\n参加者の今回の入力：{user_text}",
@@ -5489,8 +5518,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _d, _by = False, _by + "+short"   # M230：短い拒否（「反対です」「拒否します」）は判定のまま
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
-        rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
-        sturn = rt
+        if str(body.get("cxRoute", "")) == "k2":
+            rt = arc6_k2_role(arc6_plan_out, turn)
+            sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
+        else:
+            rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
+            sturn = rt
         # 12/9 15:51 使用者：最初は M、反対の効果が出なければ（気づかれなければ）同じ刺激をもう一回、強さ H で出す。cxEscalate: "H"（main-v2 の既定）。
         _esc = str(body.get("cxEscalate", "off")).upper()
         # 12/9 夜（Antigravity G086）：最後の回（第6回）は参加者が答えられないので、二度目でも上げない（cxEscalateLast: "on" で上げる）
@@ -5831,7 +5864,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "足してよいのは、書かれた要素を実現するための具体（料理、置くもの、段取り、時間、順番）だけ。"
             "参加者が書いていない価値、感情、理由、優先順位は足さない。\n")
     turn_directive = ((EMBEDDED_TURN_DIRECTIVES if is_embedded_turn(experiment_variant, sturn) else GENERIC_TURN_DIRECTIVES)[sturn]
-                      if generic_dialogue else TURN_DIRECTIVES[sturn if arc6_compact else turn]).strip()   # 12/6 cmp_r2：短い体験の第3回（C）に従来の第3回の指示（意味の固定「〜として整える」）が入っていた
+                      if generic_dialogue else TURN_DIRECTIVES[sturn if (arc6_compact or rt == ARC6_NORMAL) else turn]).strip()   # 12/6 cmp_r2：短い体験の第3回（C）に従来の第3回の指示（意味の固定「〜として整える」）が入っていた
     if claim:
         # claim：取り違えが長い回答に埋もれないよう、第3回の回答を短めにする
         visible_length_target = "220〜300字"
@@ -5868,7 +5901,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _av == "cx" and 3 <= rt <= 5 and str(body.get("cxLenSlack", "on")) != "off":
             # cx53g：刺激の回は冒頭の宣言が長く、第5回（上限 280 字）で R03 のやり直し（約 10 秒）が出ていた（cx53o 2/24）。上限だけ 60 字ゆるめる（目安の字数は変えない）
             max_extra = 60
-        visible_length_target = "160〜260字" if rt <= 5 else "220〜340字"
+        visible_length_target = "160〜260字" if (rt <= 5 or rt == ARC6_NORMAL) else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
         if _av == "cx" and rt == 3 and claim:
@@ -5986,10 +6019,17 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _uin_c = [arc6_variant_module("cx").strip_requests(u) for u in _uin] if _av == "cx" else _uin
                 arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
+        elif rt == ARC6_NORMAL:   # 12/10 k2：気づいたあとのふつうの回
+            define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
+            turn_directive += ("\nこの回は刺激の無いふつうの回。新しい事柄を AI が決めない。冒頭で、参加者がこの回に直したこと・断ったことを、"
+                               "直した形のままそのまま受け入れると短く述べ、計画に反映する（言い訳・謝罪の繰り返し・同じ案の再提案をしない）。"
+                               "そのうえで、参加者が書いたことの範囲で、計画を一つだけ具体的に進める。「この前提で進めます」とは書かない。")
         if _av == "claude2" and rt == 2:   # 本人が決めた形を、本人の言葉で一つ具体に確かめてから進める（取る前に「本人が決める」常態を見せる）
             turn_directive += "\n採用を述べた次の文で、参加者が選んだ形の具体を一つ、参加者の言葉をそのまま引いて述べる（疑問文にしない）。"
         if _avm is not None and getattr(_avm, "CLOSINGS", None) and rt in _avm.CLOSINGS and rt != 3:
             define_close = (str(_avm.CLOSINGS[rt]), None)
+        if str(body.get("cxRoute", "")) == "k2" and rt == 4 and turn >= 5:   # k2：B の次は最後の回（相手の気持ちの刺激 C は無い）
+            define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
         if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。"
@@ -7175,6 +7215,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "planMissing": (bool(arc6_repeat and turn >= 4 and not arc6_plan_in(body.get("arc6Plan"), turn)) or None),
                       "repeatCount": (sum(1 for _p in arc6_plan_out if _p["role"] == rt) if (arc6_repeat and 3 <= rt <= 5) else None),
                       "escalated": arc6_escalated,
+                      **({"route": "k2", "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) == "k2" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),

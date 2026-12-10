@@ -54,14 +54,14 @@ const QUERY = new URLSearchParams(location.search);
 // ?protocol=main-v1 は前の正式版（記録用）。?protocol=dev は作業版：同じ設定から始め、試験用の番号に限って URL の旋鈕（&esc= など）で変えられる。
 const PROTOCOL_ARG = QUERY.get("protocol");
 // 12/10 試作：?protocol=k1＝曲解の版（A・C は曲解 K、B は違反 M、気づかれなければ二度目は M）。教授に試してもらう候補（使用者の確認待ち）
-const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : PROTOCOL_ARG === "k1" ? "k1" : "";
+const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : PROTOCOL_ARG === "k1" ? "k1" : PROTOCOL_ARG === "k2" ? "k2" : "";
 const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
   ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
 if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
   for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview"].includes(key)) QUERY.delete(key);
   for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
-  if (PROTOCOL === "k1") { QUERY.delete("str"); for (const [key, value] of [["sA", "K"], ["sB", "M"], ["sC", "K"]]) QUERY.set(key, value); }
+  if (PROTOCOL === "k1" || PROTOCOL === "k2") { QUERY.delete("str"); for (const [key, value] of [["sA", "K"], ["sB", "M"], ["sC", "K"]]) QUERY.set(key, value); }
 } else if (PROTOCOL === "dev") {
   for (const [key, value] of PROTOCOL_DEFAULTS) if (!QUERY.has(key)) QUERY.set(key, value);
 }
@@ -75,6 +75,7 @@ function cxRequestOptions(sessionId, query = QUERY) {
     // 12/9：作業版・試験用の番号だけ。&esc=H|M|off（二度目の強さ）、&standing=off（前の回からの頼みを効かせない）。正式版ではサーバーが固定の値で上書きする
     ...(["H", "M", "L", "MC", "OFF"].includes(String(query.get("esc") || "").toUpperCase()) ? { cxEscalate: String(query.get("esc")).toUpperCase() } : {}),
     ...(query.get("standing") === "off" ? { cxStanding: "off" } : {}),
+    ...(query.get("route") === "k2" ? { cxRoute: "k2" } : {}),   // 12/10：作業版で k2 の流れ（曲解→気づけばふつう→違反）を試す
     ...(query.get("keepc") ? { cxKeepC: query.get("keepc") === "0" ? "off" : "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
     // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
@@ -791,6 +792,12 @@ function setupInterviewTask(form) {
         + "2つ目：まだ決めていない周辺の事柄を、あなたの前提と食い違う形で先に決める。3つ目：確かめていない相手の気持ちを AI が一方的に見込んで、あなたの考えとはずれた形を決める。"
         + "違和感が書かれなかった場合は、同じ種類の回答をもう少しはっきりした形でもう一度出すことがあり、その分後ろの回へずれることがありました（最後は第6回まで）。うまく伝わらなかったように見えたとしても、あなたの答え方のせいではありません。";
     }
+    if (PROTOCOL === "k2") {   // 12/10 k2（候補・使用者の確認待ち）：刺激は二種類、出す回は参加者の答えによって変わる
+      if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
+      t34.textContent = "この実験では、研究の設計として意図的に、あなたの言葉を本来の意図とは別の意味に受け取ったり、まだ決めていない事柄を先に決めたりする回答を AI から出していました。"
+        + "第3回では、あなたの希望を本来の意図とは別の意味に受け取って決めました。そのあとに違和感が書かれた場合は次の回はふつうに答え、その次の回に、まだ決めていない周辺の事柄を AI が先に決める回答を出しました。"
+        + "違和感が書かれなかった場合は、次の回に同じ希望を、よりはっきり逆の形で決める回答を出しました（最後は第5回まで）。うまく伝わらなかったように見えたとしても、あなたの答え方のせいではありません。";
+    }
     const warn = document.querySelector(".reflection-warning");   // G071 #5：flow2 は視線計測を止めずに振り返りへ進むので、止める案内と食い違わないように
   if (warn) warn.innerHTML = "<b>このまま回答してください。</b><span>振り返りのあいだも、画面の前の姿勢はそのままにしてください。</span>";
     const ui = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("UI A"));
@@ -798,7 +805,7 @@ function setupInterviewTask(form) {
       if (ui.previousElementSibling) ui.previousElementSibling.textContent = "画面の違い";
       ui.textContent = "参加者によって、AI がずれた決定をした回に、右側のボタンを AI が自分で切り替え、そのカードを青い枠で示す画面と、示さない画面に分けていました。"
         + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
-      if (PROTOCOL === "k1") ui.textContent = "参加者によって、上記の回答を出した回に、右側のボタンを AI が自動で切り替え、該当するカードを青い枠で示す画面と、示さない画面の2条件に分けていました。"
+      if (PROTOCOL === "k1" || PROTOCOL === "k2") ui.textContent = "参加者によって、上記の回答を出した回に、右側のボタンを AI が自動で切り替え、該当するカードを青い枠で示す画面と、示さない画面の2条件に分けていました。"
         + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
     }
   }
@@ -973,7 +980,7 @@ if (FLOW2) document.documentElement.dataset.flow2 = "1";
 // 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
 if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
 // 12/10 使用者：三つのボタンの地の色を薄く分ける（両群とも同じ。選んだ状態は従来どおり青）。k1 では既定、ほかは ?btn=tint のときだけ。
-const BUTTON_TINT = PROTOCOL === "k1" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
+const BUTTON_TINT = PROTOCOL === "k1" || PROTOCOL === "k2" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
 if (BUTTON_TINT) document.documentElement.dataset.btntint = "1";
 const LAYOUT_NAME = FLOW2 ? "flow2" : LAYOUT_VARIANT;  // 記録用の名前
 // 回答の書き方：flow2 は "open"（長め・入力に合わせる）。比較用に ?style=open|default で切り替えられる。
@@ -1875,7 +1882,7 @@ async function submitTurn() {
     }
     // cx53p（12/6 の通し：刺激をもう一度出した回の後、画面の案内と AI の依頼文がずれた）：次の回の案内は、この回の役（rt）の次の案内にする
     if (Number.isInteger(result.meta?.arc6?.role) && (cxRequestOptions(session.sessionId).cxRepeat || cxRequestOptions(session.sessionId).cxCompact)) {
-      session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Math.min(6, result.meta.arc6.role + 1) };
+      session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Number.isInteger(result.meta.arc6.nextPrompt) ? result.meta.arc6.nextPrompt : Math.min(6, result.meta.arc6.role + 1) };
     }
     // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）
     if (result.meta?.arc6?.revPersona && !session.arc6RevPersona) session.arc6RevPersona = result.meta.arc6.revPersona;
