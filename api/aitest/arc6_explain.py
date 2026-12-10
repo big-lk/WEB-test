@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19n"   # ex19n（12/11 G104）：強い段のメモを「採らずに決めた」の形に。   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
+REVISION = "ex19o"   # ex19o（12/11 N7）：直後に打ち消しが続く切り取りの引用を落とす。ex19n   # ex19n（12/11 G104）：強い段のメモを「採らずに決めた」の形に。   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
 _EX19J = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
@@ -445,6 +445,12 @@ def apply_explain(criteria: list[dict], raw: str, targets: list[int], user_turns
                     w = w.replace(f"「{q}」", q)
                 else:
                     bad_quote = q   # ex9（Codex M216）：打ち消しの向きが入力と逆の言い換えも、作り話として落とす
+        for q in _quotes(w):   # ex19o（12/11 N7 の S2）：入力にそのままあっても、直後に打ち消しが続く切り取り（「終わり方は決めた｜つもりはなく」）は向きが逆
+            fq = _flat(q)
+            if len(fq) >= 4 and fq in users_flat and fq not in _flat(dialogue) and not polarity(q):
+                tails = [users_flat[k + len(fq):k + len(fq) + 8] for k in [m.start() for m in re.finditer(re.escape(fq), users_flat)]]
+                if tails and all(re.match(r"(?:つもりはな|わけではな|わけじゃな|ことはな|のではな|くな|ない|なく|ず|ません)", t) for t in tails):
+                    bad_quote = q
         if bad_quote:
             log.append(f"explain_reject:{i}:invented_quote")
             continue
