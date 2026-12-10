@@ -127,7 +127,9 @@ class OfflineHandler(core.Handler):
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),
                                             list(body.get("userTurns", [])), list(body.get("interview", [])), decided=list(body.get("decided", [])) or None,
                                             calib=bool(body.get("calib")), fixed=bool(body.get("fixed")),
-                                            note=str(body.get("note", ""))[:400], k_replace=bool(body.get("kReplace")))
+                                            note=str(body.get("note", ""))[:800], k_replace=bool(body.get("kReplace")),
+                                            value_level=str(body.get("valueLevel", "")), avoid_plans=list(body.get("avoidPlans", [])) or None,
+                                            recent=list(body.get("recent", [])) or None)
                     self.send_json(200, {"got": got, "log": log})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "pick":   # 取り違えの案を作るだけ（点検を含む。12/1、回退の割合を対話なしで測る。開発用）
