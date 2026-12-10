@@ -873,7 +873,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                                 backups.append(got)
                             got, why = None, vwhy
                 except Exception as exc:   # noqa: BLE001
-                    got, why = None, f"call:{type(exc).__name__}"
+                    got, why = None, f"call:{type(exc).__name__}:{getattr(exc, 'code', '')}"   # 12/11：luna の失敗の中身を残す
+                    log.setdefault("errors", []).append(str(getattr(exc, "detail", "") or exc)[:240])
                 log["attempts"].append({"round": rnd + 1, "ok": bool(got), "why": why,
                                         **({"head": str((cand or {}).get("head", ""))[:160]} if (not got and cand) else {})})   # lvl28：落ちた案の冒頭（調べるため）
                 if got and calib and level == "M":

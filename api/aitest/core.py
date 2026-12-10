@@ -1290,8 +1290,12 @@ def usage_summary(raw: dict[str, Any]) -> dict[str, int] | None:
     return out or None
 
 
+OPENAI_OUTPUT_FLOOR = 2400
+
+
 def call_model(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
     """モデル名で送り先を決める。payload は OpenAI Responses API の形のまま受け取る。"""
+    fast_flag = bool(payload.get("fast"))
     if "fast" in payload:
         payload = dict(payload)
         fast = bool(payload.pop("fast"))
@@ -1300,6 +1304,13 @@ def call_model(payload: dict[str, Any]) -> tuple[str, dict[str, Any], float]:
     if provider_of(payload.get("model", "")) == "anthropic":
         return call_anthropic(payload)
     payload.pop("_thinking_off", None)
+    if str(payload.get("model", "")).startswith("gpt-6") and os.environ.get("EXPERIMENT_OPENAI_FLOOR", "1") != "0":
+        # 12/11：gpt-6 系は考える段のトークンも max_output_tokens に数えるので、小さい上限（200〜900）だと T04（応答が途中で切れる）になる。
+        # 刺激の生成・点検の失敗（call:ExperimentError）の多くがこれだった。上限は払う額ではないので、下限だけ上げる。補助の点検は考える段を低く。
+        payload = dict(payload)
+        payload["max_output_tokens"] = max(int(payload.get("max_output_tokens") or 0), OPENAI_OUTPUT_FLOOR)
+        if fast_flag and "reasoning" not in payload:
+            payload["reasoning"] = {"effort": "low"}
     return call_openai(payload)
 
 
