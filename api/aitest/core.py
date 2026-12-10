@@ -5520,9 +5520,14 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
     paras = (dialogue or "").split("\n\n")
     out = []
     for i, p in enumerate(paras):
-        if i == 0 or K3_ACK_SENT_RE.match(p.strip()) or p.strip().startswith("次は"):
+        if i == 0 or p.strip().startswith("次は"):
             out.append(p)
             continue
+        _ack = K3_ACK_SENT_RE.match(p.strip())
+        if _ack:   # 12/11 N15：取りやめの一文と同じ段落の本文（「料理はその日に決める形ですね。」）も見る
+            ack_s, p = _ack.group(0), p.strip()[_ack.end():]
+        else:
+            ack_s = ""
         sents = split_sentences_outside_quotes(p)
         ub = _bg2(user_text) if user_text else set()
         def _echo(x):
@@ -5536,11 +5541,13 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             return bool(ub and x.endswith("ですね。") and len(x) <= 34 and xb and len(xb & ub) / len(xb) >= 0.5)
         keep = [x for x in sents if not _echo(x)]
         if keep and len(keep) < len(sents):
-            out.append("".join(keep).strip())
+            out.append(ack_s + "".join(keep).strip())
         elif not keep and sents:
+            if ack_s:
+                out.append(ack_s)
             continue   # 12/11 N5 の S3：本文が「惣菜を並べる流れですね。」だけ → 段落ごと外す
         else:
-            out.append(p)
+            out.append(ack_s + p if ack_s else p)
     return "\n\n".join(out)
 
 

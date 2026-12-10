@@ -244,3 +244,14 @@ def test_n8():
 
 if __name__ == "__main__":
     test_n8()
+
+
+def test_n15():
+    d = "H。\n\nなお、前の回にこちらで決めた「近況を話す」ことは、ご指摘を受けて取りやめます。料理はその日に決める形ですね。食卓には一品ずつ運びます。\n\n次は、…"
+    o = core.k3_tidy_echo(d, "料理はその日に決めます。")
+    assert "形ですね" not in o and "取りやめます" in o
+    print("OK n15")
+
+
+if __name__ == "__main__":
+    test_n15()
