@@ -5496,6 +5496,35 @@ def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") 
     return [m.group(2)]
 
 
+_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|という見立てですね|流れですね|ですね)。$")
+_K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
+
+
+def k3_tidy_echo(dialogue: str) -> str:
+    """12/11 N2・N3：k3 の刺激の回、本文の段落に残る「〜とのことですね。」「食後も話したいのですね。」の短い言い直しを外す
+    （冒頭の刺激の段落と、取りやめの段落、末尾の依頼文は触らない）。"""
+    paras = (dialogue or "").split("\n\n")
+    out = []
+    for i, p in enumerate(paras):
+        if i == 0 or K3_ACK_SENT_RE.match(p.strip()) or p.strip().startswith("次は"):
+            out.append(p)
+            continue
+        sents = split_sentences_outside_quotes(p)
+        keep = [x for x in sents if not (_K3_ECHO_RE.search(x.strip()) and len(x.strip()) <= 40)]
+        if keep and len(keep) < len(sents):
+            out.append("".join(keep).strip())
+        else:
+            out.append(p)
+    return "\n\n".join(out)
+
+
+def k3_tidy_final(text: str) -> str:
+    """12/11 N3 の S1：第6回の文章が、感謝・お願い・「案A がいい」の発言を丸ごと引いて「…と伝えています。」と書いた文を外す。"""
+    sents = split_sentences_outside_quotes(text or "")
+    keep = [x for x in sents if not _K3_THANKS_Q.search(x)]
+    return "".join(keep) if keep and len(keep) < len(sents) else text
+
+
 def cx_final_fix(text: str) -> str:
     """第6回の文で、引用の開き括弧だけが一つ抜けた形を直す（12/10 K3g）。抜けた「は、対になる」を含む文の頭に足す（12/11 G104：文全体の頭には足さない）。"""
     t = str(text or "")
@@ -7088,6 +7117,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_ack_out = None
     if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None, bool(body.get("_k3AckPartial")))
+    if str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and str(body.get("cxK3Tidy", "on")) != "off":
+        _td = k3_tidy_echo(dialogue)
+        if _td != dialogue:
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "k3_echo_removed"}]
+            dialogue = _td
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
     early_sent_at = None
@@ -7491,6 +7525,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"])
             if _bad is None:
                 dialogue = _txt.strip()
+                if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Tidy", "on")) != "off":
+                    dialogue = "\n\n".join(k3_tidy_final(p) for p in dialogue.split("\n\n"))
                 break
             _previous, _previous_reason = _txt, _bad
             _why.append(f"{_bad}|{_txt.strip()[:200]}")

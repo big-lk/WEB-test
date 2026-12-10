@@ -193,3 +193,15 @@ def test_n1_fixes():
 
 if __name__ == "__main__":
     test_n1_fixes()
+
+
+def test_n3_tidy():
+    d = "H。\n\n食後も話したいのですね。材料を切る人と火加減を見る人に分かれます。\n\n次は、…"
+    assert "ですね" not in core.k3_tidy_echo(d)
+    t = core.k3_tidy_final("お茶を味わいます。あなたは「案Aがいいですね。ありがとうございます。それでお願いします。」と伝えています。")
+    assert t == "お茶を味わいます。", t
+    print("OK n3 tidy")
+
+
+if __name__ == "__main__":
+    test_n3_tidy()
