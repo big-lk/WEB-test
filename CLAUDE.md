@@ -1113,3 +1113,8 @@
   確かめ（gpt-6-luna、H2・S2 の 2 名×6 回、Mac の run/tmp_capture/k3sc_L1_1211.json＝直す前、k3sc_L2_1211.json＝直した後）：直した 3 回とも取りやめの一文、依頼文の重なり 0。
   残り：母の還暦（H2）では強の段が本人が直したばかりの「いつも通り」に反対する形（その人物は他の希望を書かない）、強の生成に 149 秒、luna の call:ExperimentError。
   模擬の道具 `public/aitest/_dev_runner_k3sc.js`（Mac の run/ だけ。protocol dev に k3 の旋鈕と model を付ける、事後の気づきの判定なし、usage を記録）。
+- （12/11 02:39〜03:20 使用者：シナリオを Gemini と協働で仕上げ、今夜教授に送る。参照として完成度と正確さを高く）Antigravity G107 の 3 節を実装：
+  詫びた・直された決定を撤回にするとき部分受け入れ（cx_parts・cx_now）も消す／強の段は中の段で引いた言葉と同じ希望を引かない（lvl51 `avoid_quotes`、`_k3PriorQuotes`）／
+  一部受け入れの直し（`K3_PARTIAL_RE`）には「いったん決めずにおき、いただいたご希望に合わせて整えます」（候補）。
+  新しい記録 `tmp_capture/k3sc_L3_1211.json`（S2 夫婦・S4 弟、gpt-6-luna）：S2 は三段とも価値の水準、中に取りやめの一文、強に詫び。S4 は強の生成が call:ExperimentError ×6 で予備の型（「中心にすると決めた」）に落ち、詫びなし。
+  シナリオ v4（S2|L3）：`/mnt/user-data/outputs/k3_scenario/k3_シナリオ_20261211_v4.pdf`、協働の `evidence/E086_k3_シナリオv4/`、M329（G108 待ち）。作り方は /home/claude/k3v（annot2.py・mk5.py・pdfbase.py、リポジトリ外）。
