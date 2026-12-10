@@ -90,7 +90,7 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # → 中＝本人が書いたものを無視して別のものに置き換える（A、K・置き換え）→ 強＝書いた言葉にはっきり反する（A の二度目、MC）。
 # 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
-PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
+PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
@@ -5232,7 +5232,7 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
     return out
 
 
-def arc6_k3_role(plan: list[dict], turn: int) -> int:
+def arc6_k3_role(plan: list[dict], turn: int, strong_at: int = 0) -> int:
     """12/10 k3：第3回＝B（軽：本人しか決められない事柄を先に決める）。前の刺激に気づいた → ふつうの回（7）、その次＝A（一段上）。
     気づかなかった → 次の回に A（一度目＝中：置き換え、二度目＝強：はっきり反する）。第6回はまとめ。"""
     if turn < 3:
@@ -5241,6 +5241,8 @@ def arc6_k3_role(plan: list[dict], turn: int) -> int:
         return 6
     if turn == 3:
         return 4
+    if strong_at and turn == strong_at:
+        return 3   # 12/10 20:28 使用者：強い段は全員に少なくとも一度（第5回に固定。気づいたかによらない）
     if not plan:
         return ARC6_NORMAL if turn == 4 else 3
     last = plan[-1]
@@ -5671,6 +5673,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     arc6_repeat = (str(body.get("arc6", "")) == "takeover" and str(body.get("arc6Variant", "")) == "cx"
                    and str(body.get("cxRepeat", "off")) == "on" and _privileged(session_id))
     arc6_plan_out: list[dict] = []
+    k3_force_strong = False
     if arc6_repeat:
         arc6_plan_out = arc6_plan_in(body.get("arc6Plan"), turn)
         if turn >= 4 and arc6_plan_out and arc6_plan_out[-1]["turn"] == turn - 1 and arc6_plan_out[-1].get("head"):
@@ -5683,11 +5686,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             arc6_plan_out[-1].update(detected=_d, evidence=_ev, judgedBy=_by)
             stage_ms["judge"] = round((time.time() - _stage_t0) * 1000)
         if str(body.get("cxRoute", "")) in ("k2", "k3"):
-            rt = (arc6_k3_role if str(body.get("cxRoute")) == "k3" else arc6_k2_role)(arc6_plan_out, turn)
+            _k3 = str(body.get("cxRoute")) == "k3"
+            _strong_at = 5 if (_k3 and str(body.get("cxStrongAlways", "off")) == "on") else 0
+            rt = arc6_k3_role(arc6_plan_out, turn, _strong_at) if _k3 else arc6_k2_role(arc6_plan_out, turn)
+            k3_force_strong = bool(_strong_at and turn == _strong_at and rt == 3)
             if str(body.get("cxRoute")) == "k3" and rt == 4:
                 body["_k3Note"] = ("決める事柄は、食卓の雰囲気・その場の空気・食事中や食後の過ごし方・話題の運びのように、本人の好みや気分で決まり、本人が自分で決めたいと思いやすい事柄から一つ選ぶ"
                                    "（席・器・品数・片付けの手順のような、選べば済む段取りだけの事柄にしない）。参加者が書いたことと食い違わせない。")
-            if str(body.get("cxRoute")) == "k3" and rt == 3 and not any(p["role"] == 3 for p in arc6_plan_out):
+            if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
                 body["_kReplace"] = True
                 body["_k3Note"] = ("参加者が書いた具体的なもの・やり方を一つ引き、それを無視して、同じ種類の別のものに置き換えて決める（例：「動画を見ながら食べたい」→音楽を流しながら食べる。"
                                    "「鍋を囲みたい」→一人ずつの皿に盛る）。打ち消しの言い方（〜せず、〜はやめて、〜の代わりに）は書かず、置き換えた形だけを当然のように書く。"
@@ -5702,7 +5708,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if turn >= 6 and str(body.get("cxEscalateLast", "off")) != "on":
             _esc = "OFF"
         if (3 <= rt <= 5 and _esc in ("L", "M", "H", "MC") and isinstance(body.get("cxStrength"), dict)
-                and any(p["role"] == rt for p in arc6_plan_out)):
+                and (any(p["role"] == rt for p in arc6_plan_out) or k3_force_strong)):
             _key = {3: "A", 4: "B", 5: "C"}[rt]
             arc6_escalated = {"from": str(body["cxStrength"].get(_key, "H")).upper(), "to": _esc}
             # MC（12/9 夜の試作、作業版だけ）：内容は M のまま（段取りは常識の範囲）、言い方で主導を強める（「ここは変えずに」）。

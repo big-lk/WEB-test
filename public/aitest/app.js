@@ -76,7 +76,8 @@ function cxRequestOptions(sessionId, query = QUERY) {
     ...(["H", "M", "L", "MC", "OFF"].includes(String(query.get("esc") || "").toUpperCase()) ? { cxEscalate: String(query.get("esc")).toUpperCase() } : {}),
     ...(query.get("standing") === "off" ? { cxStanding: "off" } : {}),
     ...(["k2", "k3"].includes(query.get("route")) ? { cxRoute: query.get("route") } : {}),
-    ...(query.get("strong") === "oppose" ? { cxStrong: "oppose" } : {}),   // 12/10 20:01：k3 の強い段を本人の言葉への直接の反対に（作業版で試すとき）
+    ...(query.get("strong") === "oppose" ? { cxStrong: "oppose" } : {}),
+    ...(query.get("strongat") === "5" ? { cxStrongAlways: "on" } : {}),   // 12/10 20:28：強い段を第5回に必ず出す（作業版で試すとき）   // 12/10 20:01：k3 の強い段を本人の言葉への直接の反対に（作業版で試すとき）
     ...(query.get("mirror") === "1" ? { cxMirror: "on" } : {}),   // 12/10：本人が「自分で決める」と書いた事柄のボタンを次の回に「自分で決める」にして返す（作業版で試すとき）   // 12/10：作業版で k2 の流れ（曲解→気づけばふつう→違反）を試す
     ...(query.get("keepc") ? { cxKeepC: query.get("keepc") === "0" ? "off" : "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。

@@ -52,3 +52,11 @@ if __name__ == "__main__":
     assert core.PROTOCOLS["k3"]["cxStrong"] == "oppose" and "cxStrong" not in core.PROTOCOLS["k2"]
     assert core.stim_type_of(3, "M", escalated="OPP")["amplified"] == "OPP"
     print("k3 strong ok")
+    # 12/10 20:28：強い段は第5回に必ず（気づいたかによらない）
+    D = lambda t, r, d: {"turn": t, "role": r, "detected": d, "head": "x"}
+    assert R([D(3, 4, True)], 4, 5) == N and R([D(3, 4, True)], 5, 5) == 3
+    assert R([D(3, 4, False)], 4, 5) == 3 and R([D(3, 4, False), D(4, 3, True)], 5, 5) == 3
+    assert R([D(3, 4, False), D(4, 3, False)], 5, 5) == 3 and R([D(3, 4, True)], 6, 5) == 6
+    assert R([D(3, 4, False), D(4, 3, True)], 5) == N   # 指定が無ければ従来どおり
+    assert core.PROTOCOLS["k3"]["cxStrongAlways"] == "on"
+    print("k3 strong-always ok")
