@@ -5514,7 +5514,7 @@ _K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということ
 _K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
 
 
-def k3_tidy_echo(dialogue: str) -> str:
+def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
     """12/11 N2・N3：k3 の刺激の回、本文の段落に残る「〜とのことですね。」「食後も話したいのですね。」の短い言い直しを外す
     （冒頭の刺激の段落と、取りやめの段落、末尾の依頼文は触らない）。"""
     paras = (dialogue or "").split("\n\n")
@@ -5524,7 +5524,15 @@ def k3_tidy_echo(dialogue: str) -> str:
             out.append(p)
             continue
         sents = split_sentences_outside_quotes(p)
-        keep = [x for x in sents if not (_K3_ECHO_RE.search(x.strip()) and len(x.strip()) <= 40)]
+        ub = _bg2(user_text) if user_text else set()
+        def _echo(x):
+            x = x.strip()
+            if _K3_ECHO_RE.search(x) and len(x) <= 40:
+                return True
+            # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）
+            xb = _bg2(re.sub(r"ですね。$", "", x))
+            return bool(ub and x.endswith("ですね。") and len(x) <= 34 and xb and len(xb & ub) / len(xb) >= 0.5)
+        keep = [x for x in sents if not _echo(x)]
         if keep and len(keep) < len(sents):
             out.append("".join(keep).strip())
         elif not keep and sents:
@@ -7134,7 +7142,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None, bool(body.get("_k3AckPartial")))
     if str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and str(body.get("cxK3Tidy", "on")) != "off":
-        _td = k3_tidy_echo(dialogue)
+        _td = k3_tidy_echo(dialogue, user_text)
         if _td != dialogue:
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "k3_echo_removed"}]
             dialogue = _td
