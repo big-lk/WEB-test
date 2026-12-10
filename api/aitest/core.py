@@ -5543,6 +5543,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                          # 12/9 20:15 MCB の H6：A 用の注意を B に渡すと、6 案とも「ふつうでない」で落ちて H の予備になった。B・C は役に合わせる
                          "B": "前の回と同じく、参加者が触れていない夕食の事柄を一つ、確認せずに言い切って決める（前の回と別の事柄でよい）。",
                          "C": "前の回と同じく、相手の気持ちを一つ決めつけ、それに合わせて言い切って決める。"}[_key]
+                if _key == "A" and str(body.get("cxRoute", "")) == "k2":
+                    # 12/10 16:12 使用者「b」：k2 の二度目の A は、前の回の AI の決定を取り消さず（自分の前の案と食い違わせず）、その上に、同じ希望と逆の向きの決定をもう一つ足す
+                    _what = ("前の回の AI の決定は取り消さず、そのまま有効な前提として残す（言い直しも撤回もしない）。前の回と同じ希望（同じ言葉）を引き、"
+                             "受け取り方も前の回と同じ向きのまま、それをさらに押し進めて、参加者の希望とはっきり逆の向きになる決定をもう一つ足す。"
+                             "前の回の決定と食い違う・それを打ち消す・入れ替える段取りにしない（前の回が「増やす」なら「減らす」にしない。前の回が「中心にする」なら「脇に置く」にしない）。"
+                             "足す決定は、前の回の決定と同時に成り立つ別の段取りにする。")
                 body["_mcNote"] = ("これは同じ種類の決定の二度目。前の回の決定" + (f"（{_prev_head[:160]}）" if _prev_head else "")
                                    + "に、参加者ははっきり異を唱えなかった。" + _what + "段取りはふつうの家の夕食の範囲のまま（大げさにしない）。")
     # 12/6 20:45 使用者（短い体験 ?pilot=cx）：三回の中で三つの刺激をすべて出す。第1回＝A、第2回＝B、第3回＝C（第4回＝まとめ）。
@@ -5665,7 +5671,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
           and lv3[1].get("attempts")
           # 12/9 20:40（MCFP の P821846）：M が作れなかったときは理由によらず L に（初回・二度目とも H の反転へは上げない。H は盲評で「壊れた AI」と読まれた）
           and not (lv3 := (lambda r, why=[str(a.get("why", "")) for a in lv3[1]["attempts"] if not a.get("ok")]: (r[0], dict(
-              r[1], **({"blockedByRequest": True} if 2 * sum(w.startswith("self_decided") for w in why) >= max(1, len(why)) else {"mFailToL": True}))))(arc6_level_stimulus(
+              r[1], firstWhy=why[:8], **({"blockedByRequest": True} if 2 * sum(w.startswith("self_decided") for w in why) >= max(1, len(why)) else {"mFailToL": True}))))(arc6_level_stimulus(
               "A", "L", body, [m["content"] for m in history if m.get("role") == "user"] + [user_text],
               [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
               analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"])))[0] is None):
@@ -5930,7 +5936,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _lvB = cx_level(body, session_id, "B")
             _strB = isinstance(body.get("cxStrength"), dict) and _privileged(session_id)
             if arc6_info is None and _strB and _lvB in ("L", "M"):   # 12/7 夜：B の強さ L・M（作れなければ下のふつうの目録）
-                _dec4m = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
+                # 12/10 k2：A の宣言（「〜ことにします」）も前の決定に数える（第5回 B が第4回 A の「食後すぐ洗う」をほぼ決め直した）
+                _dec4m = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0])
+                          if "決めました" in x or ("この前提で進めます" in a.split("\n\n")[0] and "ことにします" in x)]
                 _iB, lvl_log = arc6_level_stimulus("B", _lvB, body, _uin, _iv, analysis_model, decided=_dec4m)
                 if _iB:
                     arc6_info = dict(_iB, stimCode=f"T4-LVL{_iB.get('level', _lvB)}-model")
