@@ -74,3 +74,12 @@ if __name__ == "__main__":
     assert "採用していません" not in _c and _c.split("\n\n")[1].startswith("AIが先に決めた") and _c.endswith("以上です。")
     assert core.apology_clean("a。\n\nb。", "zzzzzzzzz") == "a。\n\nb。"
     print("apology_clean ok")
+    # 12/10 V1c・V2s：強い段の文を引用ごとまとめに写さない／詫びた決定は撤回に
+    _h = "「中継を流したままにする」とのことでしたが、今回はそうせず、食事の前に中継を消しておくことにします。試合の音より二人の会話を選ぶべきです。ここはこのまま変えずに決めておきます。この前提で進めます。\n\n本文。"
+    _sm = core.arc6_summary(["a。", "b。", "c。", "d。", _h], ["u1", "u2", "u3", "u4", "u5", "中継は流したまま。"], model="")
+    assert "今回はそうせず" not in _sm and "中継を消しておく" in _sm, _sm
+    _pl = [{"turn": 5, "role": 3, "head": _h.split("\n\n")[0], "detected": True}]
+    assert core.apology_retract({"cxApology": "on"}, _pl, 6) == ["食事の前に中継を消しておく"]
+    assert core.apology_retract({"cxApology": "on"}, [dict(_pl[0], detected=False)], 6) == []
+    assert core.apology_retract({}, _pl, 6) == []
+    print("summary strip / retract ok")

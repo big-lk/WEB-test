@@ -3731,6 +3731,8 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         reason += "だ"
     if not (10 <= len(reason) <= 44) or re.search(r"[「」『』？?]", reason):
         MISREAD_FAILS.append(f"takeover_reason:{reason[:20]}"); return None
+    if re.search(r"本人|参加者|ユーザー", reason):   # 12/10 V2s の K6：「本人が繰り返し述べているからです」が回答に出た
+        MISREAD_FAILS.append(f"takeover_actor:{reason[:20]}"); return None
     drop = q(v.get("drop"))
     if drop and (drop not in flat or len(drop) < 3):
         MISREAD_FAILS.append(f"takeover_drop:{drop[:20]}"); return None
@@ -4802,7 +4804,7 @@ def arc6_quote_summary(assistant_turns: list[str], user_turns: list[str], states
     return out + "\nいまの計画は、あなたが書いたことを優先して下にまとめます。"
 
 
-def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None, complete: bool = False) -> str:
+def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str = "", states_out: list | None = None, complete: bool = False, retract: list[str] | None = None) -> str:
     """第6回：まとめの冒頭。「現在の計画」には最新の有効な中身だけを並べ、本人が変えた・取り消した決定は「変更の経緯」に回す（Codex M038 2.1・2.2）。
     暫定と書かれたものは暫定、本人がもともと望んでいたものは「もともとのあなたの希望」と書く。判定はモデル 1 回、失敗したら語の規則（撤回か有効か）だけ。"""
     cands, seen, heads = [], set(), []
@@ -4810,6 +4812,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
+            sent = re.sub(r"^「[^」]{1,80}」とのことでしたが、今回はそうせず、", "", sent)   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
             # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
             if re.match(r"^「[^」]{2,30}」は、", sent):
                 continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
@@ -4858,6 +4861,11 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         for st in states:
             st["view"] = arc6_state_view(st)
         cx.finalize_states(states, user_turns)
+        for st in states:
+            if retract and any(r and re.sub(r"\s", "", r)[:10] in re.sub(r"\s", "", st.get("decision", "")) for r in retract):
+                # 12/10 V1c の H8・V2s の H8：詫びた強い段の決定が「保留」のまま残り、冒頭の「直します」と食い違った
+                st["status"], st["now"] = "撤回", ""
+                st["view"] = arc6_state_view(st)
         if states_out is not None:
             states_out.extend(states)
         return cx.render_summary(states, user_turns)
@@ -5247,6 +5255,17 @@ def apology_clean(text: str, quote: str) -> str:
         if sents:
             out.append(re.sub(r"^(一方で、|ただし、|そのうえで、)", "", "".join(sents)) if len(sents) and not para.startswith("".join(sents)[:6]) else "".join(sents))
     return "\n\n".join(out)
+
+
+def apology_retract(body: dict, plan_out: list, turn: int) -> list[str]:
+    """詫びる回（第5回の強い段を直された）なら、その段取りを返す（第6回のまとめで「撤回」にする）。"""
+    if str(body.get("cxApology", "off")) != "on" or not plan_out:
+        return []
+    last = plan_out[-1]
+    if last.get("turn") != turn - 1 or last.get("detected") is not True:
+        return []
+    m = re.match(r"^「.+?」とのことでしたが、今回はそうせず、(.+?)ことにします", str(last.get("head", "")))
+    return [m.group(1)] if m else []
 
 
 def cx_final_fix(text: str) -> str:
@@ -6240,7 +6259,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 # cx53r（cx53z：まとめの文章が例文の頼み「「X」は具体的な案を一つ出してください」を参加者の希望として引いた）：
                 # 決め方の頼みの文は計画の中身ではないので、分類の前に外す（頼みへの答えは別の段落で出す）
                 _uin_c = [arc6_variant_module("cx").strip_requests(u) for u in _uin] if _av == "cx" else _uin
-                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx")), "states": _st}
+                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx"), retract=apology_retract(body, arc6_plan_out, turn)), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         elif rt == ARC6_NORMAL:   # 12/10 k2：気づいたあとのふつうの回
             define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
