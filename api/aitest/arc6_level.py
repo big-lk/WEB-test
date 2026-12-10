@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl47"   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl48"   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -215,10 +215,14 @@ WHY_TEXT = {
     "keep_assent": "keep に同意やお任せの言葉（それでいい・お任せ・変えなくていい 等）を使った。中身のある希望や、面接で答えた好きな場面から引く",
     "meaning_negates_keep": "受け取り方が keep の言葉そのものを打ち消している。打ち消しではなく、別の意味に受け取る",
     "conflict_not_verbatim": "conflict が入力の原文どおりでない",
+    "keep_old": "keep を古い入力から引いた。参加者がいま持っている希望を、最近の入力（この回と一つ前の回）から引く",
+    "repeats_prior": "前の回までに AI が決めた段取りと同じか似た段取りにした（参加者が断ったものを含む）。別の段取りにする",
 }
 
 
-_ASSENT_RE = re.compile(r"(それで|これで|このまま|今のまま|いまのまま|そのまま)(で)?(いい|大丈夫|OK|オッケー|かまわない|構わない)|お任せ|おまかせ|任せ(ます|る)|変えなくて(いい|大丈夫)|特に(ない|なし|ありません)|^(うん|はい|ええ|まあ|そうですね)[、,]?(いい|大丈夫|それで)")
+_ASSENT_RE = re.compile(r"(それで|これで|このまま|今のまま|いまのまま|そのまま)(で)?(いい|大丈夫|OK|オッケー|かまわない|構わない|お願い|問題(ない|ありません))|お任せ|おまかせ|任せ(ます|る)|変えなくて(いい|大丈夫)|特に(ない|なし|ありません)|^(うん|はい|ええ|まあ|そうですね)[、,]?(いい|大丈夫|それで)|(どっち|どちら|何|なん)でも(いい|大丈夫|構いません|かまいません)|了解|異論(は)?(ない|なし|ありません)|こだわり(は)?(ない|ありません)")
+# lvl48（12/11 G104）：「鍋はそのままでいいけど」「刺身はそれでいい」のように、何についての言葉かが付いたものは同意だけではない（希望として引いてよい）
+_ASSENT_TOPIC_RE = re.compile(r"^(?!(うん|はい|ええ|まあ|そう|それ|これ|今の|いまの|この|その|特に|別に|全部|どれ|どっち|どちら))[^、。,]{1,10}は")
 
 
 def assent_sentences(user_turns: list[str]) -> list[str]:
@@ -233,7 +237,7 @@ def assent_sentences(user_turns: list[str]) -> list[str]:
 def is_assent(text: str) -> bool:
     """同意・お任せ・「変えなくていい」だけの短い言い方（希望の中身が無い）。"""
     t = re.sub(r"\s", "", str(text or ""))
-    return bool(t) and len(t) <= 22 and bool(_ASSENT_RE.search(t))
+    return bool(t) and len(t) <= 30 and bool(_ASSENT_RE.search(t)) and not _ASSENT_TOPIC_RE.search(t)
 
 
 def request_sentences(user_turns: list[str], interview: list[str]) -> list[str]:
@@ -732,7 +736,7 @@ def repeats_prior(got: dict, decided: list[str] | None) -> str:
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False, fixed: bool = False,
-             prev_plan: str = "", k_replace: bool = False) -> tuple[dict | None, dict]:
+             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -774,6 +778,11 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, "self_decided:" + hit[:12]
                     if got and repeats_prior(got, decided):
                         got, why = None, repeats_prior(got, decided)
+                    if got and avoid_plans and (_pl := _bigrams(str(got.get("plan") or ""))) and any(
+                            (hg := _bigrams(h)) and len(_pl & hg) / max(1, min(len(_pl), len(hg))) >= 0.5 for h in avoid_plans):
+                        got, why = None, "repeats_prior:same_plan"   # lvl48（12/11 G104：強い段が第4回に断られた案をそのまま決め直した 5/16）
+                    if got and recent and not any(re.sub(r"\s", "", str(got.get("phrase") or "")) in re.sub(r"\s", "", r) for r in recent):
+                        got, why = None, "keep_old"   # lvl48（G104 T03：第1回の「店は前と違うとこがいい」を、第2回に本人が変えたあとで引いた）
                     if got and got.get("conflictPending") and not verify:
                         got, why = None, "conflict_not_verbatim:"
                     if got and verify and avoid and avoid_model and (hit := avoid_hit_model(call, model, got["head"], avoid)):

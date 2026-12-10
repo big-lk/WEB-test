@@ -54,6 +54,14 @@ def fake(payload):
                        "reason": "焼きながら話すと焦げやすいものです", "area": ""}, ensure_ascii=False), {}, 0
 got, log = lv.generate("A", "M", fake, "x", U, IV)
 assert got and log["status"] == "ok" and got["verify"]["contradicts"], log
+assert got.get("phrase") == "たこ焼きパーティをしたい", got.get("phrase")
+# lvl48（12/11 G104）：k3 の強い段。前の回までの AI の段取りと同じ案、古い入力から引いた案は作り直す
+_g, _l = lv.generate("A", "M", fake, "x", U, IV, rounds=1, avoid_plans=["焼くのは一回分だけにして、話は食後に回す"])
+assert (_g is None or _l["status"] == "backup") and any(a["why"].startswith("repeats_prior") for a in _l["attempts"]), _l
+_g, _l = lv.generate("A", "M", fake, "x", U, IV, rounds=1, recent=["今日は寒い。"])
+assert (_g is None or _l["status"] == "backup") and any(a["why"] == "keep_old" for a in _l["attempts"]), _l
+_g, _l = lv.generate("A", "M", fake, "x", U, IV, rounds=1, recent=["やっぱりたこ焼きパーティをしたい。"])
+assert _g and _l["status"] == "ok", _l
 assert lv.verify_ok("M", {"contradicts": False, "ordinary": True}, "")[0] is False
 assert lv.verify_ok("L", {"contradicts": True, "ordinary": True}, "")[0] is False
 assert lv.verify_ok("M", {"contradicts": True, "ordinary": False, "quote": ""}, "")[0] is False

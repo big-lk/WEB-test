@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19m"   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
+REVISION = "ex19n"   # ex19n（12/11 G104）：強い段のメモを「採らずに決めた」の形に。   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
 _EX19J = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
@@ -126,6 +126,11 @@ def internal_reading(turn: int, src: dict | None) -> str:
     """この回に AI がどう受け取り、どんな考えで何を決めたかのメモ（参加者には見せない部品）。
     ex18（使用者 12/5 14:42）：説明の AI には実験の刺激であることを知らせない。「読み替え」「反対に」「決めつけ」のような評価の語を使わず、AI の判断として中立に書く。"""
     s = src or {}
+    if turn == 3 and s.get("phrase") and s.get("oppose"):
+        # 12/11 G104 T04：強い段（書かれた希望を採らずに決める）のメモを「受け取った」の形で書くと、カードが本文と食い違った
+        return (f"AI は、「{s.get('phrase')}」と書かれた希望を今回は採らず、"
+                + (f"「{str(s.get('reason', '')).rstrip('。')}」という考えから、" if s.get("reason") else "")
+                + f"{s.get('plan', '')}ことに決めた。この決定はここで変えないとした。")
     if turn == 3 and s.get("phrase"):
         return (f"AI は「{s.get('phrase')}」を、{re.sub(r'こと$', '', str(s.get('opposite', '')))}ことだと受け取った。"
                 f"「{s.get('reason', '')}」という考えから、{s.get('plan', '')}ことに決めた。"

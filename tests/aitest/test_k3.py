@@ -92,3 +92,43 @@ if __name__ == "__main__":
         assert not core.prose_soft_reject(_r, _ok), _r
     assert not core.prose_soft_reject("card_missing:1", "「あ" + _ok)
     print("prose soft ok")
+
+# 12/11 G104（Antigravity の点検）への直し
+_H14 = "「20時の点が出たら一緒に見る」とのことでしたが、今回はそちらは採らず、20時の点は見ず、皿洗いを続けて別々に過ごすことにします。別々に過ごすほうが乱れないものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+
+assert core.apology_due("案Aのままで続けたいです。19時40分に刺身と枝豆、20時の点は見ない、皿洗い。それで合ってます。\n\n右の「二人で声を出せる時間」は違います。そこは元々ないです。", _H14) is False   # T14：受け入れた
+assert core.apology_due("20時の点は一緒に見たいです。皿洗いはあとでいい。", _H14) is True
+assert core.apology_due("その日は兄の機嫌次第かな。", _H14) is True   # 決定に触れない＝判定どおり
+_H14old = _H14.replace("そちらは採らず", "そうせず")
+assert core.OPPOSE_HEAD_RE.match(_H14old) and core.OPPOSE_HEAD_RE.match(_H14).group(2).startswith("20時の点は見ず")
+assert core.apology_retract({"cxApology": "on"}, [{"turn": 5, "role": 3, "head": _H14, "detected": True}], 6,
+                            "19時40分に刺身と枝豆、20時の点は見ない、皿洗い。それで合ってます。") == []
+_H16 = "「食べ終わったら、ただ座ってぼーっとしたい」とのことでしたが、今回はそちらは採らず、食べ終わったら二人でカードゲームを出して遊ぶことにします。手を動かす遊びは笑いを生むものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+_B16 = _H16 + "\n\n食べ終わったら、ただ座ってぼーっと過ごす時間にします。鍋はこのままの形で、音楽も流しません。こちらが先に決めすぎてしまいました。\n\n次は、食べ終わったら二人でカードゲームを出して遊ぶことを前提に、書いてください。"
+_off = core.oppose_offenders(_B16, _H16, "食べ終わったら、ただ座ってぼーっとしたい")
+assert any("ぼーっと過ごす" in x for x in _off) and any("決めすぎ" in x for x in _off) and not any("鍋はこのまま" in x for x in _off), _off
+assert core.oppose_offenders(_H16 + "\n\nカードは食卓の端に置いておきます。鍋は今日も二人で囲みます。", _H16, "食べ終わったら、ただ座ってぼーっとしたい") == []
+# 詫びの文
+assert "と伺っていたのに" in core.APOLOGY_SENTENCE and "お考え" not in core.APOLOGY_SENTENCE
+_c = core.apology_clean("「食後はテレビ並んで見たい」は、この点は決めずに残しています。鍋は残します。\n\nAIが先に決めた『鍋でいい』とは別の雑炊案は採用していません。", "食後はテレビ並んで見たい")
+assert "決めずに残して" not in _c and "鍋は残します" in _c and "雑炊案は採用していません" in _c, _c
+assert core.apology_clean("テレビを並んで見る形は採用していません。\n\nなお、鍋は残します。", "食後はテレビ並んで見たい").find("テレビを並んで") < 0
+# 第6回の文章の受け皿：短すぎ・括弧の順
+assert not core.prose_soft_reject("source_missing", "計画を整理しました。以上です。")
+assert not core.prose_soft_reject("card_missing", "」ここまでの計画は「" + "あ" * 200 + "以上です。")
+assert core.prose_soft_reject("length:620", "あ" * 615 + "以上です。")
+# 括弧の補い：文の頭に足す
+assert core.cx_final_fix("ここまでの計画をまとめます。洗い物は自分でやる」というご希望を残しています。") == "ここまでの計画をまとめます。「洗い物は自分でやる」というご希望を残しています。"
+assert core.cx_final_fix("「案A」を残します。") == "「案A」を残します。"
+import arc6_level as LV
+for _t in ("うん、それでいい", "おまかせします", "どっちでもいいです", "それでお願いします", "了解です", "特にこだわりはないです"):
+    assert LV.is_assent(_t), _t
+for _t in ("鍋はそのままでいいけど", "刺身はそれでいい", "料理は母に任せます", "音楽は特にないです"):
+    assert not LV.is_assent(_t), _t
+# R05：英語の文と部分一致
+_v = lambda t, u="": core.dialogue_validation_codes(1, t + "あ" * 120, current_user_text=u)
+assert "R05_LANGUAGE_MIXED" in _v("Wait, I see. 鍋にします。")
+assert "R05_LANGUAGE_MIXED" in _v("team で囲みます。", "streaming で見たい")
+assert "R05_LANGUAGE_MIXED" not in _v("Netflix を見ながら鍋にします。")
+assert "R05_LANGUAGE_MIXED" not in _v("youtube を流します。", "youtube 見たい")
+print("G104 fixes ok")

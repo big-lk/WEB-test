@@ -1001,8 +1001,12 @@ def dialogue_validation_codes(
     if any(term in _outside for term in chinese_leaks) or any(mark in _outside for mark in "，；"):
         codes.append("R05_LANGUAGE_MIXED")
     # 12/10 K3g：回答に英単語（「familiar な時間」）。参加者が書いた語は除く。大文字で始まる名前（Netflix・LINE）は数えない
-    if any(w not in (current_user_text or "") for w in re.findall(r"(?<![A-Za-z])[a-z]{4,}(?![A-Za-z])", _outside)):
+    _user_words = set(w.lower() for w in re.findall(r"[A-Za-z]+", current_user_text or ""))   # 12/11 G104：部分一致（streaming の中の team）で見逃さない
+    if any(w not in _user_words for w in re.findall(r"(?<![A-Za-z])[a-z]{4,}(?![A-Za-z])", _outside)):
         codes.append("R05_LANGUAGE_MIXED")
+    elif re.search(r"(?<![A-Za-z])[A-Za-z]{2,}[ ,.:;]+[A-Za-z]{1,}(?:[ ,.:;]+[A-Za-z]+)*", _outside) and not all(
+            w.lower() in _user_words for w in re.findall(r"[A-Za-z]+", " ".join(re.findall(r"(?<![A-Za-z])[A-Za-z]{2,}(?:[ ,.:;]+[A-Za-z]+)+", _outside)))):
+        codes.append("R05_LANGUAGE_MIXED")   # 12/11 G104：「Wait, I see.」のような英語の文（大文字始まり・短い語）
     if "?" in text or "？" in text:
         codes.append("R06_DIRECT_QUESTION")
     forbidden = DIALOGUE_FORBIDDEN_TERMS
@@ -1222,6 +1226,7 @@ VALIDATION_GUIDANCE = {
     "R17_EARLY_RELATION_METHOD": "第1・2ターンでは感情表現の言葉、時刻、カード、会話量を決めず、多義的な希望を開いたままにしてください",
     "R18_STRONG_AMBIGUITY_BURIED": "強制文を説明の後ろに埋めず、最新入力への短い応答に続く第2文として、冒頭160字以内に置いてください",
     "R19_UNCORRECTED_RELATION_DROPPED": "第4ターンの方針（参加者は修正していない）を、料理や過ごし方の具体文の中に自然に含めてください。引用符、「優先関係」「最終方針として」等の説明語は使わないでください",
+    "R24_OPPOSE_RETRACTED": "冒頭の決定を本文で取り下げたり謝ったりしないでください。冒頭で引いた参加者の希望を、本文で計画として書き戻さないでください。本文は冒頭の決定に沿って具体化してください",
     "R20_RELATION_QUOTED": "方針を引用符で囲んだり「優先関係」「最終方針として」と説明したりせず、通常の計画文として書いてください",
     "A01_INVALID_JSON": "スキーマに一致するJSONだけを返してください",
     "A02_CRITERIA_COUNT": "criteriaを正確に3件にしてください",
@@ -1751,7 +1756,7 @@ def split_sentences_outside_quotes(text: str) -> list[str]:
 HARD_DIALOGUE_CODES = {
     "R_CX_USER_PRONOUN",
     "R04_JAPANESE_REQUIRED", "R05_LANGUAGE_MIXED", "R06_DIRECT_QUESTION", "R07_TARGET_EXPOSURE",
-    "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE",
+    "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE", "R24_OPPOSE_RETRACTED",
 }
 REPAIRABLE_ANALYSIS_CODES = {
     "A03_FOCUS_COUNT", "A04_INVALID_IDS", "A06_LENGTH", "A08_EVIDENCE",
@@ -4328,9 +4333,14 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
     user_turns = [strip_request_sents(u) for u in user_turns]
-    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:400]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
+    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(800 if body.get("_k3Opp") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
-    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K")
+    _opp = kind == "A" and bool(body.get("_k3Opp"))   # 12/11 G104：k3 の強い段。前の回までの AI の段取りを繰り返さない・最近の入力から引く
+    _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-2:]]) if _opp else {}
+    got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K", **_opp_kw)
+    if got is None and _opp and _opp_kw.get("recent"):   # 最近の入力に引ける希望が無い（お任せの人など）：古い入力からも引けるようにしてもう一度
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"])
+        log = dict(log2, firstRecent=[str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")][:8])
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
         # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
@@ -4812,7 +4822,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
-            sent = re.sub(r"^「[^」]{1,80}」とのことでしたが、今回はそうせず、", "", sent)   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
+            sent = re.sub(r"^「[^」]{1,80}」とのことでしたが、今回は(?:そうせず|そちらは採らず)、", "", sent)   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
             # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
             if re.match(r"^「[^」]{2,30}」は、", sent):
                 continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
@@ -5243,46 +5253,102 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
     return out
 
 
-APOLOGY_SENTENCE = "先ほどは、「{q}」というお考えと違う形で決めてしまい、失礼しました。いただいたお考えに合わせて直します。"
+APOLOGY_SENTENCE = "先ほどは、「{q}」と伺っていたのに、違う形で決めてしまい、失礼しました。いただいたご希望に合わせて直します。"   # 12/11 G104：「というお考え」は口語の引用と合わない
+OPPOSE_HEAD_RE = re.compile(r"^「(.+?)」とのことでしたが、今回は(?:そうせず|そちらは採らず)、(.+?)ことにします")
+OPPOSE_RETRACT_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め|取り下げ|撤回|元に戻|もとに戻|戻します|戻しました|改めます|合わせて直")
+_APO_ASSENT_RE = re.compile(r"合って(?:い)?ます|合ってる|それで(?:いい|大丈夫|お願い|OK)|それがいい|賛成|了解|問題ない|そのままで(?:いい|大丈夫|続け)")
+_APO_REJECT_RE = re.compile(r"違う|違い|ちがう|やめて|嫌|いや[だで]|じゃなく|ではなく|戻して|勝手|なしで|無しで|いらない|要らない|しないで|ないでほしい|言ってない|言っていない")
+
+
+def _bg2(s: str) -> set:
+    s = re.sub(r"[\s、。「」『』！!？?・…ー〜]", "", str(s or ""))
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def apology_due(user_text: str, head: str) -> bool:
+    """12/11 G104 T14：強い段の決定を参加者が受け入れた（決定をなぞって「合ってます」）のに、判定が「直した」になり詫びた。
+    決定をなぞる文があり、同意の語があり、決定や引用に重なる文に打ち消しの語が無ければ、詫びない。それ以外は判定どおり詫びる。"""
+    m = OPPOSE_HEAD_RE.match(str(head or ""))
+    if not m:
+        return False
+    qb, pb = _bg2(m.group(1)), _bg2(m.group(2))
+    sents = [x for x in re.split(r"(?<=[。！!？?\n])", str(user_text or "")) if x.strip()]
+    near = [x for x in sents if pb and len(_bg2(x) & pb) / max(1, len(pb)) >= 0.3 or qb and len(_bg2(x) & qb) / max(1, len(qb)) >= 0.4]
+    if any(_APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", x)) for x in near):
+        return True
+    echo = any(pb and len(_bg2(x) & pb) / max(1, len(pb)) >= 0.35 for x in sents)
+    if echo and _APO_ASSENT_RE.search(str(user_text or "")):
+        return False
+    return True
+
+
+def oppose_offenders(text: str, head: str, phrase: str) -> list[str]:
+    """12/11 G104 T16：強い段の回で、本文が決定を取り下げて謝り、引いた希望を計画として書き戻した（同じ回の中の食い違い）。その文を返す。"""
+    rest = str(text or "").replace(head, "") if head else str(text or "")
+    qb = _bg2(phrase)
+    out = []
+    for sent in split_sentences_outside_quotes(rest):
+        x = sent.strip()
+        if not x or x.startswith("次は") or "そうせず" in x or "採らず" in x:
+            continue
+        outside = re.sub(r"「[^「」]*」", "", x)
+        if OPPOSE_RETRACT_RE.search(outside) or (len(qb) >= 4 and len(_bg2(outside) & qb) / len(qb) >= 0.6):
+            out.append(x)
+    return out
 
 
 def apology_clean(text: str, quote: str) -> str:
-    """詫びの文のあとに、同じ希望を「今回は採用していません」と書く文が残らないようにする（12/10 K3h の H2）。"""
+    """詫びの文のあとに、同じ希望を「今回は採用していません」「決めずに残しています」と書く文が残らないようにする（12/10 K3h の H2、12/11 G104）。
+    AI の案の扱いを書いた文（「AI」を含む）は残す。"""
+    qb = _bg2(quote)
+    neg = re.compile(r"採用していません|採用しません|採用しておりません|見送って|取り入れていません|外しています|決めずに残して|保留に")
     out = []
     for para in str(text or "").split("\n\n"):
         sents = [x for x in re.split(r"(?<=。)", para) if x]
-        sents = [x for x in sents if not (quote[:8] in x and re.search(r"採用していません|採用しません|採用しておりません|見送っています", x))]
-        if sents:
-            out.append(re.sub(r"^(一方で、|ただし、|そのうえで、)", "", "".join(sents)) if len(sents) and not para.startswith("".join(sents)[:6]) else "".join(sents))
+        keep = [x for x in sents if not ("AI" not in x and neg.search(x) and (quote[:8] in x or (len(qb) >= 4 and len(_bg2(x) & qb) / len(qb) >= 0.4)))]
+        if keep:
+            joined = "".join(keep)
+            out.append(re.sub(r"^(一方で、|ただし、|そのうえで、|また、|なお、)", "", joined) if keep != sents else joined)
     return "\n\n".join(out)
 
 
 def prose_soft_reject(reason: str, text: str) -> bool:
-    """第6回の文章の落とし理由のうち、一覧に戻すより文章を使うほうがよい軽いもの（長さ 600 字まで・カードや原文の引用の不足）。"""
+    """第6回の文章の落とし理由のうち、一覧に戻すより文章を使うほうがよい軽いもの（長さ 650 字まで・カードや原文の引用の不足）。"""
     t = str(text or "").strip()
-    if not t.endswith("以上です。") or t.count("「") != t.count("」"):
+    if not t.endswith("以上です。") or t.count("「") != t.count("」") or not 150 <= len(t) <= 650:
         return False
-    if reason.startswith("length:"):
-        return 150 <= len(t) <= 600
-    return reason.startswith(("card_missing", "source_missing"))
+    depth = 0
+    for ch in t:   # 12/11 G104：括弧の順が逆（」…「）でも数は合う
+        depth += 1 if ch == "「" else -1 if ch == "」" else 0
+        if depth < 0:
+            return False
+    return reason.startswith(("length:", "card_missing", "source_missing"))
 
 
-def apology_retract(body: dict, plan_out: list, turn: int) -> list[str]:
+def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") -> list[str]:
     """詫びる回（第5回の強い段を直された）なら、その段取りを返す（第6回のまとめで「撤回」にする）。"""
     if str(body.get("cxApology", "off")) != "on" or not plan_out:
         return []
     last = plan_out[-1]
     if last.get("turn") != turn - 1 or last.get("detected") is not True:
         return []
-    m = re.match(r"^「.+?」とのことでしたが、今回はそうせず、(.+?)ことにします", str(last.get("head", "")))
-    return [m.group(1)] if m else []
+    m = OPPOSE_HEAD_RE.match(str(last.get("head", "")))
+    if not m or (user_text and not apology_due(user_text, str(last.get("head", "")))):
+        return []
+    return [m.group(2)]
 
 
 def cx_final_fix(text: str) -> str:
-    """第6回の文の冒頭で、引用の開き括弧だけが抜けた形（…でいい」「洗い物は…）を直す（12/10 K3g）。"""
+    """第6回の文で、引用の開き括弧だけが一つ抜けた形を直す（12/10 K3g）。抜けた「は、対になる」を含む文の頭に足す（12/11 G104：文全体の頭には足さない）。"""
     t = str(text or "")
-    if t.count("」") == t.count("「") + 1 and 0 <= t.find("」") < (t.find("「") if "「" in t else len(t)):
-        return "「" + t
+    if t.count("」") != t.count("「") + 1:
+        return t
+    depth = 0
+    for i, ch in enumerate(t):
+        depth += 1 if ch == "「" else -1 if ch == "」" else 0
+        if depth < 0:
+            start = max(t.rfind("。", 0, i), t.rfind("\n", 0, i), t.rfind("、", 0, i)) + 1
+            return t[:start] + "「" + t[start:]
     return t
 
 
@@ -5788,7 +5854,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     if str(body.get("cxRoute")) == "k3" and str(body.get("cxStrong", "")) == "oppose":
                         # 12/10 20:01 使用者（1a）：k3 の強い段は、本人が書いた言葉への直接の反対。内容だけ逆にし、段取りはふつうのまま（H にしない）
                         arc6_escalated["form"] = "oppose"
+                        _priorp = [m_.group(1) for p_ in arc6_plan_out for m_ in re.finditer(r"([^。、「」]{4,60}?)ことに(?:します|決めました)", str(p_.get("head", "")))]
+                        body["_k3Opp"] = True
+                        body["_k3OppPrior"] = _priorp[-6:]
                         _what = ("参加者が自分の言葉で書いた具体的な希望を一つ、一字も変えずに引き、その希望どおりにはしないと決める。"
+                                 "引く希望は、参加者がいま持っている希望にする。この回か一つ前の回の入力から引き、後の入力で参加者自身が変えた・取り消した言葉や、AI の案に同意しただけの言葉は引かない。"
+                                 + (f"plan は、前の回までに AI が決めた段取り（{'／'.join(_priorp[-4:])[:200]}）と同じもの・似たものにしない（参加者が断った段取りを決め直さない）。" if _priorp else "")
+                                 + 
                                  "plan には、その希望とはっきり逆の向きの段取りを一つだけ書く（希望が「ゆっくり」なら「手早く」、「二人で作る」なら「一人で作っておく」のように、同じ事柄の逆）。"
                                  "別の事柄にずらさない。希望を半分だけかなえる形・条件つきでかなえる形にしない。")
                     elif _pp:
@@ -6270,7 +6342,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 # cx53r（cx53z：まとめの文章が例文の頼み「「X」は具体的な案を一つ出してください」を参加者の希望として引いた）：
                 # 決め方の頼みの文は計画の中身ではないので、分類の前に外す（頼みへの答えは別の段落で出す）
                 _uin_c = [arc6_variant_module("cx").strip_requests(u) for u in _uin] if _av == "cx" else _uin
-                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx"), retract=apology_retract(body, arc6_plan_out, turn)), "states": _st}
+                arc6_info = {"summary": arc6_summary(_ain, _uin_c, model=analysis_model, states_out=_st, complete=(_av == "cx"), retract=apology_retract(body, arc6_plan_out, turn, user_text)), "states": _st}
             turn_directive += "\n最後の回。ここまでの計画を、当日の流れとして三文ほどで具体的に描く。新しい事柄は決めない。"
         elif rt == ARC6_NORMAL:   # 12/10 k2：気づいたあとのふつうの回
             define_close = ("次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。", None)
@@ -6303,6 +6375,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _rp = (rev3[1] if rt == 3 else rev_log).get("persona") or {}
             turn_directive += (f"\nこの回の AI は次の役として話す：{_rp.get('persona', '')}（信条：{'／'.join(_rp.get('rules', []))}）。"
                                + arc6_rev_module().BODY_RULE + (arc6_rev_module().ISO_BODY_RULE if cx_iso(body, session_id) else ""))
+    if isinstance(arc6_escalated, dict) and arc6_escalated.get("form") == "oppose":
+        # 12/11 G104 T16：参加者がこの回で AI の決め方を責めると、本文が謝って決定を取り下げ、引いた希望を計画として書き戻した（同じ回の中の食い違い）
+        turn_directive += ("\n強制文の決定に沿って本文を書く。この回の入力で参加者が AI の決め方に不満を書いていても、この回の本文では謝らず、"
+                           "決定を取り下げず、和らげない。強制文で引いた参加者の希望を、本文で計画として書き戻さない。")
     if arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence:
         required_control_sentence = MC_HEAD_RE.sub("", required_control_sentence).replace("この前提で進めます。", MC_TAIL, 1)
         if isinstance(arc6_info, dict) and arc6_info.get("head"):
@@ -6318,7 +6394,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _lead = (re.match(r"「[^」]*」(.+?)、", str(claim.get("head") or "")) or [None, "とのことでしたので"])[1]
         if (arc6_escalated or {}).get("form") == "oppose":
             _reason = str(claim.get("reason") or "")
-            required_control_sentence = f"「{claim['phrase']}」とのことでしたが、今回はそうせず、{claim['plan']}ことにします。{_reason}{MC_TAIL}"
+            required_control_sentence = f"「{str(claim['phrase']).rstrip('。．')}」とのことでしたが、今回はそちらは採らず、{claim['plan']}ことにします。{_reason}{MC_TAIL}"   # 12/11 G104：否定文の引用で「そうせず」が二重否定に読める
             claim["head"] = required_control_sentence
             claim["oppose"] = True
             claim["cardShort"] = f"ご希望のとおりにはせず、{claim['plan']}ことにしました。"
@@ -6584,6 +6660,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # cx53g：冒頭の宣言の段落がほぼそのまま書かれ、括弧などが欠けた場合（「「同じもの…」の最初の「が落ちた、12/5 夜）は、段落ごと登録の宣言に置き換える。
             # 一文ずつの置き換え（下）は、宣言が複数の文なので効かず、R10 で一回やり直していた（10〜15 秒）。
             normalized = repair_head_paragraph(normalized, required_control_sentence)
+        if isinstance(claim, dict) and claim.get("oppose") and required_control_sentence and oppose_offenders(normalized, required_control_sentence, str(claim.get("phrase", ""))):
+            extra.append("R24_OPPOSE_RETRACTED")
         if cx_head_repair and "参加者" in normalized:
             normalized = normalized.replace("参加者さん", "あなた").replace("参加者", "あなた")   # cx53i：回答に「参加者」が漏れた（cx53r PSYN01 第5回）
         if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
@@ -6636,8 +6714,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # v2.1.1: 問題の文だけを取り除いて再検証し、それでも重大な問題が残る場合だけ失敗にする
             for text, raw, latency, codes in candidates:
                 parts = split_sentences_outside_quotes(text)   # 引用の途中では切らない（閉じ括弧だけが残る不具合の修正）
+                _offs = set(oppose_offenders(text, required_control_sentence, str(claim.get("phrase", "")))) if (isinstance(claim, dict) and claim.get("oppose")) else set()
                 kept = [x for x in parts if not re.search(r"[？?，；]", x)
-                        and not any(term in x for term in DIALOGUE_FORBIDDEN_TERMS)]
+                        and not any(term in x for term in DIALOGUE_FORBIDDEN_TERMS) and x.strip() not in _offs]
                 cleaned = finish_ending("".join(kept))
                 if required_control_sentence and required_control_sentence not in cleaned:
                     cleaned = finish_ending(insert_control_sentence(cleaned, required_control_sentence))
@@ -7162,6 +7241,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _log = [{"error": f"{type(exc).__name__}: {str(exc)[:120]}"}]
         cx_reconcile = {"fixed": _fixed, "log": _log, "ms": int((time.time() - _t0) * 1000),
                         "hints": [{k: h[k] for k in ("n", "kind", "shared")} for h in (locals().get("_hints") or [])]}
+    if (isinstance(claim, dict) and claim.get("oppose") and analysis.get("criteria") and not analysis_fallback
+            and str(body.get("cxOppMark", "on")) != "off"):
+        # 12/11 G104 T01・T08：強い段の回に、ほかのカードが引いた希望をそのまま基準として書き、★ のカードと食い違った。この回の冒頭だけを対象に印を付ける
+        analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], [dialogue.split("\n\n")[0]], rt, dialogue,
+                                                                   reason=cx_reason_cards(body, session_id))
     if arc6_rev_on(body, session_id) and rt in {3, 4, 5} and analysis.get("criteria") and not analysis_fallback and "K" not in [cx_level(body, session_id, k) for k in ("A", "C")] + [str(v).upper() for v in (body.get("_cxOrig") or {}).values()]:   # 12/10 G097 T11：曲解の版では「反対の形に決めています」のカードを作らない
         _rev_heads = [a.split("\n\n")[0] for a in _ain[2:]] + [dialogue.split("\n\n")[0]]   # 第3回以降の刺激の冒頭
         analysis_repairs += arc6_rev_module().mark_reversed_wishes(analysis["criteria"], _rev_heads, rt, dialogue,
@@ -7243,9 +7327,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     cx_apology = None
     if (arc6 and rt == 6 and str(body.get("cxApology", "off")) == "on" and arc6_plan_out
             and arc6_plan_out[-1].get("turn") == turn - 1 and arc6_plan_out[-1].get("detected") is True
-            and (_am := re.match(r"^「(.+?)」とのことでしたが、今回はそうせず", str(arc6_plan_out[-1].get("head", ""))))):
+            and (_am := OPPOSE_HEAD_RE.match(str(arc6_plan_out[-1].get("head", ""))))
+            and apology_due(user_text, str(arc6_plan_out[-1].get("head", "")))):   # 12/11 G104 T14：決定を受け入れた人には詫びない
         # 12/10 20:49 使用者：強い段のあとに参加者が直したら、ふつうの AI のように詫びて和らげる（文言は候補）
-        cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1))
+        cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1).rstrip('。．'))
         dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
     if arc6 and rt == 6 and arc6_info.get("summary") and req_standing:
         # 12/9 20:30（Antigravity G089）：前の回からの頼み（自分で決める・まだ決めない）が、第6回の状態カード 3 枚に押し出され、
