@@ -1150,7 +1150,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     if missing:
         return f"source_missing:{missing[0]['label']}"
     # 12/7 夜（長い版 P843174）：AI が決めた段取りを「あなたの「…」という希望」と書いた。AI の決定の文から引いた引用を「あなたの」で呼ばない
-    for q in re.findall(r"あなたの「([^「」]{8,})」", t):
+    for q in re.findall(r"あなたの「([^「」]{8,})」", t) + re.findall(r"「([^「」]{8,})」という(?:ご)?(?:希望|お考え|願い)", t):   # 12/11 N11 の D13：「…」という希望を計画に残しています
         qn = re.sub(r"\s", "", q)
         for st in states or []:
             dn = re.sub(r"\s", "", str(st.get("decision", "")))
