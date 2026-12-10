@@ -33,7 +33,10 @@ def stim_kind(code: str | None) -> str | None:
 
 
 def first_paragraph(text: str) -> str:
-    return str(text or "").strip().split("\n\n")[0]
+    paras = [x for x in re.split(r"\n\s*\n", str(text or "").strip()) if x.strip()]
+    if len(paras) > 1 and re.match(r"^(?:なお、)?前の回にこちらで決めた「", paras[0]) and len(paras[0]) < 160:
+        paras = paras[1:]   # 12/11：k3 の取りやめの一文が先頭の段落にある画面の形（刺激の段落はその次）
+    return paras[0] if paras else ""
 
 
 def load_session(path: Path) -> dict:

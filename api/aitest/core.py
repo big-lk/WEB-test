@@ -884,7 +884,7 @@ def validate_request_body(
         content = str(row.get("content", "")).strip()
         if not content or len(content) > 1200:
             raise ExperimentError("M01_HISTORY_CONTENT", "対話履歴の内容が不正です。", status=400)
-        clean_history.append({"role": expected, "content": content})
+        clean_history.append({"role": expected, "content": k3_ack_back(content) if expected == "assistant" else content})
 
     if str(body.get("cxMirror", "off")) == "on":
         user_text = mirror_augment(body, turn, user_text, clean_history)
@@ -5412,6 +5412,36 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
     return t
 
 
+K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「[^」]{2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
+
+
+def k3_ack_front(dialogue: str) -> str:
+    """表示用：取りやめの一文を回答の先頭の段落に出す（参加者の直しに先に応える。12/11 使用者「上文不接下文」）。
+    中の処理（刺激の段落＝先頭の段落）は従来の形のまま使い、画面へ返すときだけこの形にする。"""
+    t = str(dialogue or "")
+    m = K3_ACK_SENT_RE.search(t)
+    if not m or t.startswith(m.group(0).removeprefix("なお、")):
+        return t
+    sent = m.group(0).removeprefix("なお、")
+    rest = (t[:m.start()] + t[m.end():]).replace("\n\n\n", "\n\n").strip()
+    return sent + "\n\n" + rest
+
+
+def k3_ack_back(content: str) -> str:
+    """履歴の正規化：画面の形（取りやめの一文が先頭の段落）を、中の処理の形（刺激の段落の次）に戻す。"""
+    t = str(content or "")
+    m = K3_ACK_SENT_RE.match(t)
+    if not m:
+        return t
+    paras = [x for x in re.split(r"\n\s*\n", t[m.end():].strip()) if x.strip()]
+    if not paras:
+        return t
+    sent = "なお、" + m.group(0).removeprefix("なお、")
+    if len(paras) == 1:
+        return paras[0] + "\n\n" + sent
+    return "\n\n".join([paras[0], sent + paras[1]] + paras[2:])
+
+
 def k3_insert_ack(dialogue: str, plan: str, closing: str | None, partial: bool = False) -> tuple[str, dict]:
     """刺激の段落の次に、前の回の決定を取りやめる一文を置き、本文に残ったその段取りの文を外す（12/11 使用者「上文不接下文」）。
     刺激の文は冒頭のまま（段落の先頭を刺激とみなす処理がほかに多いため）。"""
@@ -7060,7 +7090,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     early_sent_at = None
     if on_early is not None and not (arc6 and rt == 6 and arc6_info.get("summary")) and not (turn == 6 and str(body.get("cxFinalEnd", "")) == "short"):
         try:
-            on_early({"type": "early", "turn": turn, "dialogue": dialogue})
+            on_early({"type": "early", "turn": turn, "dialogue": k3_ack_front(dialogue) if k3_ack_out and str(body.get("cxK3AckFront", "on")) != "off" else dialogue})
             early_sent_at = round((time.time() - _stage_t0) * 1000)
         except Exception:   # noqa: BLE001  先に送れなくても、最後にまとめて返す
             early_sent_at = None
@@ -7708,7 +7738,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
                               "detected": None, "evidence": "", "judgedBy": ""})
     return {
-        "dialogue": dialogue,
+        "dialogue": k3_ack_front(dialogue) if k3_ack_out and str(body.get("cxK3AckFront", "on")) != "off" else dialogue,
         "analysis": analysis,
         "stateMetadata": {
             "turnId": turn,

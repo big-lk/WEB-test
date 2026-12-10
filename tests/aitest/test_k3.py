@@ -170,3 +170,8 @@ print("OK k3 ack")
 assert core.K3_PARTIAL_RE.search("席を立つのはよいですが、終わりを決めることより") and not core.K3_PARTIAL_RE.search("片づけの順番を決めるのは変えたいです。")
 assert "いったん決めずにおき" in core.k3_insert_ack("H。\n\n本文。", "夕食を終える", None, True)[0]
 print("OK k3 partial ack")
+_i = "「A」とのことでしたが、今回はそちらは採らず、Bことにします。この前提で進めます。\n\nなお、前の回にこちらで決めた「Cする」ことは、ご指摘を受けて取りやめます。本文です。\n\n次は、…書いてください。"
+_f = core.k3_ack_front(_i)
+assert _f.startswith("前の回にこちらで決めた「Cする」ことは") and _f.split("\n\n")[1].startswith("「A」") and core.k3_ack_back(_f) == _i
+assert core.k3_ack_front("ふつう。") == "ふつう。" and core.k3_ack_back("ふつう。\n\n次") == "ふつう。\n\n次"
+print("OK k3 ack front/back")
