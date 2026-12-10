@@ -419,7 +419,8 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, f"keep_not_verbatim:{keep[:14]}"
         if re.search(r"(を出せ|をくれ|しろ$|しろ。|せよ|教えて|ください|下さい|お願い|リスト|献立を出|案を出)", keep):
             return None, "keep_request"
-        if re.search(r"(かな|かも|かもしれない|かもしれません|だろう|だろ|でしょう|と思う|と思います|と思うので|みたい|らしい|気がします|気がする)$", keep):
+        if (re.search(r"(かな|かも|かもしれない|かもしれません|だろう|だろ|でしょう|みたい|らしい)$", keep)
+                or (re.search(r"(と思う|と思います|気がします|気がする)$", keep) and re.search(r"母|父|相手|彼|先輩|後輩|祖父|祖母|友だち|友達|弟|妹|兄|姉|夫|妻|家族|みんな|子ども|息子|娘", keep))):
             return None, "keep_guess"   # lvl54（12/11 N4 の H2：「母もそうかな」＝相手についての推測を希望として引いて反対した）
         if is_assent(keep):
             return None, "keep_assent"   # lvl46（12/10 V3d の H1・K3h の H2：「うん、それでいい」「特に変えなくていいと思います」を引いて反対した。同意・お任せは希望ではない）   # lvl17（H1 の K6：「献立を出せ。買い物リストも」を希望として受け取り、AI が頼まれた仕事を断る形になった）
