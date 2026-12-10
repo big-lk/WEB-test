@@ -178,7 +178,7 @@ print("OK k3 ack front/back")
 
 
 def test_n1_fixes():
-    from api.aitest import arc6_level as lv, arc6_cx as cx
+    import arc6_level as lv, arc6_cx as cx
     assert lv._cut_negation("無理に会話を続けたり", "、謝る話や昔の話をしたりしたくないです。")
     assert lv._cut_negation("食後も急いで片づけ", "ず、二人の")
     assert not lv._cut_negation("二人の会話を続けたい", "です。")
