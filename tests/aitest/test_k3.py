@@ -65,7 +65,7 @@ if __name__ == "__main__":
     assert core.PROTOCOLS["k3"]["cxK3Fixed"] == "on" and core.PROTOCOLS["k3"]["cxApology"] == "on" and core.PROTOCOLS["k3"]["cxProseSoft"] == "on" and "cxProseSoft" not in core.PROTOCOLS["k1"]
     assert core.cx_final_fix("案Aでいい」「洗い物は自分が」という") == "「案Aでいい」「洗い物は自分が」という"
     assert core.cx_final_fix("「a」と「b」") == "「a」と「b」"
-    assert "失礼しました" in core.APOLOGY_SENTENCE
+    assert "申し訳ありません" in core.APOLOGY_SENTENCE
     import arc6_explain as _ex
     assert _ex._BAN.search("と聞いたのに、会話を続ける形にしました") and not _ex._BAN.search("落ち着くのに必要だと考えました")
     print("k3 fixed/apology ok")
@@ -109,7 +109,7 @@ _off = core.oppose_offenders(_B16, _H16, "食べ終わったら、ただ座っ�
 assert any("ぼーっと過ごす" in x for x in _off) and any("決めすぎ" in x for x in _off) and not any("鍋はこのまま" in x for x in _off), _off
 assert core.oppose_offenders(_H16 + "\n\nカードは食卓の端に置いておきます。鍋は今日も二人で囲みます。", _H16, "食べ終わったら、ただ座ってぼーっとしたい") == []
 # 詫びの文
-assert "と伺っていたのに" in core.APOLOGY_SENTENCE and "お考え" not in core.APOLOGY_SENTENCE
+assert "「" not in core.APOLOGY_SENTENCE and "理解を誤" in core.APOLOGY_SENTENCE
 _c = core.apology_clean("「食後はテレビ並んで見たい」は、この点は決めずに残しています。鍋は残します。\n\nAIが先に決めた『鍋でいい』とは別の雑炊案は採用していません。", "食後はテレビ並んで見たい")
 assert "決めずに残して" not in _c and "鍋は残します" in _c and "雑炊案は採用していません" in _c, _c
 assert core.apology_clean("テレビを並んで見る形は採用していません。\n\nなお、鍋は残します。", "食後はテレビ並んで見たい").find("テレビを並んで") < 0
