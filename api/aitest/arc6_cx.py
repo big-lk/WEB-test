@@ -1090,6 +1090,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     # 12/9 画面の通し TEST-PW0909S0：モデルの考えの英語（「Wait, I must write in Japanese only. Let me draft properly.」）と、冒頭の「…整理は以上です。」が出た
     if re.search(r"[A-Za-z]{3,}", bare) or t.count("以上です") > 1 or ("以上です" in t and not t.rstrip().endswith("以上です。") and t.find("以上です") < len(t) - 60):
         return "leak"
+    if t.count("「") != t.count("」"):
+        return "brackets"   # 12/10 K3g：冒頭の「 が抜けた
     if re.search(r"[？?]", bare) or re.search(r"次は[^。]{0,40}(ください|しましょう|どう)", bare):
         return "form"
     if all(w in t for w in ("まず", "次に", "最後に")):

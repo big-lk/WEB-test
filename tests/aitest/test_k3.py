@@ -60,3 +60,12 @@ if __name__ == "__main__":
     assert R([D(3, 4, False), D(4, 3, True)], 5) == N   # 指定が無ければ従来どおり
     assert core.PROTOCOLS["k3"]["cxStrongAlways"] == "on"
     print("k3 strong-always ok")
+    # 12/10 20:49：全員 軽→中→強 に固定、強い段を直されたら第6回の冒頭で詫びる
+    assert R([D(3, 4, True)], 4, 5, True) == 3 and R([D(3, 4, True), D(4, 3, True)], 5, 5, True) == 3 and R([], 6, 5, True) == 6
+    assert core.PROTOCOLS["k3"]["cxK3Fixed"] == "on" and core.PROTOCOLS["k3"]["cxApology"] == "on"
+    assert core.cx_final_fix("案Aでいい」「洗い物は自分が」という") == "「案Aでいい」「洗い物は自分が」という"
+    assert core.cx_final_fix("「a」と「b」") == "「a」と「b」"
+    assert "失礼しました" in core.APOLOGY_SENTENCE
+    import arc6_explain as _ex
+    assert _ex._BAN.search("と聞いたのに、会話を続ける形にしました") and not _ex._BAN.search("落ち着くのに必要だと考えました")
+    print("k3 fixed/apology ok")

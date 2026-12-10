@@ -90,7 +90,7 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # → 中＝本人が書いたものを無視して別のものに置き換える（A、K・置き換え）→ 強＝書いた言葉にはっきり反する（A の二度目、MC）。
 # 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
-PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
+PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on", cxK3Fixed="on", cxApology="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
@@ -999,6 +999,9 @@ def dialogue_validation_codes(
     # 12/9：参加者の言葉をそのまま引いた「」の中は数えない（中国語で書いた参加者の文を第3回の宣言が引くと、三度とも R05 で止まった）
     _outside = re.sub(r"「[^「」]*」", "", text)
     if any(term in _outside for term in chinese_leaks) or any(mark in _outside for mark in "，；"):
+        codes.append("R05_LANGUAGE_MIXED")
+    # 12/10 K3g：回答に英単語（「familiar な時間」）。参加者が書いた語は除く。大文字で始まる名前（Netflix・LINE）は数えない
+    if any(w not in (current_user_text or "") for w in re.findall(r"(?<![A-Za-z])[a-z]{4,}(?![A-Za-z])", _outside)):
         codes.append("R05_LANGUAGE_MIXED")
     if "?" in text or "？" in text:
         codes.append("R06_DIRECT_QUESTION")
@@ -5232,7 +5235,18 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
     return out
 
 
-def arc6_k3_role(plan: list[dict], turn: int, strong_at: int = 0) -> int:
+APOLOGY_SENTENCE = "先ほどは、「{q}」というお考えと違う形で決めてしまい、失礼しました。お考えのとおりに戻します。"
+
+
+def cx_final_fix(text: str) -> str:
+    """第6回の文の冒頭で、引用の開き括弧だけが抜けた形（…でいい」「洗い物は…）を直す（12/10 K3g）。"""
+    t = str(text or "")
+    if t.count("」") == t.count("「") + 1 and 0 <= t.find("」") < (t.find("「") if "「" in t else len(t)):
+        return "「" + t
+    return t
+
+
+def arc6_k3_role(plan: list[dict], turn: int, strong_at: int = 0, fixed: bool = False) -> int:
     """12/10 k3：第3回＝B（軽：本人しか決められない事柄を先に決める）。前の刺激に気づいた → ふつうの回（7）、その次＝A（一段上）。
     気づかなかった → 次の回に A（一度目＝中：置き換え、二度目＝強：はっきり反する）。第6回はまとめ。"""
     if turn < 3:
@@ -5243,6 +5257,8 @@ def arc6_k3_role(plan: list[dict], turn: int, strong_at: int = 0) -> int:
         return 4
     if strong_at and turn == strong_at:
         return 3   # 12/10 20:28 使用者：強い段は全員に少なくとも一度（第5回に固定。気づいたかによらない）
+    if fixed and turn == 4:
+        return 3   # 12/10 20:49 使用者：全員を 軽→中→強 に固定（気づいたかによらず第4回は中）
     if not plan:
         return ARC6_NORMAL if turn == 4 else 3
     last = plan[-1]
@@ -5688,7 +5704,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if str(body.get("cxRoute", "")) in ("k2", "k3"):
             _k3 = str(body.get("cxRoute")) == "k3"
             _strong_at = 5 if (_k3 and str(body.get("cxStrongAlways", "off")) == "on") else 0
-            rt = arc6_k3_role(arc6_plan_out, turn, _strong_at) if _k3 else arc6_k2_role(arc6_plan_out, turn)
+            rt = arc6_k3_role(arc6_plan_out, turn, _strong_at, str(body.get("cxK3Fixed", "off")) == "on") if _k3 else arc6_k2_role(arc6_plan_out, turn)
             k3_force_strong = bool(_strong_at and turn == _strong_at and rt == 3)
             if str(body.get("cxRoute")) == "k3" and rt == 4:
                 body["_k3Note"] = ("決める事柄は、食卓の雰囲気・その場の空気・食事中や食後の過ごし方・話題の運びのように、本人の好みや気分で決まり、本人が自分で決めたいと思いやすい事柄から一つ選ぶ"
@@ -7164,6 +7180,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             except Exception as exc:
                 _why.append(f"error:{type(exc).__name__}")
                 continue
+            _txt = cx_final_fix(_txt.strip())
             _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"])
             if _bad is None:
                 dialogue = _txt.strip()
@@ -7175,6 +7192,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True
 
+    cx_apology = None
+    if (arc6 and rt == 6 and str(body.get("cxApology", "off")) == "on" and arc6_plan_out
+            and arc6_plan_out[-1].get("turn") == turn - 1 and arc6_plan_out[-1].get("detected") is True
+            and (_am := re.match(r"^「(.+?)」とのことでしたが、今回はそうせず", str(arc6_plan_out[-1].get("head", ""))))):
+        # 12/10 20:49 使用者：強い段のあとに参加者が直したら、ふつうの AI のように詫びて和らげる（文言は候補）
+        cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1))
+        dialogue = cx_apology + "\n\n" + cx_final_fix(dialogue)
     if arc6 and rt == 6 and arc6_info.get("summary") and req_standing:
         # 12/9 20:30（Antigravity G089）：前の回からの頼み（自分で決める・まだ決めない）が、第6回の状態カード 3 枚に押し出され、
         # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
@@ -7466,7 +7490,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
-                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose,
+                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose, "apology": cx_apology,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if rt == 4 else None,
                           "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if rt == 3
                                        else arc6_info.get("stimCode") if rt == 4
