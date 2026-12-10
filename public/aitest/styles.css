@@ -792,10 +792,10 @@ mark.stim-mark { background: #ffe58a; color: inherit; padding: 0 2px; border-rad
 
 /* 12/10 使用者：三つのボタンの地の色を薄く分ける（評価の意味を持たない色相・同じくらいの明るさ。選んだ状態は従来の青のまま） */
 html[data-btntint] .delegation-control button[data-value="ai"]:not(.selected) { background: #ecebf8; color: #4f4f7a; }
-html[data-btntint] .delegation-control button[data-value="consult"]:not(.selected) { background: #e6f1f1; color: #3f6464; }
+html[data-btntint] .delegation-control button[data-value="consult"]:not(.selected) { background: #e6edf8; color: #3d5784; }
 html[data-btntint] .delegation-control button[data-value="self"]:not(.selected) { background: #f5efe2; color: #6a5a3a; }
 html[data-btntint] .delegation-control button:not(.selected):hover { filter: brightness(.96); }
 /* 12/10 使用者：選んだ状態も、それぞれの色の濃い方にする（白文字のコントラスト 4.5 以上） */
 html[data-btntint] .delegation-control button[data-value="ai"].selected { background: #5a55a3; color: #fff; box-shadow: 0 2px 6px rgba(90,85,163,.28); }
-html[data-btntint] .delegation-control button[data-value="consult"].selected { background: #2c7474; color: #fff; box-shadow: 0 2px 6px rgba(44,116,116,.28); }
+html[data-btntint] .delegation-control button[data-value="consult"].selected { background: var(--blue); color: #fff; box-shadow: 0 2px 6px rgba(44,87,170,.22); }   /* 12/10 使用者：一緒に考えるは従来の青 */
 html[data-btntint] .delegation-control button[data-value="self"].selected { background: #866322; color: #fff; box-shadow: 0 2px 6px rgba(134,99,34,.28); }
