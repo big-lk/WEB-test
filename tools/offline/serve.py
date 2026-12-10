@@ -124,6 +124,8 @@ class OfflineHandler(core.Handler):
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "lvlgen":   # 開発用：L・M の刺激だけを作る（12/10、calib の比べ）
                     from api.aitest import arc6_level as _lv
+                    if "fast" in body:   # 12/11：補助の呼び出しを Haiku に回さない（残高の無いとき）
+                        os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast") else "0"
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),
                                             list(body.get("userTurns", [])), list(body.get("interview", [])), decided=list(body.get("decided", [])) or None,
                                             calib=bool(body.get("calib")), fixed=bool(body.get("fixed")),

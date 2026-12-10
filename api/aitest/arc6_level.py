@@ -413,7 +413,12 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "keep_scene"
         at = flat.find(keep)
         if at >= 0 and re.search(r"[一-鿿]$", keep) and re.match(r"[ぁ-ゖ]", flat[at + len(keep):at + len(keep) + 1] or "x"):
-            return None, "keep_cut"
+            # lvl50（12/11 luna の中の段 S2・H8：価値の言葉は長い節なので語の途中で切りやすい）：次の読点・句点まで伸ばして 32 字に収まればそれを使う
+            _ext = re.match(r"[^、。！？!?\n「」]*", flat[at + len(keep):]).group(0)
+            if _ext and len(keep + _ext) <= 32 and not re.search(r"(ので|から|ため|けど|けれど|でも|って|[とがをに])$", keep + _ext):
+                keep = keep + _ext
+            else:
+                return None, "keep_cut"
         meaning = re.sub(r"(?:こと)?だと受け取ること$", "こと", meaning)   # lvl32：MC2 の P143...「…だと受け取ることが、…と受け取りました」の重複
         if not (6 <= len(meaning) <= 36 and meaning.endswith("こと")) or rv._BAN.search(meaning) or "受け取" in meaning:
             return None, f"meaning_shape:{meaning[:14]}"
