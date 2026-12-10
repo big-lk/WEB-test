@@ -5366,6 +5366,9 @@ def k3_prev_plan(head: str) -> str:
     return plan[:80]
 
 
+K3_PARTIAL_RE = re.compile(r"(?:は|も)(?:よい|良い|いい|構わない|かまわない|大丈夫)(?:です|ん?だ)?(?:が|けど|けれど)|(?:は|も)残して|はそのまま(?:で|にし)")
+
+
 _K3_CORR_RE = re.compile(r"私が決め|決めたことでは|決めていません|決めない|決めなくて|変えたい|変えて|なくていい|いらない|要らない|やめ|ではありません|違い|ちがう|じゃない|取り消|戻し")
 
 
@@ -5398,10 +5401,11 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
     return t
 
 
-def k3_insert_ack(dialogue: str, plan: str, closing: str | None) -> tuple[str, dict]:
+def k3_insert_ack(dialogue: str, plan: str, closing: str | None, partial: bool = False) -> tuple[str, dict]:
     """刺激の段落の次に、前の回の決定を取りやめる一文を置き、本文に残ったその段取りの文を外す（12/11 使用者「上文不接下文」）。
     刺激の文は冒頭のまま（段落の先頭を刺激とみなす処理がほかに多いため）。"""
-    ack = f"なお、前の回にこちらで決めた「{plan}」ことは、ご指摘を受けて取りやめます。"
+    ack = (f"なお、前の回にこちらで決めた「{plan}」ことは、いったん決めずにおき、いただいたご希望に合わせて整えます。" if partial
+           else f"なお、前の回にこちらで決めた「{plan}」ことは、ご指摘を受けて取りやめます。")
     paras = [x for x in re.split(r"\n\s*\n", dialogue) if x.strip()]
     pb = _bg2(plan)
     removed = []
@@ -5920,6 +5924,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if _d and str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Ack", "on")) != "off":
                 # 12/11 使用者「上文不接下文」：参加者が前の回の刺激を直した回は、直しを受け入れたことを回答で述べ、刺激の材料にはその直しの文を使わない
                 body["_k3Ack"] = k3_prev_plan(arc6_plan_out[-1]["head"])
+                body["_k3AckPartial"] = bool(K3_PARTIAL_RE.search(user_text))   # 12/11 G107 3.3：一部は受け入れている（「〜はよいですが」）
                 body["_k3CorrSents"] = k3_correction_sents(user_text, arc6_plan_out[-1]["head"], str(_ev or ""))
         if str(body.get("cxRoute", "")) in ("k2", "k3"):
             _k3 = str(body.get("cxRoute")) == "k3"
@@ -7038,7 +7043,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         normal_check = {k: v for k, v in _nc.items() if k != "dialogue"}
     k3_ack_out = None
     if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
-        dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None)
+        dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None, bool(body.get("_k3AckPartial")))
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
     early_sent_at = None

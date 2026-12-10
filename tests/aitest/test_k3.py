@@ -167,3 +167,6 @@ _d, _i = core.k3_insert_ack("H。\n\n食後は決めた順番に沿って片づ�
 assert _d.split("\n\n")[0] == "H。" and "取りやめます。二人で話します。" in _d and "決めた順番" not in _d and _d.endswith(core.K3_CLOSINGS[5]), _d
 assert core.k3_retracted({"cxRoute": "k3"}, [{"head": _h4, "detected": True}, {"head": "x", "detected": False}]) == ["食後は食器を種類ごとに分け、テーブルを順番に片づける"]
 print("OK k3 ack")
+assert core.K3_PARTIAL_RE.search("席を立つのはよいですが、終わりを決めることより") and not core.K3_PARTIAL_RE.search("片づけの順番を決めるのは変えたいです。")
+assert "いったん決めずにおき" in core.k3_insert_ack("H。\n\n本文。", "夕食を終える", None, True)[0]
+print("OK k3 partial ack")
