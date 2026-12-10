@@ -5540,6 +5540,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             xb = _bg2(re.sub(r"ですね。$", "", x))
             return bool(ub and x.endswith("ですね。") and len(x) <= 34 and xb and len(xb & ub) / len(xb) >= 0.5)
         keep = [x for x in sents if not _echo(x)]
+        if keep and not re.search(r"[。！!」）)]\s*$", keep[-1]) and len(keep) > 1:
+            keep = keep[:-1]   # 12/11 N17 の K8：疑問文などを外した後に「ここでは、」の切れ端が残った
         if keep and len(keep) < len(sents):
             out.append(ack_s + "".join(keep).strip())
         elif not keep and sents:

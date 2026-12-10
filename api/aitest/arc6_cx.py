@@ -643,7 +643,8 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
         if status not in _FIELDS['status']['enum'] or not evidence(ev, later):
             status, ev = '未確認', ''
         now = resolve(x.get('now', ''))
-        if now and not evidence(now, later):
+        if now and re.search(r"[？?]\s*$|でしょうか。?$|ですか。?$|ますか。?$", now.strip()):
+            now = ''   # 12/11 N17 の H8：参加者の問いかけ（「…に戻してもよいですか？」）を変更後の段取りとして写した
             now = ''
             if status in {'変更', '保留'}:
                 status = '未確認'
