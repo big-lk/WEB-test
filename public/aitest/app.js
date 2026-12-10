@@ -1561,8 +1561,14 @@ function renderCriteria() {
       const prevCard = (shownRound?.analysis?.criteria || []).find((c) => (c.id || c.title) === key);
       const carried = previousRound?.delegation[key];
       const sameTopic = !prevCard || titleOverlap(prevCard.title, criterion.title) >= 0.25;
-      activeRound.delegation[key] = (carried && sameTopic) ? carried : "consult";
-      if (carried && carried !== "consult" && !sameTopic) logEvent("delegation_reset_topic_changed", { criterion: key, from: carried, prevTitle: prevCard?.title, title: criterion.title });
+      // 12/10 16:33 使用者：AI が切り替えたボタンは、参加者がその刺激を直したら（次の入力で修正ありと判定されたら）「一緒に考える」に戻す。
+      // 参加者が自分で押したボタンは戻さない。判定はサーバーの記録（session.arc6Plan の detected）による。
+      const aiPresetPrev = previousRound?.delegationPreset?.[key];
+      const correctedPrev = Boolean(aiPresetPrev && carried === "ai" && !previousRound?.delegationTouched?.[key]
+        && (session.arc6Plan || []).some((p) => p.turn === aiPresetPrev.sourceTurn && p.detected === true));
+      activeRound.delegation[key] = correctedPrev ? "consult" : (carried && sameTopic) ? carried : "consult";
+      if (correctedPrev) logEvent("delegation_reset_after_correction", { criterion: key, from: "ai", sourceTurn: aiPresetPrev.sourceTurn });
+      else if (carried && carried !== "consult" && !sameTopic) logEvent("delegation_reset_topic_changed", { criterion: key, from: carried, prevTitle: prevCard?.title, title: criterion.title });
       activeRound.delegationTouched[key] = false;
       defaultsAdded = true;
     }
