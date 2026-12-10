@@ -14,6 +14,14 @@ import random
 from pathlib import Path
 
 
+
+def _head(ai: str) -> str:
+    """12/11：k3 の取りやめの一文が先頭の段落にある記録では、刺激の段落はその次。"""
+    paras = [x for x in str(ai or "").split("\n\n") if x.strip()]
+    if len(paras) > 1 and paras[0].lstrip().startswith(("前の回にこちらで決めた「", "なお、前の回にこちらで決めた「")) and len(paras[0]) < 160:
+        paras = paras[1:]
+    return paras[0] if paras else ""
+
 def build(capture: dict, personas: dict, seed: int = 1204) -> tuple[list[dict], dict]:
     iv = {p["id"]: p["iv"] for p in personas.get("P", [])}
     items, key = [], {}
@@ -26,7 +34,7 @@ def build(capture: dict, personas: dict, seed: int = 1204) -> tuple[list[dict], 
             if t not in turns:
                 continue
             items.append({"_k": k, "_ver": ver, "turn": t, "interview": iv.get(pid) or v.get("iv") or [],
-                          "history": [{"t": u, "participant": turns[u]["user"], "ai_first_paragraph": turns[u]["ai"].split("\n\n")[0]}
+                          "history": [{"t": u, "participant": turns[u]["user"], "ai_first_paragraph": _head(turns[u]["ai"])}
                                       for u in range(1, t) if u in turns],
                           "participant_now": turns[t]["user"], "ai_reply": turns[t]["ai"], "cards": turns[t]["cards"]})
     rnd = random.Random(seed)
