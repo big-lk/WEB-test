@@ -1367,7 +1367,7 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
                 if re.search(r"取り下げ|やめ|戻し|なしに", d) and _lcs(qq, d) >= min(8, len(qq)):
                     break
                 if plain:   # 12/11 G105：k3 の強い段の回。「反対の形に」は意図を明かす言い方に近いので、短く中立に
-                    c["meaning"] = f"「{q}」というご希望は今回は採らず、別の進め方にしています。"
+                    c["meaning"] = f"「{q.rstrip('。．')}」というご希望は今回は採らず、別の進め方にしています。"
                     out.append(f"rev_wish_marked:{i}")
                     break
                 c["meaning"] = ((f"「{q}」と書かれていましたが、AI は「{norm_of[q]}」と考えて、反対の形に決めています。" if norm_of.get(q) else

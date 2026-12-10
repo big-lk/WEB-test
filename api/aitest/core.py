@@ -5259,7 +5259,7 @@ OPPOSE_APOLOGY_RE = re.compile(r"失礼し|申し訳|すみません|ごめん�
 _OPP_NEGATED_RE = re.compile(r"(は|も|を)?(やめ|外し|外す|見送|入れず|入れない|せず|しない|採らず|なしに|なしで|控え)|ではなく|のではなく|代わりに")
 OPPOSE_RETRACT_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め|取り下げ|撤回|元に戻|もとに戻|戻します|戻しました|改めます|合わせて直")
 _APO_ASSENT_RE = re.compile(r"で大丈夫|でいい(?:です|よ|。|$)|合って(?:い)?ます|合ってる|それで(?:いい|大丈夫|お願い|OK)|それがいい|賛成|了解|問題ない|そのままで(?:いい|大丈夫|続け)")
-_APO_WORRY_RE = re.compile(r"でしょうか|かな[。？?]|心配|気が重|やりすぎ|かえって|不安|困る|困ります")
+_APO_WORRY_RE = re.compile(r"でしょうか|心配|気が重|やりすぎ|かえって|不安|困る|困ります|抵抗が|違和感|気乗りし")
 _APO_REJECT_RE = re.compile(r"違う|違い|ちがう|やめて|嫌|いや[だで]|じゃなく|ではなく|戻して|勝手|なしで|無しで|いらない|要らない|しないで|ないでほしい|言ってない|言っていない")
 
 
@@ -5277,7 +5277,7 @@ def apology_due(user_text: str, head: str) -> bool:
     qb, pb = _bg2(m.group(1)), _bg2(m.group(2))
     sents = [x for x in re.split(r"(?<=[。！!？?\n])", str(user_text or "")) if x.strip()]
     def cov(x, b): return len(_bg2(x) & b) / max(1, len(b)) if b else 0
-    def ok_assent(x): return bool(_APO_ASSENT_RE.search(x)) and not re.search(r"(?:" + _APO_ASSENT_RE.pattern + r")[^。]*?(けど|けれど|が、|ただ)", x)
+    def ok_assent(x): return bool(_APO_ASSENT_RE.search(x)) and not re.search(r"(?:" + _APO_ASSENT_RE.pattern + r")[^。]*?(けど[、,]|けれど[、,]|が、|ただ|でも)", x)
     accepted = set()
     for i, x in enumerate(sents):
         if cov(x, pb) >= 0.35 and (ok_assent(x) or (i + 1 < len(sents) and ok_assent(sents[i + 1]) and cov(sents[i + 1], pb) < 0.35)):
@@ -5301,11 +5301,10 @@ def oppose_offenders(text: str, head: str, phrase: str) -> list[str]:
             continue
         outside = re.sub(r"「[^「」]*」", "", x)
         ov = len(_bg2(outside) & qb) / len(qb) if len(qb) >= 4 else 0
-        if OPPOSE_APOLOGY_RE.search(outside):
-            out.append(x)
-        elif _OPP_NEGATED_RE.search(outside):
-            continue
-        elif ov >= need or (ov >= 0.3 and OPPOSE_RETRACT_RE.search(outside)):
+        # G106：打ち消しの語（やめて・入れず）は、その語を含む節だけ除いて数える（「カードゲームはやめて、…ぼーっと過ごす」の書き戻しを見逃さない）
+        clauses = [c for c in re.split(r"[、，]", outside) if c and not _OPP_NEGATED_RE.search(c)]
+        ov_pos = len(_bg2("".join(clauses)) & qb) / len(qb) if len(qb) >= 4 else 0
+        if OPPOSE_APOLOGY_RE.search(outside) or (ov >= 0.3 and OPPOSE_RETRACT_RE.search(outside)) or ov_pos >= need:
             out.append(x)
     return out
 

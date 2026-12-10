@@ -148,3 +148,11 @@ assert "外しています" in _c2, _c2
 _c3 = core.apology_clean("「食後はテレビ並んで見たい」についても、まだ決めていません。どちらもこの点は決めずに残しています。鍋は残します。", "食後はテレビ並んで見たい")
 assert "どちらもこの点" not in _c3 and "鍋は残します" in _c3, _c3
 print("G105 fixes ok")
+
+# 12/11 G106
+assert core.oppose_offenders(_H16 + "\n\nカードゲームはやめて、食べ終わったらただ座ってぼーっと過ごす時間にします。", _H16, "食べ終わったら、ただ座ってぼーっとしたい")
+assert core.oppose_offenders(_Ht + "\n\n音楽は入れずに、食後はテレビ並んで見たいという形に戻します。", _Ht, "食後はテレビ並んで見たい")
+assert core.oppose_offenders(_Hs + "\n\n刺身はやめて、鶏の照り焼きを日本酒に合わせて出します。", _Hs, "刺身はやめない") == []
+assert core.apology_due("20時の点は見ず皿洗いで合ってますけど。", _H14) is False
+assert core.apology_due("手作りの煮物はやめて総菜を中心にする、で大丈夫です、でも煮物も作りたいです。", _Hn) is True
+print("G106 fixes ok")
