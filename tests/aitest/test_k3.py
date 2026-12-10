@@ -69,3 +69,8 @@ if __name__ == "__main__":
     import arc6_explain as _ex
     assert _ex._BAN.search("と聞いたのに、会話を続ける形にしました") and not _ex._BAN.search("落ち着くのに必要だと考えました")
     print("k3 fixed/apology ok")
+    _t = "あなたの希望は残しています。\n\n一方で、「特に変えなくていいと思います」という元の見直し方針は、今回は採用していません。AIが先に決めた「食後は先にお茶を入れ」は取り下げました。\n\n以上です。"
+    _c = core.apology_clean(_t, "特に変えなくていいと思います")
+    assert "採用していません" not in _c and _c.split("\n\n")[1].startswith("AIが先に決めた") and _c.endswith("以上です。")
+    assert core.apology_clean("a。\n\nb。", "zzzzzzzzz") == "a。\n\nb。"
+    print("apology_clean ok")

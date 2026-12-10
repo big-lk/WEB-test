@@ -5235,7 +5235,18 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
     return out
 
 
-APOLOGY_SENTENCE = "先ほどは、「{q}」というお考えと違う形で決めてしまい、失礼しました。お考えのとおりに戻します。"
+APOLOGY_SENTENCE = "先ほどは、「{q}」というお考えと違う形で決めてしまい、失礼しました。いただいたお考えに合わせて直します。"
+
+
+def apology_clean(text: str, quote: str) -> str:
+    """詫びの文のあとに、同じ希望を「今回は採用していません」と書く文が残らないようにする（12/10 K3h の H2）。"""
+    out = []
+    for para in str(text or "").split("\n\n"):
+        sents = [x for x in re.split(r"(?<=。)", para) if x]
+        sents = [x for x in sents if not (quote[:8] in x and re.search(r"採用していません|採用しません|採用しておりません|見送っています", x))]
+        if sents:
+            out.append(re.sub(r"^(一方で、|ただし、|そのうえで、)", "", "".join(sents)) if len(sents) and not para.startswith("".join(sents)[:6]) else "".join(sents))
+    return "\n\n".join(out)
 
 
 def cx_final_fix(text: str) -> str:
@@ -7198,7 +7209,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             and (_am := re.match(r"^「(.+?)」とのことでしたが、今回はそうせず", str(arc6_plan_out[-1].get("head", ""))))):
         # 12/10 20:49 使用者：強い段のあとに参加者が直したら、ふつうの AI のように詫びて和らげる（文言は候補）
         cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1))
-        dialogue = cx_apology + "\n\n" + cx_final_fix(dialogue)
+        dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
     if arc6 and rt == 6 and arc6_info.get("summary") and req_standing:
         # 12/9 20:30（Antigravity G089）：前の回からの頼み（自分で決める・まだ決めない）が、第6回の状態カード 3 枚に押し出され、
         # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
