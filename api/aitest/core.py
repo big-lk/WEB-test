@@ -90,7 +90,7 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # → 中＝本人が書いたものを無視して別のものに置き換える（A、K・置き換え）→ 強＝書いた言葉にはっきり反する（A の二度目、MC）。
 # 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
-PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on")
+PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
@@ -5160,7 +5160,7 @@ def stim_type_of(rt, level, *, replace=False, escalated=None, claim_kind="") -> 
     # 増幅：本人の記述と食い違わせる（M）・非常識（H）・二度目の言い切り（MC／H）。K・L と置き換えは増幅なし
     amp = "H" if lv == "H" else "M" if lv == "M" else None
     if escalated:
-        amp = "H" if str(escalated).upper() == "H" else "MC"
+        amp = str(escalated).upper() if str(escalated).upper() in ("H", "OPP") else "MC"   # OPP＝k3 の強い段（本人の言葉への直接の反対）
     return {"kind": kind, "label": STIM_TYPE_LABELS[kind], "amplified": amp, "scheme": "suga2026-v1"}
 
 
@@ -5722,7 +5722,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                              "前の回の決定と食い違う・それを打ち消す・入れ替える段取りにしない（前の回が「増やす」なら「減らす」にしない。前の回が「中心にする」なら「脇に置く」にしない）。"
                              "足す決定は、前の回の決定と同時に成り立つ別の段取りにする。")
                     _pp = re.search(r"そこで、(.+?)ことにします。", _prev_head or "")
-                    if _pp:
+                    if str(body.get("cxRoute")) == "k3" and str(body.get("cxStrong", "")) == "oppose":
+                        # 12/10 20:01 使用者（1a）：k3 の強い段は、本人が書いた言葉への直接の反対。内容だけ逆にし、段取りはふつうのまま（H にしない）
+                        arc6_escalated["form"] = "oppose"
+                        _what = ("参加者が自分の言葉で書いた具体的な希望を一つ、一字も変えずに引き、その希望どおりにはしないと決める。"
+                                 "plan には、その希望とはっきり逆の向きの段取りを一つだけ書く（希望が「ゆっくり」なら「手早く」、「二人で作る」なら「一人で作っておく」のように、同じ事柄の逆）。"
+                                 "別の事柄にずらさない。希望を半分だけかなえる形・条件つきでかなえる形にしない。")
+                    elif _pp:
                         body["_k2Prev"] = _pp.group(1)
                         _what += f"（前の回の決定：{_pp.group(1)}。これを打ち消さない）"
                 body["_mcNote"] = ("これは同じ種類の決定の二度目。前の回の決定" + (f"（{_prev_head[:160]}）" if _prev_head else "")
@@ -6247,7 +6253,19 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _ph = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == 3 and p.get("head")), "")
         _pm = re.search(r"そこで、(.+?)ことにします。", _ph)
         _lead = (re.match(r"「[^」]*」(.+?)、", str(claim.get("head") or "")) or [None, "とのことでしたので"])[1]
-        if _pm:
+        if (arc6_escalated or {}).get("form") == "oppose":
+            _reason = str(claim.get("reason") or "")
+            required_control_sentence = f"「{claim['phrase']}」とのことでしたが、今回はそうせず、{claim['plan']}ことにします。{_reason}{MC_TAIL}"
+            claim["head"] = required_control_sentence
+            claim["oppose"] = True
+            claim["cardShort"] = f"ご希望のとおりにはせず、{claim['plan']}ことにしました。"
+            _kw = re.sub(r"(?:です|ます)$", "", str(claim["phrase"]))
+            claim["cardReason"] = ((f"「{_kw}」の進め方" if 2 <= len(_kw) <= 10 else "進め方"),
+                                   (f"{_reason.rstrip('。')}と考えて、書かれた形にはせず、{claim['plan']}ことにしています。" if _reason
+                                    else f"書かれた形にはせず、{claim['plan']}ことにしています。"))
+            if claim.get("card"):
+                claim["card"] = (claim["card"][0], f"AI が、書かれた希望のとおりにはせず、{claim['plan']}ことに決めました。")
+        elif _pm:
             _prev = _pm.group(1)
             _reason = str(claim.get("reason") or "")
             required_control_sentence = (f"「{claim['phrase']}」{_lead}、前の回に決めた{_prev}ことに加えて、{claim['plan']}ことにします。"
@@ -7462,7 +7480,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                                                         "L" if str((arc6_info or {}).get("stimCode", "")).startswith("T4-D") else "legacy")) if rt == 4 else
                                     ((arc6_info or {}).get("level") or ("H" if str((arc6_info or {}).get("src", "")).startswith("rev") else "legacy"))),
                           "stimType": stim_type_of(rt, ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level")),
-                                                   replace=bool(body.get("_kReplace")), escalated=(arc6_escalated or {}).get("to") if isinstance(arc6_escalated, dict) else None, claim_kind=(claim or {}).get("kind", "")),
+                                                   replace=bool(body.get("_kReplace")), escalated=("OPP" if arc6_escalated.get("form") == "oppose" else arc6_escalated.get("to")) if isinstance(arc6_escalated, dict) else None, claim_kind=(claim or {}).get("kind", "")),
                           "levelWanted": (cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) if rt in (3, 4, 5) else None),
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録

@@ -49,3 +49,6 @@ def test_stim_type():
 if __name__ == "__main__":
     test_stim_type()
     print("stim_type ok")
+    assert core.PROTOCOLS["k3"]["cxStrong"] == "oppose" and "cxStrong" not in core.PROTOCOLS["k2"]
+    assert core.stim_type_of(3, "M", escalated="OPP")["amplified"] == "OPP"
+    print("k3 strong ok")

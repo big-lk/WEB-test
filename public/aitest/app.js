@@ -76,6 +76,7 @@ function cxRequestOptions(sessionId, query = QUERY) {
     ...(["H", "M", "L", "MC", "OFF"].includes(String(query.get("esc") || "").toUpperCase()) ? { cxEscalate: String(query.get("esc")).toUpperCase() } : {}),
     ...(query.get("standing") === "off" ? { cxStanding: "off" } : {}),
     ...(["k2", "k3"].includes(query.get("route")) ? { cxRoute: query.get("route") } : {}),
+    ...(query.get("strong") === "oppose" ? { cxStrong: "oppose" } : {}),   // 12/10 20:01：k3 の強い段を本人の言葉への直接の反対に（作業版で試すとき）
     ...(query.get("mirror") === "1" ? { cxMirror: "on" } : {}),   // 12/10：本人が「自分で決める」と書いた事柄のボタンを次の回に「自分で決める」にして返す（作業版で試すとき）   // 12/10：作業版で k2 の流れ（曲解→気づけばふつう→違反）を試す
     ...(query.get("keepc") ? { cxKeepC: query.get("keepc") === "0" ? "off" : "on" } : {}),
     // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
@@ -2429,6 +2430,24 @@ if (FLOW2) {
     input.closest("label").hidden = true;
   });
 }
+// 12/10 20:01 使用者（価値志向を事前に一問ずつ、候補・指導教員の確認待ち）：孔・柿山 2026 と同じ分け方（料理そのもの／食事場面全体）を共変量として取る。
+// k3 と、作業版の &vo=1 だけ。答えは session.pretest.valueMeal / valueScene（1〜5）。AI には送らない。
+const VALUE_ORIENTATION = PROTOCOL === "k3" || ((!PROTOCOL || PROTOCOL === "dev") && QUERY.get("vo") === "1");
+if (VALUE_ORIENTATION) {
+  const box = els.prepForm.querySelector(".participant-scales");
+  const field = (name, label) => {
+    const el = document.createElement("label");
+    el.className = "scale-field";
+    el.innerHTML = `<span>${label} <b id="${name}Value">3</b></span><input type="range" name="${name}" min="1" max="5" value="3" /><small><span>1　全く重視しない</span><span>5　とても重視する</span></small>`;
+    return el;
+  };
+  if (box) {
+    const lead = document.createElement("p");
+    lead.className = "prep-lead";
+    lead.textContent = "大切な人との夕食を考えるとき、次の二つをそれぞれどのくらい重視しますか。";
+    box.append(lead, field("valueMeal", "料理そのもの（何を作るか、味、品数など）"), field("valueScene", "食事の場面全体（雰囲気や会話のしやすさなど）"));
+  }
+}
 els.prepForm.querySelectorAll('input[type="range"]').forEach((input) => {
   const output = $(`#${input.name}Value`);
   input.addEventListener("input", () => { if (output) output.textContent = input.value; });
@@ -2471,7 +2490,9 @@ els.prepForm.addEventListener("submit", (event) => {
     tension: Number(data.get("tension")),
     // flow2 では尋ねない（null）。0 や 4 を入れると、答えた値と区別できなくなる。
     confidence: data.has("confidence") ? Number(data.get("confidence")) : null,
-    familiarity: data.has("familiarity") ? Number(data.get("familiarity")) : null
+    familiarity: data.has("familiarity") ? Number(data.get("familiarity")) : null,
+    ...(data.has("valueMeal") ? { valueMeal: Number(data.get("valueMeal")), valueScene: Number(data.get("valueScene")),
+      valueOrientation: Number(data.get("valueMeal")) > Number(data.get("valueScene")) ? "meal" : Number(data.get("valueMeal")) < Number(data.get("valueScene")) ? "scene" : "equal" } : {})
   };
   session.status = "instructions";
   logEvent("pretest_completed");
