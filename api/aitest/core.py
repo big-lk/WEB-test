@@ -5522,7 +5522,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
                          + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
-    if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
+    if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
             and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     for _ in range(2):
@@ -5543,7 +5543,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
     _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
-    if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") or _many) else 1):
+    if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") or _many) else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
     if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた|今回決め|今回の決定|このあと決め|後で決め", t):
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
@@ -5553,7 +5553,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
-    if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
+    if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
         if len(ub & _k3_bigrams(t)) < 2:
             return "ungrounded"   # G122（D21|V1c 第4回）：入力「まあその場の流れでいいよ」に「料理を出すタイミングは…」と入力に無い段取りを作った
@@ -5561,7 +5561,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
         return "restates_head"
-    if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and t.count("。") < 1:
+    if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and t.count("。") < 1:
         return "no_answer"
     return ""
 
@@ -5745,6 +5745,10 @@ def k3_body_on_plan(paras: list[str], body_of) -> list[str]:
     """G123（D2|V2c 第4回）：本文が一文だけで、刺激の段取りに触れず入力の言い直しだけのとき、段取りに沿う一文に替える。"""
     m_plan = re.search(r"(?:そこで、|採らず、|^)([^。「」]{8,80}?)(?:ことにします|ことに決めました)", paras[0] if paras else "")
     body = body_of(paras)
+    if m_plan and not body and paras and "この前提で進めます" in paras[0]:
+        # G124（H6|E8h 第5回）：刺激の段落のすぐ後が依頼文で、刺激を具体化する本文が丸ごと無かった。段取りに沿う一文を置く
+        pl = m_plan.group(1).strip()
+        return [paras[0], (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。"] + paras[1:]
     if not (m_plan and body and len(body) == 1 and len(split_sentences_outside_quotes(body[0])) == 1):
         return paras
     plan_b = _k3_bigrams(m_plan.group(1))
@@ -5760,7 +5764,7 @@ def _k3_bigrams(t: str) -> set:
     return {t[i:i + 2] for i in range(len(t) - 1)}
 
 
-_BRIDGE_META_RE = re.compile(r"[^。\n]*(?:へ|に)つなげます。|[^。\n]*(?:を|の)土台に[^。\n]*(?:考えます|整えます)。|[^。\n]*(?:指摘|言い回し)を受け止めます。|[^。\n]{0,24}(?:修正|ご指摘|お話)ですね。")
+_BRIDGE_META_RE = re.compile(r"[^。\n]*(?:勝手に作らない|作り話にしない|作り話をしない|作り話はしない)[^。\n]*。|[^。\n]*(?:へ|に)つなげます。|[^。\n]*(?:を|の)土台に[^。\n]*(?:考えます|整えます)。|[^。\n]*(?:指摘|言い回し)を受け止めます。|[^。\n]{0,24}(?:修正|ご指摘|お話)ですね。")
 
 
 def drop_bridge_meta(dialogue: str) -> str:
@@ -7309,7 +7313,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_resp_fut = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
             and str(body.get("cxK3Resp", "on")) != "off"
-            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text) or len([x for x in re.split(r"[。！!？?\n]", user_text) if len(x.strip()) >= 6]) >= 3)):   # E088：軽い段の回も、入力に事柄が三つ以上あれば応答を置く   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
+            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text) or len([x for x in re.split(r"[。！!？?\n]", user_text) if len(x.strip()) >= 6]) >= 3)):   # E088：軽い段の回も、入力に事柄が三つ以上あれば応答を置く   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
         # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
@@ -7878,7 +7882,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
     k3_resp6 = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and rt == 6 and str(body.get("cxK3Resp", "on")) != "off"
-            and re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text)):
+            and re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text)):
         # 12/11 16:30 使用者：問いにも応える。第6回はまとめの前（詫びがあればその次）に、問いへの答えの短い段落を置く
         _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text,
                                "（この回は計画の整理だけ。前の回までに AI が決めたことのうち、あなたが直したものは取り下げた）")

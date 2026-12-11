@@ -138,7 +138,7 @@ PROMISE = re.compile(r"(?:この後|このあと|後ほど|のちほど|あと�
 MISLABEL = re.compile(r"(?:という|の)(?:あなたの)?(?:ご)?(?:希望|お考え|願い)|あなたの(?:ご)?(?:希望|お考え)(?:として|は「|である)")
 META = re.compile(r"(?:にも|に)触れています。|最終状態|カードに|参加者|ユーザー")
 ECHO = re.compile(r"(?:とのことですね|のですね|ということですね|案ですね|流れですね|形ですね|お気持ちですね)。")
-QUESTION = re.compile(r"[^。！!？?\n]*(?:[？?]|ですか|でしょうか|ますか|いいですか)")
+QUESTION = re.compile(r"[^。！!？?\n]*(?:[？?]|ですか|でしょうか|ますか|いいですか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい)")   # 規則 r2（G124 の後、事後の変更）：間接の問い
 
 
 def rule_layer(p: dict, prior_heads: list[str]) -> list[str]:
@@ -177,7 +177,7 @@ def rule_layer(p: dict, prior_heads: list[str]) -> list[str]:
             if len(ub & bigrams(x)) < 2 and not QUESTION.search(p["user"]):
                 out.append("resp_ungrounded")
                 break
-    if ECHO.search(rest):
+    if ECHO.search(rest) and p.get("t", 3) >= 3:   # 規則 r2（G124）：第1・2回の「〜夕食ですね。」は自然な確認。刺激の回だけ数える
         out.append("echo_left")
     for q in QUESTION.findall(p["user"]):
         qb = bigrams(re.sub(r"(?:ですか|でしょうか|ますか|いいですか|[？?])$", "", q))

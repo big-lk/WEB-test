@@ -530,3 +530,20 @@ def test_undecided_tidy():
 
 
 test_undecided_tidy()
+
+
+def test_g124():
+    import re
+    import arc6_cx
+    assert "勝手に作らない" not in core.drop_bridge_meta("前の希望として、名前や最近の食事、口ぐせを勝手に作らないことを覚えています。案Aにします。\n\n次は、…を書いてください。")
+    paras = ["「だらだら飲みたい」とのことでしたが、今回はそちらは採らず、食後は一杯だけにすることにします。理由。この前提で進めます。", "次は、ここまでの計画について書いてください。"]
+    out = core.k3_body_on_plan(paras, lambda ps: [x for k, x in enumerate(ps) if k > 0 and not x.startswith("次は")])
+    assert len(out) == 3 and out[1].startswith("食後は一杯だけにする")
+    st = [{"view": "accepted", "decision": "食後に中継を見ながら、自然な区切りで食事を終えることにします"}]
+    body = "あなたの計画を整理します。" * 10
+    assert arc6_cx.validate_final_prose(body + "食後に中継を見ながら、自然な区切りで食事を終える希望は計画に残っています。ここまでの計画の整理は以上です。", [], "", st, "") == "ai_as_user"
+    assert re.search(r"[？?]|ですか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい", "まず何をすればよいか教えてほしいです。")
+    print("test_g124 ok")
+
+
+test_g124()
