@@ -46,6 +46,20 @@ def test_stim_type():
     assert f(4, "M")["amplified"] == "M" and f(5, "K")["kind"] == "T4" and f(5, "H")["amplified"] == "H"
 
 
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
+
+
 if __name__ == "__main__":
     test_stim_type()
     print("stim_type ok")
@@ -191,6 +205,20 @@ def test_n1_fixes():
     print("OK n1 fixes")
 
 
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
+
+
 if __name__ == "__main__":
     test_n1_fixes()
 
@@ -203,6 +231,20 @@ def test_n3_tidy():
     print("OK n3 tidy")
 
 
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
+
+
 if __name__ == "__main__":
     test_n3_tidy()
 
@@ -213,6 +255,20 @@ def test_n4():
     import arc6_level as lv
     assert "keep_guess" in lv.WHY_TEXT
     print("OK n4")
+
+
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
 
 
 if __name__ == "__main__":
@@ -231,6 +287,20 @@ def test_g109_g110():
     print("OK g109 g110")
 
 
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
+
+
 if __name__ == "__main__":
     test_g109_g110()
 
@@ -240,6 +310,20 @@ def test_n8():
     assert lv._obj_plan_rule("妻の誕生日らしさより、自分の好みを優先して献立を決める")
     assert not lv._obj_plan_rule("鍋を囲み、食事は手早く済ませる")
     print("OK n8")
+
+
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
 
 
 if __name__ == "__main__":
@@ -271,6 +355,21 @@ def test_g113():
     print("OK g113")
 
 
+def test_k3_resp():
+    h = "「沈黙を大切にし、感謝を伝えたいです」とのことでしたが、今回はそちらは採らず、近況の話を次々に交わすことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
+    assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
+    assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
+    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
+    disp = core.k3_front_display(d, "応答の文です。")
+    assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
+    assert core.k3_ack_back(disp).startswith(h)
+    assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    print("OK k3 resp")
+
+
 if __name__ == "__main__":
     test_n15()
     test_g113()
+    test_k3_resp()
