@@ -300,8 +300,9 @@ def cmd_bundle(a):
 
 
 def cmd_agree(a):
-    mine = {r["id"]: r["verdict"] for r in csv.DictReader(open(a.turns, encoding="utf-8"))}
-    other = {r["id"]: r["verdict"] for r in csv.DictReader(open(a.blind, encoding="utf-8"))}
+    norm_v = lambda v: {"×": "x", "○": "o", "△": "d", "x": "x", "o": "o", "d": "d"}.get(str(v).strip(), str(v).strip())   # 記号の違い（× と x）を揃える
+    mine = {r["id"]: norm_v(r["verdict"]) for r in csv.DictReader(open(a.turns, encoding="utf-8"))}
+    other = {r["id"]: norm_v(r["verdict"]) for r in csv.DictReader(open(a.blind, encoding="utf-8"))}
     ids = sorted(set(mine) & set(other))
     def kappa(f):
         xs = [(f(mine[i]), f(other[i])) for i in ids]
@@ -311,7 +312,7 @@ def cmd_agree(a):
         return round(po, 3), round((po - pe) / (1 - pe), 3) if pe < 1 else None
     print("n", len(ids), "三値 一致・κ", kappa(lambda v: v), "×か否か 一致・κ", kappa(lambda v: v == "x"))
     for i in ids:
-        if (mine[i] == "x") != (other[i] == "x"):
+        if mine[i] != other[i]:
             print("  食い違い", i, "判定役", mine[i], "別の評者", other[i])
 
 
