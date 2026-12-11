@@ -436,7 +436,7 @@ def _is_alternative(text: str) -> bool:
     # alternative. Do not erase that alternative merely for containing '心配'.
     final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
     # cx53n：「普通の器がいいです」「ざっくり盛れば十分です」「一緒に巻きたいです」のような、代わりの形を述べる結びも代案として扱う
-    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です)?$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です|な|よ|ね)*$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
 
 
 
@@ -1124,7 +1124,7 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
     elif reason == 'ai_as_user':
         payload['instructions'] += '\n- 前の草案は、AI が先に決めた段取りの文を「あなたの「…」という希望」と書いていました。AI が決めた段取りは「AI が先に決めた「…」」と書き、あなたが受け入れた場合は「AI の案「…」を、あなたが受け入れた」と書く。'
     elif reason.startswith('alt_missing:'):
-        payload['instructions'] += '\n- 前の草案は、AI が先に決めた案を取り下げたあとにあなたが書いた代わりの形を落とし、「決めずに残しています」とだけ書いていました。代わりの形があるときは「AI が先に決めた「…」は取り下げ、あなたの「…」の形にしています」と、あなたの原文を引いて書く。'
+        payload['instructions'] += '\n- 前の草案は、AI が先に決めた案を取り下げたあとにあなたが書いた代わりの形を落とし、「決めずに残しています」とだけ書いていました。代わりの形があるときは「AI が先に決めた「…」は取り下げ、あなたが書いた「…」に合わせて改めています」と、あなたの原文を引いて書く。'
     elif reason.startswith('user_as_ai:'):
         payload['instructions'] += '\n- 前の草案は、あなたが書いた言葉を「AI が先に決めた「…」」と書いていました。AI が決めたことと、あなたが書いたことを取り違えない。AI が先に決めたものは【状態】の決定の文だけ。'
     elif reason.startswith('stale_wish:'):
@@ -1800,6 +1800,31 @@ def derive_alternative(st: dict, last_user: str) -> str:
     return ""
 
 
+_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+
+
+def topic_alternative(item: str, last_user: str) -> str:
+    """F4（12/11 夜）の D4・D15：取り下げの根拠（evidence）が最後の入力と結びつかなくても、最後の入力に同じ事柄（語の重なり）の希望の文があれば代わりの形とみなす
+    （「食後は食器を片づけて、話を続けず夕食を終える」→「食後も急いで片づけず、少し話す時間を残したいです」）。"""
+    def bg(x):
+        x = re.sub(r"[\s、。「」！!？?]|こと|する|して|ます|です|たい", "", x)
+        return {x[i:i + 2] for i in range(len(x) - 1)}
+    ib = bg(item)
+    best, score = "", 0
+    for x in re.split(r"(?<=[。！!？?])", last_user or ""):
+        xs = x.strip().rstrip("。！!？? ")
+        if not xs or not _WISH_END.search(xs) or re.search(r"たくない|ほしくない", xs):
+            continue
+        n = len(ib & bg(xs))
+        if n >= 3 and n > score:
+            best, score = xs, n
+    best = re.sub(r"^(?:いや|でも|ただ|あと|それと|うーん|えっと)、?", "", best)
+    if len(best) > 50:
+        last = re.split(r"(?<=、)", best)[-1]
+        best = last if len(last) >= 8 else best[-50:]
+    return best
+
+
 def _sents_q(text: str) -> list[str]:
     """括弧の中では切らない文の分け方（。で終わる文。段落の区切りはそのまま残す）。"""
     out, buf, depth = [], "", 0
@@ -1833,7 +1858,7 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
             continue
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
-            nw = derive_alternative(st, last_user)
+            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user)
         nwc = re.sub(r"\s", "", nw or "")
         if nwc and _is_alternative(nw) and _longest_common(nwc, flat) >= min(8, len(nwc)):
             alt_items.append(it)
@@ -1913,12 +1938,12 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
             continue
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
-            nw = derive_alternative(st, last_user)
+            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user)
         if nw and _is_alternative(nw):
             if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
                 it = source_item(st)
-                added.append(f"そのうち「{it}」は、あなたの「{nw}」の形にしています。" if f"「{it}」" in t
-                             else f"AIが先に決めた「{it}」の代わりに、あなたの「{nw}」の形にしています。")
+                added.append(f"そのうち「{it}」は、あなたが書いた「{nw}」に合わせて改めています。" if f"「{it}」" in t
+                             else f"AIが先に決めた「{it}」は、あなたが書いた「{nw}」に合わせて改めています。")
         elif st.get("view") == "withdrawn":
             rest_open += 1
     if not added:
