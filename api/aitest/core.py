@@ -5815,7 +5815,9 @@ def dedupe_closing(dialogue: str) -> str:
 def k3_tidy_final(text: str) -> str:
     """12/11 N3 の S1：第6回の文章が、感謝・お願い・「案A がいい」の発言を丸ごと引いて「…と伝えています。」と書いた文を外す。"""
     sents = split_sentences_outside_quotes(text or "")
-    keep = [x for x in sents if not _K3_THANKS_Q.search(x)]
+    keep = [x for x in sents if not _K3_THANKS_Q.search(x)
+            # 12/12 R2h の H4：「これはあなたの希望であり、AIが先に決めた内容ではありません。」＝誰の案かを言い訳する文（前の文で足りる）
+            and not re.search(r"^(?:これ|それ|こちら|この点)は[^。「」]{0,12}(?:あなたの希望|ご希望)[^。「」]{0,8}(?:AI|ＡＩ)が[^。「」]{0,12}(?:内容|もの)ではありません", x.strip())]
     return "".join(keep) if keep and len(keep) < len(sents) else text
 
 
