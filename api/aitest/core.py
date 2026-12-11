@@ -5460,7 +5460,8 @@ def k3_opp_fallback(user_turns: list[str]) -> dict | None:
     for src in reversed([str(u) for u in (user_turns or [])][-3:]):
         for cl in re.split(r"[。、！!？?\n]", src):
             cl = cl.strip().strip("「」")
-            if (4 <= len(cl) <= 24 and K3_OPP_FALLBACK_RE.search(cl) and not re.search(r"[「」]|そのまま|それで|変えなくて|と思う|と思います|だろう", cl)
+            if (4 <= len(cl) <= 24 and K3_OPP_FALLBACK_RE.search(cl) and not re.search(r"[「」]|そのまま|それで|変えなくて|と思う|と思います|だろう|じゃないかな|んじゃない|でしょう", cl)
+                    and not re.match(r"(?:相手|母|父|夫|妻|兄|弟|姉|妹|彼氏?|彼女|恋人|友人|友だち|友達|先輩|後輩|上司|義母|義父|祖父|祖母)も?", cl)   # V2c の D21：「相手も気楽でいいんじゃないかな」は相手の見込み
                     and not (arc6_level_module().is_assent(cl) and not re.search(r"気楽|当日|その場|細かい|成り行き", cl))):
                 plan = "当日の進行を、前もって時刻ごとに決めておく"
                 reason = "進行を先に決めておくほうが、当日を落ち着いて進めやすいものです。"
@@ -5532,8 +5533,8 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "length"
     if t.count("。") > (2 if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
-    if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた", t):
-        return "banned"
+    if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた|今回決め|今回の決定|このあと決め|後で決め", t):
+        return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
     if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
         return "echo"
     if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
@@ -5658,7 +5659,7 @@ def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") 
     return [m.group(2)]
 
 
-_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|(?:という|についての)見立てですね|というお考えですね|希望ですね|流れですね|についてですね|について触れられました|お気持ちですね|ご様子ですね|点ですね|ところですね)(?:、(?:承知しました|了解しました|かしこまりました|わかりました))?。$")   # G113：「…とのことですね、承知しました。」
+_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|(?:という|についての)見立てですね|というお考えですね|希望ですね|流れですね|についてですね|について触れられました|お気持ちですね|ご様子ですね|点ですね|ところですね|案ですね|形ですね)(?:、(?:承知しました|了解しました|かしこまりました|わかりました))?。$")   # G113：「…とのことですね、承知しました。」
 _K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
 
 
@@ -5686,6 +5687,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True   # 12/11 N10 の H6：「転職の話ですね。」
             if re.search(r"見立て|見通し", x) and len(x) <= 80:
                 return True   # G118（H4|G5・S2|G5）：相手の気持ちの見立てを拾って、刺激と逆の文を書いた
+            if re.fullmatch(r"[^。]{0,20}(?:にも|に)触れています。", x):
+                return True   # V2c の D13：「料理の出し方にも触れています。」＝回答が自分を評する文
             if re.fullmatch(r"(?:今の|この|これまでの)?(?:計画の)?まま進めます。|今の計画のまま進めます。", x):
                 return True   # G115（G2 の D21 第5回）：刺激で変えた直後の「今の計画のまま進めます。」
             # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）

@@ -414,3 +414,15 @@ def test_g122():
 
 
 test_g122()
+
+
+def test_v2_self():
+    fb = core.k3_opp_fallback(["流れも任せるよ、気楽にいこう", "このままでいいよ。相手も気楽でいいんじゃないかな"])
+    assert fb and fb["phrase"] == "気楽にいこう"
+    assert core.k3_response_issue("いつも通りにしたいという希望は、今回決めた食後の役割以外の部分に反映します。", "いつも通りと、私が洗い物するのは続けたいです。", "", "") == "banned"
+    d = ("そこで、食後に映画を一本見る時間を設けることにします。この前提で進めます。\n\n料理の出し方にも触れています。食後は映画を一本再生して、見終えるまで過ごす段取りにします。\n\n次は、書いてください。")
+    assert "触れています" not in core.k3_tidy_echo(d, "")
+    print("OK v2 self")
+
+
+test_v2_self()
