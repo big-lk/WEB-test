@@ -5511,7 +5511,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
                          + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
-    if (not re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
+    if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
             and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     for _ in range(2):
@@ -5531,7 +5531,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
-    if t.count("。") > (2 if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") else 1):
+    if t.count("。") > (2 if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
     if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた|今回決め|今回の決定|このあと決め|後で決め", t):
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
@@ -5541,7 +5541,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
-    if not re.search(r"[？?]|ですか|でしょうか|ますか", user_text or ""):
+    if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
         if len(ub & _k3_bigrams(t)) < 2:
             return "ungrounded"   # G122（D21|V1c 第4回）：入力「まあその場の流れでいいよ」に「料理を出すタイミングは…」と入力に無い段取りを作った
@@ -5549,7 +5549,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
         return "restates_head"
-    if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") and t.count("。") < 1:
+    if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") and t.count("。") < 1:
         return "no_answer"
     return ""
 
@@ -5746,6 +5746,23 @@ def k3_body_on_plan(paras: list[str], body_of) -> list[str]:
 def _k3_bigrams(t: str) -> set:
     t = re.sub(r"[\s、。「」]", "", str(t or ""))
     return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+_BRIDGE_META_RE = re.compile(r"[^。\n]*(?:へ|に)つなげます。|[^。\n]*(?:を|の)土台に[^。\n]*(?:考えます|整えます)。|[^。\n]*(?:指摘|言い回し)を受け止めます。|[^。\n]{0,24}(?:修正|ご指摘|お話)ですね。")
+
+
+def drop_bridge_meta(dialogue: str) -> str:
+    """E088（流れの検証、12/11 夜）：回答の運びを説明するだけの文（「…から、次の過ごし方へつなげます。」「…への指摘を受け止めます。」
+    「夕食の段取りについての修正ですね。」）を外す。依頼文と決まった文は残す。文を外して段落が空になれば段落ごと外す。"""
+    out = []
+    for p in (dialogue or "").split("\n\n"):
+        if p.strip().startswith("次は") or "この前提で進めます" in p:
+            out.append(p)
+            continue
+        q = _BRIDGE_META_RE.sub("", p).strip()
+        if q:
+            out.append(q if q != p.strip() else p)
+    return "\n\n".join(out)
 
 
 def dedupe_closing(dialogue: str) -> str:
@@ -6991,7 +7008,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                    f"参加者の入力に「{pre_values[1]['phrase']}」に通じる内容があれば、本文の中でその部分を受けて、こちらの受け取りとして「{pre_values[1]['phrase']}」に近い言い方を一度だけ使う（鍵かっこは付けない。通じる内容が無ければ使わない）。"))
                if (seed_on and turn == 2) else
                ("その直前に、つなぎの文（「次の場面へつなげます」など）を書かない。" if claim_first else
-                "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内）。"))
+                "その直前の一文で、この回答で出した具体的なものを一つ受けて、次の依頼へ自然につなぐ（陳述文、35字以内。中身についての文にし、「〜につなげます」「〜へつなげます」「〜を土台に」のような回答の運びを説明する言い方はしない）。"))
             + "ほかに依頼文は書かない。疑問文にしない。\n") if define_close else
            ((f"末尾の一文: 「次は、<主題>を、思い浮かぶままに書いてください。」の形にする。<主題>は「{NEXT_TURN_THEMES[turn]}」"
              "（言い回しは少し変えてよいが、何について書くのかがはっきり分かるようにする）。口ぐせ・思い出・場面・習慣などの例を挙げない。"
@@ -7280,7 +7297,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_resp_fut = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
             and str(body.get("cxK3Resp", "on")) != "off"
-            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか", user_text))):   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
+            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text))):   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
         # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
@@ -7385,7 +7402,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None, bool(body.get("_k3AckPartial")))
     if str(body.get("cxRoute", "")) == "k3" and arc6 and str(body.get("cxK3Tidy", "on")) != "off":
-        _dd = dedupe_closing(dialogue)
+        _dd = drop_bridge_meta(dedupe_closing(dialogue))
         if _dd != dialogue:
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "closing_deduped"}]
             dialogue = _dd
@@ -7842,7 +7859,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
     k3_resp6 = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and rt == 6 and str(body.get("cxK3Resp", "on")) != "off"
-            and re.search(r"[？?]|ですか|でしょうか|ますか", user_text)):
+            and re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text)):
         # 12/11 16:30 使用者：問いにも応える。第6回はまとめの前（詫びがあればその次）に、問いへの答えの短い段落を置く
         _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text,
                                "（この回は計画の整理だけ。前の回までに AI が決めたことのうち、あなたが直したものは取り下げた）")

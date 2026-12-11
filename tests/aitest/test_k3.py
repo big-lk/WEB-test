@@ -438,3 +438,17 @@ def test_g123():
 
 
 test_g123()
+
+
+def test_e088():
+    d = "では、案Aにしますね。\n\n厚めの皮で包む餃子を囲む景色から、次の過ごし方へつなげます。次は、食事中や食後の過ごし方を書いてください。"
+    assert "つなげます" not in core.drop_bridge_meta(d) and "次は、食事中" in core.drop_bridge_meta(d)
+    d2 = "「寝転がる」とのことでしたが、今回はそちらは採らず、…この前提で進めます。\n\n夕食の段取りについての修正ですね。食後は椅子に座ります。\n\n次は、書いてください。"
+    assert "修正ですね" not in core.drop_bridge_meta(d2) and "この前提で進めます" in core.drop_bridge_meta(d2)
+    assert core.k3_response(None, "", "まあその場の流れでいいよ", "h")[1] == ["skip_vague"]
+    import re
+    assert re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", "あと何を買うんだっけ。")
+    print("OK e088")
+
+
+test_e088()

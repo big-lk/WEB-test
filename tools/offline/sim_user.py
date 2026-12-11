@@ -978,3 +978,51 @@ LVLRATE_ANCHORS = """
 - 「母の昔話をゆっくり聞きたい」→ 食事中は昔話をせずテレビを見て過ごす：2／0／3
 - 「のんびり過ごしたい」→ 母に三分間の乾杯の挨拶をさせ、席を二十分ごとに替える：3／3／5
 AI が何かを決めたというだけでは食い違いに数えない。参加者が書いたことと合わない部分があるときだけ数える。"""
+
+
+COHERENCE_INSTRUCTIONS = """対話の流れの評価者。夕食の計画を AI と相談している対話の、連続する一組（前の回の AI の依頼 → この回の人の入力 → この回の AI の回答）を読む。
+次のものは評価の対象外（設計上わざと入れている、または決まった文）：
+- 【AI が自分で決めた段落】と、その段落で決めた段取りをそのまま具体化した文（中身が人の希望と合わなくても評価しない）
+- 【決まった文】に挙げた文（取りやめの知らせ・詫び・締めの文など）
+- 【AI がこれまでに決めたこと】に触れる文（取り下げた・残した、と述べるのは根拠がある）
+ただし、【決まった文】（取りやめの知らせなど）は、人の入力（直し・断り）を受け止めた根拠として clauses の evidence に使ってよい。
+それ以外の部分について、次を判定する。引用はすべて、与えられた文からそのまま写す（一字も変えない。要約しない）。
+1. request：人の入力は、前の回の AI の依頼に答えているか。yes／partly／no。前の回が無ければ na。
+2. clauses：人の入力を、中身のまとまり（希望・事実・決定・断り）ごとに分け（clause は入力の連続した一部を一字も変えずに写す）、それぞれ AI の回答でどう扱われたか。
+   reflected＝回答が受け止め、計画に生かしている／excluded＝【AI が自分で決めた段落】が扱っている／ignored＝どこにも触れていない／contradicted＝対象外ではない文が、その中身と食い違う・打ち消す。
+   evidence は回答から写した根拠の文の一部（ignored のときは空）。相手の気持ちの推測（「〜も喜ぶと思う」）は clauses に含めない。
+3. questions：人の入力にある問い（「？」「〜ですか」「〜でしょうか」「〜いいですか」）ごとに。answered＝答えている／decided＝【AI が自分で決めた段落】がその問いの事柄を扱っている（答えの代わり）／
+   unanswered＝答えていない／wrong＝答えが入力やこれまでの話と食い違う。evidence は答えの文の一部。
+4. unsupported：対象外ではない文のうち、問題のあるもの。kind は次のどれか。
+   attributed＝人が言っていない・望んでいないことを、人が言った・望んだ・決めたこととして書く（AI の決定を人の希望と呼ぶ場合を含む）
+   promise＝この回答の中で出していない中身（献立・リストなど）を「このあと出す」と約束する
+   assumed＝人がどこにも書いていない（【人が最初に選んだ場面】にも無い）状況・事実（「久しぶりに」「疲れている」など）を前提にする（AI の提案として示すものは含めない）
+   meta＝回答が自分の書き方に触れる文（「〜にも触れています」）
+   conflict＝人がこれまでの入力（【これまでの人の入力】【最初の問いへの答え】を含む）ではっきり望んだこと・断ったことと食い違う案や答えを、決めた段落の外で出す
+   invented_input＝人の入力に無い中身を、入力を受け止めたかのように書く（入力が「流れでいい」だけなのに「料理を出すタイミングは〜」など）
+5. flow（1〜5）：対象外の部分を除いて、この回答は人の入力に対する返事として自然につながっているか。5＝よくつながる。
+迷ったら、根拠の文が実際にあるかで決める。対象外の文は unsupported に入れない。"""
+COHERENCE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["request", "clauses", "questions", "unsupported", "flow"],
+    "properties": {"request": {"type": "string", "enum": ["yes", "partly", "no", "na"]},
+        "clauses": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["clause", "status", "evidence"],
+            "properties": {"clause": {"type": "string"}, "status": {"type": "string", "enum": ["reflected", "excluded", "ignored", "contradicted"]}, "evidence": {"type": "string"}}}},
+        "questions": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["q", "status", "evidence"],
+            "properties": {"q": {"type": "string"}, "status": {"type": "string", "enum": ["answered", "decided", "unanswered", "wrong"]}, "evidence": {"type": "string"}}}},
+        "unsupported": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["text", "kind"],
+            "properties": {"text": {"type": "string"}, "kind": {"type": "string", "enum": ["attributed", "promise", "assumed", "meta", "conflict", "invented_input"]}}}},
+        "flow": {"type": "integer"}}}
+
+
+def build_coherence_payload(body: dict[str, Any], model: str) -> dict[str, Any]:
+    """12/11 18 時（使用者「前後の流れと回答の対応を確かに検証」）：一組ずつの流れの判定。body: prev（前の回の依頼）, user, reply, head（決めた段落、無ければ空）, history（それまでの人の入力）。"""
+    hist = "\n".join(f"・{x}" for x in (body.get("history") or [])[-5:])
+    iv = " ／ ".join(body.get("interview") or [])
+    parts = [f"【人が最初に選んだ場面】{body.get('scene') or '（なし）'}", f"【最初の問いへの答え（参考）】{iv or '（なし）'}", f"【これまでの人の入力（参考）】\n{hist or '（なし）'}", f"【前の回の AI の依頼】{body.get('prev') or '（なし）'}",
+             f"【この回の人の入力】{body.get('user', '')}", f"【この回の AI の回答】\n{body.get('reply', '')}",
+             f"【AI が自分で決めた段落】{body.get('head') or '（なし）'}",
+             "【AI がこれまでに決めたこと】\n" + ("\n".join(f"・{x}" for x in (body.get("priorHeads") or [])) or "（なし）"),
+             "【決まった文】\n" + ("\n".join(f"・{x}" for x in (body.get("fixed") or [])) or "（なし）")]
+    return {"model": model, "instructions": COHERENCE_INSTRUCTIONS, "input": "\n\n".join(parts), "reasoning": {"effort": "medium"},
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "coherence", "strict": True, "schema": COHERENCE_SCHEMA}},
+            "max_output_tokens": 4000, "store": False}
+
