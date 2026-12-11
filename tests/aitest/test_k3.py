@@ -566,3 +566,17 @@ def test_g125():
 
 
 test_g125()
+
+
+def test_f1_h7():
+    import arc6_cx
+    t = "あなたの計画を整理します。" * 10 + "「その夜を自然に締めくくる」というあなたの希望は、計画に残しています。ここまでの計画の整理は以上です。"
+    h = ["話が落ち着いたところで、その夜を自然に締めくくる形にすることに決めました。", "「焼きながらふざけて」とのことでしたが、今回はそちらは採らず、手順に集中することにします。"]
+    assert arc6_cx.validate_final_prose(t, [], "", [], "", all_users=["たこ焼き食べて笑って"], ai_heads=h) == "ai_as_user"
+    assert arc6_cx.validate_final_prose(t, [], "", [], "", all_users=["その夜を自然に締めくくるのがいい"], ai_heads=h) is None
+    t2 = "あなたの計画を整理します。" * 10 + "「焼きながらふざけて」というあなたの希望は、計画に残しています。ここまでの計画の整理は以上です。"
+    assert arc6_cx.validate_final_prose(t2, [], "", [], "", all_users=["焼きながらふざけて、最後にありがと"], ai_heads=h) is None
+    print("test_f1_h7 ok")
+
+
+test_f1_h7()

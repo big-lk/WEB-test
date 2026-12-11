@@ -7846,7 +7846,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 continue
             _txt = cx_final_fix(_txt.strip())
             _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"], user_text,
-                                              all_users=[str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text])
+                                              all_users=[str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text],
+                                              ai_heads=[str(p.get("head", "")) for p in (arc6_plan_out or []) if isinstance(p, dict)])
             if _bad is None:
                 dialogue = _txt.strip()
                 if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Tidy", "on")) != "off":

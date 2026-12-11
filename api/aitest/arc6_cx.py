@@ -1156,7 +1156,7 @@ def stale_wish(text: str, last_user: str) -> str:
 
 
 def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None, last_user: str = "",
-                         all_users: list[str] | None = None) -> str | None:
+                         all_users: list[str] | None = None, ai_heads: list[str] | None = None) -> str | None:
     t = str(text or "").strip()
     if not (150 <= len(t) <= FINAL_PROSE_MAX):
         return f"length:{len(t)}"
@@ -1210,16 +1210,18 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     if missing:
         return f"source_missing:{missing[0]['label']}"
     # 12/7 夜（長い版 P843174）：AI が決めた段取りを「あなたの「…」という希望」と書いた。AI の決定の文から引いた引用を「あなたの」で呼ばない
-    for q in (re.findall(r"あなたの「([^「」]{8,})」", t) + re.findall(r"「([^「」]{8,})」という(?:ご)?(?:希望|お考え|願い)", t)
+    for q in (re.findall(r"あなたの「([^「」]{8,})」", t) + re.findall(r"「([^「」]{8,})」という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", t)
               + re.findall(r"(?:希望|お考え|願い)(?:である|の|は|として)「([^「」]{8,})」", t)
               + re.findall(r"(?:^|[。、\n])([^。、「」\n]{10,60})という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", t)
               + re.findall(r"(?:^|[。\n])([^。「」\n]{10,60}?)(?:こと)?は、あなたの(?:ご)?(?:希望|お考え)として", t)
               + re.findall(r"あなたは「([^「」]{8,})」(?:こと)?を(?:希望|望ん)", t)
               + re.findall(r"(?:^|[。\n])([^。「」\n]{10,60}?)(?:という|の)?(?:ご)?希望は、?(?:計画に|そのまま|まだ)?残", t)):   # G124（D14|E8c）：「食後に中継を見ながら、自然な区切りで食事を終える希望は計画に残っています」（第3回の AI の決定）   # E10 の D24：「あなたは「（第3回の AI の決定）」ことを希望しており」   # V2c の D21：「食後も…過ごすことは、あなたの希望として計画に残しています」   # V1h の H4：括弧なしの「…楽しむというあなたの希望」（第3回の AI の決定）   # N13 の H2：「あなたの希望である「…」」   # 12/11 N11 の D13：「…」という希望を計画に残しています
         qn = re.sub(r"\s", "", q)
-        for st in states or []:
-            dn = re.sub(r"\s", "", str(st.get("decision", "")))
+        for dn0 in [str(st.get("decision", "")) for st in states or []] + [re.sub(r"「[^「」]*」とのことでし(?:た|て)[^、。]*、", "", str(h)) for h in (ai_heads or [])]:
+            dn = re.sub(r"\s", "", dn0)   # F1h の H7：第3回の AI の決定（「その夜を自然に締めくくる」）が状態に無く、「あなたの希望」と書いたのを見逃した。各回の決定の文とも照らす
             if dn and _longest_common(qn, dn) >= min(12, len(qn)):
+                if all_users and _longest_common(qn, re.sub(r"\s", "", re.sub(r"[「『][^「」『』]*[」』]", "", "".join(str(u) for u in all_users)))) >= min(12, len(qn)):
+                    continue   # あなたも同じ言い方で書いていれば、あなたの希望でもある
                 return "ai_as_user"
     return None
 
