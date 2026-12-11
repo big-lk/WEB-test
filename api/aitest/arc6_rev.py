@@ -417,7 +417,8 @@ def stimulus_payload(model: str, turn: int, user_turns: list[str], interview: li
 
 def _plan_norm(x: str) -> str:
     """「〜ことにする」「〜ようにする」で終えた段取りを、動詞の終止形にそろえる（「出すことにすることに決めました」を防ぐ）。"""
-    x = re.sub(r"(ことにする|ようにする|こととする)$", "", x)
+    x = re.sub(r"[。．]+$", "", str(x or "").strip())
+    x = re.sub(r"(ことにします|ことにする|ようにします|ようにする|こととします|こととする|ことに決めました|ことに決める)$", "", x)   # G1c の D6：「設けないことにしますことにします」
     return x
 
 
