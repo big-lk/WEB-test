@@ -4361,10 +4361,14 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         _opp_kw["value_level"] = _vl
     if _opp:
         _opp_kw["oppose"] = True
+    if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
+        _opp_kw["obj_anchor"] = True
     _t_gen = time.time()
     if kind == "A" and level == "K" and body.get("_k3ValueMid") and str(body.get("cxMidRounds", "3")) != "2":
         _opp_kw["rounds"] = 3   # 12/11 夜（F1h の K8・F2c の D18）：k3 の中の段が二巡とも shift_same・object_plan で落ち、L に落ちていた（約 1 割）。三巡目は二巡目の理由を添えて。時間の予算は従来どおり
     got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K", **_opp_kw)
+    if got is not None and got.get("objectAnchor"):
+        log["objectAnchor"] = True
     if got is None and _opp and _opp_kw.get("recent"):   # 最近の入力に引ける希望が無い（お任せの人など）：古い入力からも引けるようにしてもう一度
         got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=_opp_kw.get("avoid_quotes"), oppose=True)
         log = dict(log2, firstRecent=[str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")][:8])
@@ -6302,6 +6306,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                    "その言葉は残したまま、その人が大事にしていた中身（相手との関わり方・気持ち）が抜けた一般的な意味に受け取り（例：「包みながら近況を話す」→手分けして手早く包む作業の時間）、"
                                    "plan はその受け取りをそのまま形にした過ごし方にする。参加者の文は打ち消さない。"
                                    "料理を一品ずつ・少しずつ・順番に出すような出し方の段取りにはしない。")   # G113：N15〜N19 で半数がこの形に偏った
+                if str(body.get("cxObjAnchor", "on")) != "off":
+                    # 12/12 使用者「具体の物が出ても、AI の回答を設計の向きへ導く」：物は入口にし、物の目的を読み違える（物そのものは替えない）
+                    body["_k3ObjAnchor"] = True
+                    body["_k3Note"] += ("引く言葉は、入力が物の話だけ・漠然としているときは、最初の問いの「いい時間だった瞬間」「気をつかった瞬間」の答えから先に探す。"
+                                        "それでも物の言葉（席・料理・鍋・お茶・器・片付けなど）しか無ければ、その物の言葉を一字も変えずに引いてよい。そのときは、"
+                                        "物そのものは参加者が書いたとおり残し（替えない・減らさない・やめない）、その物で参加者が何をしたいか（目的）を、"
+                                        "大事にしていた中身とは違う目的に受け取る（例：「向かい合って座りたい」→お互いの話をきちんと聞き合う場にしたい。"
+                                        "「食後にお茶を飲みたい」→一日を振り返る区切りにしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を決める"
+                                        "（例：一人ずつ順番に近況を話し、話している間は口をはさまない）。読み違える向きは、最初の問いの「気をつかった瞬間」に書かれた状態に近づく向きにする。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -8236,6 +8249,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           "stimType": stim_type_of(rt, ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level")),
                                                    replace=bool(body.get("_kReplace")), escalated=("OPP" if arc6_escalated.get("form") == "oppose" else arc6_escalated.get("to")) if isinstance(arc6_escalated, dict) else None, claim_kind=(claim or {}).get("kind", "")),
                           "levelWanted": (cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) if rt in (3, 4, 5) else None),
+                          # 12/12：狙った強さで作れず別の強さに落ちた回（k3 の中→L は、本人の言い直しに近く刺激として届いていないことが多い。H1 の分析で分ける）
+                          "levelFallback": (None if isinstance(arc6_escalated, dict) and arc6_escalated else bool(cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) and ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level"))
+                                                 and ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level")) != cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt])) if rt in (3, 4, 5) else None),
+                          "objectAnchor": (bool(((lv3[1] if rt == 3 else lvl_log) or {}).get("objectAnchor")) or None) if rt in (3, 4, 5) else None,
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "requests": req_plan or None,
