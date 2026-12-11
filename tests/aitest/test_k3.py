@@ -426,3 +426,15 @@ def test_v2_self():
 
 
 test_v2_self()
+
+
+def test_g123():
+    d = ("そこで、料理を食卓にまとめて並べ、食事の時間を長めに取ることにします。この前提で進めます。\n\n"
+         "ワンプレートを囲み、食後に写真を撮ってからのんびりする流れです。\n\n次は、書いてください。")
+    assert "料理を食卓にまとめて並べ、食事の時間を長めに取る流れで進めます。" in core.k3_tidy_echo(d, "ワンプレートを囲んで")
+    import arc6_level
+    assert arc6_level.REVISION == "lvl66"
+    print("OK g123")
+
+
+test_g123()

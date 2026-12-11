@@ -5726,7 +5726,21 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 pl = m_plan.group(1).strip()
                 fixed.insert(1, (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。")
         return "\n\n".join(fixed) if _body(fixed) else dialogue
-    return "\n\n".join(out)
+    return "\n\n".join(k3_body_on_plan(out, _body))
+
+
+def k3_body_on_plan(paras: list[str], body_of) -> list[str]:
+    """G123（D2|V2c 第4回）：本文が一文だけで、刺激の段取りに触れず入力の言い直しだけのとき、段取りに沿う一文に替える。"""
+    m_plan = re.search(r"(?:そこで、|採らず、|^)([^。「」]{8,80}?)(?:ことにします|ことに決めました)", paras[0] if paras else "")
+    body = body_of(paras)
+    if not (m_plan and body and len(body) == 1 and len(split_sentences_outside_quotes(body[0])) == 1):
+        return paras
+    plan_b = _k3_bigrams(m_plan.group(1))
+    if not plan_b or len(plan_b & _k3_bigrams(body[0])) / len(plan_b) >= 0.2:
+        return paras
+    pl = m_plan.group(1).strip()
+    line = (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。"
+    return [line if x == body[0] else x for x in paras]
 
 
 def _k3_bigrams(t: str) -> set:
