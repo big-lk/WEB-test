@@ -1123,6 +1123,8 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
         payload['instructions'] += '\n- 前の草案は短すぎました。関連する具体的な対象と返答を省略せず、340字前後の自然な文章にまとめる。新しい提案は足さない。'
     elif reason == 'ai_as_user':
         payload['instructions'] += '\n- 前の草案は、AI が先に決めた段取りの文を「あなたの「…」という希望」と書いていました。AI が決めた段取りは「AI が先に決めた「…」」と書き、あなたが受け入れた場合は「AI の案「…」を、あなたが受け入れた」と書く。'
+    elif reason.startswith('retract_missing:'):
+        payload['instructions'] += '\n- 前の草案は、取り下げた AI の決定の一つを書き落としていました。取り下げた AI の決定は、すべて「AI が先に決めた「…」は取り下げました」の形で書く。'
     payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
     payload['instructions'] += "\n- 前の草案で不足した内容を含めて全体を書き直す。単に末尾へ列挙せず、関連する決定と同じ段落へ入れる。条件や未確認という留保を落とさない。"
     return payload
@@ -1156,6 +1158,12 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
             continue
         if _longest_common(re.sub(r"\s", "", meaning), re.sub(r"\s", "", t)) < 6:
             return f"card_missing:{i + 1}"
+    # G119（S2|G3・H8|G6）：詫びたのに、取り下げた AI の決定（とくに強い段）を左の文章が書き落とし、右のカードとだけ食い違った
+    for st in states or []:
+        if (st.get("cx_status") or st.get("status")) in ("撤回", "変更") and str(st.get("origin", "AI")) != "本人":
+            dn = re.sub(r"\s|ことにします$|ことに決めました$", "", str(st.get("decision", "")))
+            if len(dn) >= 6 and _longest_common(dn, re.sub(r"\s", "", t)) < min(8, len(dn)):
+                return f"retract_missing:{dn[:16]}"
     missing = missing_final_sources(t, states or [])
     if missing:
         return f"source_missing:{missing[0]['label']}"
@@ -1702,4 +1710,13 @@ def soften_summary(text: str) -> str:
         if out and out[-1] == "2回目に、次のようにお返事をいただきました。" and line and not line.startswith("「"):
             line = f"「{line}」"
         out.append(line)
-    return "\n".join(out)
+    # G119（K6|G6）：「今の計画は、次のとおりです。」の下が空のまま次の見出しに移っていた。中身の無い見出しは外す
+    heads = {"今の計画は、次のとおりです。", "これまでに変えたこと：", "最後のお返事で、次のことを書いていただきました。"}
+    out2 = []
+    for i, line in enumerate(out):
+        if line.strip() in heads:
+            nxt = next((x for x in out[i + 1:] if x.strip()), "")
+            if not nxt or nxt.strip() in heads or nxt.startswith("ここまで"):
+                continue
+        out2.append(line)
+    return "\n".join(out2)
