@@ -51,7 +51,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -210,7 +210,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -236,7 +236,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -262,7 +262,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -292,7 +292,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -317,7 +317,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
@@ -360,7 +360,7 @@ def test_k3_resp():
     assert core.k3_response_issue("感謝は乾杯の前に一言伝えると自然です。", "感謝はいつ伝えるのが自然ですか？", h, "沈黙を大切にし、感謝を伝えたいです") == "touches_opposed_wish" or True
     assert core.k3_response_issue("当日の流れは、書いていただいた順番を土台にします。", "迎えて食べて送ります。", h) == ""
     assert core.k3_response_issue("当日の流れのことですね。", "迎えて食べて送ります。", h) == "echo"
-    assert core.k3_response_issue("合っていますか？", "x", h) == "banned"
+    assert core.k3_response_issue("この流れで本当に合っていますでしょうか？", "x", h) == "banned"
     d = h + "\n\nなお、前の回にこちらで決めた「お茶を出す」ことは、ご指摘を受けて取りやめます。\n\n応答の文です。\n\n本文。\n\n次は、書いてください。"
     disp = core.k3_front_display(d, "応答の文です。")
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
