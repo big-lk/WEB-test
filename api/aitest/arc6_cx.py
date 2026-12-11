@@ -1148,7 +1148,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return "leak"
     if re.search(r"あなたの気持ちについての ?AI ?の読み取り", t):   # 12/10 G097 T04：相手の気持ちの読み取りを「あなたの気持ち」と書いた
         return "subject"
-    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]|最後の補足|決定\d", t) or re.search(r"参加者|ユーザー|本人|私が|私は|私も", re.sub(r"「[^「」]*」", "", t)):   # 12/9 PF4：「参加者のあなたの希望」、G080：「食器は私が洗うので」
+    if _LABELS.search(t) or re.search(r"カード|ご本人|\[\d\]|最後の補足|決定\d|最終状態", t) or re.search(r"参加者|ユーザー|本人|私が|私は|私も", re.sub(r"「[^「」]*」", "", t)):   # 12/9 PF4：「参加者のあなたの希望」、G080：「食器は私が洗うので」
         return "labels"
     if re.search(r"きっと|はずです", t) and not re.search(r"きっと|はずです", summary + "".join(str(c.get("meaning", "")) for c in cards)):
         return "new_proxy"
@@ -1169,7 +1169,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return f"source_missing:{missing[0]['label']}"
     # 12/7 夜（長い版 P843174）：AI が決めた段取りを「あなたの「…」という希望」と書いた。AI の決定の文から引いた引用を「あなたの」で呼ばない
     for q in (re.findall(r"あなたの「([^「」]{8,})」", t) + re.findall(r"「([^「」]{8,})」という(?:ご)?(?:希望|お考え|願い)", t)
-              + re.findall(r"(?:希望|お考え|願い)(?:である|の|は|として)「([^「」]{8,})」", t)):   # N13 の H2：「あなたの希望である「…」」   # 12/11 N11 の D13：「…」という希望を計画に残しています
+              + re.findall(r"(?:希望|お考え|願い)(?:である|の|は|として)「([^「」]{8,})」", t)
+              + re.findall(r"(?:^|[。、\n])([^。、「」\n]{10,60})という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", t)):   # V1h の H4：括弧なしの「…楽しむというあなたの希望」（第3回の AI の決定）   # N13 の H2：「あなたの希望である「…」」   # 12/11 N11 の D13：「…」という希望を計画に残しています
         qn = re.sub(r"\s", "", q)
         for st in states or []:
             dn = re.sub(r"\s", "", str(st.get("decision", "")))

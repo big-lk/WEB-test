@@ -5534,6 +5534,8 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "echo"
     if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
+    if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)", t):
+        return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
     if quote and arc6_rev_module()._lcs(re.sub(r"\s", "", quote), t) >= min(6, len(re.sub(r"\s", "", quote))):
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
