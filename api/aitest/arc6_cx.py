@@ -2029,4 +2029,5 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
         else:
             m_end = re.search(r"[^。\n]*以上です。\s*$", t)
             t = (t[:m_end.start()] + ins + t[m_end.start():]) if m_end else t.rstrip() + "\n\n" + ins
+    t = re.sub(r"(に合わせて改めています。)そのうち「", r"\1また、「", t)   # 12/12 G128（D5|R1c）：「そのうち…改めています。」が二文続くと機械的
     return re.sub(r"\n{3,}", "\n\n", t), added

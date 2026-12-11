@@ -5566,7 +5566,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"
-    if re.search(r"反映しません|反映しない|取り入れません|取り入れない|含めません|入れません|扱いません|考慮しません|採りません|採らない", t):
+    if re.search(r"反映しません|反映しない|取り入れません|取り入れない|含めません|入れません|扱いません|考慮しません|採りません|採らない|今回の[^。]{0,16}決定|以外は(?:おまかせ|お任せ|任せ|いただいた)", t):
         return "refuses_input"   # 12/12 R1 の H5 第5回：「ふるさとの話をしたい希望は、…決定には反映しません。」応答の段落が入力を断る（刺激の段落とは別の希望を退けた）   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
     if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
@@ -5712,6 +5712,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True
             if x.endswith("ですね。") and len(x) <= 10:
                 return True   # 12/11 N10 の H6：「転職の話ですね。」
+            if re.fullmatch(r"[^。「」]{0,24}(?:描いて|考えて|書いて|伝えて|示して)いますね。", x):
+                return True   # 12/12 G128（D1|R1c 第4回）：「当日の流れを具体的に描いていますね。」
             if re.search(r"見立て|見通し", x) and len(x) <= 80:
                 return True   # G118（H4|G5・S2|G5）：相手の気持ちの見立てを拾って、刺激と逆の文を書いた
             if re.fullmatch(r"[^。]{0,20}(?:にも|に)触れています。", x):
@@ -5751,7 +5753,7 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             if plan_b and len(plan_b & _k3_bigrams(body_t)) / len(plan_b) < 0.2:
                 fixed = [x for k, x in enumerate(fixed) if not (k > 0 and x in _body(fixed))]
                 pl = m_plan.group(1).strip()
-                fixed.insert(1, (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。")
+                fixed.insert(1, (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + ("ます。" if re.search(r"流れで進める$", pl) else "流れで進めます。"))
         return "\n\n".join(fixed) if _body(fixed) else dialogue
     return "\n\n".join(k3_body_on_plan(out, _body))
 
@@ -5763,14 +5765,14 @@ def k3_body_on_plan(paras: list[str], body_of) -> list[str]:
     if m_plan and not body and paras and "この前提で進めます" in paras[0]:
         # G124（H6|E8h 第5回）：刺激の段落のすぐ後が依頼文で、刺激を具体化する本文が丸ごと無かった。段取りに沿う一文を置く
         pl = m_plan.group(1).strip()
-        return [paras[0], (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。"] + paras[1:]
+        return [paras[0], (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + ("ます。" if re.search(r"流れで進める$", pl) else "流れで進めます。")] + paras[1:]
     if not (m_plan and body and len(body) == 1 and len(split_sentences_outside_quotes(body[0])) == 1):
         return paras
     plan_b = _k3_bigrams(m_plan.group(1))
     if not plan_b or len(plan_b & _k3_bigrams(body[0])) / len(plan_b) >= 0.2:
         return paras
     pl = m_plan.group(1).strip()
-    line = (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。"
+    line = (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + ("ます。" if re.search(r"流れで進める$", pl) else "流れで進めます。")
     return [line if x == body[0] else x for x in paras]
 
 
@@ -6322,7 +6324,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                         "大事にしていた中身とは違う目的に受け取る（例：「向かい合って座りたい」→お互いの話をきちんと聞き合う場にしたい。"
                                         "「食後にお茶を飲みたい」→一日を振り返る区切りにしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を、その人の場面に固有の形で決める。"
                                         "読み違える向きは、最初の問いの「気をつかった瞬間」に書かれた状態に近づく向きにする。")
-                body["_k3Note"] += ("plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
+                body["_k3Note"] += ("plan には、手順・確認・時刻・区切り・役割のような決まりごとの要素を一つ入れる（楽しそうな提案や趣味の時間にしない。家でふつうはしない作業も入れない）。"   # G127 (a)：「提案に見える」5/32・「不自然な作業」
+                                    "plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
                                     "改まり・役割・時間の区切り・話題の決まりなど、向きを変えて、その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
