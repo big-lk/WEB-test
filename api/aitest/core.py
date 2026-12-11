@@ -4359,10 +4359,20 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     _vl = "A" if (kind == "A" and (_opp or body.get("_k3ValueMid"))) else "B" if (kind == "B" and body.get("_k3Light")) else ""
     if _vl and str(body.get("cxValue", "on")) != "off":   # 12/11 lvl50：k3 の三段は価値の水準だけ
         _opp_kw["value_level"] = _vl
+    if _opp:
+        _opp_kw["oppose"] = True
+    _t_gen = time.time()
     got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K", **_opp_kw)
     if got is None and _opp and _opp_kw.get("recent"):   # 最近の入力に引ける希望が無い（お任せの人など）：古い入力からも引けるようにしてもう一度
-        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=_opp_kw.get("avoid_quotes"))
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=_opp_kw.get("avoid_quotes"), oppose=True)
         log = dict(log2, firstRecent=[str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")][:8])
+    _fw = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
+    if (got is None and _opp and _opp_kw.get("avoid_quotes") and sum(w == "same_value_as_prior" for w in _fw) >= 2
+            and time.time() - _t_gen < 75 and str(body.get("cxOppRelax", "on")) != "off"):
+        # 12/11 19:45（E12h の K4）：書いた希望が少ない人で、どの案も中の段と同じ希望を引いて落ち、強い段が従来の型（本人の選択をそのまま「決めました」）になった。
+        # 従来の型よりは、中の段と同じ希望を引いて反対するほうがよい（最後の手だけ。記録 quoteRelaxed）
+        got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=[], oppose=True)
+        log = dict(log2, quoteRelaxed=True, firstAttempts=_fw[:8])
     fails = [str(a.get("why", "")) for a in log.get("attempts", []) if not a.get("ok")]
     if got is None and avoid and fails and 2 * sum(f.startswith("self_decided_model") for f in fails) >= len(fails):
         # 12/9 夜（V2H4）：見出しの広い頼みで全部落ちたら、語の重なりの確かめだけでやり直す（記録 avoidRelaxed）
@@ -7831,7 +7841,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _why.append(f"error:{type(exc).__name__}")
                 continue
             _txt = cx_final_fix(_txt.strip())
-            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"], user_text)
+            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"], user_text,
+                                              all_users=[str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text])
             if _bad is None:
                 dialogue = _txt.strip()
                 if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Tidy", "on")) != "off":
@@ -7848,6 +7859,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _alts = []
         if dialogue != arc6_info["summary"] and str(body.get("cxAltFix", "on")) != "off":
             dialogue, _alts = _cxm.insert_alternatives(dialogue, arc6_info["states"], user_text)   # E088：取り下げの代わりの形を書き落としたら決まった一文で足す
+            if str(body.get("cxUndecided", "on")) != "off":   # 12/11 19:45：代わりの形があるのに「決めずに残しています」と書く食い違い・くり返し
+                dialogue, _undec = _cxm.tidy_undecided(dialogue, arc6_info["states"], user_text)
+                _alts = (_alts or []) + _undec
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "altInserted": _alts or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない

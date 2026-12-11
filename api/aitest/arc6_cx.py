@@ -1125,6 +1125,8 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
         payload['instructions'] += '\n- 前の草案は、AI が先に決めた段取りの文を「あなたの「…」という希望」と書いていました。AI が決めた段取りは「AI が先に決めた「…」」と書き、あなたが受け入れた場合は「AI の案「…」を、あなたが受け入れた」と書く。'
     elif reason.startswith('alt_missing:'):
         payload['instructions'] += '\n- 前の草案は、AI が先に決めた案を取り下げたあとにあなたが書いた代わりの形を落とし、「決めずに残しています」とだけ書いていました。代わりの形があるときは「AI が先に決めた「…」は取り下げ、あなたの「…」の形にしています」と、あなたの原文を引いて書く。'
+    elif reason.startswith('user_as_ai:'):
+        payload['instructions'] += '\n- 前の草案は、あなたが書いた言葉を「AI が先に決めた「…」」と書いていました。AI が決めたことと、あなたが書いたことを取り違えない。AI が先に決めたものは【状態】の決定の文だけ。'
     elif reason.startswith('stale_wish:'):
         payload['instructions'] += '\n- 前の草案は、最後の入力であなたがはっきり打ち消したことを「あなたの希望」として書いていました。希望は最後の入力のものを使い、打ち消されたことは希望として書かない。'
     elif reason.startswith('retract_missing:'):
@@ -1153,7 +1155,8 @@ def stale_wish(text: str, last_user: str) -> str:
     return ""
 
 
-def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None, last_user: str = "") -> str | None:
+def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None, last_user: str = "",
+                         all_users: list[str] | None = None) -> str | None:
     t = str(text or "").strip()
     if not (150 <= len(t) <= FINAL_PROSE_MAX):
         return f"length:{len(t)}"
@@ -1193,6 +1196,14 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
             nw = re.sub(r"\s", "", display_now(st))
             if nw and _is_alternative(display_now(st)) and _longest_common(nw, re.sub(r"\s", "", t)) < min(8, len(nw)):
                 return f"alt_missing:{nw[:16]}"
+    # 12/11 19:45（E12h の K4）：あなたが書いた言葉（「きゅうりか大根かな」）を「AIが先に決めた「…」」と書いた
+    if all_users:
+        uflat = re.sub(r"\s", "", "".join(str(u) for u in all_users))
+        for q in re.findall(r"AI(?:が|の)(?:先に)?(?:決めた|示した|案の?)「([^「」]{5,})」", t):
+            qn = re.sub(r"\s", "", q)
+            if qn in uflat and not any(_longest_common(qn, re.sub(r"\s", "", source_item(st))) >= min(10, len(qn))
+                                       for st in states or []):
+                return f"user_as_ai:{qn[:16]}"
     if (q := stale_wish(t, last_user)):
         return f"stale_wish:{q[:16]}"
     missing = missing_final_sources(t, states or [])
@@ -1773,6 +1784,99 @@ def derive_alternative(st: dict, last_user: str) -> str:
             if m:
                 return m.group(1)
     return ""
+
+
+def _sents_q(text: str) -> list[str]:
+    """括弧の中では切らない文の分け方（。で終わる文。段落の区切りはそのまま残す）。"""
+    out, buf, depth = [], "", 0
+    for ch in str(text or ""):
+        buf += ch
+        depth += 1 if ch == "「" else -1 if ch == "」" else 0
+        if (ch == "。" and depth <= 0) or ch == "\n":
+            out.append(buf)
+            buf, depth = "", 0
+    if buf:
+        out.append(buf)
+    return out
+
+
+_UNDECIDED_RE = re.compile(r"(?:この点(?:も)?は|どちらの点も|これらの点は|これらの内容は|いずれの点も|それぞれの点は|それぞれの内容は|この点も|どちらも|いずれも|それぞれ|こちらも)?、?(?:まだ)?決めずに残(?:しています|っています|しました)")
+
+
+def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[str, list[str]]:
+    """E088 の続き（12/11 19:45 使用者）：第6回で、取り下げた AI の決定の代わりにあなたが書いた形が文章にあるのに、
+    同じ決定を「決めずに残しています」と書いて前後が食い違う。その決定だけを「あなたの希望どおりの形」にする。
+    あわせて「決めずに残しています」の二度目以降のくり返しを「取り下げました」にまとめる。"""
+    t = str(text or "")
+    flat = re.sub(r"\s", "", t)
+    alt_items, open_items = [], []
+    for st in states or []:
+        if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts") or str(st.get("origin", "AI")) == "本人":
+            continue
+        it = re.sub(r"\s", "", source_item(st))
+        if len(it) < 4:
+            continue
+        nw = display_now(st)
+        if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
+            nw = derive_alternative(st, last_user)
+        nwc = re.sub(r"\s", "", nw or "")
+        if nwc and _is_alternative(nw) and _longest_common(nwc, flat) >= min(8, len(nwc)):
+            alt_items.append(it)
+        else:
+            open_items.append(it)
+    log: list[str] = []
+    sents = _sents_q(t)
+
+    def refs(s: str) -> tuple[list[str], list[str]]:
+        qs = [re.sub(r"\s", "", q) for q in re.findall(r"「([^「」]{4,})」", s)]
+        a = [it for it in alt_items if any(_longest_common(q, it) >= min(10, len(it), len(q)) for q in qs)]
+        o = [it for it in open_items if any(_longest_common(q, it) >= min(10, len(it), len(q)) for q in qs)]
+        return a, o
+
+    if alt_items:
+        for i, s in enumerate(sents):
+            if not _UNDECIDED_RE.search(s):
+                continue
+            a, o = refs(s)
+            alone = False
+            if not (a or o) and i > 0 and len(re.sub(r"\s", "", s)) <= 40:
+                a, o = refs(sents[i - 1])   # 「この点は決めずに残しています。」の単独の文：前の文の決定を指す
+                alone = True
+            if not a:
+                continue
+            q = "」と「".join(x[:40] for x in a[:2])
+            lead = re.match(r"^\s*", s).group(0)
+            if alone:
+                sents[i] = lead + ("この点は、あなたの希望どおりの形にしています。" if not o
+                                   else f"そのうち「{q}」は、あなたの希望どおりの形にし、ほかの点は決めずに残しています。")
+            elif not o:
+                sents[i] = _UNDECIDED_RE.sub("あなたの希望どおりの形にしています", s, count=1)
+            else:
+                base = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,12}?" + _UNDECIDED_RE.pattern + r"。", "取り下げました。", s, count=1)
+                if base == s:
+                    base = re.sub(r"、?[^、。]{0,12}?" + _UNDECIDED_RE.pattern + r"。", "。", s, count=1)
+                sents[i] = base + f"そのうち「{q}」は、あなたの希望どおりの形にし、ほかの点は決めずに残しています。"
+            log.append(("alt_only:" if not o else "alt_mixed:") + a[0][:12])
+    # 「決めずに残しています」のくり返し（E12 の D1・K7 などで 3 回）：二度目以降は「取り下げました」に、単独の文は外す
+    seen = False
+    for i, s in enumerate(sents):
+        if not _UNDECIDED_RE.search(s) or "そのうち「" in s:
+            continue
+        if not seen:
+            seen = True
+            continue
+        core = re.sub(r"\s", "", s)
+        if len(core) <= 30 and re.match(r"^(?:また、|同じく、)?(?:この点|これらの|それぞれ|どちら|いずれ|その|休憩|食後|話題)", core):
+            sents[i] = ""
+            log.append("repeat_drop")
+            continue
+        new = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,20}?" + _UNDECIDED_RE.pattern + "(?:。)", "取り下げました。", s, count=1)
+        if new != s:
+            sents[i] = new
+            log.append("repeat_merge")
+    out = "".join(sents)
+    out = re.sub(r"[ 　]+\n", "\n", out)
+    return re.sub(r"\n{3,}", "\n\n", out), log
 
 
 def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> tuple[str, list[str]]:
