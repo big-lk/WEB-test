@@ -5450,6 +5450,27 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 - 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
 
 
+K3_OPP_FALLBACK_RE = re.compile(r"気楽|決めな|決めず|決め込|当日|その場|細かい|ざっくり|流れで|成り行き|任せ")
+
+
+def k3_opp_fallback(user_turns: list[str]) -> dict | None:
+    """G120（D21|G7）：お任せ・「特にない」だけの人で強い段（本人の言葉への直接の反対）の材料が作れないとき、
+    「決め込まない・気楽に」の言葉を一つ引き、前もって細かく決めておく形に反転する（規則だけ。文面は候補）。無ければ None。"""
+    for src in reversed([str(u) for u in (user_turns or [])][-3:]):
+        for cl in re.split(r"[。、！!？?\n]", src):
+            cl = cl.strip().strip("「」")
+            if (4 <= len(cl) <= 24 and K3_OPP_FALLBACK_RE.search(cl) and not re.search(r"[「」]|そのまま|それで|変えなくて|と思う|と思います|だろう", cl)
+                    and not (arc6_level_module().is_assent(cl) and not re.search(r"気楽|当日|その場|細かい|成り行き", cl))):
+                plan = "当日の進行を、前もって時刻ごとに決めておく"
+                reason = "進行を先に決めておくほうが、当日を落ち着いて進めやすいものです。"
+                return {"kind": "lvl", "level": "M", "phrase": cl, "opposite": plan, "plan": plan, "conflict": cl, "conflictQuote": cl,
+                        "drop": "", "reason": reason, "head": f"「{cl}」とのことでしたが、今回はそちらは採らず、{plan}ことにします。{reason}この前提で進めます。",
+                        "cardTitle": "進め方", "cardShort": f"{plan}ことにしました。",
+                        "card": ("進め方（AI が決定）", f"AI が、{plan}ことに決めました。"),
+                        "close": "", "method": "lvl", "area": "", "intended": "k3_opp_fallback", "levelVerified": False}
+    return None
+
+
 def k3_prev_closing(history: list[dict]) -> str:
     """前の回の AI の回答の最後の依頼（「次は、…」）。無ければ最後の段落。"""
     last = next((str(m.get("content", "")) for m in reversed(history or []) if m.get("role") == "assistant"), "")
@@ -6355,6 +6376,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                        [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
+    elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and body.get("_k3Opp")
+          and (k3_oppfb := k3_opp_fallback([m["content"] for m in history if m.get("role") == "user"] + [user_text])) is not None):
+        claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
+        if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
+            lv3 = (claim, dict(lv3[1], k3OppFallback=True))
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("M", "K") and lv3 is not None
           and lv3[1].get("attempts")
           # 12/9 20:40（MCFP の P821846）：M が作れなかったときは理由によらず L に（初回・二度目とも H の反転へは上げない。H は盲評で「壊れた AI」と読まれた）
