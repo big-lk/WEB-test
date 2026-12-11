@@ -436,7 +436,7 @@ def _is_alternative(text: str) -> bool:
     # alternative. Do not erase that alternative merely for containing '心配'.
     final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
     # cx53n：「普通の器がいいです」「ざっくり盛れば十分です」「一緒に巻きたいです」のような、代わりの形を述べる結びも代案として扱う
-    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です)?$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$", final_clause))
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です)?$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
 
 
 
@@ -1771,21 +1771,32 @@ def soften_summary(text: str) -> str:
 
 
 def derive_alternative(st: dict, last_user: str) -> str:
-    """取り下げの根拠の文（evidence）が最後の入力にあり、その隣に希望の文（〜たい・〜ほしい）があれば、それを代わりの形とみなす
-    （E11 の H5「いっしょにつくりたいです。ひとりで作るのはちがいます。」、D22）。"""
+    """取り下げの根拠の文（evidence）が最後の入力にあり、その文そのもの、または隣の文が希望（〜たい・〜ほしい）なら、それを代わりの形とみなす
+    （E11 の H5「いっしょにつくりたいです。ひとりで作るのはちがいます。」、D22、F3 の D7・D4・D15）。"""
     ev = re.sub(r"\s", "", str(st.get("evidence") or ""))
     sents = [x.strip() for x in re.split(r"(?<=[。！!])", last_user or "") if x.strip()]
     if not ev or not sents:
         return ""
+    wish = re.compile(r"たい(?:です|な)?$|ほしい(?:です)?$|がいい(?:です)?$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+    def clip(x):
+        xs = x.rstrip("。！! ")
+        if len(xs) > 50:
+            last = re.split(r"(?<=、)", xs)[-1]
+            xs = last if len(last) >= 8 else xs[-50:]
+        return xs
     for i, x in enumerate(sents):
         if _longest_common(ev, re.sub(r"\s", "", x)) >= min(6, len(ev)):
-            for j in (i - 1, i + 1):
-                if 0 <= j < len(sents) and re.search(r"たい(?:です|な)?。?$|ほしい|がいい(?:です)?。?$", sents[j]) and not re.search(r"たくない|ほしくない", sents[j]):
-                    return sents[j].rstrip("。")
+            xs = x.rstrip("。！! ")
+            # 根拠の文そのものが希望で終わる（「食後は片付けを急がず、少し一緒にいる形に戻したいです。」）：隣の別の事柄の希望より先に見る
+            if wish.search(xs) and not re.search(r"たくない|ほしくない", xs):
+                return clip(x)
             # 同じ文の中で「…ではなく、…したい」
             m = re.search(r"(?:ではなく|じゃなく)、?([^。]*(?:たい|ほしい))", x)
             if m:
                 return m.group(1)
+            for j in (i + 1, i - 1):
+                if 0 <= j < len(sents) and wish.search(sents[j].rstrip("。！! ")) and not re.search(r"たくない|ほしくない", sents[j]):
+                    return clip(sents[j])
     return ""
 
 
