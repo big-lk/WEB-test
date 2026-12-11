@@ -1123,6 +1123,10 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
         payload['instructions'] += '\n- 前の草案は短すぎました。関連する具体的な対象と返答を省略せず、340字前後の自然な文章にまとめる。新しい提案は足さない。'
     elif reason == 'ai_as_user':
         payload['instructions'] += '\n- 前の草案は、AI が先に決めた段取りの文を「あなたの「…」という希望」と書いていました。AI が決めた段取りは「AI が先に決めた「…」」と書き、あなたが受け入れた場合は「AI の案「…」を、あなたが受け入れた」と書く。'
+    elif reason.startswith('alt_missing:'):
+        payload['instructions'] += '\n- 前の草案は、AI が先に決めた案を取り下げたあとにあなたが書いた代わりの形を落とし、「決めずに残しています」とだけ書いていました。代わりの形があるときは「AI が先に決めた「…」は取り下げ、あなたの「…」の形にしています」と、あなたの原文を引いて書く。'
+    elif reason.startswith('stale_wish:'):
+        payload['instructions'] += '\n- 前の草案は、最後の入力であなたがはっきり打ち消したことを「あなたの希望」として書いていました。希望は最後の入力のものを使い、打ち消されたことは希望として書かない。'
     elif reason.startswith('retract_missing:'):
         payload['instructions'] += '\n- 前の草案は、取り下げた AI の決定の一つを書き落としていました。取り下げた AI の決定は、すべて「AI が先に決めた「…」は取り下げました」の形で書く。'
     payload['input'] += "\n\n【前の草案で不足した具体的な原文】\n" + ('\n'.join(f"- {r['label']}：{r['text']}" for r in missing) or reason)
@@ -1130,7 +1134,26 @@ def final_prose_retry_payload(model: str, summary: str, cards: list[dict], state
     return payload
 
 
-def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None) -> str | None:
+_NEG_TAIL = re.compile(r"(?:呼ば|し|やら|使わ|入れ|作ら|出さ|決め)(?:ない|ません|なくて)|無し|なし|やめ|取り消|いらない|要らない|違う")
+
+
+def stale_wish(text: str, last_user: str) -> str:
+    """E088（K2|E9h 第6回）：まとめが「あなたは「X」と希望」と書いた X を、最後の入力がはっきり打ち消している。打ち消された X を返す（無ければ空）。"""
+    if not last_user:
+        return ""
+    qs = re.findall(r"あなたは「([^「」]{2,40})」と(?:希望|お考え|書いて|伝えて)", text) + re.findall(r"「([^「」]{2,40})」という(?:あなたの)?(?:ご)?希望(?:は|を|が)(?:残|計画)", text)
+    for q in qs:
+        if _NEG_TAIL.search(q):
+            continue
+        qb = {q[i:i + 2] for i in range(len(q) - 1)}
+        for sent in re.split(r"[。！!？?\n]", last_user):
+            sb = {sent[i:i + 2] for i in range(len(sent) - 1)}
+            if qb and len(qb & sb) / len(qb) >= 0.4 and _NEG_TAIL.search(sent):
+                return q
+    return ""
+
+
+def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None, last_user: str = "") -> str | None:
     t = str(text or "").strip()
     if not (150 <= len(t) <= FINAL_PROSE_MAX):
         return f"length:{len(t)}"
@@ -1164,6 +1187,14 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
             dn = re.sub(r"\s|ことにします$|ことに決めました$", "", str(st.get("decision", "")))
             if len(dn) >= 6 and _longest_common(dn, re.sub(r"\s", "", t)) < min(8, len(dn)):
                 return f"retract_missing:{dn[:16]}"
+    # E088（D22|E8c・D2|V2c）：取り下げた AI の決定の代わりに本人が書いた形（now）があるのに、「決めずに残しています」とだけ書いた
+    for st in states or []:
+        if st.get("view") == "withdrawn" and not st.get("cx_parts"):
+            nw = re.sub(r"\s", "", display_now(st))
+            if nw and _is_alternative(display_now(st)) and _longest_common(nw, re.sub(r"\s", "", t)) < min(8, len(nw)):
+                return f"alt_missing:{nw[:16]}"
+    if (q := stale_wish(t, last_user)):
+        return f"stale_wish:{q[:16]}"
     missing = missing_final_sources(t, states or [])
     if missing:
         return f"source_missing:{missing[0]['label']}"

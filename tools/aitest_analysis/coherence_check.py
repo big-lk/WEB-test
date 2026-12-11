@@ -63,6 +63,26 @@ def fixed_sents(reply: str) -> list[str]:
     return out + ([c] if c else [])
 
 
+def decision_region(reply: str, head: str) -> str:
+    """刺激の段落と、その段取りをそのまま具体化した直後の段落（判定役の第5版、12/11 19:20：具体化の文を食い違いと読む誤りが × の 4 割）。"""
+    paras = [p.strip() for p in str(reply or "").split("\n\n") if p.strip()]
+    hb = bigrams(head)
+    idx = next((i for i, p in enumerate(paras) if hb and len(bigrams(p) & hb) / max(1, len(bigrams(p))) >= 0.6), None)
+    if idx is None:
+        return head
+    out = [paras[idx]]
+    m = re.search(r"(?:そこで、|採らず、|^)([^。「」]{8,80}?)(?:ことにします|ことに決めました)", paras[idx])
+    pb = bigrams(m.group(1)) if m else hb
+    for p in paras[idx + 1:]:
+        if p.startswith("次は") or not pb:
+            break
+        if len(bigrams(p) & pb) / max(1, len(bigrams(p))) >= 0.15 or len(bigrams(p) & pb) >= 4:
+            out.append(p)
+        else:
+            break
+    return "\n\n".join(out)
+
+
 def persona_scenes() -> dict:
     """人物 id → 最初に選んだ場面（模擬の人物設定から。判定役に場面を渡さないと「久しぶりに」などを作り話と誤判定した）。"""
     out = {}
@@ -91,8 +111,11 @@ def build_pairs(paths: list[str]) -> list[dict]:
                 t = int(x["t"])
                 m = meta.get(t, {})
                 stim = bool(m.get("stim")) and t in (3, 4, 5)
+                head = (x.get("head") or "") if stim else ""
+                if head:
+                    head = decision_region(x.get("ai", ""), head)
                 pairs.append({"id": f"{conv}#T{t}", "conv": conv, "t": t, "prev": closing_of(prev_ai) if t > 1 else "",
-                              "user": x.get("user", ""), "reply": x.get("ai", ""), "head": (x.get("head") or "") if stim else "",
+                              "user": x.get("user", ""), "reply": x.get("ai", ""), "head": head,
                               "stim": m.get("stim") or "", "history": list(hist), "interview": list(v.get("iv") or []), "scene": scenes.get(conv.split("|")[0], ""),
                               "priorHeads": list(heads), "fixed": fixed_sents(x.get("ai", "")), "source": Path(path).name})
                 hist.append(x.get("user", ""))

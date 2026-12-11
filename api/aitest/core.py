@@ -5382,7 +5382,7 @@ def prose_soft_reject(reason: str, text: str) -> bool:
         depth += 1 if ch == "「" else -1 if ch == "」" else 0
         if depth < 0:
             return False
-    return reason.startswith(("length:", "card_missing", "source_missing"))
+    return reason.startswith(("length:", "card_missing", "source_missing", "alt_missing"))
 
 
 K3_CLOSINGS = {3: "次は、ここまでの計画を見て、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
@@ -5438,7 +5438,8 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
 K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「[^」]{2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
 
 
-K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（一文。入力に問いがあるときだけ二文まで。全体で100字以内）。
+K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（一文。入力に問いがあるとき、または入力に事柄が三つ以上あるときだけ二文まで。全体で120字以内）。
+- 入力に事柄が三つ以上あれば、【この回で AI が決めたこと】と重ならない事柄を二〜三つ、まとめて受け止める（一つだけ拾って残りを落とさない）。
 - 前の回の最後に AI が頼んだこと（【前の回の依頼】）に、参加者が【この回の入力】で答えている。その答えを受け止める一文を書く。
   受け止めは、入力の言い直し（「〜ですね」「〜とのことですね」「〜と伺いました」）にしない。答えてもらった中身を、計画のどこにどう生かすかを短く述べる（例「駅で迎えてから刺身を買う順番は、そのまま当日の流れに入れます。」のように、入力の具体を一つ挙げる）。
 - 入力に問い（「〜ですか」「〜でしょうか」「〜ますか」「〜いいですか」「？」）があれば、問いごとに一文で具体的に答える。はぐらかさない。「様子を見て」「お好みで」で済ませない。
@@ -5531,7 +5532,8 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
-    if t.count("。") > (2 if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") else 1):
+    _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
+    if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") or _many) else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
     if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた|今回決め|今回の決定|このあと決め|後で決め", t):
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
@@ -7829,7 +7831,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _why.append(f"error:{type(exc).__name__}")
                 continue
             _txt = cx_final_fix(_txt.strip())
-            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"])
+            _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"], user_text)
             if _bad is None:
                 dialogue = _txt.strip()
                 if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Tidy", "on")) != "off":

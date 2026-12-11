@@ -452,3 +452,18 @@ def test_e088():
 
 
 test_e088()
+
+
+def test_e088_fix():
+    import arc6_cx
+    assert arc6_cx.stale_wish("あなたは「友だちも呼ぶ」と希望し、「二人で静かに」は取り下げています。", "友だちは呼ばないって何度も言ったよ。二人で食後もゆっくり話したい。") == "友だちも呼ぶ"
+    assert arc6_cx.stale_wish("あなたは「材料を見て一緒に作る」と希望しています。", "材料を見て一緒に作るのは続けたいです。") == ""
+    st = [{"view": "withdrawn", "now": "鍋は妻に任せきりにせず、一緒に作りながら教えてもらいたい", "decision": "鍋は妻が一人で作っておく"}]
+    bad = arc6_cx.validate_final_prose("先ほどは…" + "あ" * 160 + "AIが先に決めた「鍋は妻が一人で作っておく」は取り下げ、まだ決めずに残しています。ここまでの計画の整理は以上です。", [], "", st)
+    assert bad and (bad.startswith("alt_missing") or bad.startswith("card") or bad.startswith("source")), bad
+    assert core.k3_response_issue("湯のみでお茶を注ぎ足す時間と、食後の片付けを急がない流れは、当日の段取りに入れます。帰る時刻は決めずにおきます。",
+                                  "食後はお茶を注ぎ足したいです。片付けは急ぎません。帰る時刻は決めたくないです。", "", "") == ""
+    print("OK e088 fix")
+
+
+test_e088_fix()
