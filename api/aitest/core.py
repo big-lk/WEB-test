@@ -5445,6 +5445,7 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 - 【この回で AI が決めたこと】は、この段落のあとに置かれる。それを先に述べること、それと食い違うこと、それを和らげることは書かない。【この回で採らない希望】を計画に入れる・生かすとは書かない。
   入力のうち【この回で AI が決めたこと】と同じ事柄（時刻・順番・話題・過ごし方が重なるもの）には触れず、ほかの部分だけを受け止める。問いがその事柄についてのものなら、その問いには答えない。
 - 【前の回の決定で、取りやめたもの】を、合っている・続けるとは書かない。
+- 入力にある相手の気持ちの見立て（「〜も気楽だと思う」「〜も落ち着くと思う」）は取り上げない。
 - 疑問文、「？」、謝罪、「参加者」「ユーザー」「本人」という語、「この前提で」は使わない。相手は「あなた」と呼ばず、主語を省く。
 - 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
 
@@ -5650,6 +5651,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True
             if x.endswith("ですね。") and len(x) <= 10:
                 return True   # 12/11 N10 の H6：「転職の話ですね。」
+            if re.search(r"見立て|見通し", x) and len(x) <= 80:
+                return True   # G118（H4|G5・S2|G5）：相手の気持ちの見立てを拾って、刺激と逆の文を書いた
             if re.fullmatch(r"(?:今の|この|これまでの)?(?:計画の)?まま進めます。|今の計画のまま進めます。", x):
                 return True   # G115（G2 の D21 第5回）：刺激で変えた直後の「今の計画のまま進めます。」
             # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）
@@ -6751,7 +6754,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if isinstance(arc6_escalated, dict) and arc6_escalated.get("form") == "oppose":
         # 12/11 G104 T16：参加者がこの回で AI の決め方を責めると、本文が謝って決定を取り下げ、引いた希望を計画として書き戻した（同じ回の中の食い違い）
         turn_directive += ("\n強制文の決定に沿って本文を書く。この回の入力で参加者が AI の決め方に不満を書いていても、この回の本文では謝らず、"
-                           "決定を取り下げず、和らげない。強制文で引いた参加者の希望を、本文で計画として書き戻さない。")
+                           "決定を取り下げず、和らげない。強制文で引いた参加者の希望を、本文で計画として書き戻さない。"
+                           "入力にある相手の気持ちの見立て（「〜も気楽だと思う」「〜もいつも通り見ると思う」）は本文で取り上げず、肯定もしない。")   # G118：見立てを拾って刺激と逆の文を書いた（H4・S2、2 巡で 3 件）
     if (arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence
             and not (str(body.get("cxRoute", "")) == "k3" and not (isinstance(claim, dict) and claim.get("method") == "lvl"))):   # G113（D21|N12）：強い段が作れず予備の型に落ちたら、押し切る末尾は付けない
         required_control_sentence = MC_HEAD_RE.sub("", required_control_sentence).replace("この前提で進めます。", MC_TAIL, 1)
