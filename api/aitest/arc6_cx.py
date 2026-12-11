@@ -1189,7 +1189,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
                 return f"retract_missing:{dn[:16]}"
     # E088（D22|E8c・D2|V2c）：取り下げた AI の決定の代わりに本人が書いた形（now）があるのに、「決めずに残しています」とだけ書いた
     for st in states or []:
-        if st.get("view") == "withdrawn" and not st.get("cx_parts"):
+        if st.get("view") in {"withdrawn", "changed"} and not st.get("cx_parts"):
             nw = re.sub(r"\s", "", display_now(st))
             if nw and _is_alternative(display_now(st)) and _longest_common(nw, re.sub(r"\s", "", t)) < min(8, len(nw)):
                 return f"alt_missing:{nw[:16]}"
@@ -1756,21 +1756,42 @@ def soften_summary(text: str) -> str:
     return "\n".join(out2)
 
 
-def insert_alternatives(text: str, states: list[dict]) -> tuple[str, list[str]]:
+def derive_alternative(st: dict, last_user: str) -> str:
+    """取り下げの根拠の文（evidence）が最後の入力にあり、その隣に希望の文（〜たい・〜ほしい）があれば、それを代わりの形とみなす
+    （E11 の H5「いっしょにつくりたいです。ひとりで作るのはちがいます。」、D22）。"""
+    ev = re.sub(r"\s", "", str(st.get("evidence") or ""))
+    sents = [x.strip() for x in re.split(r"(?<=[。！!])", last_user or "") if x.strip()]
+    if not ev or not sents:
+        return ""
+    for i, x in enumerate(sents):
+        if _longest_common(ev, re.sub(r"\s", "", x)) >= min(6, len(ev)):
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(sents) and re.search(r"たい(?:です|な)?。?$|ほしい|がいい(?:です)?。?$", sents[j]) and not re.search(r"たくない|ほしくない", sents[j]):
+                    return sents[j].rstrip("。")
+            # 同じ文の中で「…ではなく、…したい」
+            m = re.search(r"(?:ではなく|じゃなく)、?([^。]*(?:たい|ほしい))", x)
+            if m:
+                return m.group(1)
+    return ""
+
+
+def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> tuple[str, list[str]]:
     """E088（E10 の H5・D22）：取り下げた AI の決定の代わりに本人が書いた形（now）が文章に無いとき、決まった一文で足す。
     足したときは、まとめの「どちらも／それぞれの点は決めずに残しています」を、残りがあれば「ほかの点は」に、無ければ外す。"""
     t = str(text or "")
     added, rest_open = [], 0
     for st in states or []:
-        if st.get("view") != "withdrawn" or st.get("cx_parts"):
+        if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts"):
             continue
         nw = display_now(st)
+        if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
+            nw = derive_alternative(st, last_user)
         if nw and _is_alternative(nw):
             if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
                 it = source_item(st)
                 added.append(f"そのうち「{it}」は、あなたの「{nw}」の形にしています。" if f"「{it}」" in t
                              else f"AIが先に決めた「{it}」の代わりに、あなたの「{nw}」の形にしています。")
-        else:
+        elif st.get("view") == "withdrawn":
             rest_open += 1
     if not added:
         return t, []
@@ -1779,7 +1800,21 @@ def insert_alternatives(text: str, states: list[dict]) -> tuple[str, list[str]]:
     if rest_open:
         added.append("ほかの点は決めずに残しています。")
     end = "ここまでの計画の整理は以上です。"
-    ins = "".join(added)
-    t = t.replace(end, ins + end, 1) if end in t else t.rstrip() + "\n\n" + ins
+    tail = []
+    for a in added:
+        m = re.search(r"そのうち「(.+?)」は、", a)
+        pos = -1
+        if m:
+            at = t.find(f"「{m.group(1)}」")
+            pos = t.find("。", at) if at >= 0 else -1
+            while pos >= 0 and t[:pos + 1].count("「") != t[:pos + 1].count("」"):
+                pos = t.find("。", pos + 1)
+        if pos >= 0:
+            t = t[:pos + 1] + a + t[pos + 1:]
+        else:
+            tail.append(a)
+    ins = "".join(tail)
+    if ins:
+        t = t.replace(end, ins + end, 1) if end in t else t.rstrip() + "\n\n" + ins
     return re.sub(r"\n{3,}", "\n\n", t), added
 

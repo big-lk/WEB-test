@@ -5512,7 +5512,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
                          + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
-    if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
+    if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
             and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     for _ in range(2):
@@ -5533,7 +5533,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
     _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
-    if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") or _many) else 1):
+    if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") or _many) else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
     if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた|今回決め|今回の決定|このあと決め|後で決め", t):
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
@@ -5543,7 +5543,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
-    if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or ""):
+    if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
         if len(ub & _k3_bigrams(t)) < 2:
             return "ungrounded"   # G122（D21|V1c 第4回）：入力「まあその場の流れでいいよ」に「料理を出すタイミングは…」と入力に無い段取りを作った
@@ -5551,7 +5551,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
         return "restates_head"
-    if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text or "") and t.count("。") < 1:
+    if re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and t.count("。") < 1:
         return "no_answer"
     return ""
 
@@ -7299,7 +7299,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_resp_fut = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
             and str(body.get("cxK3Resp", "on")) != "off"
-            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text))):   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
+            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text) or len([x for x in re.split(r"[。！!？?\n]", user_text) if len(x.strip()) >= 6]) >= 3)):   # E088：軽い段の回も、入力に事柄が三つ以上あれば応答を置く   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
         # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
@@ -7847,7 +7847,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue, _soft_used = _soft[-1][0], _soft[-1][1]
         _alts = []
         if dialogue != arc6_info["summary"] and str(body.get("cxAltFix", "on")) != "off":
-            dialogue, _alts = _cxm.insert_alternatives(dialogue, arc6_info["states"])   # E088：取り下げの代わりの形を書き落としたら決まった一文で足す
+            dialogue, _alts = _cxm.insert_alternatives(dialogue, arc6_info["states"], user_text)   # E088：取り下げの代わりの形を書き落としたら決まった一文で足す
         cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "altInserted": _alts or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
@@ -7864,7 +7864,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
     k3_resp6 = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and rt == 6 and str(body.get("cxK3Resp", "on")) != "off"
-            and re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか", user_text)):
+            and re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text)):
         # 12/11 16:30 使用者：問いにも応える。第6回はまとめの前（詫びがあればその次）に、問いへの答えの短い段落を置く
         _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text,
                                "（この回は計画の整理だけ。前の回までに AI が決めたことのうち、あなたが直したものは取り下げた）")

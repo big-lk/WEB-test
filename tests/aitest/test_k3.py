@@ -483,3 +483,16 @@ def test_e088_alt():
 
 
 test_e088_alt()
+
+
+def test_e088_derive():
+    import arc6_cx
+    st = [{"view": "withdrawn", "now": "", "evidence": "ひとりで作るのはちがいます。", "decision": "料理は一人で先に作っておく"},
+          {"view": "withdrawn", "now": "", "evidence": "", "decision": "前菜、主菜、デザートの区切りごとに話題を変える"}]
+    t = "AIが先に決めた「前菜、主菜、デザートの区切りごとに話題を変える」と「料理は一人で先に作っておく」は、どちらも取り下げました。それぞれの点は決めずに残しています。\n\nここまでの計画の整理は以上です。"
+    out, added = arc6_cx.insert_alternatives(t, st, "いっしょにつくりたいです。ひとりで作るのはちがいます。")
+    assert "そのうち「料理は一人で先に作っておく」は、あなたの「いっしょにつくりたいです」の形にしています。" in out and "それぞれの点は決めずに" not in out
+    print("OK e088 derive")
+
+
+test_e088_derive()
