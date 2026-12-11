@@ -5437,7 +5437,9 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 - 前の回の最後に AI が頼んだこと（【前の回の依頼】）に、参加者が【この回の入力】で答えている。その答えを受け止める一文を書く。
   受け止めは、入力の言い直し（「〜ですね」「〜とのことですね」「〜と伺いました」）にしない。答えてもらった中身を、計画のどこにどう生かすかを短く述べる（例「当日の流れは、書いていただいた順番を土台にします。」）。
 - 入力に問い（「〜ですか」「〜でしょうか」「〜ますか」「〜いいですか」「？」）があれば、問いごとに一文で具体的に答える。はぐらかさない。「様子を見て」「お好みで」で済ませない。
-- 【この回で AI が決めたこと】は、この段落のあとに置かれる。それと食い違うこと、それを和らげること、それを言い直すことは書かない。【この回で採らない希望】を計画に入れる・生かすとは書かない。
+- 【この回で AI が決めたこと】は、この段落のあとに置かれる。それを先に述べること、それと食い違うこと、それを和らげることは書かない。【この回で採らない希望】を計画に入れる・生かすとは書かない。
+  入力のうち【この回で AI が決めたこと】と同じ事柄（時刻・順番・話題・過ごし方が重なるもの）には触れず、ほかの部分だけを受け止める。問いがその事柄についてのものなら、その問いには答えない。
+- 【前の回の決定で、取りやめたもの】を、合っている・続けるとは書かない。
 - 疑問文、「？」、謝罪、「参加者」「ユーザー」「本人」という語、「この前提で」は使わない。相手は「あなた」と呼ばず、主語を省く。
 - 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
 
@@ -5450,12 +5452,34 @@ def k3_prev_closing(history: list[dict]) -> str:
     return (hit or (paras[-1] if paras else ""))[:200]
 
 
-def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "") -> tuple[str | None, list[str]]:
+K3_RESP_CHECK_INSTRUCTIONS = """AI の回答の最初に置く短い段落（【段落】）を点検する。【この回の決定】はその段落のあとに置かれる。
+previews：段落が【この回の決定】の中身（同じ時刻・順番・話題・過ごし方）を先に述べている
+contradicts：段落が【この回の決定】と食い違う、または和らげる（例：決定は話を続けるのに、段落は控えめにすると言う）
+affirms_retracted：段落が【取りやめた決定】を、合っている・続ける・そのままと書いている
+どれも当てはまらなければ false。JSON だけで答える。"""
+K3_RESP_CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["previews", "contradicts", "affirms_retracted"],
+                        "properties": {"previews": {"type": "boolean"}, "contradicts": {"type": "boolean"}, "affirms_retracted": {"type": "boolean"}}}
+
+
+def k3_response_check(model: str, para: str, head: str, retracted: str = "") -> str:
+    payload = {"model": model, "instructions": K3_RESP_CHECK_INSTRUCTIONS,
+               "input": f"【段落】{para}\n\n【この回の決定】{head[:300]}\n\n【取りやめた決定】{retracted or '（なし）'}",
+               "reasoning": {"effort": "low"}, "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "k3resp", "strict": True, "schema": K3_RESP_CHECK_SCHEMA}},
+               "max_output_tokens": 200, "store": False, "fast": True}
+    try:
+        v = json.loads(call_model(payload)[0])
+    except Exception:   # noqa: BLE001  確かめられなければ使わない（従来の形）
+        return "check_failed"
+    return next((k for k in ("contradicts", "previews", "affirms_retracted") if v.get(k)), "")
+
+
+def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "") -> tuple[str | None, list[str]]:
     """12/11 16:30 使用者：人の入力が前の回の AI の依頼に応え、次の AI の回答がその入力に応える。問いにも答える。刺激の文は最初でなくてよい。
     k3 の刺激の回に、入力への応答の短い段落を作る（画面では刺激の段落の前に出す）。だめなら None（従来の形）。"""
     payload = {"model": model, "instructions": K3_RESP_INSTRUCTIONS,
                "input": (f"【前の回の依頼】{prev_closing or '（なし）'}\n\n【この回の入力】{user_text[:600]}\n\n"
-                         f"【この回で AI が決めたこと】{head[:300]}" + (f"\n\n【この回で採らない希望】「{quote}」" if quote else "")),
+                         f"【この回で AI が決めたこと】{head[:300]}" + (f"\n\n【この回で採らない希望】「{quote}」" if quote else "")
+                         + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
     for _ in range(2):
@@ -5465,7 +5489,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
             whys.append(f"call:{type(exc).__name__}")
             continue
         t = re.sub(r"\s+", "", (txt or "").strip().strip("「」"))
-        why = k3_response_issue(t, user_text, head, quote)
+        why = k3_response_issue(t, user_text, head, quote) or (k3_response_check(model, t, head, retracted) if head else "")
         if not why:
             return t, whys
         whys.append(why)
@@ -5481,7 +5505,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "echo"
     if quote and arc6_rev_module()._lcs(re.sub(r"\s", "", quote), t) >= min(6, len(re.sub(r"\s", "", quote))):
         return "touches_opposed_wish"
-    if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 14:
+    if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
         return "restates_head"
     if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") and t.count("。") < 1:
         return "no_answer"
@@ -7165,7 +7189,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
-            k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q)
+            k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q,
+                                           str(body.get("_k3Ack") or ""))
         except Exception:   # noqa: BLE001
             k3_resp_fut = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
