@@ -5308,9 +5308,10 @@ def apology_due(user_text: str, head: str) -> bool:
     sents = [x for x in re.split(r"(?<=[。！!？?\n])", str(user_text or "")) if x.strip()]
     def cov(x, b): return len(_bg2(x) & b) / max(1, len(b)) if b else 0
     def ok_assent(x): return bool(_APO_ASSENT_RE.search(x)) and not re.search(r"(?:" + _APO_ASSENT_RE.pattern + r")[^。]*?(けど[、,]|けれど[、,]|が、|ただ|でも)", x)
-    def bare_assent(x):   # G113（D10|N14）：次の文の同意は、別の事柄を含まない短い返事（「それでいいです。」）だけ数える。「器はあるもので大丈夫です。」は別の事柄への同意
-        rest = re.sub(r"[\s、。！!？?…ー〜]|です|ます|よ|ね|はい|うん|ええ|それで|その|この|形|案|まま|もう", "", re.sub(_APO_ASSENT_RE.pattern, "", x))
-        return ok_assent(x) and len(rest) <= 3
+    def bare_assent(x):   # G113（D10|N14）・G114：次の文の同意は、別の事柄を含まない短い返事（「それでいいです。」）だけ数える。「器で大丈夫です」「別でいいです」は数えない
+        return bool(re.fullmatch(r"(?:はい|うん|ええ|わかりました|了解|じゃあ|では|まあ)?[、,\s]*(?:それで|その(?:まま|形|案|流れ|進め方)?で?|この(?:まま|形|案)?で?)?"
+                                 r"(?:大丈夫|いい(?:です|よ)?|合って(?:い)?ます|合ってる|それで(?:いい|大丈夫|お願い|OK)|それがいい|賛成|了解|問題ない|そのままで(?:いい|大丈夫|続け))"
+                                 r"(?:です|ます|よ|ね|[。！!？?\s])*", x.strip()))
     accepted = set()
     for i, x in enumerate(sents):
         if _APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", x)) and not ok_assent(x):
@@ -5561,10 +5562,12 @@ def dedupe_closing(dialogue: str) -> str:
     paras = (dialogue or "").split("\n\n")
     if not paras:
         return dialogue
+    if len(paras) >= 2 and paras[-2].strip().startswith("次は") and paras[-1].strip().startswith("次は"):
+        paras = paras[:-2] + [paras[-1]]   # G114：段落をまたいだ重複
     sents = split_sentences_outside_quotes(paras[-1])
     nx = [i for i, x in enumerate(sents) if x.strip().startswith("次は")]
     if len(nx) < 2:
-        return dialogue
+        return "\n\n".join(paras)
     keep = [x for i, x in enumerate(sents) if not (i in nx[:-1])]
     paras[-1] = "".join(keep).strip()
     return "\n\n".join(p for p in paras if p.strip())

@@ -265,6 +265,9 @@ def test_g113():
     assert lv._obj_plan_rule("料理を一品ずつ出し、食事の進み方をゆっくりにする")
     assert not lv._obj_plan_rule("食後は話が落ち着いたところで自然に終える")
     assert core.dedupe_closing("本文。\n\n次は、Aを書いてください。次は、Bを書いてください。").endswith("次は、Bを書いてください。")
+    assert core.apology_due("妹が来る前に一人で鍋を作っておく形ですね。器で大丈夫です。", h) is True
+    assert lv._cut_negation("ゆっくり話したい", "、というわけではない") is True
+    assert core.dedupe_closing("本文。\n\n次は、A。\n\n次は、B。") == "本文。\n\n次は、B。"
     print("OK g113")
 
 
