@@ -57,6 +57,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -216,6 +219,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -242,6 +248,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -268,6 +277,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -298,6 +310,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -323,6 +338,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
@@ -366,6 +384,9 @@ def test_k3_resp():
     assert disp.startswith("前の回にこちらで決めた") and disp.split("\n\n")[1] == "応答の文です。" and "この前提で進めます" in disp.split("\n\n")[2]
     assert core.k3_ack_back(disp).startswith(h)
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
+    fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
+    assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
     print("OK k3 resp")
 
 
