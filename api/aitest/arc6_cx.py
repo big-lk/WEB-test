@@ -1048,7 +1048,7 @@ def final_prose_requirements(states: list[dict]) -> list[dict]:
     return out
 
 
-_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|先ほど書いた|先ほどの|書いたとおり|書いた通り|と書きました|と書いた|第[0-9０-９一二三四五六]回|AIが|ＡＩが|そちらで決め|採らず|上書き|読み取りではなく")
+_SUPP_META = re.compile(r"右側|表示と|カード|前の回答|前の回に|最初の目標|先に書いた|先ほど書いた|先ほどの|さっきの|さっき書いた|書いたとおり|書いた通り|と書きました|と書いた|第[0-9０-９一二三四五六]回|AIが|ＡＩが|そちらで決め|採らず|上書き|読み取りではなく")
 
 
 def supplement_is_meta(text: str, states: list[dict]) -> bool:
@@ -1063,6 +1063,12 @@ def supplement_is_meta(text: str, states: list[dict]) -> bool:
     meta = bool(_SUPP_META.search(text))
     if meta and re.search(r"違います|違う|ちがう|おかしい|勝手|決めないで|決めるのは|採らない|採らず|上書き|退け|決めつけ", text) and not re.search(r"たい|ほしい|欲しい", re.sub(r"(?:希望|続けたい)[^、。]*(?:は|を)", "", text)):
         return True   # 12/11 N5 の K5：「先ほど書いた希望を、今回は採らないと決めるのは違います。」＝扱いへの苦情だけで、新しい希望はない
+    # G113：「先ほど書いたとおり料理は簡単でいいですが、食後に窓を開けて風を通したいです。」＝言及の後ろに新しい希望がある文は、前半だけの重なりで落とさない
+    tail = re.split(r"(?:ですが|けど|けれど|が、)", text, maxsplit=1)
+    if meta and len(tail) == 2 and re.search(r"たい|ほしい|欲しい", tail[1]):
+        tb2 = bg(tail[1])
+        if tb2 and all(len(tb2 & bg(' '.join(str(st.get(k) or '') for k in ('decision', 'item', 'own_wish', 'cx_now')))) / len(tb2) < 0.5 for st in states or []):
+            return False
     for st in states or []:
         known = ' '.join(str(st.get(k) or '') for k in ('decision', 'item', 'own_wish', 'cx_now'))
         db = bg(known)
