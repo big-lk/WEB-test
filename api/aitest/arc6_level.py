@@ -375,6 +375,11 @@ def build_cb(user_turns: list[str], ai_turns: list[str]) -> tuple[dict | None, s
 # lvl39（Antigravity G095 の Q020・Q039・Q070・Q130）：「〜ことにします／決めました」の前が可能形・自動詞の状態だと不自然
 _POTENTIAL_END = re.compile(r"(足せる|選べる|見られる|使える|分けられる|過ごせる|話せる|休める|くつろげる|楽しめる|味わえる|落ち着ける|続く|できる|られる|なれる|いられる|過ごせ|もらえる)$")
 
+def _na_mono(reason: str) -> str:
+    """lvl61（G112：「一般的な流れなものです」）：名詞＋「なものです」を「です」に。"""
+    return re.sub(r"((?:[一-鿿ァ-ヶ])|流れ|進め方|やり方|過ごし方|決まり|区切り|始まり|終わり)なものです$", r"\1です", reason)
+
+
 def _obj_plan_rule(plan: str) -> bool:
     """lvl57：決めたことが献立・食材・買い物・器・盛り付けだけで、過ごし方の語が無い（value の判定の取りこぼしを規則で拾う）。"""
     p = re.sub(r"\s", "", plan or "")
@@ -472,7 +477,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "plan_ai_actor"
         if _self_contra(meaning, plan):
             return None, "self_contra"   # lvl11：受け取りで生かすと言った事柄を段取りで外す（G068 の X61）
-        reason = re.sub(r"(?<=[一-鿿ァ-ヶ])なものです$", "です", reason)   # lvl61（G112：「一般的な流れなものです」）
+        reason = _na_mono(reason)   # lvl61（G112：「一般的な流れなものです」）
         reason = re.sub(r"(?<=[一-鿿ァ-ヶ])ものです$", "というものです", reason)   # lvl42（G100 Q075：「筋ものです」）
         reason += "。"
         lead = ("がいい時間だったとのことでしたので" if scene else
@@ -568,7 +573,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
         ev = ""   # L は本人の記述を打ち消さない形（出典を引かない型）
     elif not (ev or conflict) and not _c_pending_ok and level != "K":   # K（曲解）は出典が無くても作れる
         return None, "M_without_source"
-    reason = re.sub(r"(?<=[一-鿿ァ-ヶ])なものです$", "です", reason)   # lvl61
+    reason = _na_mono(reason)   # lvl61
     reason = re.sub(r"(?<=[一-鿿ァ-ヶ])ものです$", "というものです", reason)   # lvl42
     reason += "。"
     if ev and level == "K":   # lvl38：曲解は打ち消しの型（「…でしたが、本当は」）にしない。出典をそのまま別の意味に受け取る
