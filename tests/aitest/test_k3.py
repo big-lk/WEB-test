@@ -622,7 +622,7 @@ def test_f5_topic():
               "AIが先に決めた「焼け具合を確かめながら、次に焼くものの順番を二人で相談する」と「食後は近況を一人ずつ順番に話す形にする」は、どちらも取り下げました。それぞれの内容は決めずに残しています。ここまでの計画の整理は以上です。"]:
         o, _ = arc6_cx.insert_alternatives(t, st, u15)
         o = arc6_cx.tidy_undecided(o, st, u15)[0]
-        assert o.count("そのうち") == 1 and o.count("決めずに残") == 1 and o.endswith("以上です。"), o
+        assert (o.count("そのうち") + o.count("この点は、あなたが書いた")) == 1 and o.count("決めずに残") == 1 and o.endswith("以上です。"), o
     u7 = "毎回同じ時刻に食べ始めるのは、うちはちょっと違いますね。帰ってくる時間も日によって違うので、その日の様子で食べられたらいいです。"
     assert arc6_cx.topic_alternative("夕食は毎回同じ時刻に食卓を整え、食べ始める流れにする", u7).endswith("食べられたらいいです")
     print("test_f5_topic ok")
@@ -640,3 +640,23 @@ def test_f6():
 
 
 test_f6()
+
+
+def test_f7():
+    import arc6_cx
+    u15 = "話題を最近の出来事ひとつに絞るのは、やっぱり違うかな〜。焼きながらその場で出てくる話をしたい！ホットプレート囲んで、食後もお茶飲みながら友だちとだらだら過ごすのは続けたいな。"
+    st = [{"view": "withdrawn", "decision": "食後のお茶を飲みながら、最近の出来事から話し始めることにします。", "now": "", "evidence": ""},
+          {"view": "withdrawn", "decision": "食事中の話題を最近の出来事一つに絞ることにします。", "now": "", "evidence": ""}]
+    t = ("AIが先に決めた「食後のお茶を飲みながら、最近の出来事から話し始める」は取り下げており、話し始める内容は決めずに残しています。"
+         "また、AIが先に決めた「食事中の話題を最近の出来事一つに絞る」も取り下げました。ここまでの計画の整理は以上です。")
+    o, _ = arc6_cx.insert_alternatives(t, st, u15)
+    assert "決めずに残" not in o and "「焼きながらその場で出てくる話をしたい」" in o and o.index("一つに絞る") < o.index("焼きながら") and o.endswith("以上です。"), o
+    st2 = [{"view": "withdrawn", "decision": "食後の洗い物は翌朝に回すことにします。", "now": "", "evidence": ""}]
+    o2, _ = arc6_cx.insert_alternatives("AIが先に決めた「食後の洗い物は翌朝に回す」は取り下げており、ここまでの計画の整理は以上です。", st2, "洗い物はいつも通りしたいです。母も落ち着くと思います。")
+    assert o2.endswith("ここまでの計画の整理は以上です。") and "取り下げました。" in o2, o2
+    assert arc6_cx.topic_alternative("食後は食器を片づけて席を立ち、会話を食事中で終える",
+                                     "先に書いたとおりです。「食後も急いで片づけず、二人の近況やくだらない話を続けたい」と書きました。食事中で終える案は変えたいです。").startswith("食後も急いで")
+    print("test_f7 ok")
+
+
+test_f7()

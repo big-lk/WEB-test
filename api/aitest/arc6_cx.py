@@ -1809,34 +1809,47 @@ def _cbg(x: str) -> set:
     return {x[i:i + 2] for i in range(len(x) - 1) if re.search(r"[一-龥ァ-ヴ]", x[i:i + 2])}
 
 
-def topic_alternative(item: str, last_user: str, used: set | None = None) -> str:
-    """F4・F5（12/11 夜）の D4・D7・D15：状態の evidence が空のことが多い。最後の入力から、同じ事柄（漢字・カタカナを含む二字組の重なり 2 以上）の
-    希望の文、または同じ事柄を打ち消す文のすぐ次の希望の文を、代わりの形とみなす（「食後に一人ずつ順番に話すのは違うよー！いつものノリで…近況しゃべりたい。」）。"""
+def _wish_text(x: str) -> str:
+    xs = re.sub(r"[〜~ーw]+$", "", x.rstrip("。！!？? ")).rstrip("。！!？? ")
+    q = re.search(r"「([^「」]{8,})」と(?:書|言|伝え|お伝え)", xs)   # F7 の S2：「…続けたい」と書きました。
+    if q:
+        xs = q.group(1).rstrip("。")
+    if (_WISH_END.search(xs) and not re.search(r"たくない|ほしくない", xs)
+            and not re.search(r"(?:変え|やめ|避け|外し|なくし|戻し)たい(?:です|な|よ)*$", xs)):   # F7 の S2：「食事中で終える案は変えたいです」は打ち消し
+        return xs
+    return ""
+
+
+def topic_alternatives(item: str, last_user: str) -> list[tuple[str, int]]:
+    """F4〜F7（12/11 夜）：状態の evidence が空のことが多い。最後の入力から、同じ事柄（漢字・カタカナを含む二字組の重なり 2 以上）の
+    希望の文、または同じ事柄を打ち消す文の前後の希望の文を、重なりの大きさとともに返す。"""
     ib = _cbg(item)
     sents = [x.strip() for x in re.split(r"(?<=[。！!？?])", last_user or "") if x.strip()]
-    def wish(x):
-        xs = re.sub(r"[〜~ーw]+$", "", x.rstrip("。！!？? ")).rstrip("。！!？? ")
-        return xs if (_WISH_END.search(xs) and not re.search(r"たくない|ほしくない", xs)) else ""
-    best, score = "", 0
+    out = []
     for i, x in enumerate(sents):
         n = len(ib & _cbg(x))
-        cands = []
-        if wish(x) and n >= 2:
-            cands.append((wish(x), n))
-        if _REJECT_SENT.search(x):   # 打ち消しの文の前後の希望（F6 の D15：「…お茶飲みながら続けたいんだよね〜！すぐ片づけるって決めちゃうのは違うかな。」）
+        w = _wish_text(x)
+        if w and n >= 2:
+            out.append((w, n))
+        if _REJECT_SENT.search(x) or re.search(r"(?:変え|やめ|避け)たい", x):
             for j in (i + 1, i - 1):
-                if 0 <= j < len(sents) and wish(sents[j]):
+                if 0 <= j < len(sents) and (w2 := _wish_text(sents[j])):
                     m = n + len(ib & _cbg(sents[j]))
                     if m >= 2:
-                        cands.append((wish(sents[j]), m))
-        for cand, m in cands:
-            if (not used or cand not in used) and m > score:
-                best, score = cand, m
-    best = re.sub(r"^(?:いやいや|いや|でも|ただ|あと|それと|うーん|えっと)、?", "", best)
-    if len(best) > 50:
-        last = re.split(r"(?<=、)", best)[-1]
-        best = last if len(last) >= 8 else best[-50:]
-    return best
+                        out.append((w2, m))
+    res = []
+    for w, n in out:
+        w = re.sub(r"^(?:いやいや|いや|でも|ただ|あと|それと|うーん|えっと)、?", "", w)
+        if len(w) > 50:
+            last = re.split(r"(?<=、)", w)[-1]
+            w = last if len(last) >= 8 else w[-50:]
+        res.append((w, n))
+    return res
+
+
+def topic_alternative(item: str, last_user: str, used: set | None = None) -> str:
+    best = [(w, n) for w, n in topic_alternatives(item, last_user) if not used or w not in used]
+    return max(best, key=lambda r: r[1])[0] if best else ""
 
 
 def _sents_q(text: str) -> list[str]:
@@ -1946,46 +1959,74 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
 
 def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> tuple[str, list[str]]:
     """E088（E10 の H5・D22）：取り下げた AI の決定の代わりに本人が書いた形（now）が文章に無いとき、決まった一文で足す。
-    足したときは、まとめの「どちらも／それぞれの点は決めずに残しています」を、残りがあれば「ほかの点は」に、無ければ外す。"""
+    足したときは、まとめの「どちらも／それぞれの点は決めずに残しています」を、残りがあれば「ほかの点は」に、無ければ外す。
+    F7（12/11 夜）：代わりの形の当て方は、事柄の重なりのいちばん大きい組から先に（D15：同じ語を持つ二つの決定で取り違えた）。"""
     t = str(text or "")
-    added, rest_open = [], 0
-    used_alt: set = set()
-    for st in states or []:
+    added = []
+    cand_rows = []   # (score, k, nw)
+    pending = []
+    for k, st in enumerate(states or []):
         if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts"):
             continue
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
-            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user, used_alt)
+            nw = derive_alternative(st, last_user)
         if nw and _is_alternative(nw):
-            used_alt.add(nw)
-            if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
-                it = source_item(st)
-                added.append(f"そのうち「{it}」は、あなたが書いた「{nw}」に合わせて改めています。" if f"「{it}」" in t
-                             else f"AIが先に決めた「{it}」は、あなたが書いた「{nw}」に合わせて改めています。")
+            cand_rows.append((99, k, nw))
         elif st.get("view") == "withdrawn":
-            rest_open += 1
+            pending.append(k)
+    pairs = []
+    for k in pending:
+        for nw, sc in topic_alternatives(source_item(states[k]), last_user):
+            pairs.append((sc, k, nw))
+    taken_k, taken_nw = set(), set()
+    for sc, k, nw in sorted(cand_rows + pairs, key=lambda r: -r[0]):
+        if k in taken_k or nw in taken_nw or not _is_alternative(nw):
+            continue
+        taken_k.add(k)
+        taken_nw.add(nw)
+        if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
+            it = source_item(states[k])
+            added.append(f"そのうち「{it}」は、あなたが書いた「{nw}」に合わせて改めています。" if f"「{it}」" in t
+                         else f"AIが先に決めた「{it}」は、あなたが書いた「{nw}」に合わせて改めています。")
+    rest_open = sum(1 for k in pending if k not in taken_k)
     if not added:
         return t, []
     t = re.sub(r"取り下げ(?:られ)?、(?:この点(?:も)?は|どちらも|それぞれ|いずれも|これらの点は)?、?(?:まだ)?決めずに残しています。", "取り下げました。", t)
     t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも(?:まだ)?)、?決めずに残しています。", "", t)
-    if rest_open and "決めずに残" not in t:   # F6 の D7：草案の「…は、決めずに残しています。」が残っていれば重ねない
-        added.append("ほかの点は決めずに残しています。")
     end = "ここまでの計画の整理は以上です。"
     tail = []
     for a in added:
         m = re.search(r"そのうち「(.+?)」は、", a)
-        pos = -1
+        pos, at = -1, -1
         if m:
             at = t.find(f"「{m.group(1)}」")
             pos = t.find("。", at) if at >= 0 else -1
             while pos >= 0 and t[:pos + 1].count("「") != t[:pos + 1].count("」"):
                 pos = t.find("。", pos + 1)
+            if pos >= 0 and "以上です" in t[at:pos + 1]:
+                pos = -1   # F7 の H2：「…取り下げており、ここまでの計画の整理は以上です。」の後ろに足していた
         if pos >= 0:
-            t = t[:pos + 1] + a + t[pos + 1:]
+            st_start = max(t.rfind("。", 0, at), t.rfind("\n", 0, at)) + 1
+            sent = t[st_start:pos + 1]
+            # F7 の D15：同じ文に「…は決めずに残しています」が残ると、直後の「…に合わせて改めています」と食い違う
+            sent2 = re.sub(r"(取り下げ(?:て)?(?:おり|ており|ました)?)、[^。「」]{0,40}?決めずに残しています。$", "取り下げました。", sent)
+            if sent2.count("「") == 1:
+                a = a.replace(f"そのうち「{m.group(1)}」は", "この点は", 1)   # 一つの決定だけの文の後ろでは「そのうち」と言わない
+            t = t[:st_start] + sent2 + a + t[pos + 1:]
         else:
+            if m and at >= 0:
+                # 文の途中で「以上です」に続いていたら、そこで文を切る（「…取り下げており、ここまでの…」→「…取り下げました。」）
+                t = re.sub(r"(「" + re.escape(m.group(1)) + r"」[^。]{0,8}?取り下げ)(?:て)?(?:おり|ており)、(ここまでの計画の整理は以上です。)", r"\1ました。\2", t)
             tail.append(a)
+    if rest_open and "決めずに残" not in t:   # F6 の D7：草案の「…は、決めずに残しています。」が残っていれば重ねない
+        tail.append("ほかの点は決めずに残しています。")
+        added.append("ほかの点は決めずに残しています。")
     ins = "".join(tail)
     if ins:
-        t = t.replace(end, ins + end, 1) if end in t else t.rstrip() + "\n\n" + ins
+        if end in t:
+            t = t.replace(end, ins + end, 1)
+        else:
+            m_end = re.search(r"[^。\n]*以上です。\s*$", t)
+            t = (t[:m_end.start()] + ins + t[m_end.start():]) if m_end else t.rstrip() + "\n\n" + ins
     return re.sub(r"\n{3,}", "\n\n", t), added
-
