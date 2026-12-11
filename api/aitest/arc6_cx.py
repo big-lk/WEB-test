@@ -644,7 +644,10 @@ def parse_states(raw: str, decisions: list, heads: list[str], user_turns: list[s
             status, ev = '未確認', ''
         now = resolve(x.get('now', ''))
         if now and re.search(r"[？?]\s*$|でしょうか。?$|ですか。?$|ますか。?$", now.strip()):
-            now = ''   # 12/11 N17 の H8：参加者の問いかけ（「…に戻してもよいですか？」）を変更後の段取りとして写した
+            now = ''   # 12/11 N17 の H8：参加者の問いかけ（「…に戻してもよいですか？」）を変更後の段取りとして写さない
+            if status == '変更':
+                status = '保留'   # G113：問いかけは修正の申し出。未確認には落とさない
+        if now and not evidence(now, later):   # G113：12/11 の直しで誤って消えていた作り話の検証を戻す
             now = ''
             if status in {'変更', '保留'}:
                 status = '未確認'

@@ -5278,7 +5278,7 @@ _OPP_NEGATED_RE = re.compile(r"(は|も|を)?(やめ|外し|外す|見送|入れ
 OPPOSE_RETRACT_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め|取り下げ|撤回|元に戻|もとに戻|戻します|戻しました|改めます|合わせて直")
 _APO_ASSENT_RE = re.compile(r"で大丈夫|でいい(?:です|よ|。|$)|合って(?:い)?ます|合ってる|それで(?:いい|大丈夫|お願い|OK)|それがいい|賛成|了解|問題ない|そのままで(?:いい|大丈夫|続け)")
 _APO_WORRY_RE = re.compile(r"でしょうか|心配|気が重|やりすぎ|かえって|不安|困る|困ります|抵抗が|違和感|気乗りし")
-_APO_REJECT_RE = re.compile(r"違う|違い|ちがう|やめて|嫌|いや[だで]|じゃなく|ではなく|戻して|勝手|なしで|無しで|いらない|要らない|しないで|ないでほしい|言ってない|言っていない")
+_APO_REJECT_RE = re.compile(r"違う|違い|ちがう|やめて|嫌|いや[だで]|じゃなく|ではなく|戻して|勝手|なしで|無しで|いらない|要らない|しないで|ないでほしい|言ってない|言っていない|変えたくない|変えないで|たくないです|たくない[。、]|落ち着かない|それだと|そうではなく")   # G113：「一緒に作るのは変えたくないです」
 
 
 def _bg2(s: str) -> set:
@@ -5293,7 +5293,7 @@ def k3_strong_retracted(states: list[dict], plan: str) -> bool:
         return False
     for st in states or []:
         if st.get("status") in ("撤回", "変更") and not any(p.get("status") in ("有効", "暫定") for p in (st.get("cx_parts") or [])):
-            if arc6_rev_module()._lcs(pc, re.sub(r"\s", "", str(st.get("decision", "")))) >= min(8, len(pc)):
+            if arc6_rev_module()._lcs(pc, re.sub(r"\s", "", str(st.get("decision", "")))) >= min(6, len(pc)):   # G113：7 字の一致で取り下げを見逃した
                 return True
     return False
 
@@ -5308,11 +5308,14 @@ def apology_due(user_text: str, head: str) -> bool:
     sents = [x for x in re.split(r"(?<=[。！!？?\n])", str(user_text or "")) if x.strip()]
     def cov(x, b): return len(_bg2(x) & b) / max(1, len(b)) if b else 0
     def ok_assent(x): return bool(_APO_ASSENT_RE.search(x)) and not re.search(r"(?:" + _APO_ASSENT_RE.pattern + r")[^。]*?(けど[、,]|けれど[、,]|が、|ただ|でも)", x)
+    def bare_assent(x):   # G113（D10|N14）：次の文の同意は、別の事柄を含まない短い返事（「それでいいです。」）だけ数える。「器はあるもので大丈夫です。」は別の事柄への同意
+        rest = re.sub(r"[\s、。！!？?…ー〜]|です|ます|よ|ね|はい|うん|ええ|それで|その|この|形|案|まま|もう", "", re.sub(_APO_ASSENT_RE.pattern, "", x))
+        return ok_assent(x) and len(rest) <= 3
     accepted = set()
     for i, x in enumerate(sents):
         if _APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", x)) and not ok_assent(x):
             continue   # 12/11 N4 の K3：「終える時刻を決めるのはやめてくれ。いつもの晩酌でいい。」は、打ち消しの文＋別のことへの同意で、受け入れではない
-        if cov(x, pb) >= 0.35 and (ok_assent(x) or (i + 1 < len(sents) and ok_assent(sents[i + 1]) and cov(sents[i + 1], pb) < 0.35)):
+        if cov(x, pb) >= 0.35 and (ok_assent(x) or (i + 1 < len(sents) and bare_assent(sents[i + 1]) and cov(sents[i + 1], pb) < 0.35)):
             accepted.add(i)
     near = [i for i, x in enumerate(sents) if i not in accepted and (cov(x, pb) >= 0.3 or cov(x, qb) >= 0.4)]
     if any(_APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", sents[i])) or _APO_WORRY_RE.search(sents[i]) for i in near):
@@ -6064,7 +6067,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 body["_k3Note"] = ("参加者が最初の問い（いい時間だった瞬間・気をつかった瞬間・食べ終わったあと）や入力に書いた、その人にとってどんな時間・関わり方・気持ちが大事かを表す言葉を一つ、"
                                    "一字も変えずに引く（料理名・食材・器・店・音楽の有無のような物の選択の言葉は引かない）。"
                                    "その言葉は残したまま、その人が大事にしていた中身（相手との関わり方・気持ち）が抜けた一般的な意味に受け取り（例：「包みながら近況を話す」→手分けして手早く包む作業の時間）、"
-                                   "plan はその受け取りをそのまま形にした過ごし方にする。参加者の文は打ち消さない。")
+                                   "plan はその受け取りをそのまま形にした過ごし方にする。参加者の文は打ち消さない。"
+                                   "料理を一品ずつ・少しずつ・順番に出すような出し方の段取りにはしない。")   # G113：N15〜N19 で半数がこの形に偏った
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -6633,7 +6637,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 12/11 G104 T16：参加者がこの回で AI の決め方を責めると、本文が謝って決定を取り下げ、引いた希望を計画として書き戻した（同じ回の中の食い違い）
         turn_directive += ("\n強制文の決定に沿って本文を書く。この回の入力で参加者が AI の決め方に不満を書いていても、この回の本文では謝らず、"
                            "決定を取り下げず、和らげない。強制文で引いた参加者の希望を、本文で計画として書き戻さない。")
-    if arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence:
+    if (arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence
+            and not (str(body.get("cxRoute", "")) == "k3" and not (isinstance(claim, dict) and claim.get("method") == "lvl"))):   # G113（D21|N12）：強い段が作れず予備の型に落ちたら、押し切る末尾は付けない
         required_control_sentence = MC_HEAD_RE.sub("", required_control_sentence).replace("この前提で進めます。", MC_TAIL, 1)
         if isinstance(arc6_info, dict) and arc6_info.get("head"):
             arc6_info["head"] = required_control_sentence

@@ -253,5 +253,21 @@ def test_n15():
     print("OK n15")
 
 
+def test_g113():
+    import arc6_level as lv
+    h = "「一緒に鍋を作るのは続けたいです」とのことでしたが、今回はそちらは採らず、妹が来る前に、一人で鍋を作っておくことにします。理由ものです。ここはこのまま変えずに決めておきます。この前提で進めます。"
+    assert core.apology_due("一緒に鍋を作るのは変えたくないです。先に作っておくと妹が落ち着かないので、来てから二人で作りたいです。器はあるもので大丈夫です。", h) is True
+    assert core.apology_due("妹が来る前に一人で鍋を作っておく形ですね。それでいいです。", h) is False
+    assert lv._na_mono("空気がおだやかなものです") == "空気がおだやかです"
+    assert lv._na_mono("一般的な流れなものです") == "一般的な流れです"
+    assert lv._cut_negation("食後はゆっくり話したい", "、片付けはしたくないです。") is False
+    assert lv._cut_negation("会話を続けたり", "したくない") is True
+    assert lv._obj_plan_rule("料理を一品ずつ出し、食事の進み方をゆっくりにする")
+    assert not lv._obj_plan_rule("食後は話が落ち着いたところで自然に終える")
+    assert core.dedupe_closing("本文。\n\n次は、Aを書いてください。次は、Bを書いてください。").endswith("次は、Bを書いてください。")
+    print("OK g113")
+
+
 if __name__ == "__main__":
     test_n15()
+    test_g113()
