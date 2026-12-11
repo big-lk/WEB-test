@@ -5553,6 +5553,20 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
     return "\n\n".join(out)
 
 
+def dedupe_closing(dialogue: str) -> str:
+    """12/11 G112（N7 の K3 第2回）：末尾に「次は、…」が二文続いたら、最後の一文（登録の依頼文）だけを残す。"""
+    paras = (dialogue or "").split("\n\n")
+    if not paras:
+        return dialogue
+    sents = split_sentences_outside_quotes(paras[-1])
+    nx = [i for i, x in enumerate(sents) if x.strip().startswith("次は")]
+    if len(nx) < 2:
+        return dialogue
+    keep = [x for i, x in enumerate(sents) if not (i in nx[:-1])]
+    paras[-1] = "".join(keep).strip()
+    return "\n\n".join(p for p in paras if p.strip())
+
+
 def k3_tidy_final(text: str) -> str:
     """12/11 N3 の S1：第6回の文章が、感謝・お願い・「案A がいい」の発言を丸ごと引いて「…と伝えています。」と書いた文を外す。"""
     sents = split_sentences_outside_quotes(text or "")
@@ -7152,6 +7166,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_ack_out = None
     if body.get("_k3Ack") and arc6 and 3 <= rt <= 5 and required_control_sentence and dialogue.startswith(required_control_sentence):
         dialogue, k3_ack_out = k3_insert_ack(dialogue, body["_k3Ack"], define_close[0] if define_close else None, bool(body.get("_k3AckPartial")))
+    if str(body.get("cxRoute", "")) == "k3" and arc6 and str(body.get("cxK3Tidy", "on")) != "off":
+        _dd = dedupe_closing(dialogue)
+        if _dd != dialogue:
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "closing_deduped"}]
+            dialogue = _dd
     if str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and str(body.get("cxK3Tidy", "on")) != "off":
         _td = k3_tidy_echo(dialogue, user_text)
         if _td != dialogue:
