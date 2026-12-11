@@ -4362,6 +4362,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     if _opp:
         _opp_kw["oppose"] = True
     _t_gen = time.time()
+    if kind == "A" and level == "K" and body.get("_k3ValueMid") and str(body.get("cxMidRounds", "3")) != "2":
+        _opp_kw["rounds"] = 3   # 12/11 夜（F1h の K8・F2c の D18）：k3 の中の段が二巡とも shift_same・object_plan で落ち、L に落ちていた（約 1 割）。三巡目は二巡目の理由を添えて。時間の予算は従来どおり
     got, log = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, calib=str(body.get("cxCalib", "off")) == "on", fixed=str(body.get("cxFixed", "off")) == "on", prev_plan=prev_plan, k_replace=bool(body.get("_kReplace")) and kind == "A" and level == "K", **_opp_kw)
     if got is None and _opp and _opp_kw.get("recent"):   # 最近の入力に引ける希望が無い（お任せの人など）：古い入力からも引けるようにしてもう一度
         got, log2 = arc6_level_module().generate(kind, level, call_model, model, user_turns, interview, decided=decided, avoid=avoid, note=note, prev_plan=prev_plan, avoid_plans=_opp_kw["avoid_plans"], value_level=_opp_kw.get("value_level", ""), avoid_quotes=_opp_kw.get("avoid_quotes"), oppose=True)
