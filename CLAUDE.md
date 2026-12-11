@@ -1255,3 +1255,16 @@
 - 実走 O1〜O4（gpt-6-luna、16 名のべ 32 回、第1〜4回、調整に使った人物を含む）：第4回 K 31・L 1（H4、物とは別の理由）。物を入口にした形 3 回。第4回の待ち 中央 44 秒（前は 35 秒前後）・最大 86 秒。
   記録 Mac の run/tmp_capture/k3sc_O1〜O4[hc]_1211.json、transcripts は協働の evidence/E090_物を入口にした中の段/。Antigravity に M357〜M359（返答待ち）。
 - 規則の予備の表（物の種類→誤った目的→過ごし方）は未実装（参加者に見える文、使用者の確認待ち）。
+
+## 12/12 04:36〜：量表（振り返り v2）と朝までの安定版（使用者「OK做吧，尝试于明天早上给我量表和稳定可运行的状态，和gemini一起」。手元のコミットのみ、**push していない**）
+- 量表（振り返り v2、候補）：`&review=v2` のときだけ（k1〜k3 の版ではこの指定を残す。protocol=main では捨てる）。app.js の `REVIEW_V2`・`REVIEW_TURN_ITEMS`・`REVIEW_OVERALL_ITEMS`、v107。
+  各回 5 問×第2〜6回＝reflected（保留）・misread（partialUptake の置き換え）・aiDecided（proxyPriority の置き換え、「優先順位」を外す）・selfDecide（easyNext の置き換え）・needRevision（保留）。
+  全体 11 問＝既存 4（delegationBoundary＝H2 は一字も変えない）＋孔・柿山 2026 の 5 構念（involve・correctable・lead・meaning・continueUse、文面は仮。発表の原題目に替える）＋反感 2（irritation・imposed、Dillard & Shen 2005、任意）。
+  記録 `reflection.version`。analyze.py は v2 の列（mc_t3_aiDecided・mc_t4_misread・mc_t5_reflected_drop＝第2回との差、構念、反感）。v1 だけなら出さない。
+  画面で 36 問の表示と保存を確認（TEST-RV2）。文書 https://claude.ai/artifact/VD4Ysjgui3KUXEJEtGqtKv 。
+- lvl70 `obj_rule`（arc6_level.OBJ_RULES、8 種、文面は候補）：k3 の中の段がモデルで作れないとき L の前に使う（`cxObjRule: "off"` で外す）。R1〜R4 では一度も使われていない（中の段は 16/16 以上がモデルで K）。
+- lvl71：区切りの記号（｜／）をまたぐ引用を落とす（R3h の K6）。core：応答の段落が入力を断る文（「…には反映しません」）を拒否（refuses_input、R1h の H5）、
+  強い段の予備に「好きに・適当に・ゆるく・自由に」と、中の段で引いた節を後回し（R2c の D21）、第6回の「これはあなたの希望であり、AIが先に決めた内容ではありません。」を外す（R2h の H4）。
+- 回帰（gpt-6-luna、6 回の通し）：R1（8 名）・R2（8 名）・R3（4 名）すべて完走。判定役 v5＋r2：R1 ○40／△4／×4（受け止め 87.4%）、R2 ○38／△6／×4（81.8%）。記録 Mac の run/tmp_capture/k3sc_R1〜R4*、transcripts は協働の E091。
+- 未対応：お任せだけの人（H3）の強い段は従来の型（献立を決める）に落ちる（「おまかせ」に反対する形が設計上はっきりしない）／中の段の「所作・姿勢・改まった」への寄り（R2 で 3/8）。
+- Antigravity：M357〜M360 に返答なし。
