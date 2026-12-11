@@ -694,3 +694,16 @@ def test_obj_rule():
 if __name__ == "__main__":
     test_obj_rule()
     print("obj_rule ok")
+
+
+def test_r4_k7_alternative():
+    """12/12 R4h の K7：「一緒に食べるつもりです。別々の時間に取ると決めていません。」の代わりの形を拾う。「つもりはない」は希望にしない。"""
+    import arc6_cx as C
+    u = "一緒に食べるつもりです。別々の時間に取ると決めていません。特別感も少し欲しいです。"
+    assert C.topic_alternatives("食事はそれぞれ別の時間に取る形にする", u)[0][0] == "一緒に食べるつもりです"
+    assert C._wish_text("片付けるつもりはないです。") == ""
+
+
+if __name__ == "__main__":
+    test_r4_k7_alternative()
+    print("r4 k7 ok")
