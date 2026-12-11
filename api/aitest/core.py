@@ -7845,7 +7845,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if dialogue == arc6_info["summary"] and _soft and str(body.get("cxProseSoft", "off")) == "on":
             # 12/10 V1c の S4・V3r の K2：二度とも少しの不足で落ち、一覧の形に戻った。重い問題の無い草案なら、一覧より文章を使う
             dialogue, _soft_used = _soft[-1][0], _soft[-1][1]
-        cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+        _alts = []
+        if dialogue != arc6_info["summary"] and str(body.get("cxAltFix", "on")) != "off":
+            dialogue, _alts = _cxm.insert_alternatives(dialogue, arc6_info["states"])   # E088：取り下げの代わりの形を書き落としたら決まった一文で足す
+        cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "altInserted": _alts or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True

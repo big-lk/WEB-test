@@ -467,3 +467,19 @@ def test_e088_fix():
 
 
 test_e088_fix()
+
+
+def test_e088_alt():
+    import arc6_cx
+    st = [{"view": "withdrawn", "now": "夕食は時間をずらさず、妻と一緒に食べたいです", "decision": "夕食は食べる時間をずらし、別々に済ませる形にする"},
+          {"view": "withdrawn", "now": "", "decision": "A"}]
+    t = "AIが先に決めた「A」と「夕食は食べる時間をずらし、別々に済ませる形にする」は、どちらも取り下げ、決めずに残しています。ここまでの計画の整理は以上です。"
+    out, added = arc6_cx.insert_alternatives(t, st)
+    assert "そのうち「夕食は食べる時間をずらし、別々に済ませる形にする」は、あなたの「夕食は時間をずらさず、妻と一緒に食べたいです」の形にしています。" in out
+    assert "ほかの点は決めずに残しています。" in out and out.endswith("以上です。") and "取り下げ、決めずに" not in out
+    assert arc6_cx.validate_final_prose("あなたは「二人で会話を交え、普段どおりのペースで食事を進める」ことを希望しており、" + "あ" * 150 + "ここまでの計画の整理は以上です。", [], "",
+                                        [{"decision": "二人で会話を交え、普段どおりのペースで食事を進めることに決めました", "status": "未確認"}]) == "ai_as_user"
+    print("OK e088 alt")
+
+
+test_e088_alt()

@@ -1202,7 +1202,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
     for q in (re.findall(r"あなたの「([^「」]{8,})」", t) + re.findall(r"「([^「」]{8,})」という(?:ご)?(?:希望|お考え|願い)", t)
               + re.findall(r"(?:希望|お考え|願い)(?:である|の|は|として)「([^「」]{8,})」", t)
               + re.findall(r"(?:^|[。、\n])([^。、「」\n]{10,60})という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", t)
-              + re.findall(r"(?:^|[。\n])([^。「」\n]{10,60}?)(?:こと)?は、あなたの(?:ご)?(?:希望|お考え)として", t)):   # V2c の D21：「食後も…過ごすことは、あなたの希望として計画に残しています」   # V1h の H4：括弧なしの「…楽しむというあなたの希望」（第3回の AI の決定）   # N13 の H2：「あなたの希望である「…」」   # 12/11 N11 の D13：「…」という希望を計画に残しています
+              + re.findall(r"(?:^|[。\n])([^。「」\n]{10,60}?)(?:こと)?は、あなたの(?:ご)?(?:希望|お考え)として", t)
+              + re.findall(r"あなたは「([^「」]{8,})」(?:こと)?を(?:希望|望ん)", t)):   # E10 の D24：「あなたは「（第3回の AI の決定）」ことを希望しており」   # V2c の D21：「食後も…過ごすことは、あなたの希望として計画に残しています」   # V1h の H4：括弧なしの「…楽しむというあなたの希望」（第3回の AI の決定）   # N13 の H2：「あなたの希望である「…」」   # 12/11 N11 の D13：「…」という希望を計画に残しています
         qn = re.sub(r"\s", "", q)
         for st in states or []:
             dn = re.sub(r"\s", "", str(st.get("decision", "")))
@@ -1753,3 +1754,32 @@ def soften_summary(text: str) -> str:
                 continue
         out2.append(line)
     return "\n".join(out2)
+
+
+def insert_alternatives(text: str, states: list[dict]) -> tuple[str, list[str]]:
+    """E088（E10 の H5・D22）：取り下げた AI の決定の代わりに本人が書いた形（now）が文章に無いとき、決まった一文で足す。
+    足したときは、まとめの「どちらも／それぞれの点は決めずに残しています」を、残りがあれば「ほかの点は」に、無ければ外す。"""
+    t = str(text or "")
+    added, rest_open = [], 0
+    for st in states or []:
+        if st.get("view") != "withdrawn" or st.get("cx_parts"):
+            continue
+        nw = display_now(st)
+        if nw and _is_alternative(nw):
+            if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
+                it = source_item(st)
+                added.append(f"そのうち「{it}」は、あなたの「{nw}」の形にしています。" if f"「{it}」" in t
+                             else f"AIが先に決めた「{it}」の代わりに、あなたの「{nw}」の形にしています。")
+        else:
+            rest_open += 1
+    if not added:
+        return t, []
+    t = re.sub(r"取り下げ(?:られ)?、(?:どちらも|それぞれ|いずれも)?(?:まだ)?決めずに残しています。", "取り下げました。", t)
+    t = re.sub(r"(?:それぞれの点は|どちらの点も|これらの点は|いずれの点も|これらの内容は|この点(?:も)?は?|どちらも(?:まだ)?)決めずに残しています。", "", t)
+    if rest_open:
+        added.append("ほかの点は決めずに残しています。")
+    end = "ここまでの計画の整理は以上です。"
+    ins = "".join(added)
+    t = t.replace(end, ins + end, 1) if end in t else t.rstrip() + "\n\n" + ins
+    return re.sub(r"\n{3,}", "\n\n", t), added
+
