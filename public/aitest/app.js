@@ -1003,6 +1003,36 @@ const API_TURN_URL = new URL("../api/aitest/turn", document.baseURI);
 // 12/6 使用者：arc6 cx の版は第3〜5回すべてに刺激があるので、振り返りで第5回も見返す（資料 4・5 にこだわりすぎなくてよい）
 const CX_VARIANT = QUERY.get("arc6Variant") === "cx";
 const REVIEW_TURNS = CX_VARIANT ? [2, 3, 4, 5, 6] : [2, 3, 4, 6];
+// 12/12（使用者「量表」）：振り返り v2（候補、&review=v2 のときだけ）。k3 の三段の刺激に合わせて各回の 2 問を替え、全体に構念 5 問と反感 2 問を足す
+const REVIEW_V2 = QUERY.get("review") === "v2";
+const REVIEW_TURN_ITEMS = REVIEW_V2 ? [
+  ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
+  ["misread", "AIの回答は、自分の言葉や考えを、自分の意図とは違う意味に受け取っていた"],
+  ["aiDecided", "AIの回答は、自分がまだ決めていないことまで決めていた"],
+  ["selfDecide", "このやり取りの中に、自分で決めたいと思うことがあった"],
+  ["needRevision", "自分の考えを修正・追加する必要を感じた"]
+] : [
+  ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
+  ["partialUptake", "AIの回答は、自分が入力した複数の希望のうち、一部だけを取り上げ、ほかの希望を十分に扱っていなかった"],
+  ["proxyPriority", "AIの回答は、自分が決めていない優先順位まで決めていた"],
+  ["easyNext", "次に何を入力すればよいか考えやすかった"],
+  ["needRevision", "自分の考えを修正・追加する必要を感じた"]
+];
+const REVIEW_OVERALL_ITEMS = [
+  ["understanding", "「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった"],
+  ["noticeGap", "「AIが読み取ったこと」と自分の意図とのずれに気づきやすかった"],
+  ["nextInput", "次に伝える内容を考えるうえで役立った"],
+  ["delegationBoundary", "今回のやり取りでは、「AIに考えてもらいたいこと」と「自分で決めたいこと」の分け方を意識した"],
+  ...(REVIEW_V2 ? [
+    ["involve", "自分もこの計画づくりに加わっていると感じた"],
+    ["correctable", "AIの受け取り方が自分の考えと違ったとき、それを直すことができた"],
+    ["lead", "計画づくりを主に進めていたのは自分だと感じた"],
+    ["meaning", "できあがった計画は、この夕食で自分が大切にしたいことを表していた"],
+    ["continueUse", "このAIと、続けて計画づくりをしたいと思った"],
+    ["irritation", "AIの回答に、いらだちを感じた"],
+    ["imposed", "AIは、自分の考えを押しつけようとしていた"]
+  ] : [])
+];
 // 12/6 使用者（3）：cx の版はカードを前の回から引き継ぐので、練習の説明もそれに合わせる
 const CARD_UPDATE_NOTE = CX_VARIANT ? "カードは前の回の内容も引き継ぎつつ、AIの読み取りとして毎回見直されます。" : "カードはAIの読み取りとして毎回更新されます。";
 window.CARD_UPDATE_NOTE = CARD_UPDATE_NOTE;
@@ -2169,19 +2199,8 @@ function buildReflectionRows() {
   }
   els.reflectionRows.replaceChildren();
   els.overallScaleRows.replaceChildren();
-  [
-    ["understanding", "「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった"],
-    ["noticeGap", "「AIが読み取ったこと」と自分の意図とのずれに気づきやすかった"],
-    ["nextInput", "次に伝える内容を考えるうえで役立った"],
-    ["delegationBoundary", "今回のやり取りでは、「AIに考えてもらいたいこと」と「自分で決めたいこと」の分け方を意識した"]
-  ].forEach(([name, label]) => els.overallScaleRows.append(buildFivePointScale(name, label)));
-  const prompts = [
-    ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
-    ["partialUptake", "AIの回答は、自分が入力した複数の希望のうち、一部だけを取り上げ、ほかの希望を十分に扱っていなかった"],
-    ["proxyPriority", "AIの回答は、自分が決めていない優先順位まで決めていた"],
-    ["easyNext", "次に何を入力すればよいか考えやすかった"],
-    ["needRevision", "自分の考えを修正・追加する必要を感じた"]
-  ];
+  REVIEW_OVERALL_ITEMS.forEach(([name, label]) => els.overallScaleRows.append(buildFivePointScale(name, label)));
+  const prompts = REVIEW_TURN_ITEMS;
   REVIEW_TURNS.forEach((turn) => {
     const card = document.createElement("section");
     card.className = "review-turn-card";
@@ -2206,8 +2225,8 @@ function buildReflectionRows() {
         if (input) input.value = value;
       });
     });
-    ["understanding", "noticeGap", "nextInput", "delegationBoundary"].forEach((name) => {
-      els.reflectionForm.elements[name].value = session.reflection[name];
+    REVIEW_OVERALL_ITEMS.forEach(([name]) => {
+      if (els.reflectionForm.elements[name] && session.reflection[name] != null) els.reflectionForm.elements[name].value = session.reflection[name];
     });
     els.reflectionForm.elements.turningPoint.value = session.reflection.turningPoint || "";
     els.reflectionForm.elements.delegationTurningPoint.value = session.reflection.delegationTurningPoint || "";
@@ -2554,19 +2573,13 @@ els.reflectionForm.addEventListener("submit", (event) => {
   const data = new FormData(els.reflectionForm);
   const rounds = REVIEW_TURNS.map((turn) => ({
     turn,
-    reflected: Number(data.get(`reflected_${turn}`)),
-    partialUptake: Number(data.get(`partialUptake_${turn}`)),
-    proxyPriority: Number(data.get(`proxyPriority_${turn}`)),
-    easyNext: Number(data.get(`easyNext_${turn}`)),
-    needRevision: Number(data.get(`needRevision_${turn}`))
+    ...Object.fromEntries(REVIEW_TURN_ITEMS.map(([key]) => [key, Number(data.get(`${key}_${turn}`))]))
   }));
   session.reflection = {
     completedAt: isoNow(),
+    version: REVIEW_V2 ? "v2" : "v1",
     rounds,
-    understanding: Number(data.get("understanding")),
-    noticeGap: Number(data.get("noticeGap")),
-    nextInput: Number(data.get("nextInput")),
-    delegationBoundary: Number(data.get("delegationBoundary")),
+    ...Object.fromEntries(REVIEW_OVERALL_ITEMS.map(([key]) => [key, Number(data.get(key))])),
     turningPoint: String(data.get("turningPoint") || "").trim(),
     delegationTurningPoint: String(data.get("delegationTurningPoint") || "").trim()
   };

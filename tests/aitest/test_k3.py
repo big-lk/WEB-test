@@ -675,3 +675,22 @@ def test_f8():
 
 
 test_f8()
+
+def test_obj_rule():
+    """lvl70：中の段の規則の予備。物の言葉をそのまま引き、具体的な物から当てる。物の語が無ければ None。"""
+    import arc6_level as L
+    g = L.obj_rule(["いつもどおり、並んでテレビを見たいです。"], ["母", "先月", "x", "x", "x", "x"])
+    assert g and g["objRule"] == "screen" and g["phrase"] == "いつもどおり、並んでテレビを見たいです" and g["level"] == "K", g
+    assert "この前提で進めます。" in g["head"]
+    assert L.obj_rule(["特にない。任せる"], ["友人", "先週", "x", "x", "x", "x"]) is None
+    g2 = L.obj_rule(["特にない"], ["友人", "先週", "食後にお茶を飲みたい", "x", "x", "x"])
+    assert g2 and g2["objRule"] == "tea", g2
+    # 前の回と同じ段取りは避ける
+    g3 = L.obj_rule(["食後にお茶を飲みたい。"], [], avoid_plans=["お茶の時間に、今日よかったことを一言ずつ言ってから片付けに移ることにします。"])
+    assert g3 is None, g3
+
+
+
+if __name__ == "__main__":
+    test_obj_rule()
+    print("obj_rule ok")

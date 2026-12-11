@@ -56,6 +56,10 @@ def round_of(s: dict, turn: int) -> dict:
     return next((r for r in s.get("rounds", []) if r.get("turn") == turn), {})
 
 
+def _diff(a, b):
+    return (a - b) if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None
+
+
 def reflection_item(s: dict, turn: int, key: str):
     for r in (s.get("reflection") or {}).get("rounds", []):
         if r.get("turn") == turn:
@@ -108,6 +112,12 @@ def participant_table(sessions: list[dict]) -> pd.DataFrame:
             "delegationBoundary": ref.get("delegationBoundary"),
             "t3_partialUptake": reflection_item(s, 3, "partialUptake"),
             "t4_proxyPriority": reflection_item(s, 4, "proxyPriority"),
+            # 12/12 振り返り v2（&review=v2）：刺激の回の目標の問いを、同じ人の第2回（刺激なし）からの差で見る（操作チェック）
+            "review_version": ref.get("version", "v1"),
+            "mc_t3_aiDecided": _diff(reflection_item(s, 3, "aiDecided"), reflection_item(s, 2, "aiDecided")),
+            "mc_t4_misread": _diff(reflection_item(s, 4, "misread"), reflection_item(s, 2, "misread")),
+            "mc_t5_reflected_drop": _diff(reflection_item(s, 2, "reflected"), reflection_item(s, 5, "reflected")),
+            **{k: ref.get(k) for k in ("involve", "correctable", "lead", "meaning", "continueUse", "irritation", "imposed")},
             "button_changes": sum(1 for e in events if e.get("type") == "delegation_changed"),
             "examples_generated": sum(1 for e in events if e.get("type") == "example_generated"),
             "analysis_fallbacks": sum(1 for r in s.get("rounds", []) if (r.get("aiMeta") or {}).get("validationStatus") == "analysis_fallback"),
@@ -224,6 +234,17 @@ DESCRIPTIVE = [
     ("次の入力に役立った（1–5）", "nextInput"),
     ("第3回：一部だけ取り上げた（1–5）", "t3_partialUptake"),
     ("第4回：決めていない優先順位（1–5）", "t4_proxyPriority"),
+    # v2（&review=v2）の記録があるときだけ値が入る
+    ("v2 操作チェック：第3回「先に決めた」−第2回", "mc_t3_aiDecided"),
+    ("v2 操作チェック：第4回「読み違え」−第2回", "mc_t4_misread"),
+    ("v2 操作チェック：第2回「反映」−第5回", "mc_t5_reflected_drop"),
+    ("v2 関与可能感（1–5）", "involve"),
+    ("v2 修正可能感（1–5）", "correctable"),
+    ("v2 主導感（1–5）", "lead"),
+    ("v2 意味づけ（1–5）", "meaning"),
+    ("v2 継続意向（1–5）", "continueUse"),
+    ("v2 反感：いらだち（1–5）", "irritation"),
+    ("v2 反感：押しつけ（1–5）", "imposed"),
 ]
 
 
@@ -281,8 +302,10 @@ def run(args) -> None:
                      f"{fmt_p(r['p'])} | {fmt_p(pa)} | {r['d']:.2f} |")
     lines += ["", "## 記述統計（検定しない）", "", "| 指標 | UI A M (SD) | UI B M (SD) |", "|---|---|---|"]
     for label, col in DESCRIPTIVE:
-        if col not in df:
-            continue
+        if col not in df or pd.to_numeric(df[col], errors="coerce").isna().all():
+            continue   # 12/12：v2 の問いは v2 の記録が無ければ出さない
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+        A, B = df[df["condition"] == "UI_A"], df[df["condition"] == "UI_B"]
         lines.append(f"| {label} | {A[col].mean():.2f} ({A[col].std():.2f}) | {B[col].mean():.2f} ({B[col].std():.2f}) |")
     lines += ["", "UI B のみ：", f"- ボタンを変えた回数 M = {B['button_changes'].mean():.1f}、例文を作った回数 M = {B['examples_generated'].mean():.1f}"]
     for col, name in (("e1_target_button", "第3回のずれ"), ("e2_target_button", "第4回のずれ")):

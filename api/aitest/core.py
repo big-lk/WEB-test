@@ -6490,6 +6490,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
         if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
             lv3 = (claim, dict(lv3[1], k3OppFallback=True))
+    elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and body.get("_k3ValueMid") and cx_level(body, session_id, "A") == "K"
+          and lv3 is not None and str(body.get("cxObjRule", "on")) != "off"
+          and (k3obj := arc6_level_module().obj_rule([strip_request_sents(m["content"]) for m in history if m.get("role") == "user"] + [strip_request_sents(user_text)],
+                                                       [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+                                                       avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out])) is not None):
+        # lvl70（12/12 使用者「OK做吧」）：k3 の中の段がモデルで作れなかったとき、L に落とす前に規則の予備（物を入口に目的を読み違える、文面は候補）
+        claim = k3obj
+        lv3 = (claim, dict(lv3[1], objRule=k3obj.get("objRule"), firstWhy=[str(a.get("why", "")) for a in lv3[1].get("attempts", []) if not a.get("ok")][:8]))
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and cx_level(body, session_id, "A") in ("M", "K") and lv3 is not None
           and lv3[1].get("attempts")
           # 12/9 20:40（MCFP の P821846）：M が作れなかったときは理由によらず L に（初回・二度目とも H の反転へは上げない。H は盲評で「壊れた AI」と読まれた）
