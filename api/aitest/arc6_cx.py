@@ -436,7 +436,7 @@ def _is_alternative(text: str) -> bool:
     # alternative. Do not erase that alternative merely for containing '心配'.
     final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
     # cx53n：「普通の器がいいです」「ざっくり盛れば十分です」「一緒に巻きたいです」のような、代わりの形を述べる結びも代案として扱う
-    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です|な|よ|ね)*$|(?<!なし)(?:が|で)いい(?:です)?$|(?:たら|れば)いい(?:です|な|よ)*$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です|な|よ|ね)*$|(?<!なし)(?:が|で)いい(?:です)?$|(?:たら|れば)いい(?:です|な|よ|ね)*$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
 
 
 
@@ -1800,8 +1800,8 @@ def derive_alternative(st: dict, last_user: str) -> str:
     return ""
 
 
-_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|たいんだ(?:よね|よ|けど|けどな)?$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
-_REJECT_SENT = re.compile(r"違う|違い|ちがう|ではなく|じゃなく|じゃない|やめ|いらない|要らない|しないで|決めないで")
+_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|たいんだ(?:よね|よ|けど|けどな)?$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ|ね)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+_REJECT_SENT = re.compile(r"違う|違い|ちがう|ではなく|じゃなく|じゃない|やめ|いらない|要らない|しないで|決めないで|つもりはない|わけじゃない|望んでいません|望まない")
 
 
 def _cbg(x: str) -> set:
@@ -1831,7 +1831,7 @@ def topic_alternatives(item: str, last_user: str) -> list[tuple[str, int]]:
         w = _wish_text(x)
         if w and n >= 2:
             out.append((w, n))
-        if _REJECT_SENT.search(x) or re.search(r"(?:変え|やめ|避け)たい", x):
+        if not w and (_REJECT_SENT.search(x) or re.search(r"(?:変え|やめ|避け)たい", x)):   # 打ち消しの文そのものが希望なら、前後の文は見ない（F8 の D7）
             for j in (i + 1, i - 1):
                 if 0 <= j < len(sents) and (w2 := _wish_text(sents[j])):
                     m = n + len(ib & _cbg(sents[j]))
@@ -1993,7 +1993,7 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
     if not added:
         return t, []
     t = re.sub(r"取り下げ(?:られ)?、(?:この点(?:も)?は|どちらも|それぞれ|いずれも|これらの点は)?、?(?:まだ)?決めずに残しています。", "取り下げました。", t)
-    t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも(?:まだ)?)、?決めずに残しています。", "", t)
+    t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも)、?(?:まだ)?決めずに残しています。", "", t)
     end = "ここまでの計画の整理は以上です。"
     tail = []
     for a in added:
