@@ -394,3 +394,23 @@ if __name__ == "__main__":
     test_n15()
     test_g113()
     test_k3_resp()
+
+
+def test_g122():
+    assert core.k3_response_issue("料理を出すタイミングは、食事の進み具合に合わせる形で段取りに反映します。", "まあその場の流れでいいよ", "", "") == "ungrounded"
+    assert core.k3_response_issue("献立と買い物リストは、この後にまとめて示します。", "献立と買い物リストを出せ", "", "") == "promise"
+    assert core.k3_response_issue("酒を少し良くする希望は、飲み物選びに反映します。", "酒を少し良くして普段のつまみで黙って飲む。", "", "") == ""
+    assert core.k3_response(None, "", "まあその場の流れでいいよ", "h") == (None, ["skip_vague"])
+    d = ("そこで、食後は二人で好きな飲み物を用意し、それぞれ読書などをして過ごすことにします。この前提で進めます。\n\n"
+         "当日は特別な始め方を設けず、いつもどおりでよいのですね。\n\n次は、ここまでの計画について書いてください。")
+    out = core.k3_tidy_echo(d, "当日は、特別に始め方を決めず、いつもどおりでよいと思います。")
+    assert "食後は二人で好きな飲み物を用意し、それぞれ読書などをして過ごす流れで進めます。" in out and "いつもどおり" not in out
+    import arc6_cx
+    st = [{"decision": "会話は野球中継を中心に、無理のない間合いで楽しむことに決めました", "status": "未確認", "origin": "AI"}]
+    import re
+    assert re.findall(r"(?:^|[。、\n])([^。、「」\n]{10,60})という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", "会話は野球中継を中心に、無理のない間合いで楽しむというあなたの希望を残します。")
+    import arc6_level
+    print("OK g122")
+
+
+test_g122()

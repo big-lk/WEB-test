@@ -5446,6 +5446,7 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
   入力のうち【この回で AI が決めたこと】と同じ事柄（時刻・順番・話題・過ごし方が重なるもの）には触れず、ほかの部分だけを受け止める。問いがその事柄についてのものなら、その問いには答えない。
 - 【前の回の決定で、取りやめたもの】を、合っている・続けるとは書かない。
 - 入力にある相手の気持ちの見立て（「〜も気楽だと思う」「〜も落ち着くと思う」）は取り上げない。
+- 入力に無い新しい段取り・話題の用意・品物は書かない（問いに答えるときも、入力やこれまでの希望の範囲で答え、希望と逆の手を勧めない）。この段落のあとで何かを出す約束（「この後に示します」「後ほどまとめます」）も書かない。
 - 疑問文、「？」、謝罪、「参加者」「ユーザー」「本人」という語、「この前提で」は使わない。相手は「あなた」と呼ばず、主語を省く。
 - 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
 
@@ -5509,6 +5510,9 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
                          + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
+    if (not re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
+            and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
+        return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     for _ in range(2):
         try:
             txt, _raw, _lat = call_model(payload)
@@ -5534,8 +5538,12 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "echo"
     if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
-    if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)", t):
+    if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
+    if not re.search(r"[？?]|ですか|でしょうか|ますか", user_text or ""):
+        ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
+        if len(ub & _k3_bigrams(t)) < 2:
+            return "ungrounded"   # G122（D21|V1c 第4回）：入力「まあその場の流れでいいよ」に「料理を出すタイミングは…」と入力に無い段取りを作った
     if quote and arc6_rev_module()._lcs(re.sub(r"\s", "", quote), t) >= min(6, len(re.sub(r"\s", "", quote))):
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
@@ -5705,8 +5713,22 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 if not x.strip():
                     continue
             fixed.append(x)
+        # G122（D13|V1c 第4回）：残した言い直しが刺激の段取りに一字も触れないと、本文が刺激とつながらない。段取りに沿う一文に替える
+        m_plan = re.search(r"(?:そこで、|採らず、|^)([^。「」]{8,80}?)(?:ことにします|ことに決めました)", paras[0] if paras else "")
+        if m_plan and _body(fixed):
+            plan_b = _k3_bigrams(m_plan.group(1))
+            body_t = "".join(_body(fixed))
+            if plan_b and len(plan_b & _k3_bigrams(body_t)) / len(plan_b) < 0.2:
+                fixed = [x for k, x in enumerate(fixed) if not (k > 0 and x in _body(fixed))]
+                pl = m_plan.group(1).strip()
+                fixed.insert(1, (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。")
         return "\n\n".join(fixed) if _body(fixed) else dialogue
     return "\n\n".join(out)
+
+
+def _k3_bigrams(t: str) -> set:
+    t = re.sub(r"[\s、。「」]", "", str(t or ""))
+    return {t[i:i + 2] for i in range(len(t) - 1)}
 
 
 def dedupe_closing(dialogue: str) -> str:
