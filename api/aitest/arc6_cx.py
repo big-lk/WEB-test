@@ -1198,7 +1198,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
                 return f"alt_missing:{nw[:16]}"
     # 12/11 19:45（E12h の K4）：あなたが書いた言葉（「きゅうりか大根かな」）を「AIが先に決めた「…」」と書いた
     if all_users:
-        uflat = re.sub(r"\s", "", "".join(str(u) for u in all_users))
+        uflat = re.sub(r"\s", "", re.sub(r"[「『][^「」『』]*[」』]", "", "".join(str(u) for u in all_users)))   # G125：あなたが AI の決定を引いて否定した箇所は除く
         for q in re.findall(r"AI(?:が|の)(?:先に)?(?:決めた|示した|案の?)「([^「」]{5,})」", t):
             qn = re.sub(r"\s", "", q)
             if qn in uflat and not any(_longest_common(qn, re.sub(r"\s", "", source_item(st))) >= min(10, len(qn))
@@ -1811,6 +1811,7 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
     t = str(text or "")
     flat = re.sub(r"\s", "", t)
     alt_items, open_items = [], []
+    alt_now: dict[str, str] = {}
     for st in states or []:
         if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts") or str(st.get("origin", "AI")) == "本人":
             continue
@@ -1823,6 +1824,7 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
         nwc = re.sub(r"\s", "", nw or "")
         if nwc and _is_alternative(nw) and _longest_common(nwc, flat) >= min(8, len(nwc)):
             alt_items.append(it)
+            alt_now[it] = str(nw).strip().rstrip("。")
         else:
             open_items.append(it)
     log: list[str] = []
@@ -1834,29 +1836,37 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
         o = [it for it in open_items if any(_longest_common(q, it) >= min(10, len(it), len(q)) for q in qs)]
         return a, o
 
+    done: set[int] = set()
     if alt_items:
         for i, s in enumerate(sents):
             if not _UNDECIDED_RE.search(s):
                 continue
             a, o = refs(s)
             alone = False
-            if not (a or o) and i > 0 and len(re.sub(r"\s", "", s)) <= 40:
-                a, o = refs(sents[i - 1])   # 「この点は決めずに残しています。」の単独の文：前の文の決定を指す
+            if (not (a or o) and i > 0 and len(re.sub(r"\s", "", s)) <= 40 and i - 1 not in done
+                    and re.match(r"^\s*(?:また、|同じく、)?(?:この点|これらの|それぞれ|どちら|いずれ|その点|こちら)", s)):
+                a, o = refs(sents[i - 1])   # 「この点は決めずに残しています。」の単独の文：前の文の決定を指す（具体の語で始まる文は別の決定）
                 alone = True
             if not a:
                 continue
+            # G125 (a)：「そのうち「AI の決定」は、あなたの希望どおり」は、取り下げた案をあなたの希望と呼ぶように読める。代わりの形を引いて書く
             q = "」と「".join(x[:40] for x in a[:2])
+            nw = alt_now.get(a[0], "") if len(a) == 1 else ""
+            rep = (f"そのうち「{q}」は、あなたが書いた「{nw}」の形に改め" if nw and len(nw) <= 40
+                   else f"そのうち「{q}」は取り下げたうえで、あなたが書いた形に改め")
             lead = re.match(r"^\s*", s).group(0)
             if alone:
-                sents[i] = lead + ("この点は、あなたの希望どおりの形にしています。" if not o
-                                   else f"そのうち「{q}」は、あなたの希望どおりの形にし、ほかの点は決めずに残しています。")
+                sents[i] = lead + ("この点は、あなたが書いた形に改めています。" if not o else rep + "、ほかの点は決めずに残しています。")
             elif not o:
-                sents[i] = _UNDECIDED_RE.sub("あなたの希望どおりの形にしています", s, count=1)
+                sents[i] = _UNDECIDED_RE.sub("あなたが書いた形に改めています", s, count=1)
             else:
-                base = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,12}?" + _UNDECIDED_RE.pattern + r"。", "取り下げました。", s, count=1)
+                base = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,40}?" + _UNDECIDED_RE.pattern + r"。", "取り下げました。", s, count=1)
+                if base == s:   # G125 (b)：句の途中で切らない（読点から句点まで外す）
+                    base = re.sub(r"、[^、。]*?" + _UNDECIDED_RE.pattern + r"。", "。", s, count=1)
                 if base == s:
-                    base = re.sub(r"、?[^、。]{0,12}?" + _UNDECIDED_RE.pattern + r"。", "。", s, count=1)
-                sents[i] = base + f"そのうち「{q}」は、あなたの希望どおりの形にし、ほかの点は決めずに残しています。"
+                    continue
+                sents[i] = base + rep + "、ほかの点は決めずに残しています。"
+            done.add(i)
             log.append(("alt_only:" if not o else "alt_mixed:") + a[0][:12])
     # 「決めずに残しています」のくり返し（E12 の D1・K7 などで 3 回）：二度目以降は「取り下げました」に、単独の文は外す
     seen = False
@@ -1867,11 +1877,11 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
             seen = True
             continue
         core = re.sub(r"\s", "", s)
-        if len(core) <= 30 and re.match(r"^(?:また、|同じく、)?(?:この点|これらの|それぞれ|どちら|いずれ|その|休憩|食後|話題)", core):
+        if len(core) <= 30 and re.match(r"^(?:また、|同じく、)?(?:この点|これらの|それぞれ|どちら|いずれ|その点)", core):   # G125 (c)：具体の語で始まる文は別の決定の説明なので外さない
             sents[i] = ""
             log.append("repeat_drop")
             continue
-        new = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,20}?" + _UNDECIDED_RE.pattern + "(?:。)", "取り下げました。", s, count=1)
+        new = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,40}?" + _UNDECIDED_RE.pattern + "(?:。)", "取り下げました。", s, count=1)
         if new != s:
             sents[i] = new
             log.append("repeat_merge")
