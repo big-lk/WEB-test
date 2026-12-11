@@ -1061,11 +1061,11 @@ def supplement_is_meta(text: str, states: list[dict]) -> bool:
     if not tb:
         return False
     meta = bool(_SUPP_META.search(text))
-    if meta and re.search(r"違います|違う|ちがう|おかしい|勝手|決めないで|決めるのは|採らない|採らず|上書き|退け|決めつけ", text) and not re.search(r"たい|ほしい|欲しい", re.sub(r"(?:希望|続けたい)[^、。]*(?:は|を)", "", text)):
+    if meta and re.search(r"違います|違う|ちがう|おかしい|勝手|決めないで|決めるのは|採らない|採らず|上書き|退け|決めつけ|わけではない|わけじゃない", text) and not re.search(r"(?:たい|ほしい|欲しい)(?!わけ|ので|って|とは|く)", re.sub(r"(?:希望|続けたい)[^、。]*(?:は|を)", "", text)):
         return True   # 12/11 N5 の K5：「先ほど書いた希望を、今回は採らないと決めるのは違います。」＝扱いへの苦情だけで、新しい希望はない
     # G113：「先ほど書いたとおり料理は簡単でいいですが、食後に窓を開けて風を通したいです。」＝言及の後ろに新しい希望がある文は、前半だけの重なりで落とさない
     tail = re.split(r"(?:ですが|けど|けれど|が、)", text, maxsplit=1)
-    if meta and len(tail) == 2 and re.search(r"たい|ほしい|欲しい", tail[1]):
+    if meta and len(tail) == 2 and re.search(r"(?:たい|ほしい|欲しい)(?!わけ|ので|って|とは|く)", tail[1]):   # G2 の D10：「右側も見ましたが、準備を手早く済ませたいわけではないです。」は新しい希望ではない
         tb2 = bg(tail[1])
         if tb2 and all(len(tb2 & bg(' '.join(str(st.get(k) or '') for k in ('decision', 'item', 'own_wish', 'cx_now')))) / len(tb2) < 0.5 for st in states or []):
             return False
