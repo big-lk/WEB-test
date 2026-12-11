@@ -436,7 +436,7 @@ def _is_alternative(text: str) -> bool:
     # alternative. Do not erase that alternative merely for containing '心配'.
     final_clause = re.split(r"[。、\n]", text.rstrip("。"))[-1]
     # cx53n：「普通の器がいいです」「ざっくり盛れば十分です」「一緒に巻きたいです」のような、代わりの形を述べる結びも代案として扱う
-    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です|な|よ|ね)*$|(?<!なし)(?:が|で)いい(?:です)?$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
+    return bool(re.search(r"したい|決めたい|聞きたい|話したい|任せたい|にします|でいきたい|[^なく]たい(?:です|な|よ|ね)*$|(?<!なし)(?:が|で)いい(?:です)?$|(?:たら|れば)いい(?:です|な|よ)*$|十分です$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$", final_clause))
 
 
 
@@ -1800,25 +1800,32 @@ def derive_alternative(st: dict, last_user: str) -> str:
     return ""
 
 
-_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+_REJECT_SENT = re.compile(r"違う|違い|ちがう|ではなく|じゃなく|じゃない|やめ|いらない|要らない|しないで|決めないで")
 
 
-def topic_alternative(item: str, last_user: str) -> str:
-    """F4（12/11 夜）の D4・D15：取り下げの根拠（evidence）が最後の入力と結びつかなくても、最後の入力に同じ事柄（語の重なり）の希望の文があれば代わりの形とみなす
-    （「食後は食器を片づけて、話を続けず夕食を終える」→「食後も急いで片づけず、少し話す時間を残したいです」）。"""
-    def bg(x):
-        x = re.sub(r"[\s、。「」！!？?]|こと|する|して|ます|です|たい", "", x)
-        return {x[i:i + 2] for i in range(len(x) - 1)}
-    ib = bg(item)
+def _cbg(x: str) -> set:
+    x = re.sub(r"[\s、。「」！!？?ー〜]", "", x or "")
+    return {x[i:i + 2] for i in range(len(x) - 1) if re.search(r"[一-龥ァ-ヴ]", x[i:i + 2])}
+
+
+def topic_alternative(item: str, last_user: str, used: set | None = None) -> str:
+    """F4・F5（12/11 夜）の D4・D7・D15：状態の evidence が空のことが多い。最後の入力から、同じ事柄（漢字・カタカナを含む二字組の重なり 2 以上）の
+    希望の文、または同じ事柄を打ち消す文のすぐ次の希望の文を、代わりの形とみなす（「食後に一人ずつ順番に話すのは違うよー！いつものノリで…近況しゃべりたい。」）。"""
+    ib = _cbg(item)
+    sents = [x.strip() for x in re.split(r"(?<=[。！!？?])", last_user or "") if x.strip()]
+    def wish(x):
+        xs = x.rstrip("。！!？? ")
+        return xs if (_WISH_END.search(xs) and not re.search(r"たくない|ほしくない", xs)) else ""
     best, score = "", 0
-    for x in re.split(r"(?<=[。！!？?])", last_user or ""):
-        xs = x.strip().rstrip("。！!？? ")
-        if not xs or not _WISH_END.search(xs) or re.search(r"たくない|ほしくない", xs):
+    for i, x in enumerate(sents):
+        n = len(ib & _cbg(x))
+        if n < 2:
             continue
-        n = len(ib & bg(xs))
-        if n >= 3 and n > score:
-            best, score = xs, n
-    best = re.sub(r"^(?:いや|でも|ただ|あと|それと|うーん|えっと)、?", "", best)
+        cand = wish(x) or (wish(sents[i + 1]) if _REJECT_SENT.search(x) and i + 1 < len(sents) else "")
+        if cand and (not used or cand not in used) and n > score:
+            best, score = cand, n
+    best = re.sub(r"^(?:いやいや|いや|でも|ただ|あと|それと|うーん|えっと)、?", "", best)
     if len(best) > 50:
         last = re.split(r"(?<=、)", best)[-1]
         best = last if len(last) >= 8 else best[-50:]
@@ -1859,6 +1866,8 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
             nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user)
+        if f"「{source_item(st).strip()}」は、あなたが書いた" in t:
+            continue   # F5 の D15：insert_alternatives が足した文と二重にしない
         nwc = re.sub(r"\s", "", nw or "")
         if nwc and _is_alternative(nw) and _longest_common(nwc, flat) >= min(8, len(nwc)):
             alt_items.append(it)
@@ -1933,13 +1942,15 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
     足したときは、まとめの「どちらも／それぞれの点は決めずに残しています」を、残りがあれば「ほかの点は」に、無ければ外す。"""
     t = str(text or "")
     added, rest_open = [], 0
+    used_alt: set = set()
     for st in states or []:
         if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts"):
             continue
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
-            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user)
+            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user, used_alt)
         if nw and _is_alternative(nw):
+            used_alt.add(nw)
             if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
                 it = source_item(st)
                 added.append(f"そのうち「{it}」は、あなたが書いた「{nw}」に合わせて改めています。" if f"「{it}」" in t
@@ -1948,8 +1959,8 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
             rest_open += 1
     if not added:
         return t, []
-    t = re.sub(r"取り下げ(?:られ)?、(?:どちらも|それぞれ|いずれも)?(?:まだ)?決めずに残しています。", "取り下げました。", t)
-    t = re.sub(r"(?:それぞれの点は|どちらの点も|これらの点は|いずれの点も|これらの内容は|この点(?:も)?は?|どちらも(?:まだ)?)決めずに残しています。", "", t)
+    t = re.sub(r"取り下げ(?:られ)?、(?:この点(?:も)?は|どちらも|それぞれ|いずれも|これらの点は)?、?(?:まだ)?決めずに残しています。", "取り下げました。", t)
+    t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも(?:まだ)?)、?決めずに残しています。", "", t)
     if rest_open:
         added.append("ほかの点は決めずに残しています。")
     end = "ここまでの計画の整理は以上です。"

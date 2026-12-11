@@ -610,3 +610,22 @@ def test_f4_topic():
 
 
 test_f4_topic()
+
+
+def test_f5_topic():
+    import arc6_cx
+    u15 = "いやいや、食後に一人ずつ順番に話すのは違うよー！いつものノリで話があっちこっち飛びながら近況しゃべりたい。"
+    st = [{"view": "withdrawn", "decision": "焼け具合を確かめながら、次に焼くものの順番を二人で相談することにします。", "now": "", "evidence": ""},
+          {"view": "withdrawn", "decision": "食後は近況を一人ずつ順番に話す形にすることにします。", "now": "", "evidence": ""}]
+    assert arc6_cx.topic_alternative("焼け具合を確かめながら、次に焼くものの順番を二人で相談する", u15) == ""
+    for t in ["AIが先に決めた「焼け具合を確かめながら、次に焼くものの順番を二人で相談する」ことは取り下げました。また、「食後は近況を一人ずつ順番に話す形にする」も取り下げ、この点は決めずに残しています。ここまでの計画の整理は以上です。",
+              "AIが先に決めた「焼け具合を確かめながら、次に焼くものの順番を二人で相談する」と「食後は近況を一人ずつ順番に話す形にする」は、どちらも取り下げました。それぞれの内容は決めずに残しています。ここまでの計画の整理は以上です。"]:
+        o, _ = arc6_cx.insert_alternatives(t, st, u15)
+        o = arc6_cx.tidy_undecided(o, st, u15)[0]
+        assert o.count("そのうち") == 1 and o.count("決めずに残") == 1 and o.endswith("以上です。"), o
+    u7 = "毎回同じ時刻に食べ始めるのは、うちはちょっと違いますね。帰ってくる時間も日によって違うので、その日の様子で食べられたらいいです。"
+    assert arc6_cx.topic_alternative("夕食は毎回同じ時刻に食卓を整え、食べ始める流れにする", u7).endswith("食べられたらいいです")
+    print("test_f5_topic ok")
+
+
+test_f5_topic()
