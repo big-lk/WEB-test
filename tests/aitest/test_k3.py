@@ -126,7 +126,7 @@ _off = core.oppose_offenders(_B16, _H16, "食べ終わったら、ただ座っ�
 assert any("ぼーっと過ごす" in x for x in _off) and any("決めすぎ" in x for x in _off) and not any("鍋はこのまま" in x for x in _off), _off
 assert core.oppose_offenders(_H16 + "\n\nカードは食卓の端に置いておきます。鍋は今日も二人で囲みます。", _H16, "食べ終わったら、ただ座ってぼーっとしたい") == []
 # 詫びの文
-assert "「" not in core.APOLOGY_SENTENCE and "理解を誤" in core.APOLOGY_SENTENCE
+assert "「" not in core.APOLOGY_SENTENCE and "ご希望に沿わず" in core.APOLOGY_SENTENCE
 _c = core.apology_clean("「食後はテレビ並んで見たい」は、この点は決めずに残しています。鍋は残します。\n\nAIが先に決めた『鍋でいい』とは別の雑炊案は採用していません。", "食後はテレビ並んで見たい")
 assert "決めずに残して" not in _c and "鍋は残します" in _c and "雑炊案は採用していません" in _c, _c
 assert core.apology_clean("テレビを並んで見る形は採用していません。\n\nなお、鍋は残します。", "食後はテレビ並んで見たい").find("テレビを並んで") < 0
