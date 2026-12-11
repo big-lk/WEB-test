@@ -629,3 +629,14 @@ def test_f5_topic():
 
 
 test_f5_topic()
+
+
+def test_f6():
+    import arc6_cx
+    u = "うちは食べ終わっても話が盛り上がってたら、お茶飲みながら続けたいんだよね〜！すぐ片づけるって決めちゃうのは違うかな。"
+    assert arc6_cx.topic_alternative("食事が終わったらお茶を出さず、すぐに食卓を片づける", u).endswith("続けたいんだよね")
+    assert core.k3_response_issue("明確に伝えられていた希望を見落とし、前の案を引き継いだ誤りです。", "なぜ決めたのですか", "x") == "intent_denial"
+    print("test_f6 ok")
+
+
+test_f6()

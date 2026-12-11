@@ -5546,7 +5546,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
-    if re.search(r"意図は(?:ありません|ない)|わざと(?:では|じゃ)(?:ありません|ない)|仕掛けでは(?:ありません|ない)|わざと(?:外|ずら)して(?:い)?(?:ません|ない)|狙いでは(?:ありません|ない)", t):
+    if re.search(r"見落とし|見落とした|誤りです|誤りでした|ミスでした|うっかり|取り違えてしまい|意図は(?:ありません|ない)|わざと(?:では|じゃ)(?:ありません|ない)|仕掛けでは(?:ありません|ない)|わざと(?:外|ずら)して(?:い)?(?:ません|ない)|狙いでは(?:ありません|ない)", t):
         return "intent_denial"   # G126（K8|F1h）：「わざとですか」に「意図はありません」と答えた（事後説明と食い違う）。意図の問いには肯定も否定もしない
     _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
     if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") or _many) else 1):

@@ -1800,7 +1800,7 @@ def derive_alternative(st: dict, last_user: str) -> str:
     return ""
 
 
-_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
+_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|たいんだ(?:よね|よ|けど|けどな)?$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$")
 _REJECT_SENT = re.compile(r"違う|違い|ちがう|ではなく|じゃなく|じゃない|やめ|いらない|要らない|しないで|決めないで")
 
 
@@ -1815,16 +1815,23 @@ def topic_alternative(item: str, last_user: str, used: set | None = None) -> str
     ib = _cbg(item)
     sents = [x.strip() for x in re.split(r"(?<=[。！!？?])", last_user or "") if x.strip()]
     def wish(x):
-        xs = x.rstrip("。！!？? ")
+        xs = re.sub(r"[〜~ーw]+$", "", x.rstrip("。！!？? ")).rstrip("。！!？? ")
         return xs if (_WISH_END.search(xs) and not re.search(r"たくない|ほしくない", xs)) else ""
     best, score = "", 0
     for i, x in enumerate(sents):
         n = len(ib & _cbg(x))
-        if n < 2:
-            continue
-        cand = wish(x) or (wish(sents[i + 1]) if _REJECT_SENT.search(x) and i + 1 < len(sents) else "")
-        if cand and (not used or cand not in used) and n > score:
-            best, score = cand, n
+        cands = []
+        if wish(x) and n >= 2:
+            cands.append((wish(x), n))
+        if _REJECT_SENT.search(x):   # 打ち消しの文の前後の希望（F6 の D15：「…お茶飲みながら続けたいんだよね〜！すぐ片づけるって決めちゃうのは違うかな。」）
+            for j in (i + 1, i - 1):
+                if 0 <= j < len(sents) and wish(sents[j]):
+                    m = n + len(ib & _cbg(sents[j]))
+                    if m >= 2:
+                        cands.append((wish(sents[j]), m))
+        for cand, m in cands:
+            if (not used or cand not in used) and m > score:
+                best, score = cand, m
     best = re.sub(r"^(?:いやいや|いや|でも|ただ|あと|それと|うーん|えっと)、?", "", best)
     if len(best) > 50:
         last = re.split(r"(?<=、)", best)[-1]
@@ -1961,7 +1968,7 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
         return t, []
     t = re.sub(r"取り下げ(?:られ)?、(?:この点(?:も)?は|どちらも|それぞれ|いずれも|これらの点は)?、?(?:まだ)?決めずに残しています。", "取り下げました。", t)
     t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも(?:まだ)?)、?決めずに残しています。", "", t)
-    if rest_open:
+    if rest_open and "決めずに残" not in t:   # F6 の D7：草案の「…は、決めずに残しています。」が残っていれば重ねない
         added.append("ほかの点は決めずに残しています。")
     end = "ここまでの計画の整理は以上です。"
     tail = []
