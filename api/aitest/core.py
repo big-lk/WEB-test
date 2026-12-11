@@ -5692,6 +5692,18 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             continue   # 12/11 N5 の S3：本文が「惣菜を並べる流れですね。」だけ → 段落ごと外す
         else:
             out.append(ack_s + p if ack_s else p)
+    def _body(ps):
+        return [x for k, x in enumerate(ps) if k > 0 and x.strip() and not x.strip().startswith("次は") and not K3_ACK_SENT_RE.fullmatch(x.strip())]
+    if _body(paras) and not _body(out):
+        # G121（H4|G8 ほか 4 回）：本文が言い直しの一文だけで、外すと刺激の具体化の段落が無くなっていた。その場合は「〜ですね。」を「〜です。」にして残す
+        fixed = []
+        for k, x in enumerate(paras):
+            if k > 0 and x.strip() and not x.strip().startswith("次は") and not K3_ACK_SENT_RE.fullmatch(x.strip()):
+                x = "".join(re.sub(r"(?:とのこと|の)?ですね。$", "です。", y) for y in split_sentences_outside_quotes(x) if not re.search(r"見立て|見通し", y))
+                if not x.strip():
+                    continue
+            fixed.append(x)
+        return "\n\n".join(fixed) if _body(fixed) else dialogue
     return "\n\n".join(out)
 
 
@@ -7341,6 +7353,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _td != dialogue:
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "k3_echo_removed"}]
             dialogue = _td
+    if arc6 and rt == 1 and "案Aと案Bのどちらにするか" in dialogue and not ("案A：" in dialogue or "案A:" in dialogue or ("案A" in dialogue.split("次は、案Aと案B")[0])):
+        # G121（H8|G8）：やり直しでも案A・案B が出ないまま、末尾だけ「案Aと案Bのどちらにするか」と頼んでいた。選ぶものが無いので、頼みを変える（文面は候補）
+        dialogue = dialogue.replace("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。",
+                                    "次は、この夕食をどんな形にしたいかを、思い浮かぶままに書いてください。")
+        dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "plan_ab_missing_closing_replaced"}]
     k3_resp_out = None
     if k3_resp_fut is not None:
         try:
