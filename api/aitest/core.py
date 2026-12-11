@@ -4351,7 +4351,7 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     user_turns = [strip_request_sents(u) for u in user_turns]
     if body.get("_k3CorrSents") and user_turns and kind == "A":   # 12/11：前の回の刺激を直した文を、刺激の引用に使わない
         user_turns = user_turns[:-1] + [k3_drop_corrections(user_turns[-1], body["_k3CorrSents"])]
-    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(800 if body.get("_k3Opp") or body.get("_k3ValueMid") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
+    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(1000 if body.get("_k3ValueMid") else 800 if body.get("_k3Opp") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
     _opp = kind == "A" and bool(body.get("_k3Opp"))   # 12/11 G104：k3 の強い段。前の回までの AI の段取りを繰り返さない・最近の入力から引く
     _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-3:]],
@@ -6313,8 +6313,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                         "それでも物の言葉（席・料理・鍋・お茶・器・片付けなど）しか無ければ、その物の言葉を一字も変えずに引いてよい。そのときは、"
                                         "物そのものは参加者が書いたとおり残し（替えない・減らさない・やめない）、その物で参加者が何をしたいか（目的）を、"
                                         "大事にしていた中身とは違う目的に受け取る（例：「向かい合って座りたい」→お互いの話をきちんと聞き合う場にしたい。"
-                                        "「食後にお茶を飲みたい」→一日を振り返る区切りにしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を決める"
-                                        "（例：一人ずつ順番に近況を話し、話している間は口をはさまない）。読み違える向きは、最初の問いの「気をつかった瞬間」に書かれた状態に近づく向きにする。")
+                                        "「食後にお茶を飲みたい」→一日を振り返る区切りにしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を、その人の場面に固有の形で決める。"
+                                        "読み違える向きは、最初の問いの「気をつかった瞬間」に書かれた状態に近づく向きにする。")
+                body["_k3Note"] += ("plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
+                                    "改まり・役割・時間の区切り・話題の決まりなど、向きを変えて、その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
