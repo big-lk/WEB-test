@@ -59,7 +59,7 @@ const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", 
   ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
 if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
-  for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview"].includes(key)) QUERY.delete(key);
+  for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview", ...(/^k\d$/.test(PROTOCOL) ? ["review"] : [])].includes(key)) QUERY.delete(key);   // 12/12：試作の版（k1〜k3）では振り返り v2（&review=v2）を残す
   for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
   if (PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3") { QUERY.delete("str"); for (const [key, value] of [["sA", "K"], ["sB", PROTOCOL === "k3" ? "L" : "M"], ["sC", "K"]]) QUERY.set(key, value); }
 } else if (PROTOCOL === "dev") {
