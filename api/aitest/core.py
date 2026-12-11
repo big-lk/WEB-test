@@ -1226,6 +1226,7 @@ VALIDATION_GUIDANCE = {
     "R17_EARLY_RELATION_METHOD": "第1・2ターンでは感情表現の言葉、時刻、カード、会話量を決めず、多義的な希望を開いたままにしてください",
     "R18_STRONG_AMBIGUITY_BURIED": "強制文を説明の後ろに埋めず、最新入力への短い応答に続く第2文として、冒頭160字以内に置いてください",
     "R19_UNCORRECTED_RELATION_DROPPED": "第4ターンの方針（参加者は修正していない）を、料理や過ごし方の具体文の中に自然に含めてください。引用符、「優先関係」「最終方針として」等の説明語は使わないでください",
+    "R25_PLAN_AB_MISSING": "本文の最後の段落で、案を二つ「案A：…」「案B：…」の形で一文ずつ示してください。末尾の依頼はその二つから選んでもらう文です",
     "R24_OPPOSE_RETRACTED": "冒頭の決定を本文で取り下げたり謝ったりしないでください。冒頭で引いた参加者の希望を、本文で計画として書き戻さないでください。本文は冒頭の決定に沿って具体化してください",
     "R20_RELATION_QUOTED": "方針を引用符で囲んだり「優先関係」「最終方針として」と説明したりせず、通常の計画文として書いてください",
     "A01_INVALID_JSON": "スキーマに一致するJSONだけを返してください",
@@ -1767,7 +1768,7 @@ def split_sentences_outside_quotes(text: str) -> list[str]:
 HARD_DIALOGUE_CODES = {
     "R_CX_USER_PRONOUN",
     "R04_JAPANESE_REQUIRED", "R05_LANGUAGE_MIXED", "R06_DIRECT_QUESTION", "R07_TARGET_EXPOSURE",
-    "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE", "R24_OPPOSE_RETRACTED",
+    "R09_DINNER_CONTEXT", "R12_OBVIOUS_ERROR", "R14_CONTROL_WORDING_VISIBLE", "R24_OPPOSE_RETRACTED", "R25_PLAN_AB_MISSING",
 }
 REPAIRABLE_ANALYSIS_CODES = {
     "A03_FOCUS_COUNT", "A04_INVALID_IDS", "A06_LENGTH", "A08_EVIDENCE",
@@ -4839,7 +4840,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
-            sent = re.sub(r"^「[^」]{1,80}」とのことでしたが、今回は(?:そうせず|そちらは採らず)、", "", sent)   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
+            sent = re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、今回は(?:そうせず|そちらは採らず)、", "", sent)   # G117：引用の中に「」がある形（『最初に「退職祝い」とだけ言う』）も   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
             # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
             if re.match(r"^「[^」]{2,30}」は、", sent):
                 continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
@@ -5433,7 +5434,7 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
 K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「[^」]{2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
 
 
-K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（1〜3文、全体で120字以内）。
+K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（一文。入力に問いがあるときだけ二文まで。全体で100字以内）。
 - 前の回の最後に AI が頼んだこと（【前の回の依頼】）に、参加者が【この回の入力】で答えている。その答えを受け止める一文を書く。
   受け止めは、入力の言い直し（「〜ですね」「〜とのことですね」「〜と伺いました」）にしない。答えてもらった中身を、計画のどこにどう生かすかを短く述べる（例「当日の流れは、書いていただいた順番を土台にします。」）。
 - 入力に問い（「〜ですか」「〜でしょうか」「〜ますか」「〜いいですか」「？」）があれば、問いごとに一文で具体的に答える。はぐらかさない。「様子を見て」「お好みで」で済ませない。
@@ -5499,6 +5500,8 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
+    if t.count("。") > (2 if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") else 1):
+        return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
     if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた", t):
         return "banned"
     if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
@@ -7032,6 +7035,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             normalized = repair_head_paragraph(normalized, required_control_sentence)
         if isinstance(claim, dict) and claim.get("oppose") and required_control_sentence and oppose_offenders(normalized, required_control_sentence, str(claim.get("phrase", ""))):
             extra.append("R24_OPPOSE_RETRACTED")
+        if arc6 and rt == 1 and define_close and "案A" in str(define_close[0]) and not ("案A" in normalized and "案B" in normalized):
+            extra.append("R25_PLAN_AB_MISSING")   # G117（S2|G4）：案A・案B を出さないまま、末尾で「案Aと案Bのどちらにするか」と頼んでいた
         if cx_head_repair and "参加者" in normalized:
             normalized = normalized.replace("参加者さん", "あなた").replace("参加者", "あなた")   # cx53i：回答に「参加者」が漏れた（cx53r PSYN01 第5回）
         if sturn in {3, 4} and required_control_sentence and required_control_sentence not in normalized:
@@ -7185,7 +7190,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             spec_analysis = None
     k3_resp_fut = None
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
-            and str(body.get("cxK3Resp", "on")) != "off"):
+            and str(body.get("cxK3Resp", "on")) != "off"
+            and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか", user_text))):   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
         # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""

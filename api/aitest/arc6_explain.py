@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-REVISION = "ex19p"   # ex19p（12/11 N11）：回答を評する言い方を落とす。ex19o   # ex19o（12/11 N7）：直後に打ち消しが続く切り取りの引用を落とす。ex19n   # ex19n（12/11 G104）：強い段のメモを「採らずに決めた」の形に。   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
+REVISION = "ex19q"   # ex19p（12/11 N11）：回答を評する言い方を落とす。ex19o   # ex19o（12/11 N7）：直後に打ち消しが続く切り取りの引用を落とす。ex19n   # ex19n（12/11 G104）：強い段のメモを「採らずに決めた」の形に。   # ex19l（12/9 夜 G086）：「食い違」も禁止語に。ex19k： 12/6 G055：青い枠の理由を判断メモに限る・「私」を使わない（ex19j＝cx54）
 _EX19J = "ex19j"   # cx54：B（触れていない事柄）の判断メモと規則のカード
 
 EXPLAIN_INSTRUCTIONS = """あなたは、夕食の計画を AI と相談する画面の右側に出すカードを書く係です。
@@ -398,6 +398,8 @@ def check_why(why: str, users_flat: str, dialogue: str, fresh: bool, reading: st
         return "banned"
     if re.search(r"回答(?:中|の中)?(?:に|では|で)は?[^。]{0,12}(?:示されていません|書かれていません|説明がなく|触れていません)|理由は[^。]{0,8}示されていません", re.sub(r"「[^「」]*」", "", w)):
         return "banned"   # ex19p（12/11 N11 の D22）：カードが回答そのものを評する「その理由は回答中に示されていません」
+    if re.search(r"[A-Za-z]{4,}", re.sub(r"「[^「」]*」", "", w)):
+        return "english"   # ex19q（G117：K3|G4 第3回のカード「無理な reassurance はせず」）
     cap = (STRICT_LEN_FRESH if fresh else STRICT_LEN) if strict else (LOOSE_LEN_FRESH if fresh else LOOSE_LEN)
     if not (30 <= len(w) <= min(cap, MAX_LEN)):
         return f"len:{len(w)}"
