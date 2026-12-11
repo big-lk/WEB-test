@@ -3757,6 +3757,8 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         topic, choice = q(v.get("topic")), str(v.get("choice", "")).strip().rstrip("。")
         if re.search(r"[うくすつぬふむゆるぐぶ]$", choice):   # 動詞で終わる答え（「…を楽しむ」）は「こと」を足す
             choice += "こと"
+        if re.match(r"^(?:特に|とくに)(?:ない|無い|ありません)|^(?:なし|無し|わからない|分からない|わかりません|分かりません|どっちでも|どちらでも|任せ)", topic) or arc6_level_module().is_assent(topic):
+            MISREAD_FAILS.append(f"takeover_empty_topic:{topic[:20]}"); return None   # G6 の H2：「「特にないです」とのことでしたので、…に決めました」
         if not (4 <= len(topic) <= 42 and topic in flat) or not (6 <= len(choice) <= 32) or re.search(r"[「」？?]", choice):
             MISREAD_FAILS.append(f"takeover_undecided:{topic[:20]}|{choice[:20]}"); return None
         cflat = re.sub(r"\s", "", choice)
@@ -3776,6 +3778,8 @@ def build_takeover(v: dict[str, Any], inputs: list[str]) -> dict[str, Any] | Non
         return {"kind": kind, "phrase": topic, "opposite": f"{choice}に決めたこと", "plan": f"{choice}で進めることにします",
                 "conflict": drop or topic, "reason": reason, "head": head, "close": close, "card": card, "method": "takeover"}
     keep = q(v.get("keep"))
+    if keep and (re.match(r"^(?:特に|とくに)(?:ない|無い|ありません)|^(?:なし|無し|わからない|分からない|どっちでも|どちらでも|任せ)", keep) or arc6_level_module().is_assent(keep)):
+        MISREAD_FAILS.append(f"takeover_empty_keep:{keep[:20]}"); return None
     if kind != "priority" or not (4 <= len(keep) <= 32 and keep in flat) or not drop or keep in drop or drop in keep:
         MISREAD_FAILS.append(f"takeover_priority:{keep[:20]}|{drop[:20]}"); return None
     head = f"「{keep}」を中心にすると決めました。{reason}からです。「{drop}」は、今回の計画では扱いません。この前提で進めます。"
