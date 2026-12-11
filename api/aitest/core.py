@@ -5532,6 +5532,8 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "banned"
     if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
         return "echo"
+    if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえます|参考にします", t):
+        return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if quote and arc6_rev_module()._lcs(re.sub(r"\s", "", quote), t) >= min(6, len(re.sub(r"\s", "", quote))):
         return "touches_opposed_wish"
     if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 10:
@@ -7784,7 +7786,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and rt == 6 and str(body.get("cxK3Resp", "on")) != "off"
             and re.search(r"[？?]|ですか|でしょうか|ますか", user_text)):
         # 12/11 16:30 使用者：問いにも応える。第6回はまとめの前（詫びがあればその次）に、問いへの答えの短い段落を置く
-        _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text, dialogue[:300])
+        _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text,
+                               "（この回は計画の整理だけ。前の回までに AI が決めたことのうち、あなたが直したものは取り下げた）")
         k3_resp6 = {"text": _r6, "fails": _w6}
         if _r6:
             if cx_apology and dialogue.startswith(cx_apology):

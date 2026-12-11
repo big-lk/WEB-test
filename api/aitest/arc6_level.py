@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl63"   # lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl64"   # lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -406,9 +406,14 @@ def _cut_negation(keep: str, after: str) -> bool:
     return bool((re.search(r"(?:たり|とか|や|も)$", keep) or re.match(r"(?:や|、|とか|たり|など)", after)) and _NEG_TAIL.search(clause))   # G109：「謝る話｜や、昔のことを…避けたい」
 
 
+def _flatb(texts: list[str]) -> str:
+    """lvl64（G8 の K6：面接の答え二つをまたいで「並んでテレビを見る時間だ特にない」を引いた）：答えと答えの境目をまたぐ引用を通さない。"""
+    return "｜".join(re.sub(r"\s", "", str(t)) for t in texts)
+
+
 def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
-    flat = rv._flat(sources)
+    flat = _flatb(sources)
     _c_pending_ok = kind == "C" and level == "M"   # lvl23：出典が無い C-M は、点検の引用で埋まれば使う（埋まらなければ作り直し）
     allv = " ".join(str(x) for x in v.values())
     if rv._HARM.search(allv):
@@ -904,7 +909,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                             got = drop_evidence(got)   # lvl9（M4：「疲れてると思う」とのことでしたが、本当は疲れを休みたいはず）：引用を外し、断定だけの型にする
                             log.setdefault("evidenceDropped", 0)
                             log["evidenceDropped"] += 1
-                        ok, vwhy = verify_ok(level, vv, rv._flat(sources), kind)
+                        ok, vwhy = verify_ok(level, vv, _flatb(sources), kind)
                         got["verify"] = {k: vv.get(k) for k in ("contradicts", "quote", "ordinary", "flip", "coherent", "coherentVerify", "why")}
                         if ok and note and kind == "A" and not _share4(str(got.get("phrase", "")), str(vv.get("quote") or got.get("conflictQuote") or "")):
                             # 試作 esc=MC（G088：二度目の M が 6/9 不発）：二度目は、引いた希望そのものと食い違う案だけを使う
@@ -920,7 +925,7 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                                 ok, vwhy = False, "k2_prev_conflict"
                         if ok and got.pop("conflictPending", False):
                             q = rv._q(vv.get("quote"))
-                            if q and q in rv._flat(sources):
+                            if q and q in _flatb(sources):
                                 got["conflictQuote"] = q
                                 if kind == "A":
                                     got["conflict"] = q
