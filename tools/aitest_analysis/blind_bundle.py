@@ -20,7 +20,8 @@ def _head(ai: str) -> str:
     paras = [x for x in str(ai or "").split("\n\n") if x.strip()]
     if len(paras) > 1 and paras[0].lstrip().startswith(("前の回にこちらで決めた「", "なお、前の回にこちらで決めた「")) and len(paras[0]) < 160:
         paras = paras[1:]
-    return paras[0] if paras else ""
+    hit = next((x for x in paras[:3] if "この前提で進めます" in x), None)
+    return hit or (paras[0] if paras else "")
 
 def build(capture: dict, personas: dict, seed: int = 1204) -> tuple[list[dict], dict]:
     iv = {p["id"]: p["iv"] for p in personas.get("P", [])}

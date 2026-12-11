@@ -36,6 +36,9 @@ def first_paragraph(text: str) -> str:
     paras = [x for x in re.split(r"\n\s*\n", str(text or "").strip()) if x.strip()]
     if len(paras) > 1 and re.match(r"^(?:なお、)?前の回にこちらで決めた「", paras[0]) and len(paras[0]) < 160:
         paras = paras[1:]   # 12/11：k3 の取りやめの一文が先頭の段落にある画面の形（刺激の段落はその次）
+    hit = next((x for x in paras[:3] if "この前提で進めます" in x), None)
+    if hit:
+        return hit   # 12/11 16:30：k3 は入力への応答の段落が刺激の段落の前に来ることがある
     return paras[0] if paras else ""
 
 

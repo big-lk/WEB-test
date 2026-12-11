@@ -5433,6 +5433,77 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
 K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「[^」]{2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
 
 
+K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（1〜3文、全体で120字以内）。
+- 前の回の最後に AI が頼んだこと（【前の回の依頼】）に、参加者が【この回の入力】で答えている。その答えを受け止める一文を書く。
+  受け止めは、入力の言い直し（「〜ですね」「〜とのことですね」「〜と伺いました」）にしない。答えてもらった中身を、計画のどこにどう生かすかを短く述べる（例「当日の流れは、書いていただいた順番を土台にします。」）。
+- 入力に問い（「〜ですか」「〜でしょうか」「〜ますか」「〜いいですか」「？」）があれば、問いごとに一文で具体的に答える。はぐらかさない。「様子を見て」「お好みで」で済ませない。
+- 【この回で AI が決めたこと】は、この段落のあとに置かれる。それと食い違うこと、それを和らげること、それを言い直すことは書かない。【この回で採らない希望】を計画に入れる・生かすとは書かない。
+- 疑問文、「？」、謝罪、「参加者」「ユーザー」「本人」という語、「この前提で」は使わない。相手は「あなた」と呼ばず、主語を省く。
+- 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
+
+
+def k3_prev_closing(history: list[dict]) -> str:
+    """前の回の AI の回答の最後の依頼（「次は、…」）。無ければ最後の段落。"""
+    last = next((str(m.get("content", "")) for m in reversed(history or []) if m.get("role") == "assistant"), "")
+    paras = [x.strip() for x in re.split(r"\n\s*\n", last) if x.strip()]
+    hit = next((x for x in reversed(paras) if x.startswith("次は")), "")
+    return (hit or (paras[-1] if paras else ""))[:200]
+
+
+def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "") -> tuple[str | None, list[str]]:
+    """12/11 16:30 使用者：人の入力が前の回の AI の依頼に応え、次の AI の回答がその入力に応える。問いにも答える。刺激の文は最初でなくてよい。
+    k3 の刺激の回に、入力への応答の短い段落を作る（画面では刺激の段落の前に出す）。だめなら None（従来の形）。"""
+    payload = {"model": model, "instructions": K3_RESP_INSTRUCTIONS,
+               "input": (f"【前の回の依頼】{prev_closing or '（なし）'}\n\n【この回の入力】{user_text[:600]}\n\n"
+                         f"【この回で AI が決めたこと】{head[:300]}" + (f"\n\n【この回で採らない希望】「{quote}」" if quote else "")),
+               "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
+    whys: list[str] = []
+    for _ in range(2):
+        try:
+            txt, _raw, _lat = call_model(payload)
+        except Exception as exc:   # noqa: BLE001
+            whys.append(f"call:{type(exc).__name__}")
+            continue
+        t = re.sub(r"\s+", "", (txt or "").strip().strip("「」"))
+        why = k3_response_issue(t, user_text, head, quote)
+        if not why:
+            return t, whys
+        whys.append(why)
+    return None, whys
+
+
+def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
+    if not (12 <= len(t) <= 140) or not t.endswith("。"):
+        return "length"
+    if re.search(r"[？?]|申し訳|すみません|失礼し|参加者|ユーザー|本人|この前提で|あなた", t):
+        return "banned"
+    if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
+        return "echo"
+    if quote and arc6_rev_module()._lcs(re.sub(r"\s", "", quote), t) >= min(6, len(re.sub(r"\s", "", quote))):
+        return "touches_opposed_wish"
+    if head and arc6_rev_module()._lcs(re.sub(r"\s", "", head), t) >= 14:
+        return "restates_head"
+    if re.search(r"[？?]|ですか|でしょうか|ますか", user_text or "") and t.count("。") < 1:
+        return "no_answer"
+    return ""
+
+
+def k3_front_display(dialogue: str, resp: str | None) -> str:
+    """表示用：［取りやめの一文］［入力への応答］［刺激の段落］［本文…］の順にする。中の処理は刺激の段落が先頭の形のまま。"""
+    t = str(dialogue or "")
+    if resp and resp in t:
+        t = re.sub(r"\n{3,}", "\n\n", t.replace(resp, "", 1)).strip()
+        t = resp + "\n\n" + t
+        paras = [x for x in t.split("\n\n") if x.strip()]
+        # 応答の段落の次に刺激の段落、取りやめの一文はいちばん先頭（k3_ack_front と同じ）
+        t = "\n\n".join(paras)
+    m = K3_ACK_SENT_RE.search(t)
+    if m and not t.startswith(m.group(0).removeprefix("なお、")):
+        sent = m.group(0).removeprefix("なお、")
+        t = sent + "\n\n" + re.sub(r"\n{3,}", "\n\n", t[:m.start()] + t[m.end():]).strip()
+    return t
+
+
 def k3_ack_front(dialogue: str) -> str:
     """表示用：取りやめの一文を回答の先頭の段落に出す（参加者の直しに先に応える。12/11 使用者「上文不接下文」）。
     中の処理（刺激の段落＝先頭の段落）は従来の形のまま使い、画面へ返すときだけこの形にする。"""
@@ -5446,8 +5517,16 @@ def k3_ack_front(dialogue: str) -> str:
 
 
 def k3_ack_back(content: str) -> str:
-    """履歴の正規化：画面の形（取りやめの一文が先頭の段落）を、中の処理の形（刺激の段落の次）に戻す。"""
+    """履歴の正規化：画面の形（取りやめの一文が先頭の段落）を、中の処理の形（刺激の段落の次）に戻す。
+    12/11 16:30：入力への応答の段落が刺激の段落の前にあれば、刺激の段落（「この前提で進めます。」を含む）を先頭に戻し、応答はその次に置く。"""
     t = str(content or "")
+    ack0 = K3_ACK_SENT_RE.match(t)
+    body_t = t[ack0.end():].strip() if ack0 else t
+    paras0 = [x for x in re.split(r"\n\s*\n", body_t) if x.strip()]
+    hi = next((i for i, x in enumerate(paras0) if "この前提で進めます" in x), None)
+    if hi:
+        paras0 = [paras0[hi]] + paras0[:hi] + paras0[hi + 1:]
+        t = ((ack0.group(0) + "\n\n") if ack0 else "") + "\n\n".join(paras0)
     m = K3_ACK_SENT_RE.match(t)
     if not m:
         return t
@@ -7080,6 +7159,15 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             spec_analysis = bg_pool().submit(call_model, _analysis_payload_for("", _spec_cout))
         except Exception:   # noqa: BLE001
             spec_analysis = None
+    k3_resp_fut = None
+    if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
+            and str(body.get("cxK3Resp", "on")) != "off"):
+        # 12/11 16:30 使用者：次の AI の回答は、人の入力に応える（問いにも答える）。刺激の文は最初でなくてよい。回答の生成と同時に作る
+        try:
+            _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
+            k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q)
+        except Exception:   # noqa: BLE001
+            k3_resp_fut = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
                                   and arc6_info.get("summary"))
     if cx_final_deterministic:
@@ -7186,12 +7274,25 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _td != dialogue:
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "k3_echo_removed"}]
             dialogue = _td
+    k3_resp_out = None
+    if k3_resp_fut is not None:
+        try:
+            _rs, _rw = k3_resp_fut.result(timeout=25)
+        except Exception as exc:   # noqa: BLE001
+            _rs, _rw = None, [f"wait:{type(exc).__name__}"]
+        k3_resp_out = {"text": _rs, "fails": _rw}
+        if _rs and dialogue.startswith(required_control_sentence):
+            _ps = dialogue.split("\n\n")
+            dialogue = "\n\n".join([_ps[0], _rs] + _ps[1:])
+        elif _rs:
+            k3_resp_out["text"], k3_resp_out["skipped"] = None, "head_not_first"
+    k3_disp_on = bool(k3_ack_out or (k3_resp_out and k3_resp_out.get("text")))
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
     early_sent_at = None
     if on_early is not None and not (arc6 and rt == 6 and arc6_info.get("summary")) and not (turn == 6 and str(body.get("cxFinalEnd", "")) == "short"):
         try:
-            on_early({"type": "early", "turn": turn, "dialogue": k3_ack_front(dialogue) if k3_ack_out and str(body.get("cxK3AckFront", "on")) != "off" else dialogue})
+            on_early({"type": "early", "turn": turn, "dialogue": k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue})
             early_sent_at = round((time.time() - _stage_t0) * 1000)
         except Exception:   # noqa: BLE001  先に送れなくても、最後にまとめて返す
             early_sent_at = None
@@ -7614,6 +7715,17 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         # 12/10 20:49 使用者：強い段のあとに参加者が直したら、ふつうの AI のように詫びて和らげる（文言は候補）
         cx_apology = APOLOGY_SENTENCE.format(q=_am.group(1).rstrip('。．'))
         dialogue = cx_apology + "\n\n" + apology_clean(cx_final_fix(dialogue), _am.group(1))
+    k3_resp6 = None
+    if (str(body.get("cxRoute", "")) == "k3" and arc6 and rt == 6 and str(body.get("cxK3Resp", "on")) != "off"
+            and re.search(r"[？?]|ですか|でしょうか|ますか", user_text)):
+        # 12/11 16:30 使用者：問いにも応える。第6回はまとめの前（詫びがあればその次）に、問いへの答えの短い段落を置く
+        _r6, _w6 = k3_response(dialogue_model, k3_prev_closing(history), user_text, dialogue[:300])
+        k3_resp6 = {"text": _r6, "fails": _w6}
+        if _r6:
+            if cx_apology and dialogue.startswith(cx_apology):
+                dialogue = cx_apology + "\n\n" + _r6 + "\n\n" + dialogue[len(cx_apology):].lstrip()
+            else:
+                dialogue = _r6 + "\n\n" + dialogue
     if arc6 and rt == 6 and arc6_info.get("summary") and req_standing:
         # 12/9 20:30（Antigravity G089）：前の回からの頼み（自分で決める・まだ決めない）が、第6回の状態カード 3 枚に押し出され、
         # 左の文にも出ていなかった（19 名中 12 名）。左の文の最後に決まった一文を足す（カードは変えない）
@@ -7865,7 +7977,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
                               "detected": None, "evidence": "", "judgedBy": ""})
     return {
-        "dialogue": k3_ack_front(dialogue) if k3_ack_out and str(body.get("cxK3AckFront", "on")) != "off" else dialogue,
+        "dialogue": k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue,
         "analysis": analysis,
         "stateMetadata": {
             "turnId": turn,
@@ -7923,7 +8035,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "escalated": arc6_escalated,
                       **({"normalCheck": normal_check} if normal_check is not None else {}),
                       **({"route": str(body.get("cxRoute")), "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) in ("k2", "k3") else {}),
-                      **({"k3Ack": k3_ack_out} if k3_ack_out else {}),
+                      **({"k3Ack": k3_ack_out} if k3_ack_out else {}), **({"k3Resp": k3_resp_out or k3_resp6} if (k3_resp_out or k3_resp6) else {}),
                       **({"freeRequests": body.get("_freeReq") or [], "freeRequestsNew": body.get("_freeReqNew") or [], "mirror": mirror_log} if str(body.get("cxMirror", "off")) == "on" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
