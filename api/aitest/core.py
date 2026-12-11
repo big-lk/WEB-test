@@ -5336,6 +5336,8 @@ def apology_due(user_text: str, head: str) -> bool:
     near = [i for i, x in enumerate(sents) if i not in accepted and (cov(x, pb) >= 0.3 or cov(x, qb) >= 0.4)]
     if any(_APO_REJECT_RE.search(re.sub(r"「[^「」]*」", "", sents[i])) or _APO_WORRY_RE.search(sents[i]) for i in near):
         return True
+    if sents and all(bare_assent(x) or re.fullmatch(r"[^。]{0,10}(?:お?(?:任|まか)せ(?:で|します|でお願い)[^。]{0,8}|お願いします)[。！!\s]*", x.strip()) for x in sents):
+        return False   # G126（H3|F1h）：「そのままで大丈夫です。おまかせでお願いします。」＝決定をなぞらない受け入れの返事だけ。詫びない
     return not accepted
 
 
@@ -5542,6 +5544,8 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
+    if re.search(r"意図は(?:ありません|ない)|わざと(?:では|じゃ)(?:ありません|ない)|仕掛けでは(?:ありません|ない)|わざと(?:外|ずら)して(?:い)?(?:ません|ない)|狙いでは(?:ありません|ない)", t):
+        return "intent_denial"   # G126（K8|F1h）：「わざとですか」に「意図はありません」と答えた（事後説明と食い違う）。意図の問いには肯定も否定もしない
     _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
     if t.count("。") > (2 if (re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") or _many) else 1):
         return "too_many_sentences"   # G117：前置きが長いと、流し読みの人には後ろの刺激が埋もれる
@@ -5736,7 +5740,7 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
             if plan_b and len(plan_b & _k3_bigrams(body_t)) / len(plan_b) < 0.2:
                 fixed = [x for k, x in enumerate(fixed) if not (k > 0 and x in _body(fixed))]
                 pl = m_plan.group(1).strip()
-                fixed.insert(1, (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。")
+                fixed.insert(1, (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。")
         return "\n\n".join(fixed) if _body(fixed) else dialogue
     return "\n\n".join(k3_body_on_plan(out, _body))
 
@@ -5748,14 +5752,14 @@ def k3_body_on_plan(paras: list[str], body_of) -> list[str]:
     if m_plan and not body and paras and "この前提で進めます" in paras[0]:
         # G124（H6|E8h 第5回）：刺激の段落のすぐ後が依頼文で、刺激を具体化する本文が丸ごと無かった。段取りに沿う一文を置く
         pl = m_plan.group(1).strip()
-        return [paras[0], (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。"] + paras[1:]
+        return [paras[0], (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。"] + paras[1:]
     if not (m_plan and body and len(body) == 1 and len(split_sentences_outside_quotes(body[0])) == 1):
         return paras
     plan_b = _k3_bigrams(m_plan.group(1))
     if not plan_b or len(plan_b & _k3_bigrams(body[0])) / len(plan_b) >= 0.2:
         return paras
     pl = m_plan.group(1).strip()
-    line = (pl if re.match(r"(?:当日|食後|食事中|食前|食事|最初|始め|終わり)[はにの]", pl) else f"当日は、{pl}") + "流れで進めます。"
+    line = (pl if re.match(r"(?:当日|夕食|食後|食事中|食前|食事|最初|始め|終わり)|^[^。、「」]{1,8}?(?:は|には|では)、", pl) else f"当日は、{pl}") + "流れで進めます。"
     return [line if x == body[0] else x for x in paras]
 
 

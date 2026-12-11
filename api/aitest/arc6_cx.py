@@ -1854,7 +1854,7 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
             # G125 (a)：「そのうち「AI の決定」は、あなたの希望どおり」は、取り下げた案をあなたの希望と呼ぶように読める。代わりの形を引いて書く
             q = "」と「".join(x[:40] for x in a[:2])
             nw = alt_now.get(a[0], "") if len(a) == 1 else ""
-            rep = (f"そのうち「{q}」は、あなたが書いた「{nw}」の形に改め" if nw and len(nw) <= 40
+            rep = (f"そのうち「{q}」は、あなたが書いた「{nw}」に合わせて改め" if nw and len(nw) <= 40
                    else f"そのうち「{q}」は取り下げたうえで、あなたが書いた形に改め")
             lead = re.match(r"^\s*", s).group(0)
             if alone:
