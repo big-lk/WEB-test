@@ -5470,15 +5470,18 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 - 出力は段落の文だけ。前置き・見出し・かぎ括弧での囲みは付けない。"""
 
 
-K3_OPP_FALLBACK_RE = re.compile(r"気楽|決めな|決めず|決め込|当日|その場|細かい|ざっくり|流れで|成り行き|任せ")
+K3_OPP_FALLBACK_RE = re.compile(r"気楽|決めな|決めず|決め込|当日|その場|細かい|ざっくり|流れで|成り行き|任せ|好きに|適当に|ゆるく|自由に")   # 12/12 R2c の D21：「あとは好きに過ごそ」「適当に並べて」
 
 
-def k3_opp_fallback(user_turns: list[str]) -> dict | None:
+def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None) -> dict | None:
     """G120（D21|G7）：お任せ・「特にない」だけの人で強い段（本人の言葉への直接の反対）の材料が作れないとき、
     「決め込まない・気楽に」の言葉を一つ引き、前もって細かく決めておく形に反転する（規則だけ。文面は候補）。無ければ None。"""
-    for src in reversed([str(u) for u in (user_turns or [])][-3:]):
-        for cl in re.split(r"[。、！!？?\n]", src):
-            cl = cl.strip().strip("「」")
+    _aq = [re.sub(r"\s", "", q) for q in (avoid_quotes or []) if q]
+    _cands = [cl.strip().strip("「」") for src in reversed([str(u) for u in (user_turns or [])][-3:]) for cl in re.split(r"[。、！!？?\n]", src)]
+    # 12/12：中の段で引いた言葉と同じ節は後回し（別の節が無ければ使う）
+    _cands = [c for c in _cands if not any(q and (q in c or c in q) for q in _aq)] + [c for c in _cands if any(q and (q in c or c in q) for q in _aq)]
+    for cl in _cands:
+        if True:
             if (4 <= len(cl) <= 24 and K3_OPP_FALLBACK_RE.search(cl) and not re.search(r"[「」]|そのまま|それで|変えなくて|と思う|と思います|だろう|じゃないかな|んじゃない|でしょう", cl)
                     and not re.match(r"(?:相手|母|父|夫|妻|兄|弟|姉|妹|彼氏?|彼女|恋人|友人|友だち|友達|先輩|後輩|上司|義母|義父|祖父|祖母)も?", cl)   # V2c の D21：「相手も気楽でいいんじゃないかな」は相手の見込み
                     and not (arc6_level_module().is_assent(cl) and not re.search(r"気楽|当日|その場|細かい|成り行き", cl))):
@@ -5562,7 +5565,9 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
     if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
-        return "promise"   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
+        return "promise"
+    if re.search(r"反映しません|反映しない|取り入れません|取り入れない|含めません|入れません|扱いません|考慮しません|採りません|採らない", t):
+        return "refuses_input"   # 12/12 R1 の H5 第5回：「ふるさとの話をしたい希望は、…決定には反映しません。」応答の段落が入力を断る（刺激の段落とは別の希望を退けた）   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
     if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
         if len(ub & _k3_bigrams(t)) < 2:
@@ -6486,7 +6491,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and body.get("_k3Opp")
-          and (k3_oppfb := k3_opp_fallback([m["content"] for m in history if m.get("role") == "user"] + [user_text])) is not None):
+          and (k3_oppfb := k3_opp_fallback([m["content"] for m in history if m.get("role") == "user"] + [user_text], avoid_quotes=list(body.get("_k3PriorQuotes") or []))) is not None):
         claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
         if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
             lv3 = (claim, dict(lv3[1], k3OppFallback=True))
