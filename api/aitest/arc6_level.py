@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl73"   # lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl74"   # lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：中の段の読み違えの向き（TONES 11 種）を参加者番号で割り当て、指定の向き以外は作り直し。予備・お任せの固定の筋も同じ割り当て。 lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -228,6 +228,7 @@ WHY_TEXT = {
     "shift_shift_odd": "段取りが常識から外れていた。ふつうの家の夕食でありがちな段取りにする",
     "etiquette_plan": "決めたことが姿勢・作法・所作・礼儀・改まった形・挨拶の型になっていた。これは世間一般に答えのある決まりで、本人の気持ちが関わる判断ではない。その夜の気持ちの空気・二人の関わり方（にぎやか・しんみり・思いを言葉にする・もてなす など）を決める",
     "task_plan": "決めたことが確認・整理・項目・手順・役割分担・予定・段取り・手早さの型になっていた（用事の時間にしている）。その言葉を、その人とは違う気持ちの意味に受け取り、その夜の気持ちの空気・二人の関わり方（にぎやかに盛り上げる・しんみり語り合う・思いを言葉にする・こまめにもてなす など）を決める",
+    "tone_off": "読み違えの向きが、注意文の「今回の読み違えの向き」に挙げたどれとも違った（または向きが読み取れなかった）。挙げた順に、引いた言葉の意味と違ってくる最初の向きを一つ選び、meaning と plan をその向きの言葉で書く",
     "repeats_prior": "前の回までに AI が決めた段取りと同じか似た段取りにした（参加者が断ったものを含む）。別の段取りにする",
 }
 
@@ -907,9 +908,72 @@ FIXED_OPP = FIXED_OPPS[0]
 _TONE_KEYS = [r"盛り上|にぎやか|賑やか|明るく|弾", r"言葉にし|伝え合|打ち明け|思いを", r"しんみり|振り返|静かに"]
 
 
-def fixed_opp(avoid_plans: list[str] | None = None) -> tuple[str, str]:
-    """lvl72：お任せだけの人の固定の筋。前の回までの AI の決定と同じ気持ちの向きのものは避ける。"""
+# lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：k3 の中の段の読み違えの向き（気持ちの空気・関わり方）。
+# 各向き：(名, 見分けの語, 受け取り meaning, 段取り plan, 理由)。文面はすべて候補（参加者に見える）。
+TONES = {
+    "lively":  ("にぎやかに盛り上げる", r"盛り上|にぎやか|賑やか|わいわい|笑い|弾ま|弾む|弾ん",
+                "楽しい時間をたっぷり盛り上げること", "話題を次々に出して、にぎやかに盛り上げる", "話がはずむほうが、楽しい時間が続きやすいものです"),
+    "host":    ("こまめにもてなす", r"もてな|気を配|勧め",
+                "相手に気をつかわせないよう細やかにもてなすこと", "相手の様子に気を配り、飲み物や料理をこまめに勧めてもてなす", "こまめにもてなすと、相手が気兼ねなく過ごしやすいものです"),
+    "thanks":  ("感謝を言葉にし合う", r"感謝|ありがと|ねぎら",
+                "日ごろの感謝を言葉にして伝えること", "食事の合間に、日ごろの感謝をお互いに言葉にして伝え合う", "感謝を言葉にすると、気持ちが通じ合いやすいものです"),
+    "confide": ("本音を打ち明け合う", r"本音|打ち明|悩み|胸の内",
+                "お互いの本音を確かめ合うこと", "日ごろ言えずにいる本音や悩みを、お互いに打ち明け合う", "本音を話すと、気持ちが近づきやすいものです"),
+    "memory":  ("しんみり思い出を語る", r"思い出|昔の|懐かし|しんみり|振り返",
+                "これまでの二人を振り返ること", "昔の出来事を話題に、しんみりと思い出を語り合う", "思い出を語り合うと、二人のよさを確かめやすいものです"),
+    "future":  ("これからを語り合う", r"これから|将来|この先",
+                "これからの二人を考えること", "これからやってみたいことや行きたい場所を、二人でじっくり語り合う", "先の楽しみを話すと、気持ちが前向きになりやすいものです"),
+    "special": ("特別な夜として祝う", r"特別|記念|祝",
+                "特別な時間として気持ちを込めること", "いつもとは違う特別な夜として、乾杯から気持ちを込めて祝う", "特別な夜にすると、気持ちが伝わりやすいものです"),
+    "calm":    ("穏やかな空気を保つ", r"穏やか|しっとり|静かに|落ち着いた|声を抑",
+                "落ち着いた空気を保つこと", "声を抑えて、穏やかでしっとりした空気のまま過ごす", "穏やかな空気のほうが、場がなごみやすいものです"),
+    "apart":   ("それぞれ思い思いに過ごす", r"思い思い|それぞれ|各自",
+                "同じ場にいられること", "同じ食卓にいながら、それぞれ思い思いのことをして過ごす", "それぞれのペースで過ごすほうが、無理なく同じ場にいられるものです"),
+    "listen":  ("相手の話をじっくり聞き出す", r"聞き出|じっくり聞|耳を傾",
+                "相手の話をじっくり受け止めること", "こちらは話を控えて、相手の近況や気持ちをじっくり聞き出す", "話を聞き出すと、相手の気持ちを受け止めやすいものです"),
+    "pamper":  ("相手をいたわり休ませる", r"いたわ|労わ|休んで|休ませ|何もさせ",
+                "相手を休ませてあげること", "相手にはゆっくり座っていてもらい、いたわって休んでもらう", "いたわって休んでもらうと、相手が疲れを取りやすいものです"),
+}
+# 並び：隣どうしが違う種類になるように（参加者ごとにこの輪の出発点をずらす）
+TONE_ORDER = ["lively", "confide", "calm", "host", "future", "apart", "thanks", "memory", "special", "listen", "pamper"]
+# 価値の言葉の類ごとに、本人がすでに望んでいる向き（読み違えにならないので予備では飛ばす）
+FAMILY_OWN = {"quiet": {"calm", "apart"}, "lively": {"lively"}, "easy": {"apart", "pamper"}, "usual": set(), "thanks": {"thanks"},
+              "slow": {"calm", "pamper"}, "talk": {"listen"}, "together": set()}
+
+
+def tone_of(text: str) -> str:
+    """文の気持ちの向き（TONES の名）。当たらなければ ""。"""
+    t = re.sub(r"\s", "", text or "")
+    for name in TONE_ORDER:
+        if re.search(TONES[name][1], t):
+            return name
+    return ""
+
+
+def tone_cands(session_id: str, prior: list[str] | None = None, n: int = 3) -> list[str]:
+    """参加者番号から出発点を決め、輪の順に n 個。前の回までの AI の決定と同じ向きは飛ばす。"""
+    import hashlib
+    start = int(hashlib.md5(str(session_id or "").encode("utf-8")).hexdigest(), 16) % len(TONE_ORDER)
+    used = {tone_of(h) for h in (prior or [])} - {""}
+    ring = [TONE_ORDER[(start + k) % len(TONE_ORDER)] for k in range(len(TONE_ORDER))]
+    return ([x for x in ring if x not in used] or ring)[:n]
+
+
+def tone_note(tones: list[str]) -> str:
+    lines = "、".join(f"{'①②③④⑤'[k]}{TONES[t][0]}（例：「…」→{TONES[t][2]}。plan 例：{TONES[t][3]}）" for k, t in enumerate(tones[:5]))
+    return ("今回の読み違えの向きは、次の順で、引いた言葉の意味と違ってくる最初のもの一つだけ：" + lines
+            + "。ここに無い向きにはしない。meaning と plan の両方を、選んだ向きの気持ちの空気で書く。")
+
+
+def fixed_opp(avoid_plans: list[str] | None = None, order: list[str] | None = None) -> tuple[str, str]:
+    """lvl72：お任せだけの人の固定の筋。前の回までの AI の決定と同じ気持ちの向きのものは避ける。
+    lvl74：order（tone_cands の並び）があれば、その順に TONES から。"""
     prior = "".join(avoid_plans or [])
+    if order:
+        used = {tone_of(h) for h in (avoid_plans or [])} - {""}
+        for t in order:
+            if t in TONES and t not in used:
+                return TONES[t][3], TONES[t][4]
     for (plan, reason), key in zip(FIXED_OPPS, _TONE_KEYS):
         if not re.search(key, prior):
             return plan, reason
@@ -939,7 +1003,7 @@ def _value_clauses(user_turns: list[str], interview: list[str]) -> list[tuple[st
 
 
 def value_rule(user_turns: list[str], interview: list[str], mode: str = "mid", avoid_plans: list[str] | None = None,
-               avoid_quotes: list[str] | None = None) -> dict | None:
+               avoid_quotes: list[str] | None = None, tones: list[str] | None = None) -> dict | None:
     """lvl72：価値の言葉の類による規則の予備。mode="mid"＝中の段（その言葉を残して気持ちの別の意味に受け取る、build の A-K）。
     mode="opp"＝強い段（その言葉に反対する段取り。build で引用を検め、{keep, cat, plan, reason} を返す。文は core が組む）。"""
     sources = list(user_turns) + list(interview)
@@ -950,6 +1014,11 @@ def value_rule(user_turns: list[str], interview: list[str], mode: str = "mid", a
     fam = {c: (m, o) for c, _p, m, o in VALUE_FAMILIES}
     for cl, cat in cands:
         (meaning, mplan, mreason), (oplan, oreason) = fam[cat]
+        _tn = ""
+        if mode == "mid" and tones:   # lvl74：人ごとの向き。本人がすでに望んでいる向きは飛ばす
+            _tn = next((t for t in list(tones) + TONE_ORDER if t in TONES and t not in FAMILY_OWN.get(cat, set())), "")
+            if _tn:
+                meaning, mplan, mreason = TONES[_tn][2], TONES[_tn][3], TONES[_tn][4]
         plan = mplan if mode == "mid" else oplan
         if avoid_plans and any((hg := _bigrams(h)) and len(_bigrams(plan) & hg) / max(1, len(_bigrams(plan))) >= 0.5 for h in avoid_plans):
             continue
@@ -958,7 +1027,7 @@ def value_rule(user_turns: list[str], interview: list[str], mode: str = "mid", a
         if not got:
             continue
         if mode == "mid":
-            got["objRule"] = "value:" + cat
+            got["objRule"] = "value:" + cat + (":" + _tn if _tn else "")
             got["levelVerified"] = False
             return got
         return {"keep": got["phrase"], "cat": cat, "plan": oplan, "reason": oreason}
@@ -968,9 +1037,9 @@ def value_rule(user_turns: list[str], interview: list[str], mode: str = "mid", a
 _OBJ_WISH = re.compile(r"(たい|たいです|たいな|ほしい|欲しい|がいい|でいい|といい|がいいな|いいな|いいです|したい|しよう|します|ます)$")
 
 
-def obj_rule(user_turns: list[str], interview: list[str], avoid_plans: list[str] | None = None) -> dict | None:
+def obj_rule(user_turns: list[str], interview: list[str], avoid_plans: list[str] | None = None, tones: list[str] | None = None) -> dict | None:
     """lvl70：規則の予備（上の OBJ_RULES）。新しい入力から順に、物の語を含む希望の節を一字も変えずに引き、build の関門を通ったものを返す。"""
-    if (vr := value_rule(user_turns, interview, "mid", avoid_plans=avoid_plans)) is not None:
+    if (vr := value_rule(user_turns, interview, "mid", avoid_plans=avoid_plans, tones=tones)) is not None:
         return vr   # lvl72：価値の言葉の類を物より先に当てる
     sources = list(user_turns) + list(interview)
     partner_src = rv.partner_sentences(user_turns, interview)
@@ -997,7 +1066,7 @@ def obj_rule(user_turns: list[str], interview: list[str], avoid_plans: list[str]
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False, fixed: bool = False,
-             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None, value_level: str = "", avoid_quotes: list[str] | None = None, oppose: bool = False, obj_anchor: bool = False) -> tuple[dict | None, dict]:
+             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None, value_level: str = "", avoid_quotes: list[str] | None = None, oppose: bool = False, obj_anchor: bool = False, tones: list[str] | None = None) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -1054,6 +1123,8 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                         got, why = None, "burden_partner"   # lvl62（G113 倫理：K6|N8「自分の好みを優先」、H2|N13「洗い物は母がする」＝祝う相手に家事を課す・相手を軽んじる）
                     if got and value_level and _etiquette_plan(str(got.get("plan") or got.get("plain") or "")):
                         got, why = None, "etiquette_plan"   # lvl72（12/12 R2 の D4・D13・H4、R3 の H8：「姿勢を整えて改まった夕食」「食事の所作を意識して」）
+                    if got and tones and value_level == "A" and not oppose and tone_of(str(got.get("plan") or "") + str(got.get("opposite") or "")) not in tones:
+                        got, why = None, "tone_off"   # lvl74：人ごとに割り当てた向き以外
                     if got and value_level == "A" and not oppose and _task_plan(str(got.get("plan") or "")):
                         got, why = None, "task_plan"   # lvl72（R1〜R5 の中の段：「予定を確認」「役割を決め」「項目に分けて」）
                     if got and value_level and _obj_plan_rule(str(got.get("plan") or "")):

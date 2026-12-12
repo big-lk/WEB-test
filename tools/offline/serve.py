@@ -126,10 +126,13 @@ class OfflineHandler(core.Handler):
                     from api.aitest import arc6_level as _lv
                     if "fast" in body:   # 12/11：補助の呼び出しを Haiku に回さない（残高の無いとき）
                         os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast") else "0"
+                    _k3b = {}
+                    if body.get("k3Mid"):
+                        core.k3_mid_note(_k3b, str(body.get("toneSid", "")), list(body.get("decided", [])))
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),
                                             list(body.get("userTurns", [])), list(body.get("interview", [])), decided=list(body.get("decided", [])) or None,
                                             calib=bool(body.get("calib")), fixed=bool(body.get("fixed")),
-                                            note=((lambda b: (core.k3_mid_note(b), b["_k3Note"])[1])({}) if body.get("k3Mid") else str(body.get("note", "")))[:1500], k_replace=bool(body.get("kReplace")),
+                                            note=(_k3b["_k3Note"] if body.get("k3Mid") else str(body.get("note", "")))[:1500], tones=(_k3b.get("_k3Tones") if body.get("k3Mid") else None), k_replace=bool(body.get("kReplace")),
                                             value_level=str(body.get("valueLevel", "")), avoid_plans=list(body.get("avoidPlans", [])) or None,
                                             recent=list(body.get("recent", [])) or None, obj_anchor=bool(body.get("k3Mid")))
                     self.send_json(200, {"got": got, "log": log})

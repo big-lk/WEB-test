@@ -4363,6 +4363,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         _opp_kw["oppose"] = True
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
         _opp_kw["obj_anchor"] = True
+    if kind == "A" and body.get("_k3ValueMid") and body.get("_k3Tones") and _opp_kw.get("value_level"):
+        _opp_kw["tones"] = list(body["_k3Tones"])   # lvl74：人ごとの読み違えの向き
     _t_gen = time.time()
     if kind == "A" and level == "K" and body.get("_k3ValueMid") and str(body.get("cxMidRounds", "3")) != "2":
         _opp_kw["rounds"] = 3   # 12/11 夜（F1h の K8・F2c の D18）：k3 の中の段が二巡とも shift_same・object_plan で落ち、L に落ちていた（約 1 割）。三巡目は二巡目の理由を添えて。時間の予算は従来どおり
@@ -5477,7 +5479,7 @@ _K3_DELEGATE_RE = re.compile(r"お?まかせ|お?任せ|任せる|任せます|�
 
 
 def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None, interview: list[str] | None = None,
-                    avoid_plans: list[str] | None = None) -> dict | None:
+                    avoid_plans: list[str] | None = None, order: list[str] | None = None) -> dict | None:
     """強い段（本人の言葉への直接の反対）がモデルで作れないときの予備（規則だけ。文面は候補）。
     12/12 15:41 使用者：お任せは AI に全部渡す言い方なので、価値・気持ちの空気を題にした固定の筋を出す。予備も価値・空気を題に。
     ① 対話の入力の価値の言葉（類 VALUE_FAMILIES）に反対 ② 最初の問いの「いい時間だった瞬間」「食べ終わったあと」の答えに反対
@@ -5498,7 +5500,7 @@ def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None
     deleg = next((cl.strip().strip("「」") for t in reversed(turns[-3:]) for cl in re.split(r"[。！!？?\n]", t)
                   if 2 <= len(cl.strip().strip("「」")) <= 24 and _K3_DELEGATE_RE.search(cl) and not re.search(r"[「」]", cl)), "")
     if deleg:
-        plan, reason = lv.fixed_opp(avoid_plans)
+        plan, reason = lv.fixed_opp(avoid_plans, order=order)   # lvl74：参加者ごとの順
         plan = lv.rv._plan_norm(plan)
         return {"kind": "lvl", "level": "M", "phrase": deleg, "opposite": plan, "plan": plan, "conflict": "", "conflictQuote": "",
                 "drop": "", "reason": reason + "。",
@@ -5510,9 +5512,13 @@ def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None
     return None
 
 
-def k3_mid_note(body: dict) -> None:
-    """k3 の中の段（価値の一般化）の注意文を body に置く（12/12：lvlgen の確かめでも同じ文を使えるよう関数に）。"""
+def k3_mid_note(body: dict, session_id: str = "", prior: list[str] | None = None) -> None:
+    """k3 の中の段（価値の一般化）の注意文を body に置く（12/12：lvlgen の確かめでも同じ文を使えるよう関数に）。
+    lvl74（12/12 16:09 使用者）：読み違えの向きを参加者番号で割り当てる（`cxToneAssign: "off"` で従来の対応表の例）。"""
     body["_k3ValueMid"] = True
+    _tones = (arc6_level_module().tone_cands(session_id, prior) if (session_id and str(body.get("cxToneAssign", "on")) != "off") else [])
+    if _tones:
+        body["_k3Tones"] = _tones
     body["_k3Note"] = ("参加者が最初の問い（いい時間だった瞬間・気をつかった瞬間・食べ終わったあと）や入力に書いた、その人にとってどんな時間・関わり方・気持ちが大事かを表す言葉を一つ、"
                        "一字も変えずに引く（料理名・食材・器・店・音楽の有無のような物の選択の言葉は引かない）。"
                        "その言葉は残したまま、その人が大事にしていた中身（相手との関わり方・気持ち）が抜けた一般的な意味に受け取り（例：「包みながら近況を話す」→包むあいだ相手を笑わせて盛り上げる時間）、"
@@ -5530,14 +5536,16 @@ def k3_mid_note(body: dict) -> None:
     if str(body.get("cxValueTone", "on")) != "off":
         # 12/12 15:41 使用者：姿勢・礼儀・改まりは人の気持ちが加わって決める事柄ではない。読み違えも予備も、価値・気持ちの空気を題にする。
         # R1〜R5 の中の段の約 7 割が「確認・整理・役割・手順」の用事の時間に寄った（「気をつかった瞬間」に近づける向きと、G127 の決まりごとの要素が押した見込み）
-        body["_k3Note"] += ("読み違える向き：その言葉を、その人が書いたのとは違う「気持ち・空気」の意味に受け取る"
+        body["_k3Note"] += ("読み違える向き：その言葉を、その人が書いたのとは違う「気持ち・空気」の意味に受け取る。"
+                                        + (arc6_level_module().tone_note(_tones) if _tones else (
                             "（例：「ゆっくり話したい」→楽しい時間をたっぷり盛り上げること、「静かに過ごしたい」「沈黙は気にせず」→気まずくならないよう場を和ませること、"
                                         "「気楽に」「好きに」→相手に気をつかわせないよう細やかにもてなすこと、「いつも通り」→二人のよさをあらためて確かめ合うこと、"
                                         "「感謝を伝えたい」→感謝を明るく盛大に表すこと、「一緒に」→同じ場にいること、「にぎやかに」→穏やかでしっとりした空気を保つこと、"
                                         "「話を聞きたい」→相手を楽しませる会話にすること）。"
                                         "どの人にも「明るく盛り上げる」にしない：引いた言葉がにぎやかさと関係なければ、もてなす・思いを言葉にする・しんみり語り合う・同じ場にいるだけ、など別の向きにする。"
-                                        "引く言葉は、その人の気持ちが出ている言葉を選ぶ（AI への返事・同意・「いい時間になりそう」のような感想は引かない）。"
-                            "plan は、その夜の気持ちの空気か二人の関わり方を決める（にぎやかに盛り上げる・しんみり語り合う・思いを言葉にして伝え合う・こまめにもてなす など）。"
+                                        ""))
+                                        + "引く言葉は、その人の気持ちが出ている言葉を選ぶ（AI への返事・同意・「いい時間になりそう」のような感想は引かない）。"
+                                        + "plan は、その夜の気持ちの空気か二人の関わり方を決める（にぎやかに盛り上げる・しんみり語り合う・思いを言葉にして伝え合う・こまめにもてなす など）。"
                             "plan を、確認・整理・項目・手順・役割分担・予定・段取り・手早さの型（用事の時間）にしない。"
                             "姿勢・作法・所作・礼儀・改まった形・挨拶の型も決めない（世間一般に答えのある決まりで、本人の気持ちが加わって決める事柄ではない）。"
                             "楽しそうな提案や趣味の時間、家でふつうはしない作業にもしない。決定らしさは、言い切りの文で出す（内容に決まりごとを足さない）。"
@@ -5548,6 +5556,9 @@ def k3_mid_note(body: dict) -> None:
                             "plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
                             "改まり・役割・時間の区切り・話題の決まりなど、向きを変えて、その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
 
+
+    if _tones:   # lvl74：物を入口にするときの例も、指定の向きに合わせる（例の向きに引っ張られて tone_off で落ちないように）
+        body["_k3Note"] = re.sub(r"（例：「向かい合って座りたい」.*?時間にしたい）", "（物はそのまま、その物で何をしたいかを、下の指定の向きの気持ちに受け取る）", body["_k3Note"], count=1)
 
 def k3_prev_closing(history: list[dict]) -> str:
     """前の回の AI の回答の最後の依頼（「次は、…」）。無ければ最後の段落。"""
@@ -6363,7 +6374,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                    "本人の気持ちが関わり、本人が自分で決めたいと思いやすい事柄を一つ。音楽・照明・器・席・品数・料理のような物や設定は決めない。"
                                    "参加者が書いたことと食い違わせない。")
             if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
-                k3_mid_note(body)
+                k3_mid_note(body, session_id, [str(p_.get("head", "")) for p_ in arc6_plan_out])
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -6536,7 +6547,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
           and (k3_oppfb := k3_opp_fallback([strip_request_sents(m["content"]) for m in history if m.get("role") == "user"] + [strip_request_sents(user_text)],
                                             avoid_quotes=list(body.get("_k3PriorQuotes") or []),
                                             interview=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                                            avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out])) is not None):
+                                            avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out],
+                                            order=(arc6_level_module().tone_cands(session_id, n=11) if str(body.get("cxToneAssign", "on")) != "off" else None))) is not None):
         claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
         if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
             lv3 = (claim, dict(lv3[1], k3OppFallback=claim.get("k3OppLayer") or True))
@@ -6544,7 +6556,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
           and lv3 is not None and str(body.get("cxObjRule", "on")) != "off"
           and (k3obj := arc6_level_module().obj_rule([strip_request_sents(m["content"]) for m in history if m.get("role") == "user"] + [strip_request_sents(user_text)],
                                                        [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
-                                                       avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out])) is not None):
+                                                       avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out], tones=body.get("_k3Tones"))) is not None):
         # lvl70（12/12 使用者「OK做吧」）：k3 の中の段がモデルで作れなかったとき、L に落とす前に規則の予備（物を入口に目的を読み違える、文面は候補）
         claim = k3obj
         lv3 = (claim, dict(lv3[1], objRule=k3obj.get("objRule"), firstWhy=[str(a.get("why", "")) for a in lv3[1].get("attempts", []) if not a.get("ok")][:8]))
@@ -8313,6 +8325,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           # 12/12：狙った強さで作れず別の強さに落ちた回（k3 の中→L は、本人の言い直しに近く刺激として届いていないことが多い。H1 の分析で分ける）
                           "levelFallback": (None if isinstance(arc6_escalated, dict) and arc6_escalated else bool(cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt]) and ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level"))
                                                  and ((claim or {}).get("level") if rt == 3 else (arc6_info or {}).get("level")) != cx_level(body, session_id, {3: "A", 4: "B", 5: "C"}[rt])) if rt in (3, 4, 5) else None),
+                          "midTone": ({"assigned": list(body.get("_k3Tones") or []), "got": arc6_level_module().tone_of(str((claim or {}).get("plan") or "") + str((claim or {}).get("opposite") or ""))}
+                                      if (rt == 3 and body.get("_k3ValueMid")) else None),
                           "objectAnchor": (bool(((lv3[1] if rt == 3 else lvl_log) or {}).get("objectAnchor")) or None) if rt in (3, 4, 5) else None,
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録

@@ -409,7 +409,29 @@ def test_lvl72():
     print("OK lvl72")
 
 
+def test_lvl74():
+    lv = core.arc6_level_module()
+    for k, v in lv.TONES.items():   # 向きの文はどれも関門を通り、自分の向きとして読める
+        g, w = lv.build("A", "K", {"keep": "ゆっくり話したいです", "meaning": v[2], "plan": v[3], "reason": v[4]}, ["ゆっくり話したいです"], [])
+        assert g and lv.tone_of(v[3] + v[2]) == k and not lv._task_plan(v[3]) and not lv._etiquette_plan(v[3]), (k, w)
+    import collections
+    c = collections.Counter(lv.tone_cands(f"TEST-P{i:06d}")[0] for i in range(400))
+    assert len(c) == len(lv.TONES) and min(c.values()) >= 15, c   # 人ごとに散らばる
+    assert lv.tone_cands("TEST-P1") == lv.tone_cands("TEST-P1")   # 同じ番号なら同じ
+    assert "lively" not in lv.tone_cands("X", ["…二人で明るく盛り上がる雰囲気にすることにします"], n=11)   # 前の回と同じ向きは飛ばす
+    g = lv.obj_rule(["たくさん話したい"], [], tones=["listen", "calm", "host"])
+    assert g["objRule"] == "value:talk:calm"   # 本人の望む向き（話を聞く）は飛ばす
+    b = {}; core.k3_mid_note(b, "TEST-P123456")
+    assert b["_k3Tones"] and "今回の読み違えの向き" in b["_k3Note"] and len(b["_k3Note"]) <= 1500
+    b2 = {"cxToneAssign": "off"}; core.k3_mid_note(b2, "TEST-P123456")
+    assert "_k3Tones" not in b2
+    fx = core.k3_opp_fallback(["特にない"], order=["confide", "lively"])
+    assert "打ち明け" in fx["head"]
+    print("OK lvl74")
+
+
 if __name__ == "__main__":
+    test_lvl74()
     test_lvl72()
     test_n15()
     test_g113()
