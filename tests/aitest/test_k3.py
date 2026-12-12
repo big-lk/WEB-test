@@ -59,7 +59,12 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    fx = core.k3_opp_fallback(["そのままでいいよ", "特にない"])   # lvl72：お任せだけの人は固定の筋（気持ちの空気を題に）
+    assert fx and fx["k3OppLayer"] == "fixed" and fx["fixedScript"] and "盛り上げる" in fx["head"]
+    assert core.k3_opp_fallback(["そのままでいいよ"]) is None
+    iv = ["後輩", "先週", "二人で鍋をつつきながら、ぼーっとテレビを見ていた時", "仕事の話", "キムチ鍋", ""]
+    fi = core.k3_opp_fallback(["当日の流れもおまかせで"], interview=iv)
+    assert fi and fi["k3OppLayer"] == "interview" and fi["head"].startswith("「二人で鍋をつつきながら、ぼーっとテレビを見ていた時」がいい時間だったとのことでしたが")
     print("OK k3 resp")
 
 
@@ -221,7 +226,7 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
@@ -250,7 +255,7 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
@@ -279,7 +284,7 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
@@ -312,7 +317,7 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
@@ -340,7 +345,7 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
@@ -386,11 +391,26 @@ def test_k3_resp():
     assert core.k3_prev_closing([{"role": "assistant", "content": "本文。\n\n次は、流れを書いてください。"}]) == "次は、流れを書いてください。"
     fb = core.k3_opp_fallback(["特にないよ", "流れも任せるよ、出前で気楽にやろう", "そのままでいいよ、相手も気楽でいいと思う"])
     assert fb and fb["phrase"] == "出前で気楽にやろう" and core.OPPOSE_HEAD_RE.match(fb["head"])
-    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"]) is None
+    assert core.k3_opp_fallback(["そのままでいいよ", "特にない"])["k3OppLayer"] == "fixed"
     print("OK k3 resp")
 
 
+def test_lvl72():
+    lv = core.arc6_level_module()
+    assert lv._etiquette_plan("姿勢を整えて改まった夕食にする") and lv._etiquette_plan("食事の所作を意識して静かに食べる")
+    assert lv._task_plan("翌日の予定を二人で確認する") and lv._task_plan("包む担当と焼く担当を決める")
+    assert not lv._task_plan("話題を次々に出して、にぎやかに盛り上げる") and not lv._etiquette_plan("日ごろの思いを、お互いにあらためて言葉にして伝え合う")
+    for cat, _p, m, o in lv.VALUE_FAMILIES:   # 予備の文は、それ自身が禁じた型に当たらない
+        assert not lv._task_plan(m[1]) and not lv._etiquette_plan(m[1] + o[0]), cat
+    for r in lv.OBJ_RULES:
+        assert not lv._task_plan(r[3]) and not lv._etiquette_plan(r[3]), r[0]
+    g = lv.obj_rule(["しずかなのはさけたいです。たくさん話したい"], [])
+    assert g and g["phrase"] == "たくさん話したい" and g["objRule"] == "value:talk"   # 打ち消しの文（静かなのは避けたい）は引かない
+    print("OK lvl72")
+
+
 if __name__ == "__main__":
+    test_lvl72()
     test_n15()
     test_g113()
     test_k3_resp()
@@ -680,13 +700,15 @@ def test_obj_rule():
     """lvl70：中の段の規則の予備。物の言葉をそのまま引き、具体的な物から当てる。物の語が無ければ None。"""
     import arc6_level as L
     g = L.obj_rule(["いつもどおり、並んでテレビを見たいです。"], ["母", "先月", "x", "x", "x", "x"])
-    assert g and g["objRule"] == "screen" and g["phrase"] == "いつもどおり、並んでテレビを見たいです" and g["level"] == "K", g
+    assert g and g["objRule"] == "value:usual" and g["phrase"] == "いつもどおり、並んでテレビを見たいです" and g["level"] == "K", g   # lvl72：価値の言葉を物より先に
+    g0 = L.obj_rule(["並んでテレビを見たいです。"], ["母", "先月", "x", "x", "x", "x"])
+    assert g0 and g0["objRule"] == "screen", g0
     assert "この前提で進めます。" in g["head"]
     assert L.obj_rule(["特にない。任せる"], ["友人", "先週", "x", "x", "x", "x"]) is None
     g2 = L.obj_rule(["特にない"], ["友人", "先週", "食後にお茶を飲みたい", "x", "x", "x"])
     assert g2 and g2["objRule"] == "tea", g2
     # 前の回と同じ段取りは避ける
-    g3 = L.obj_rule(["食後にお茶を飲みたい。"], [], avoid_plans=["お茶の時間に、今日よかったことを一言ずつ言ってから片付けに移ることにします。"])
+    g3 = L.obj_rule(["食後にお茶を飲みたい。"], [], avoid_plans=["お茶を飲みながら、今日うれしかったことをお互いに言葉にして伝え合うことにします。"])
     assert g3 is None, g3
 
 

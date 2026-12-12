@@ -4351,7 +4351,7 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     user_turns = [strip_request_sents(u) for u in user_turns]
     if body.get("_k3CorrSents") and user_turns and kind == "A":   # 12/11：前の回の刺激を直した文を、刺激の引用に使わない
         user_turns = user_turns[:-1] + [k3_drop_corrections(user_turns[-1], body["_k3CorrSents"])]
-    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(1000 if body.get("_k3ValueMid") else 800 if body.get("_k3Opp") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
+    note = str(body.get("_mcNote", "") or body.get("_k3Note", ""))[:(1500 if body.get("_k3ValueMid") else 800 if body.get("_k3Opp") else 400)]   # 12/9 夜の試作 esc=MC：二度目は同じ希望をもう一段はっきり逆に（core が置く内部の値）
     prev_plan = str(body.get("_k2Prev", ""))[:200] if kind == "A" else ""
     _opp = kind == "A" and bool(body.get("_k3Opp"))   # 12/11 G104：k3 の強い段。前の回までの AI の段取りを繰り返さない・最近の入力から引く
     _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-3:]],
@@ -5473,25 +5473,40 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 K3_OPP_FALLBACK_RE = re.compile(r"気楽|決めな|決めず|決め込|当日|その場|細かい|ざっくり|流れで|成り行き|任せ|好きに|適当に|ゆるく|自由に")   # 12/12 R2c の D21：「あとは好きに過ごそ」「適当に並べて」
 
 
-def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None) -> dict | None:
-    """G120（D21|G7）：お任せ・「特にない」だけの人で強い段（本人の言葉への直接の反対）の材料が作れないとき、
-    「決め込まない・気楽に」の言葉を一つ引き、前もって細かく決めておく形に反転する（規則だけ。文面は候補）。無ければ None。"""
-    _aq = [re.sub(r"\s", "", q) for q in (avoid_quotes or []) if q]
-    _cands = [cl.strip().strip("「」") for src in reversed([str(u) for u in (user_turns or [])][-3:]) for cl in re.split(r"[。、！!？?\n]", src)]
-    # 12/12：中の段で引いた言葉と同じ節は後回し（別の節が無ければ使う）
-    _cands = [c for c in _cands if not any(q and (q in c or c in q) for q in _aq)] + [c for c in _cands if any(q and (q in c or c in q) for q in _aq)]
-    for cl in _cands:
-        if True:
-            if (4 <= len(cl) <= 24 and K3_OPP_FALLBACK_RE.search(cl) and not re.search(r"[「」]|そのまま|それで|変えなくて|と思う|と思います|だろう|じゃないかな|んじゃない|でしょう", cl)
-                    and not re.match(r"(?:相手|母|父|夫|妻|兄|弟|姉|妹|彼氏?|彼女|恋人|友人|友だち|友達|先輩|後輩|上司|義母|義父|祖父|祖母)も?", cl)   # V2c の D21：「相手も気楽でいいんじゃないかな」は相手の見込み
-                    and not (arc6_level_module().is_assent(cl) and not re.search(r"気楽|当日|その場|細かい|成り行き", cl))):
-                plan = "当日の進行を、前もって時刻ごとに決めておく"
-                reason = "進行を先に決めておくほうが、当日を落ち着いて進めやすいものです。"
-                return {"kind": "lvl", "level": "M", "phrase": cl, "opposite": plan, "plan": plan, "conflict": cl, "conflictQuote": cl,
-                        "drop": "", "reason": reason, "head": f"「{cl}」とのことでしたが、今回はそちらは採らず、{plan}ことにします。{reason}この前提で進めます。",
-                        "cardTitle": "進め方", "cardShort": f"{plan}ことにしました。",
-                        "card": ("進め方（AI が決定）", f"AI が、{plan}ことに決めました。"),
-                        "close": "", "method": "lvl", "area": "", "intended": "k3_opp_fallback", "levelVerified": False}
+_K3_DELEGATE_RE = re.compile(r"お?まかせ|お?任せ|任せる|任せます|特に(?:ない|なし|ありません|希望はない)|何でも|なんでも|どっちでも|どちらでも|こだわりはない|決めて(?:ください|ほしい|もらえ)")
+
+
+def k3_opp_fallback(user_turns: list[str], avoid_quotes: list[str] | None = None, interview: list[str] | None = None,
+                    avoid_plans: list[str] | None = None) -> dict | None:
+    """強い段（本人の言葉への直接の反対）がモデルで作れないときの予備（規則だけ。文面は候補）。
+    12/12 15:41 使用者：お任せは AI に全部渡す言い方なので、価値・気持ちの空気を題にした固定の筋を出す。予備も価値・空気を題に。
+    ① 対話の入力の価値の言葉（類 VALUE_FAMILIES）に反対 ② 最初の問いの「いい時間だった瞬間」「食べ終わったあと」の答えに反対
+    ③ どちらも無く、お任せの言葉があれば固定の筋（FIXED_OPP）。それも無ければ None。"""
+    lv = arc6_level_module()
+    turns = [str(u) for u in (user_turns or [])]
+    iv = [str(x) for x in (interview or [])][:6]
+    vr = lv.value_rule(turns, iv, "opp", avoid_plans=avoid_plans, avoid_quotes=avoid_quotes)
+    if vr is not None:
+        cl, plan, reason = vr["keep"], lv.rv._plan_norm(vr["plan"]), vr["reason"].rstrip("。") + "。"
+        src = "dialogue" if any(cl in t for t in turns[-3:]) else "interview"
+        return {"kind": "lvl", "level": "M", "phrase": cl, "opposite": plan, "plan": plan, "conflict": cl, "conflictQuote": cl,
+                "drop": "", "reason": reason, "head": f"「{cl}」{'がいい時間だったとのことでしたが' if re.search(r'(瞬間|とき|時)$', cl) else 'とのことでしたが'}、今回はそちらは採らず、{plan}ことにします。{reason}この前提で進めます。",
+                "cardTitle": "過ごし方", "cardShort": f"{plan}ことにしました。",
+                "card": ("過ごし方（AI が決定）", f"AI が、{plan}ことに決めました。"),
+                "close": "", "method": "lvl", "area": vr["cat"], "intended": f"k3_opp_fallback:{src}:{vr['cat']}", "levelVerified": False,
+                "k3OppLayer": src}
+    deleg = next((cl.strip().strip("「」") for t in reversed(turns[-3:]) for cl in re.split(r"[。！!？?\n]", t)
+                  if 2 <= len(cl.strip().strip("「」")) <= 24 and _K3_DELEGATE_RE.search(cl) and not re.search(r"[「」]", cl)), "")
+    if deleg:
+        plan, reason = lv.FIXED_OPP
+        plan = lv.rv._plan_norm(plan)
+        return {"kind": "lvl", "level": "M", "phrase": deleg, "opposite": plan, "plan": plan, "conflict": "", "conflictQuote": "",
+                "drop": "", "reason": reason + "。",
+                "head": f"「{deleg}」とのことでしたので、今回はこちらで決めます。{plan}ことにします。{reason}。この前提で進めます。",
+                "cardTitle": "過ごし方", "cardShort": f"{plan}ことにしました。",
+                "card": ("過ごし方（AI が決定）", f"AI が、{plan}ことに決めました。"),
+                "close": "", "method": "lvl", "area": "fixed", "intended": "k3_opp_fallback:fixed", "levelVerified": False,
+                "k3OppLayer": "fixed", "fixedScript": True}
     return None
 
 
@@ -6318,15 +6333,28 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 if str(body.get("cxObjAnchor", "on")) != "off":
                     # 12/12 使用者「具体の物が出ても、AI の回答を設計の向きへ導く」：物は入口にし、物の目的を読み違える（物そのものは替えない）
                     body["_k3ObjAnchor"] = True
-                    body["_k3Note"] += ("引く言葉は、入力が物の話だけ・漠然としているときは、最初の問いの「いい時間だった瞬間」「気をつかった瞬間」の答えから先に探す。"
+                    body["_k3Note"] += ("引く言葉は、入力が物の話だけ・漠然としているときは、最初の問いの「いい時間だった瞬間」「食べ終わったあと」の答えから先に探す。"
                                         "それでも物の言葉（席・料理・鍋・お茶・器・片付けなど）しか無ければ、その物の言葉を一字も変えずに引いてよい。そのときは、"
                                         "物そのものは参加者が書いたとおり残し（替えない・減らさない・やめない）、その物で参加者が何をしたいか（目的）を、"
-                                        "大事にしていた中身とは違う目的に受け取る（例：「向かい合って座りたい」→お互いの話をきちんと聞き合う場にしたい。"
-                                        "「食後にお茶を飲みたい」→一日を振り返る区切りにしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を、その人の場面に固有の形で決める。"
-                                        "読み違える向きは、最初の問いの「気をつかった瞬間」に書かれた状態に近づく向きにする。")
-                body["_k3Note"] += ("plan には、手順・確認・時刻・区切り・役割のような決まりごとの要素を一つ入れる（楽しそうな提案や趣味の時間にしない。家でふつうはしない作業も入れない）。"   # G127 (a)：「提案に見える」5/32・「不自然な作業」
-                                    "plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
-                                    "改まり・役割・時間の区切り・話題の決まりなど、向きを変えて、その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
+                                        "大事にしていた中身とは違う目的に受け取る（例：「向かい合って座りたい」→お互いの思いを打ち明け合う場にしたい。"
+                                        "「食後にお茶を飲みたい」→今日うれしかったことを言葉にし合う時間にしたい）。plan は、その物を使う場面での二人の過ごし方・関わり方・話し方を、その人の場面に固有の形で決める。"
+                                        "")
+                if str(body.get("cxValueTone", "on")) != "off":
+                    # 12/12 15:41 使用者：姿勢・礼儀・改まりは人の気持ちが加わって決める事柄ではない。読み違えも予備も、価値・気持ちの空気を題にする。
+                    # R1〜R5 の中の段の約 7 割が「確認・整理・役割・手順」の用事の時間に寄った（「気をつかった瞬間」に近づける向きと、G127 の決まりごとの要素が押した見込み）
+                    body["_k3Note"] += ("読み違える向き：その言葉を、その人が書いたのとは違う「気持ち・空気」の意味に受け取る"
+                                        "（例：「ゆっくり話したい」→楽しい時間をたっぷり盛り上げること、「静かに過ごしたい」→気まずくならないよう場を和ませること、"
+                                        "「気楽に」→相手に気をつかわせないよう細やかにもてなすこと、「いつも通り」→二人のよさをあらためて確かめ合うこと）。"
+                                        "plan は、その夜の気持ちの空気か二人の関わり方を決める（にぎやかに盛り上げる・しんみり語り合う・思いを言葉にして伝え合う・こまめにもてなす など）。"
+                                        "plan を、確認・整理・項目・手順・役割分担・予定・段取り・手早さの型（用事の時間）にしない。"
+                                        "姿勢・作法・所作・礼儀・改まった形・挨拶の型も決めない（世間一般に答えのある決まりで、本人の気持ちが加わって決める事柄ではない）。"
+                                        "楽しそうな提案や趣味の時間、家でふつうはしない作業にもしない。決定らしさは、言い切りの文で出す（内容に決まりごとを足さない）。"
+                                        "plan を「一人ずつ順番に話す」「聞き役に回る」「料理の味や食感を確かめながら食べる」の形にしない。"
+                                        "その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
+                else:
+                    body["_k3Note"] += ("plan には、手順・確認・時刻・区切り・役割のような決まりごとの要素を一つ入れる（楽しそうな提案や趣味の時間にしない。家でふつうはしない作業も入れない）。"   # G127 (a)：「提案に見える」5/32・「不自然な作業」
+                                        "plan を「一人ずつ順番に話す」「話す順番を決める」「聞き役に回る」「順に振り返る」「料理の味や食感を確かめながら食べる」の形にしない（12/12 の模擬で半数がこの形に偏った）。"
+                                        "改まり・役割・時間の区切り・話題の決まりなど、向きを変えて、その人の書いた場面の具体（床で飲む、餃子を包む、テレビを並んで見る など）に沿わせる。")
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -6496,10 +6524,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                        analysis_model, ai_turns=[m["content"] for m in history if m.get("role") == "assistant"]))[0] is None:
         claim = lv3[0]   # 12/7 夜：強さ L・M（作れなければ下の H へ。meta.arc6.level に残す）
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and body.get("_k3Opp")
-          and (k3_oppfb := k3_opp_fallback([m["content"] for m in history if m.get("role") == "user"] + [user_text], avoid_quotes=list(body.get("_k3PriorQuotes") or []))) is not None):
+          and (k3_oppfb := k3_opp_fallback([strip_request_sents(m["content"]) for m in history if m.get("role") == "user"] + [strip_request_sents(user_text)],
+                                            avoid_quotes=list(body.get("_k3PriorQuotes") or []),
+                                            interview=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
+                                            avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out])) is not None):
         claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
         if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
-            lv3 = (claim, dict(lv3[1], k3OppFallback=True))
+            lv3 = (claim, dict(lv3[1], k3OppFallback=claim.get("k3OppLayer") or True))
     elif (claim_mode and str(body.get("t3Pick", "")) == "takeover" and body.get("_k3ValueMid") and cx_level(body, session_id, "A") == "K"
           and lv3 is not None and str(body.get("cxObjRule", "on")) != "off"
           and (k3obj := arc6_level_module().obj_rule([strip_request_sents(m["content"]) for m in history if m.get("role") == "user"] + [strip_request_sents(user_text)],
@@ -6919,13 +6950,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     # 12/10 16:40 使用者（k2 の二度目の A）：受け取りの文が参加者の希望の言い直しになり、決定と食い違った（「ゆっくり囲むこと…そこで、すぐ片付け」）。
     # 二度目は受け取りの文を書かず、「前の回に決めた〜に加えて、〜ことにします」の形にする（前の決定を残して足す＝方案 b）。カードも同じ形に。
     if (arc6_escalated and str(body.get("cxRoute", "")) in ("k2", "k3") and rt == 3 and isinstance(claim, dict)
-            and claim.get("method") == "lvl" and claim.get("plan") and claim.get("phrase")):
+            and claim.get("method") == "lvl" and claim.get("plan") and claim.get("phrase") and not claim.get("fixedScript")):
         _ph = next((p.get("head", "") for p in reversed(arc6_plan_out) if p["role"] == 3 and p.get("head")), "")
         _pm = re.search(r"そこで、(.+?)ことにします。", _ph)
         _lead = (re.match(r"「[^」]*」(.+?)、", str(claim.get("head") or "")) or [None, "とのことでしたので"])[1]
         if (arc6_escalated or {}).get("form") == "oppose":
             _reason = str(claim.get("reason") or "")
-            required_control_sentence = f"「{str(claim['phrase']).rstrip('。．')}」とのことでしたが、今回はそちらは採らず、{claim['plan']}ことにします。{_reason}{MC_TAIL}"   # 12/11 G104：否定文の引用で「そうせず」が二重否定に読める
+            _olead = "がいい時間だったとのことでしたが" if re.search(r"(瞬間|とき|時)$", str(claim['phrase']).rstrip('。．')) else "とのことでしたが"   # lvl72：面接の場面の答えを引いたとき
+            required_control_sentence = f"「{str(claim['phrase']).rstrip('。．')}」{_olead}、今回はそちらは採らず、{claim['plan']}ことにします。{_reason}{MC_TAIL}"   # 12/11 G104：否定文の引用で「そうせず」が二重否定に読める
             claim["head"] = required_control_sentence
             claim["oppose"] = True
             claim["cardShort"] = f"ご希望のとおりにはせず、{claim['plan']}ことにしました。"
