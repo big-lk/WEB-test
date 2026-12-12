@@ -91,6 +91,7 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # 第3回＝軽。気づけば次はふつうの回、その次に一段上。気づかなければ次の回に一段上。cxMirror：本人が「自分で決める」と書いた事柄は、
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
 PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on", cxK3Fixed="on", cxApology="on", cxProseSoft="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
+PROTOCOLS["k3"]["model"] = "gpt-6-luna"   # 12/12 21:45 使用者：Anthropic の残高が無いあいだ、k3 は gpt-6-luna（一時的。戻すときはこの行を消す）
 PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
