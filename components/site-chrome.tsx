@@ -6,12 +6,15 @@ import { LanguageProvider, useLanguage } from './language-context'
 import LogoMark from './logo-mark'
 import { LightboxHost } from './lightbox'
 import { useEffect } from 'react'
+import { portfolioWorks } from '../lib/portfolio-data'
 
 const navCopy = {
   en: {
-    brandAlt: 'LKD logo',
+    brandName: 'KONG WEIPENG',
+    brandSub: '',
+    brandAlt: 'Kong Weipeng — home',
     timeline: 'Timeline',
-    resume: 'Resume',
+    resume: 'Résumé',
     works: 'Works',
     research: 'Research',
     blog: 'Blog',
@@ -23,7 +26,9 @@ const navCopy = {
     dark: 'Dark mode',
   },
   ja: {
-    brandAlt: 'LKD ロゴ',
+    brandName: '孔 維鵬',
+    brandSub: 'KONG WEIPENG',
+    brandAlt: '孔 維鵬 — ホーム',
     timeline: '歩み',
     resume: '履歴書',
     works: '作品',
@@ -37,7 +42,9 @@ const navCopy = {
     dark: 'ダークモード',
   },
   zh: {
-    brandAlt: 'LKD 标志',
+    brandName: '孔维鹏',
+    brandSub: 'KONG WEIPENG',
+    brandAlt: '孔维鹏 — 首页',
     timeline: '时间线',
     resume: '简历',
     works: '作品',
@@ -73,9 +80,18 @@ function MoonIcon() {
 const pageTitles: Record<string, { ja: string; en: string }> = {
   '': { ja: '孔維鵬｜ヒューマンコンピュータインタラクションと製品体験デザイン', en: 'Kong Weipeng | HCI and Product Experience Design' },
   '/timeline': { ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
-  '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Haojiu Meichi | A WeChat mini program for personal eating cycles | LKD' },
+  '/works/taste-again': { ja: '好久没吃｜個人の食事周期を記録する WeChat ミニプログラム ｜ LKD', en: 'Long Time No Taste | A WeChat mini program for personal eating cycles | LKD' },
   '/works/frametrace': { ja: 'FrameTrace｜MR で時間をまたぐ撮影 ｜ LKD', en: 'FrameTrace | MR photography across time | LKD' },
-  '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI predictive-image oven | Set time and temperature by the finished look | LKD' },
+  '/works/oven-state-timing': { ja: 'AI 予測画像オーブン｜仕上がりの画像を見ながら時間と温度を決める ｜ LKD', en: 'AI Prediction Oven | Set time and temperature by watching the result | LKD' },
+}
+
+const sectionTitles: Record<string, { zh: string; ja: string; en: string }> = {
+  '/works': { zh: '作品 ｜ LKD', ja: '作品 ｜ LKD', en: 'Works | LKD' },
+  '/resume': { zh: '简历 ｜ LKD', ja: '履歴書 ｜ LKD', en: 'Résumé | LKD' },
+  '/research': { zh: '研究 ｜ LKD', ja: '研究 ｜ LKD', en: 'Research | LKD' },
+  '/blog': { zh: '博客 ｜ LKD', ja: 'ブログ ｜ LKD', en: 'Blog | LKD' },
+  '/timeline': { zh: '时间线 ｜ LKD', ja: '年表 ｜ LKD', en: 'Timeline | LKD' },
+  '/aomori-ar': { zh: '青森 AR ｜ LKD', ja: '青森 AR ｜ LKD', en: 'Aomori AR | LKD' },
 }
 
 function useDocumentTitle() {
@@ -86,8 +102,13 @@ function useDocumentTitle() {
     const el = document.querySelector('title')
     if (!el) return
     if (!el.dataset.zh || el.dataset.path !== key) { el.dataset.zh = document.title; el.dataset.path = key }
-    const t = pageTitles[key] ?? pageTitles['']
-    document.title = language === 'zh' ? el.dataset.zh : t[language]
+    const t = pageTitles[key]
+    const work = key.startsWith('/works/') ? portfolioWorks[language]?.find((w) => w.href === key) : undefined
+    const section = sectionTitles[key]?.[language]
+    const fallback = language === 'zh' ? el.dataset.zh : pageTitles[''][language]
+    const isDefault = el.dataset.zh?.startsWith('孔维鹏｜')
+    if (language === 'zh') document.title = !isDefault ? el.dataset.zh : work ? `${work.title} ｜ LKD` : section ?? el.dataset.zh
+    else document.title = t?.[language] ?? (work ? `${work.title} ｜ LKD` : section ?? fallback)
   }, [language, pathname])
 }
 
@@ -106,16 +127,16 @@ function SiteHeader() {
   ]
   const isActive = (href: string) => href !== '/#contact' && pathname?.startsWith(href)
   const seg = (on: boolean) =>
-    `rounded-[9px] px-2.5 py-1.5 transition ${on ? 'bg-white text-[#14161B] shadow-[0_1px_3px_rgba(0,0,0,0.1)] dark:bg-white/15 dark:text-white' : 'text-[#74777F] hover:text-[#14161B] dark:text-neutral-400 dark:hover:text-white'}`
+    `rounded-[9px] px-2.5 py-1.5 transition ${on ? 'bg-white text-[#14161B] shadow-[0_1px_3px_rgba(0,0,0,0.1)] dark:bg-white/15 dark:text-white' : 'text-[#656870] hover:text-[#14161B] dark:text-neutral-400 dark:hover:text-white'}`
 
   return (
-    <nav role="navigation" aria-label="Main navigation" className="sticky top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
+    <nav role="navigation" aria-label="Main navigation" className="print:hidden sticky top-0 z-50 px-3 pt-3 md:px-6 md:pt-5">
       <div className="glass mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-[18px] py-1.5 pl-3 pr-1.5 md:pl-4">
         <Link href="/" className="flex min-w-0 items-center gap-3 text-[#14161B] no-underline dark:text-white" aria-label={copy.brandAlt}>
           <LogoMark className="size-7 shrink-0" />
           <span className="hidden leading-tight sm:block">
-            <b className="block text-[13px] font-semibold tracking-[0.04em]">孔维鹏</b>
-            <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#74777F]">KONG WEIPENG</span>
+            <b className="block text-[13px] font-semibold tracking-[0.04em]">{copy.brandName}</b>
+            {copy.brandSub ? <span className="block font-mono text-[9.5px] tracking-[0.22em] text-[#656870] dark:text-[#9A9CA3]">{copy.brandSub}</span> : null}
           </span>
         </Link>
 
@@ -134,7 +155,7 @@ function SiteHeader() {
           </div>
           <div className="flex rounded-[12px] bg-black/[0.05] p-[3px] text-[11.5px] font-medium dark:bg-white/[0.06]" aria-label={copy.languageLabel}>
             {(['zh', 'ja', 'en'] as const).map((option) => (
-              <button key={option} type="button" onClick={() => setLanguage(option)} className={seg(language === option)}>
+              <button key={option} type="button" aria-pressed={language === option} aria-label={option === 'en' ? 'English' : option === 'ja' ? '日本語' : '中文'} lang={option === 'en' ? 'en' : option === 'ja' ? 'ja' : 'zh-CN'} onClick={() => setLanguage(option)} className={seg(language === option)}>
                 {option === 'en' ? 'EN' : option === 'ja' ? '日' : '中'}
               </button>
             ))}
@@ -171,11 +192,11 @@ function SiteFooter() {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="relative mt-10 border-t border-black/[0.06] dark:border-white/10">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[12.5px] text-[#74777F] md:flex-row md:items-center md:justify-between md:px-8">
+    <footer className="print:hidden relative mt-10 border-t border-black/[0.06] dark:border-white/10">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 text-[12.5px] text-[#656870] dark:text-[#9A9CA3] md:flex-row md:items-center md:justify-between md:px-8">
         <div className="flex items-center gap-3 text-[#14161B] dark:text-white">
           <LogoMark className="size-6" />
-          <span className="text-[#74777F]">© {year} LKD · KONG WEIPENG</span>
+          <span className="text-[#656870] dark:text-[#9A9CA3]">© {year} LKD · KONG WEIPENG</span>
         </div>
         <span className="font-mono text-[11px] tracking-[0.12em]">KANSEI PRODUCT DESIGN · HCI — {copy.built}</span>
       </div>
@@ -183,12 +204,22 @@ function SiteFooter() {
   )
 }
 
+function SkipLink() {
+  const { language } = useLanguage()
+  return (
+    <a href="#content" className="sr-only z-[80] rounded-[10px] bg-[#14161B] px-4 py-2 text-[13px] font-semibold text-white no-underline focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2">
+      {language === 'en' ? 'Skip to content' : language === 'ja' ? '本文へ移動' : '跳到正文'}
+    </a>
+  )
+}
+
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
     <LanguageProvider>
       <div className="paper-bg" aria-hidden="true" />
+      <SkipLink />
       <SiteHeader />
-      {children}
+      <div id="content" tabIndex={-1} className="outline-none">{children}</div>
       <SiteFooter />
       <LightboxHost />
       <div className="paper-grain" aria-hidden="true" />

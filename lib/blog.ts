@@ -71,10 +71,17 @@ function loadPost(slug: string): BlogPost | null {
   const shared: Record<string, string | string[]> = {}
   let firstLang: BlogLang | undefined
 
+  // 在写（status: writing）的文章不把正文草稿发到页面上
+  const isDraft = LANGS.some((l) => {
+    const f = path.join(dir, `${l}.md`)
+    return fs.existsSync(f) && str(parseFrontmatter(fs.readFileSync(f, 'utf8')).data.status) === 'writing'
+  })
   for (const lang of LANGS) {
     const file = path.join(dir, `${lang}.md`)
     if (!fs.existsSync(file)) continue
-    const { data, body } = parseFrontmatter(fs.readFileSync(file, 'utf8'))
+    const parsed = parseFrontmatter(fs.readFileSync(file, 'utf8'))
+    const data = parsed.data
+    const body = isDraft ? '' : parsed.body
     for (const [k, v] of Object.entries(data)) if (!(k in shared)) shared[k] = v
     firstLang ??= lang
     const title = str(data.title)

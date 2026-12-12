@@ -3,18 +3,28 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../../components/language-context'
+import { OtherWorks, ReadGuide } from '../../../components/long-read'
 import { tramCopy, tramCover } from '../../../lib/tram-case'
 
 import { tramDecisions } from '../../../lib/tram-decisions'
+import { tramMarket } from '../../../lib/case-markets'
+import { MarketBlock } from '../../../components/market-table'
 
 // Same ids as the exhibit's scene-data.js (No07 was not included in the web set).
 const caseIds = Array.from({ length: 50 }, (_, i) => `No${String(i + 1).padStart(2, '0')}`).filter((id) => id !== 'No07')
 const previewCount = 8
 
+const endCopy = {
+  zh: { title: '现状与下一步', next: '下一步按上面的两套调查推进：先请企业负责人对照自家的单车和双车提案，回答哪种更能传达想要的印象、是否考虑投放；再在校内做模拟路人调查，比较单车和双车在注意、记忆和拍照意愿上的差别。两项都还在计划阶段，结果出来后会补到这一页。', other: '查看其他作品' },
+  ja: { title: '現状と次の段階', next: '次は上の二つの調査を進める。まず企業の担当者に自社の一両案と二両案を見比べてもらい、伝えたい印象に合うか、出稿を考えるかを尋ねる。続いて学内の模擬調査で、一両と二両で注目・記憶・撮影意向に差が出るかを比べる。どちらもまだ計画段階で、結果が出たらこのページに加える。', other: '他の作品を見る' },
+  en: { title: 'Where it stands and what comes next', next: 'Next come the two studies above. Company representatives compare the single-car and paired proposals for their own business and say which conveys the impression they want and whether they would consider buying. Then an on-campus simulated passer-by study compares attention, recall and the wish to take a photo between one car and two. Both are still at the planning stage; results will be added here.', other: 'View other works' },
+}
+
 export default function TramCasePage() {
   const { language } = useLanguage()
   const t = tramCopy[language]
   const decisions = tramDecisions[language]
+  const end = endCopy[language]
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -29,16 +39,17 @@ export default function TramCasePage() {
   const showCase = (id: string) => {
     frameRef.current?.contentWindow?.postMessage({ type: 'tram:show', id }, window.location.origin)
     setCurrentId(id)
-    frameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    frameRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
   }
   const shown = expanded ? caseIds : caseIds.slice(0, previewCount)
   return (
     <div className="overflow-x-clip">
     <main className="mx-auto max-w-6xl px-5 py-12 md:px-8 md:py-20">
-      <Link href="/works" className="text-sm text-[#74777F] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
+      <Link href="/works" className="text-sm text-[#656870] dark:text-[#9A9CA3] no-underline hover:text-[#14161B] dark:hover:text-white">← {t.back}</Link>
       <header className="my-8 max-w-4xl">
-        <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2026</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight md:text-6xl">{t.title}</h1>
+        <p className="font-mono text-sm text-[#886100] dark:text-[#EEAF1C]">{t.category} · 2025–2026</p>
+        <h1 className={`mt-3 text-4xl font-semibold tracking-tight md:text-6xl ${language === 'ja' ? '[word-break:keep-all]' : ''}`}>{t.title}</h1>
+        <ReadGuide className="mt-4" lang={language} scope="main" links={[['design-highlights', decisions.highlights], ['market', tramMarket[language].title], ['company-survey', decisions.surveyTitle]]} />
       </header>
       {/* Full-bleed stage: the street scene spans the whole window (up to its 2048px source width). */}
       <figure className="relative left-1/2 w-screen -translate-x-1/2">
@@ -56,6 +67,8 @@ export default function TramCasePage() {
           <dd>{t.role}</dd>
           <dt className="font-semibold text-[#805a00] dark:text-[#EEAF1C]">{t.supportLabel}</dt>
           <dd>{t.support}</dd>
+          <dt className="font-semibold text-[#805a00] dark:text-[#EEAF1C]">{t.statusLabel}</dt>
+          <dd>{t.status}</dd>
         </dl>
       </section>
       <section id="all-proposals" aria-labelledby="overview-title" className="mt-10 scroll-mt-24">
@@ -74,11 +87,12 @@ export default function TramCasePage() {
                   type="button"
                   onClick={() => showCase(id)}
                   aria-pressed={active}
+                  aria-label={label}
                   className={`group block w-full overflow-hidden rounded-lg bg-neutral-900 text-left ring-offset-2 ring-offset-[#F1EFEA] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b58319] dark:ring-offset-[#0F1013] ${active ? 'ring-2 ring-[#b58319]' : ''}`}
                 >
                   <img src={`/exhibits/sapporo-tram/thumbs/${id.toLowerCase()}.webp`} alt={label} width={800} height={172} loading="lazy" className="block h-auto w-full transition duration-300 group-hover:scale-[1.03]" />
                 </button>
-                <p className={`mt-1 font-mono text-xs ${active ? 'text-[#886100] dark:text-[#EEAF1C]' : 'text-neutral-500'}`}>{String(n).padStart(2, '0')}</p>
+                <p className={`mt-1 font-mono text-xs ${active ? 'text-[#886100] dark:text-[#EEAF1C]' : 'text-neutral-600 dark:text-neutral-400'}`}>{String(n).padStart(2, '0')}</p>
               </li>
             )
           })}
@@ -118,6 +132,10 @@ export default function TramCasePage() {
         <p className="leading-8">{decisions.origin}</p>
         <p className="leading-8">{decisions.choice}</p>
       </section>
+      <section id="market" className="my-12 scroll-mt-24 border-t pt-8">
+        <h2 className="mb-5 text-2xl font-semibold md:text-3xl">{tramMarket[language].title}</h2>
+        <MarketBlock m={tramMarket[language]} lang={language} />
+      </section>
       <section id="paired-photography" className="my-12 scroll-mt-24 border-t pt-8">
         <h2 className="text-2xl font-semibold md:text-3xl">{decisions.pairTitle}</h2>
         <p className="my-4 max-w-3xl leading-8">{decisions.scene}</p>
@@ -132,7 +150,7 @@ export default function TramCasePage() {
         <div className="grid gap-8 md:grid-cols-2">
           {[[t.old,t.oldText,'left'],[t.modern,t.modernText,'right']].map(([heading,body,side]) => (
             <article key={side}>
-              <div className="aspect-[2/1] overflow-hidden rounded-lg bg-neutral-900">
+              <div className="aspect-[679/431] overflow-hidden rounded-lg bg-neutral-900">
                 <img src={tramCover} alt="" loading="lazy" className="h-full w-full object-cover" style={{objectPosition:side}} />
               </div>
               <h3 className="mt-4 text-xl font-semibold">{heading}</h3>
@@ -167,6 +185,12 @@ export default function TramCasePage() {
             </li>
           ))}
         </ol>
+      </section>
+      <section id="status" className="my-12 max-w-3xl space-y-3 border-t pt-8">
+        <h2 className="text-2xl font-semibold md:text-3xl">{end.title}</h2>
+        <p className="leading-8">{t.status}</p>
+        <p className="leading-8 text-neutral-700 dark:text-neutral-300">{end.next}</p>
+        <OtherWorks label={end.other} />
       </section>
     </main>
     </div>
