@@ -4362,8 +4362,12 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     # B001: 手元比較専用。既定・OPP・旧比較条件はそのまま。
     if not _opp and ((_vl == "A" and level == "K" and body.get("cxMidMechanism") == "priority")
                      or (_vl == "B" and level == "L" and body.get("cxLightMechanism") == "bias")):
-        return arc6_level_module().b001_trial(kind, call_model, model, user_turns, interview, original_b001,
-                                              decided, avoid, body.get("_k3CorrSents"))
+        candidate, trial_log = arc6_level_module().b001_trial(
+            kind, call_model, model, user_turns, interview, original_b001,
+            decided, avoid, body.get("_k3CorrSents"))
+        # Preserve the first attempt across obj_rule, K -> L and library fallback.
+        body["_b001First"] = dict(trial_log)
+        return candidate, trial_log
     if _vl and str(body.get("cxValue", "on")) != "off":   # 12/11 lvl50：k3 の三段は価値の水準だけ
         _opp_kw["value_level"] = _vl
     if _opp:
@@ -6552,6 +6556,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     misread_fail: list[str] = []
     misread_rejected: list[str] = []
     rev3: tuple = (None, {})   # cx51：第3回の反転刺激の結果と記録
+    body.pop("_b001First", None)
     lv3: tuple = (None, {})   # 12/7 夜：強さ L・M の第3回
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
     if claim_mode and stim_kind == "S1s":
@@ -8251,6 +8256,30 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 analysis_repairs.append("cx53g_persona_prebuild_failed:" + ",".join(_pf))
         except Exception as exc:   # noqa: BLE001  第3回で作り直すので、ここでは待ち過ぎない
             analysis_repairs.append(f"cx53g_persona_prebuild:{type(exc).__name__}")
+    _trial_meta = None
+    _wanted = ("priority" if rt == 3 and body.get("_k3ValueMid") and not body.get("_k3Opp")
+               and body.get("cxMidMechanism") == "priority" else
+               "bias" if rt == 4 and body.get("_k3Light") and body.get("cxLightMechanism") == "bias" else None)
+    if arc6 and _wanted:
+        _first = body.get("_b001First") or {}
+        _chosen = (claim if rt == 3 else arc6_info) or {}
+        _b = _chosen.get("b001") or {}
+        _shown = (k3_front_display(dialogue, (k3_resp_out or {}).get("text"))
+                  if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue) or ""
+        _registered = str(_chosen.get("head") or "")
+        _final_cards = (analysis or {}).get("criteria") or []
+        _trial_meta = {
+            "wanted": _wanted, "firstStatus": _first.get("status", "not_entered"),
+            "firstWhy": [a.get("why") for a in _first.get("attempts", []) if not a.get("ok")],
+            "route": _b.get("route"), "selected": bool(_b and _first.get("status") == "ok"),
+            "alternative": ("objRule" if _chosen.get("objRule") else
+                            "other" if not _b and _registered else "none" if not _b else None),
+            "headExact": bool(_registered and _registered in _shown),
+            "toneUsedByTrial": False,
+            "actionKind": ("T2" if rt == 3 else "T5") if _b else None,
+            "freshSlots": [i for i, c in enumerate(_final_cards) if c.get("fresh")],
+            "freshSelf": any(c.get("fresh") and c.get("userState") == "self" for c in _final_cards),
+        }
     # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
@@ -8348,6 +8377,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           "midTone": ({"assigned": list(body.get("_k3Tones") or []), "got": arc6_level_module().tone_of(str((claim or {}).get("plan") or "") + str((claim or {}).get("opposite") or ""))}
                                       if (rt == 3 and body.get("_k3ValueMid")) else None),
                           "objectAnchor": (bool(((lv3[1] if rt == 3 else lvl_log) or {}).get("objectAnchor")) or None) if rt in (3, 4, 5) else None,
+                          **({"trialAudit": _trial_meta} if _trial_meta else {}),
                           "levelLog": ((lv3[1] if rt == 3 else lvl_log) or None) if rt in (3, 4, 5) else None,
                           # cx51：反転刺激の役（画面が次の回から送り返す）と、生成・採点の記録
                           "requests": req_plan or None,

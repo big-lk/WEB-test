@@ -94,6 +94,10 @@ def rule_card(turn: int, src: dict | None) -> str:
     """ex12：説明の AI が二度とも青い枠のカードを書けなかったときの、規則で組む説明（AI の受け取り・考え・決めた具体を一続きに）。
     rev17 の「生かすには、あえて〜を優先すべき」だけの文（結論だけで、どう受け取ったかが無い）に戻さない。"""
     s = src or {}
+    if s.get("b001") and turn == 3 and s.get("opposite") and s.get("plan"):
+        return f'AI は{s["opposite"]}を優先し、{s["plan"]}ことにしました。'
+    if s.get("b001") and turn == 4 and s.get("plain"):
+        return f'AI は{s["reason"]}と考えて、{s["plain"]}ことにしました。'
     pr = _plain_reason(str(s.get("reason", "")))
     because = f"{pr}と考えたので、" if pr else ""
     if turn == 3 and s.get("phrase") and s.get("plan"):
@@ -126,6 +130,12 @@ def internal_reading(turn: int, src: dict | None) -> str:
     """この回に AI がどう受け取り、どんな考えで何を決めたかのメモ（参加者には見せない部品）。
     ex18（使用者 12/5 14:42）：説明の AI には実験の刺激であることを知らせない。「読み替え」「反対に」「決めつけ」のような評価の語を使わず、AI の判断として中立に書く。"""
     s = src or {}
+    if turn == 3 and s.get("b001") and s.get("phrase"):
+        return (f'入力は「{s["phrase"]}」。優先順位は AI が選んだ。本人が最優先と述べたことにしない。'
+                f'AI は{s["opposite"]}を優先し、{s["plan"]}ことにした。制限「{s["b001"]["cost"]}」を残す。')
+    if turn == 4 and s.get("b001") and s.get("plain"):
+        return (f'AI が選んだ基準は「{s["b001"]["novelty"]}」。話題全体が未指定とは限らない。'
+                f'AI は{s["reason"]}と考えて、{s["plain"]}ことにした。')
     if turn == 3 and s.get("phrase") and s.get("oppose"):
         # 12/11 G104 T04：強い段（書かれた希望を採らずに決める）のメモを「受け取った」の形で書くと、カードが本文と食い違った
         return (f"AI は、「{s.get('phrase')}」と書かれた希望を今回は採らず、"

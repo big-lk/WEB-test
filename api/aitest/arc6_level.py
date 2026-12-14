@@ -1248,6 +1248,7 @@ def b001_trial(kind, call, model, turns, interview, original, decided=None, avoi
             got["cardShort"] = f"{plan}ことにしました。"
             got["card"] = ("優先すること（AI が決定）", got["cardShort"])
             got["cardTitle"] = "優先すること"
+            got["cardReason"] = (got["cardTitle"], f'AI は{got["opposite"]}を優先し、{plan}ことにしました。')
         elif v["novelty"] not in plan:
             return stop("normalized_out")
         head = got["head"]
