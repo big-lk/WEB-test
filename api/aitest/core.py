@@ -4364,7 +4364,7 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         _opp_kw["oppose"] = True
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
         _opp_kw["obj_anchor"] = True
-    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm"):
+    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm", "reframe", "elevate", "partner", "keep"):
         _opp_kw["mid_frame"] = str(body.get("cxMidFrame", "firm"))   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
     if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
         _opp_kw["light_guard"] = True   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
