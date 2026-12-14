@@ -134,7 +134,8 @@ class OfflineHandler(core.Handler):
                                             calib=bool(body.get("calib")), fixed=bool(body.get("fixed")),
                                             note=(_k3b["_k3Note"] if body.get("k3Mid") else str(body.get("note", "")))[:1500], tones=(_k3b.get("_k3Tones") if body.get("k3Mid") else None), k_replace=bool(body.get("kReplace")),
                                             value_level=str(body.get("valueLevel", "")), avoid_plans=list(body.get("avoidPlans", [])) or None,
-                                            recent=list(body.get("recent", [])) or None, obj_anchor=bool(body.get("k3Mid")))
+                                            recent=list(body.get("recent", [])) or None, obj_anchor=bool(body.get("k3Mid")),
+                                            mid_frame=str(body.get("midFrame", "")), light_guard=bool(body.get("lightGuard")))
                     self.send_json(200, {"got": got, "log": log})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "pick":   # 取り違えの案を作るだけ（点検を含む。12/1、回退の割合を対話なしで測る。開発用）

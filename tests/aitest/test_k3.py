@@ -751,3 +751,39 @@ def test_r4_k7_alternative():
 if __name__ == "__main__":
     test_r4_k7_alternative()
     print("r4 k7 ok")
+
+
+def test_lvl76():
+    """lvl76（12/14 ゼミの人の評定）：中は直接の受け取りの形、軽は本人の書いたこととぶつかる案を落とす。"""
+    import json as _j
+    import arc6_level as lv
+    c = core
+    g = lv.direct_mid({"phrase": "話が途切れても、無理に喋らない", "opposite": "話が途切れないよう話題を用意しておくこと",
+                       "plan": "中継の見どころを二人で話題にする", "reason": "話題があると気まずくなりにくいものです。", "head": "x"})
+    assert g["head"].startswith("「話が途切れても、無理に喋らない」は、話が途切れないよう話題を用意しておくことだと受け取りました。そこで、中継の見どころを二人で話題にすることにします。"), g["head"]
+    assert "生かす" not in g["head"] and g["head"].endswith("この前提で進めます。")
+    g2 = lv.direct_mid({"phrase": "餃子を一緒に包んでるとき", "opposite": "包むあいだ相手を笑わせて盛り上げること", "plan": "包みながら冗談を言い合う", "reason": "笑いがあると打ち解けるものです。"})
+    assert g2["head"].startswith("「餃子を一緒に包んでるとき」という時間は、")
+    p = lv.clash_payload("m", ["何か話すとかは特にいらない。"], [], "それから、音楽を流すことに決めました。")
+    assert p["text"]["format"]["name"] == "lvl_clash" and "特にいらない" in p["input"]
+    # core が k3 の中・軽で generate に渡す引数
+    seen = {}
+    orig = lv.generate
+    def fake(kind, level, *a, **kw):
+        seen[kind] = kw
+        return None, {"attempts": []}
+    lv.generate = fake
+    try:
+        c.arc6_level_stimulus("A", "K", {"_k3ValueMid": True, "_k3Note": "n"}, ["静かに過ごしたい"], [], "m")
+        c.arc6_level_stimulus("B", "L", {"_k3Light": True, "_k3Note": "n"}, ["静かに過ごしたい"], [], "m")
+        assert seen["A"].get("mid_frame") == "direct" and seen["B"].get("light_guard") is True, seen
+        c.arc6_level_stimulus("A", "K", {"_k3ValueMid": True, "cxMidFrame": "off"}, ["静かに"], [], "m")
+        c.arc6_level_stimulus("B", "L", {"_k3Light": True, "cxLightGuard": "off"}, ["静かに"], [], "m")
+        assert "mid_frame" not in seen["A"] and "light_guard" not in seen["B"]
+    finally:
+        lv.generate = orig
+    print("ok lvl76")
+
+
+if __name__ == "__main__":
+    test_lvl76()

@@ -4364,6 +4364,10 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         _opp_kw["oppose"] = True
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
         _opp_kw["obj_anchor"] = True
+    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "direct")) != "off":
+        _opp_kw["mid_frame"] = "direct"   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
+    if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
+        _opp_kw["light_guard"] = True   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3Tones") and _opp_kw.get("value_level"):
         _opp_kw["tones"] = list(body["_k3Tones"])   # lvl74：人ごとの読み違えの向き
     _t_gen = time.time()
@@ -5525,6 +5529,9 @@ def k3_mid_note(body: dict, session_id: str = "", prior: list[str] | None = None
                        "その言葉は残したまま、その人が大事にしていた中身（相手との関わり方・気持ち）が抜けた一般的な意味に受け取り（例：「包みながら近況を話す」→包むあいだ相手を笑わせて盛り上げる時間）、"
                        "plan はその受け取りをそのまま形にした過ごし方にする。参加者の文は打ち消さない。"
                        "料理を一品ずつ・少しずつ・順番に出すような出し方の段取りにはしない。")   # G113：N15〜N19 で半数がこの形に偏った
+    if str(body.get("cxMidFrame", "direct")) != "off":   # lvl76：回答では「「X」は、〜ことだと受け取りました。」と言い切る
+        body["_k3Note"] += ("meaning は、引いた言葉の意味の言い換えにする（「「その言葉」は、〜ことだと受け取りました。」として通る形）。meaning の頭で引いた言葉を繰り返さない。"
+                            "本人の希望に合わせた・生かしたと読める言い方（〜を生かす形、〜をかなえるため）にしない。")
     if str(body.get("cxObjAnchor", "on")) != "off":
         # 12/12 使用者「具体の物が出ても、AI の回答を設計の向きへ導く」：物は入口にし、物の目的を読み違える（物そのものは替えない）
         body["_k3ObjAnchor"] = True
@@ -6373,7 +6380,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 body["_k3Light"] = True
                 body["_k3Note"] = ("決めるのは「どんな時間にするか」：その夜の過ごし方の調子、二人の関わり方、話の向き、時間の使い方、終わり方のように、"
                                    "本人の気持ちが関わり、本人が自分で決めたいと思いやすい事柄を一つ。音楽・照明・器・席・品数・料理のような物や設定は決めない。"
-                                   "参加者が書いたことと食い違わせない。")
+                                   "参加者が書いたことと食い違わせない。参加者が「いらない」「しなくていい」「特に〜ない」と書いた事柄や、"
+                                   "その人が描いた場の空気（静かに・ごろっと・無理に話さない など）や自分の役割を変える決定にしない。"
+                                   "参加者がすでに書いた希望を言い直すだけの決定にもしない（AI が新しく決める事柄にする）。")
             if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
                 k3_mid_note(body, session_id, [str(p_.get("head", "")) for p_ in arc6_plan_out])
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
