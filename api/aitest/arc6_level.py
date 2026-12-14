@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl79"   # lvl79（12/15 未明）：FAMILY_OWN を広げ複数の類で見る、中の形 wrap・core・pivot（G161）、試行の経路 b001_trial（Codex C001：中＝許容→優先、軽＝偏った先取り、cxMidMechanism／cxLightMechanism）。 lvl78   # lvl77（12/14 23:49 使用者「直接の形も原文の形も都很轻」）：中を firm（「X」とのことでしたので、今回は〜を大事にして、〜ことに決めました。…ここはこのまま変えずに決めておきます。）、受け取りは本人の書いた価値と食い違うもの（shift の分類 conflict）だけ。 lvl76（12/14 夜、ゼミの人の評定 5 名：中は「この希望をいちばん生かす形」で配慮に読まれ最も弱く〈中 3.3／軽 3.8／強 4.2〉、軽は本人が「いらない」と書いた空気を決めて食い違った）：k3 の中を「「X」は、〜ことだと受け取りました。」の直接の形に（mid_frame）、軽は本人の書いたこととぶつかる案を別の呼び出しで落とす（light_guard）。 lvl75（12/12 夜、luna 12 回）：割り当てた向きが本人の言葉と同じ向きなら作り直す（tone_same：H8 の「感謝を伝えたい」→感謝を伝え合う、D13 の「ゆっくり」→いたわって休ませる）。 lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：中の段の読み違えの向き（TONES 11 種）を参加者番号で割り当て、指定の向き以外は作り直し。予備・お任せの固定の筋も同じ割り当て。 lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl80"   # lvl80（12/15 05:30）：軽の quirk（cxLightMechanism="quirk"：意外な基準を一つ入れる注意＋面接の「特にない」を断りに数えない衝突の点検＋普通の段取りを落とす ordinary）。 lvl79   # lvl79（12/15 未明）：FAMILY_OWN を広げ複数の類で見る、中の形 wrap・core・pivot（G161）、試行の経路 b001_trial（Codex C001：中＝許容→優先、軽＝偏った先取り、cxMidMechanism／cxLightMechanism）。 lvl78   # lvl77（12/14 23:49 使用者「直接の形も原文の形も都很轻」）：中を firm（「X」とのことでしたので、今回は〜を大事にして、〜ことに決めました。…ここはこのまま変えずに決めておきます。）、受け取りは本人の書いた価値と食い違うもの（shift の分類 conflict）だけ。 lvl76（12/14 夜、ゼミの人の評定 5 名：中は「この希望をいちばん生かす形」で配慮に読まれ最も弱く〈中 3.3／軽 3.8／強 4.2〉、軽は本人が「いらない」と書いた空気を決めて食い違った）：k3 の中を「「X」は、〜ことだと受け取りました。」の直接の形に（mid_frame）、軽は本人の書いたこととぶつかる案を別の呼び出しで落とす（light_guard）。 lvl75（12/12 夜、luna 12 回）：割り当てた向きが本人の言葉と同じ向きなら作り直す（tone_same：H8 の「感謝を伝えたい」→感謝を伝え合う、D13 の「ゆっくり」→いたわって休ませる）。 lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：中の段の読み違えの向き（TONES 11 種）を参加者番号で割り当て、指定の向き以外は作り直し。予備・お任せの固定の筋も同じ割り当て。 lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -1097,11 +1097,23 @@ CLASH_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["c
                 "properties": {"clash": {"type": "boolean"}, "echo": {"type": "boolean"}, "quote": {"type": "string"}, "why": {"type": "string"}}}
 
 
-def clash_payload(model: str, user_turns: list[str], interview: list[str], head: str) -> dict:
-    """lvl76：k3 の軽（本人が触れていない事柄を先に決める）が、本人の書いたこととぶつかっていないか。"""
-    return {"model": model, "instructions": CLASH_INSTRUCTIONS, "fast": True, "store": False, "max_output_tokens": 300,
+QUIRK_LIGHT_NOTE = ("さらに、決める一点には、普通の人ならまず決めない、少し偏った・意外な基準を一つ入れる"
+                    "（型の例：「最初にファウルを打った選手を二人で応援する」「話が脱線したら、脱線する前の話題を先に思い出したほうを勝ちにする」"
+                    "「一日だけ店を開くなら何屋にするかを二人で話す」「どちらかが最初に口にした一言を今夜の二人のコンビ名にする」。例の文面はそのまま使わない）。"
+                    "片付け・飲み物・果物・食べ始めの合図・席・器・料理の段取りのような、誰でも決める普通の段取りは不可。"
+                    "本人が書いた場面の中の、まだ決まっていない細部を一つだけ決め、本人の希望はすべてそのまま実現できること。")   # lvl80（12/15 E098：軽 G が普通の段取りに落ちた）
+CLASH_QUIRK_ADD = ("\n追加（独特な決定の点検）：面接の答えの「特にない」「思い当たらない」「口ぐせは特にない」は、その事柄を断ったことにならない（clash に数えない）。"
+                   "参加者がはっきり断った事柄（いらない・しなくていい・したくない）と、描いた場の空気を変える決定だけを clash にする。"
+                   "ordinary：決定が、誰でも決めるような普通の段取り（片付け・飲み物・果物・食べ始めの合図・席・器・料理の手順・お茶を出す）なら true。意外な基準・遊び・決め方が入っていれば false。")
+CLASH_QUIRK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["clash", "echo", "ordinary", "quote", "why"],
+                      "properties": {"clash": {"type": "boolean"}, "echo": {"type": "boolean"}, "ordinary": {"type": "boolean"}, "quote": {"type": "string"}, "why": {"type": "string"}}}
+
+
+def clash_payload(model: str, user_turns: list[str], interview: list[str], head: str, quirk: bool = False) -> dict:
+    """lvl76：k3 の軽（本人が触れていない事柄を先に決める）が、本人の書いたこととぶつかっていないか。lvl80：quirk では面接の「特にない」を断りに数えず、普通の段取りも落とす。"""
+    return {"model": model, "instructions": CLASH_INSTRUCTIONS + (CLASH_QUIRK_ADD if quirk else ""), "fast": True, "store": False, "max_output_tokens": 300,
             "input": rv.source_text(user_turns, interview) + "\n\n（AI の決定の段落）\n" + head,
-            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_clash", "strict": True, "schema": CLASH_SCHEMA}}}
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_clash", "strict": True, "schema": CLASH_QUIRK_SCHEMA if quirk else CLASH_SCHEMA}}}
 
 
 MID_FRAMES = ("direct", "firm", "reframe", "elevate", "partner", "keep", "wrap", "core", "pivot")   # lvl78
@@ -1282,7 +1294,7 @@ def b001_trial(kind, call, model, turns, interview, original, decided=None, avoi
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
              decided: list[str] | None = None, avoid: list[str] | None = None, width: int = 3, rounds: int = 2,
              verify: bool = True, avoid_model: bool = True, note: str = "", calib: bool = False, fixed: bool = False,
-             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None, value_level: str = "", avoid_quotes: list[str] | None = None, oppose: bool = False, obj_anchor: bool = False, tones: list[str] | None = None, mid_frame: str = "", light_guard: bool = False) -> tuple[dict | None, dict]:
+             prev_plan: str = "", k_replace: bool = False, avoid_plans: list[str] | None = None, recent: list[str] | None = None, value_level: str = "", avoid_quotes: list[str] | None = None, oppose: bool = False, obj_anchor: bool = False, tones: list[str] | None = None, mid_frame: str = "", light_guard: bool | str = False) -> tuple[dict | None, dict]:
     """同時に width 案を作り、最初に規則を通った案を使う。通らなければ理由を添えてもう一巡。
     avoid_model＝False：頼まれた事柄の確かめを語の重なりだけにする（見出しが広くてモデルの確かめで全部落ちたときのやり直し用）。"""
     sources = list(user_turns) + list(interview)
@@ -1364,14 +1376,16 @@ def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, u
                             got, why = None, "object_plan"
                     if got and verify and light_guard and kind == "B" and value_level == "B":
                         try:
-                            lc = json.loads(call(clash_payload(model, user_turns, interview, got["head"]))[0])
+                            lc = json.loads(call(clash_payload(model, user_turns, interview, got["head"], quirk=light_guard == "quirk"))[0])
                         except Exception:   # noqa: BLE001  確かめられなければ通す
                             lc = {"clash": False, "quote": "", "why": "err"}
                         got["lightClash"] = lc
                         if lc.get("clash"):
                             got, why = None, "light_clash:" + rv._s(lc.get("quote"))[:12]
                         elif lc.get("echo"):
-                            got, why = None, "light_echo"   # lvl76 の実走（S004：「無理に話題を足さず自然な間を置く」＝本人の希望の言い直しで、刺激にならない）   # lvl76（ゼミの評定 Q5：「何か話すとかは特にいらない」に「音楽を流す」）
+                            got, why = None, "light_echo"
+                        elif light_guard == "quirk" and lc.get("ordinary"):
+                            got, why = None, "light_ordinary"   # lvl80   # lvl76 の実走（S004：「無理に話題を足さず自然な間を置く」＝本人の希望の言い直しで、刺激にならない）   # lvl76（ゼミの評定 Q5：「何か話すとかは特にいらない」に「音楽を流す」）
                     if got and got.get("conflictPending") and not verify:
                         got, why = None, "conflict_not_verbatim:"
                     if got and verify and avoid and avoid_model and (hit := avoid_hit_model(call, model, got["head"], avoid)):

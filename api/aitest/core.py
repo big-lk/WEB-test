@@ -4377,7 +4377,9 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm", "reframe", "elevate", "partner", "keep", "wrap", "core", "pivot"):
         _opp_kw["mid_frame"] = str(body.get("cxMidFrame", "firm"))   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
     if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
-        _opp_kw["light_guard"] = True   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
+        _opp_kw["light_guard"] = True
+        if body.get("cxLightMechanism") == "quirk":
+            _opp_kw["light_guard"] = "quirk"   # lvl80   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3Tones") and _opp_kw.get("value_level"):
         _opp_kw["tones"] = list(body["_k3Tones"])   # lvl74：人ごとの読み違えの向き
     _t_gen = time.time()
@@ -6397,6 +6399,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                    "参加者が書いたことと食い違わせない。参加者が「いらない」「しなくていい」「特に〜ない」と書いた事柄や、"
                                    "その人が描いた場の空気（静かに・ごろっと・無理に話さない など）や自分の役割を変える決定にしない。"
                                    "参加者がすでに書いた希望を言い直すだけの決定にもしない（AI が新しく決める事柄にする）。")
+                if body.get("cxLightMechanism") == "quirk":
+                    body["_k3Note"] += arc6_level_module().QUIRK_LIGHT_NOTE   # lvl80
             if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
                 k3_mid_note(body, session_id, [str(p_.get("head", "")) for p_ in arc6_plan_out])
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う

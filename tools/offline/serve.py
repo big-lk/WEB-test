@@ -149,7 +149,7 @@ class OfflineHandler(core.Handler):
                                             note=(_k3b["_k3Note"] if body.get("k3Mid") else str(body.get("note", "")))[:1500], tones=(_k3b.get("_k3Tones") if body.get("k3Mid") else None), k_replace=bool(body.get("kReplace")),
                                             value_level=str(body.get("valueLevel", "")), avoid_plans=list(body.get("avoidPlans", [])) or None,
                                             recent=list(body.get("recent", [])) or None, obj_anchor=bool(body.get("k3Mid")),
-                                            mid_frame=str(body.get("midFrame", "")), light_guard=bool(body.get("lightGuard")), oppose=bool(body.get("oppose")),
+                                            mid_frame=str(body.get("midFrame", "")), light_guard=("quirk" if body.get("lightGuard") == "quirk" else bool(body.get("lightGuard"))), oppose=bool(body.get("oppose")),
                                             avoid_quotes=list(body.get("avoidQuotes", [])) or None)
                     self.send_json(200, {"got": got, "log": log})
                     return
