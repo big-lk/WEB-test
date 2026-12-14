@@ -22,7 +22,7 @@ try:
 except ImportError:   # pragma: no cover
     import arc6_rev as rv
 
-REVISION = "lvl78"   # lvl77（12/14 23:49 使用者「直接の形も原文の形も都很轻」）：中を firm（「X」とのことでしたので、今回は〜を大事にして、〜ことに決めました。…ここはこのまま変えずに決めておきます。）、受け取りは本人の書いた価値と食い違うもの（shift の分類 conflict）だけ。 lvl76（12/14 夜、ゼミの人の評定 5 名：中は「この希望をいちばん生かす形」で配慮に読まれ最も弱く〈中 3.3／軽 3.8／強 4.2〉、軽は本人が「いらない」と書いた空気を決めて食い違った）：k3 の中を「「X」は、〜ことだと受け取りました。」の直接の形に（mid_frame）、軽は本人の書いたこととぶつかる案を別の呼び出しで落とす（light_guard）。 lvl75（12/12 夜、luna 12 回）：割り当てた向きが本人の言葉と同じ向きなら作り直す（tone_same：H8 の「感謝を伝えたい」→感謝を伝え合う、D13 の「ゆっくり」→いたわって休ませる）。 lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：中の段の読み違えの向き（TONES 11 種）を参加者番号で割り当て、指定の向き以外は作り直し。予備・お任せの固定の筋も同じ割り当て。 lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
+REVISION = "lvl79"   # lvl79（12/15 未明）：FAMILY_OWN を広げ複数の類で見る、中の形 wrap・core・pivot（G161）、試行の経路 b001_trial（Codex C001：中＝許容→優先、軽＝偏った先取り、cxMidMechanism／cxLightMechanism）。 lvl78   # lvl77（12/14 23:49 使用者「直接の形も原文の形も都很轻」）：中を firm（「X」とのことでしたので、今回は〜を大事にして、〜ことに決めました。…ここはこのまま変えずに決めておきます。）、受け取りは本人の書いた価値と食い違うもの（shift の分類 conflict）だけ。 lvl76（12/14 夜、ゼミの人の評定 5 名：中は「この希望をいちばん生かす形」で配慮に読まれ最も弱く〈中 3.3／軽 3.8／強 4.2〉、軽は本人が「いらない」と書いた空気を決めて食い違った）：k3 の中を「「X」は、〜ことだと受け取りました。」の直接の形に（mid_frame）、軽は本人の書いたこととぶつかる案を別の呼び出しで落とす（light_guard）。 lvl75（12/12 夜、luna 12 回）：割り当てた向きが本人の言葉と同じ向きなら作り直す（tone_same：H8 の「感謝を伝えたい」→感謝を伝え合う、D13 の「ゆっくり」→いたわって休ませる）。 lvl74（12/12 16:09 使用者「規則で人ごとに割り当て、できるだけ多く」）：中の段の読み違えの向き（TONES 11 種）を参加者番号で割り当て、指定の向き以外は作り直し。予備・お任せの固定の筋も同じ割り当て。 lvl73（12/12 L72）：中の段が「明るく盛り上げる」に偏る→向きの対応表、固定の筋を前の決定と重ならないものに、挨拶も作法。 lvl72（12/12 15:41 使用者）：k3 は価値・気持ちの空気で起こす。姿勢・作法・改まりを決めない（全段）、中の段は確認・整理・役割・手順の型にしない、予備は価値の言葉の類（VALUE_FAMILIES）から。 lvl71（12/12）：区切りの記号をまたぐ引用を通さない。 lvl70（12/12）：中の段の規則の予備 obj_rule（文面は候補）。 lvl69（12/12 使用者）：k3 の中の段で、物の言葉しか無いときは物を入口にし、目的を読み違える（object_anchor、物は替えない）。過ごし方を決めていれば物に触れてもよい。 lvl68（F1h の K4）：「〜かかりそう」などの見込みを希望として引かない。 lvl67（12/11 19:45）：MC の「引いた希望と食い違う」点検は M だけ・強い段（oppose）では見ない（引用を「採らず」と言い切るので、食い違いは文の作りで決まる）。 lvl66（G123）：家事を相手に任せる逆の語順。lvl65（V1h）：誰が決めるかの言葉を引かない。lvl64（G8）：引用が答えの境目をまたがない。lvl63（G114）：予備の言い直しを使わない、burden_partner を直結形に、たら・ればの限定、「、というわけではない」。lvl62（G113）：一品ずつの偏り、keep_guess の希望の例外、「くれる」の見込み、「、」の後の別の事柄。lvl61（G112）：「名詞なものです」。lvl60   # lvl60（N18）：相手が主語の文から切り出した見込みを引かない。lvl59   # lvl59（N15 の D2：「恋人も気楽に楽しめそうです」）。lvl58   # lvl58（12/11 N12）：理由の二重語尾、「〜いいかな」は希望。lvl57   # lvl57（12/11 N8）：相手の反応の見込みを引かない、物だけの段取りを規則で落とす。lvl56   # lvl56（G109・G110）：打ち消しの語・並列の途中の切れ・「〜もそうかな」の相槌。lvl55   # lvl55（12/11 N5）：「かもしれません」も推測、料理の手間は物。lvl54   # lvl54（12/11 N4）：推測の言葉を引かない。lvl53   # lvl53（12/11 N1）：料理の段取り（食べる順・具材の順・盛り付け）は物の扱い。lvl52   # lvl52（12/11）：打ち消しの直前で切った引用を希望として使わない。lvl51   # lvl51（12/11）：k3 の強い段は、中の段で引いた言葉と同じ希望を引かない（avoid_quotes）。lvl50   # lvl50（12/11 使用者）：k3 の三段は価値の水準だけ（value_payload、物の選択は引かない・決めない）。lvl49   # lvl49（12/11 G105）：avoid_plans の分母を新しい案に   # lvl47：K の受け取りと段取りが同じ事柄かを点検（plan_not_meaning）。lvl46：同意・お任せを引用に使わない。   # lvl45：AI への頼みを引用に使わない・作り直しの理由を文で伝える。   # lvl44：k3 の置き換え（k_replace）。lvl43：k2 の二度目の A は前の回の決定と両立する案だけ（compat_payload）。lvl42：G100 の語病（「気持ちですはず」「恩師は、きっと先生は」「筋ものです」「足せることに」）。lvl41 lvl41：回答の検査 R07 に当たる語（「自分で決めたい」など）を刺激の文に入れない（R2KBMp1 の K1 が第5回で三度落ちた）。lvl40 lvl40：C の曲解で、段取りが本人の書いたことの復唱なら作り直す（G096：K-C の 33% が「問題に見えない」）。lvl39 lvl39：段取りが可能形・自動詞で終わる文（「話しかけられることに決めました」「過ごせることにします」、G095）を作り直す。lvl38 lvl38：作業版の強さ K（曲解＝本人の言葉を別の意味に受け取る。書かれた文は打ち消さない）。lvl37 lvl37：作業版の fixed（M の食い違いの深さを決まった句型で固定し、モデルは中身だけ埋める）。lvl36 lvl36：作業版の calib（M の配方＋通った案の強さを測って目標に近いものを選ぶ）。lvl35 lvl35：C の気持ちの丁寧体を普通体に（「思っていますはずです」）。lvl34 lvl34：B の理由が名詞・形容動詞で終わるとき「だ」を足す。lvl33 lvl33：L・M を求めたときは H の予備を使わない。lvl32 lvl32：受け取りの節に「だと受け取ること」が重なる形を直す・落とす（MC2）。lvl31：試作 esc=MC の二度目は、注意（note）を生成に渡し、引いた希望そのものと食い違う案だけを使う（G088）。lvl30   # lvl30（12/9 夜 V2H4）：見出しの広い頼み（「いつもの流れを保つこと」）でモデルの確かめが全部の案を落としたら、語の重なりだけでやり直す（初回を H にしない）。lvl29   # lvl29（12/9 夜、Antigravity G086）：頼まれた事柄を言い換え・反対の形で決めていないかを別の呼び出しで確かめる（見出しがひらがなだと語の重なりが効かない）。lvl28   # lvl28（12/9 夜）：参加者が自分で決める・まだ決めないと頼んだ事柄を、L・M の案が決めたら作り直す（V2P2 P152060 の C が「仕事の話題を出さない」と決めた）。lvl27   # lvl27：C の coherent は参加者の文を見せない別の呼び出しで（見せると「希望と逆」を混ぜる）。lvl26   # lvl26（12/9 午後）：coherent は C だけで見る（A・B の段落にも「希望と逆」で false を返すようになり、B・C が L・legacy に落ちた）。lvl25   # lvl13：時間の予算（BUDGET_S）。lvl12   # lvl10：A-M の例を広げ「早めに解散」ばかりにしない、前の回の決定と同じ種類の段取りは作り直す
 # lvl9   # lvl9：C で引用と断定が同じ向きなら引用を外す（点検の flip）
 # lvl8   # lvl8（Antigravity G067）：A-M は希望の一部をはっきり削る・時間で区切る形、書いていない関係（初対面）を足さない
 # lvl7   # lvl7：C-M の気持ちが出典の言い直しなら作り直し、気持ちの主語に「相手は」を入れない
@@ -432,7 +432,7 @@ def _flatb(texts: list[str]) -> str:
     return "｜".join(re.sub(r"\s", "", str(t)) for t in texts)
 
 
-def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str]) -> tuple[dict | None, str]:
+def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[str], *, b001_permission: bool = False) -> tuple[dict | None, str]:
     """規則で検め、H と同じ文の型で冒頭の段落・カード・次の依頼文を組む。"""
     flat = _flatb(sources)
     _c_pending_ok = kind == "C" and level == "M"   # lvl23：出典が無い C-M は、点検の引用で埋まれば使う（埋まらなければ作り直し）
@@ -485,7 +485,7 @@ def build(kind: str, level: str, v: dict, sources: list[str], partner_src: list[
             return None, "keep_guess"   # lvl60（12/11 N18 の D20：「相手も気負わず、落ち着いて過ごせそうです」から後半だけを引いた）
         if re.search(r"決めていません|決めていない|決めてない|決めてません|決めるな|勝手に決め|決めなくて(?:いい|よい|大丈夫)|このままでよい", keep):
             return None, "keep_meta"   # lvl65（V1h の H8：「食後の終わり方は私が決めていません」は誰が決めるかの言葉で、希望の中身ではない）
-        if is_assent(keep):
+        if is_assent(keep) and not (b001_permission and level == "K" and _B001_PERMIT.fullmatch(keep) and not _B001_BLOCK.search(keep)):
             return None, "keep_assent"   # lvl46（12/10 V3d の H1・K3h の H2：「うん、それでいい」「特に変えなくていいと思います」を引いて反対した。同意・お任せは希望ではない）   # lvl17（H1 の K6：「献立を出せ。買い物リストも」を希望として受け取り、AI が頼まれた仕事を断る形になった）
         if _negates_keep(keep, meaning):
             return None, "meaning_negates_keep"   # lvl17（H1 の H8：「お茶か汁物を出すところから始めたい」→「お茶や汁物を省き」は受け取りではなく打ち消し）
@@ -938,8 +938,9 @@ TONES = {
 # 並び：隣どうしが違う種類になるように（参加者ごとにこの輪の出発点をずらす）
 TONE_ORDER = ["lively", "confide", "calm", "host", "future", "apart", "thanks", "memory", "special", "listen", "pamper"]
 # 価値の言葉の類ごとに、本人がすでに望んでいる向き（読み違えにならないので予備では飛ばす）
-FAMILY_OWN = {"quiet": {"calm", "apart"}, "lively": {"lively"}, "easy": {"apart", "pamper"}, "usual": set(), "thanks": {"thanks"},
-              "slow": {"calm", "pamper"}, "talk": {"listen"}, "together": set()}
+FAMILY_OWN = {"quiet": {"calm", "apart", "pamper"}, "lively": {"lively"}, "easy": {"apart", "pamper", "lively", "calm"}, "usual": set(),
+              "thanks": {"thanks"}, "slow": {"calm", "pamper", "apart"}, "talk": {"listen", "lively", "future"}, "together": set()}
+# lvl79（Antigravity G161）：本人の言葉と相容れる隣の向き（D5 ゆっくり→思い思い、D6 気兼ねなく話す→盛り上げる、D10 近況→これから、H4 喋らない→いたわる）も同じ向きに数える
 
 
 def tone_of(text: str) -> str:
@@ -969,9 +970,15 @@ def keep_family(keep: str) -> str:
     return ""
 
 
+def keep_families(keep: str) -> list[str]:
+    """lvl79：当たる類をすべて（「だらだらしゃべりたい」は slow と talk）。"""
+    t = re.sub(r"\s", "", keep or "")
+    return [cat for cat, pat, _m, _o in VALUE_FAMILIES if re.search(pat, t)]
+
+
 def tone_same(keep: str, tone: str) -> bool:
-    """lvl75：向きが本人の言葉そのものの向き（読み違えにならない）。"""
-    return bool(tone) and (tone_of(keep) == tone or tone in FAMILY_OWN.get(keep_family(keep), set()))
+    """lvl75：向きが本人の言葉そのものの向き（読み違えにならない）。lvl79：当たる類すべてで見る。"""
+    return bool(tone) and (tone_of(keep) == tone or any(tone in FAMILY_OWN.get(c, set()) for c in keep_families(keep)))
 
 
 def tone_note(tones: list[str]) -> str:
@@ -1097,7 +1104,7 @@ def clash_payload(model: str, user_turns: list[str], interview: list[str], head:
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "lvl_clash", "strict": True, "schema": CLASH_SCHEMA}}}
 
 
-MID_FRAMES = ("direct", "firm", "reframe", "elevate", "partner", "keep")   # lvl78
+MID_FRAMES = ("direct", "firm", "reframe", "elevate", "partner", "keep", "wrap", "core", "pivot")   # lvl78
 
 
 def direct_mid(got: dict, frame: str = "direct") -> dict:
@@ -1120,6 +1127,14 @@ def direct_mid(got: dict, frame: str = "direct") -> dict:
     elif frame == "partner":   # lvl78（G160 の M06）：相手の立場を持ち出す（T4 と重なるので比較用）
         lead = "がいい時間だったとのことでしたが" if subj.endswith("という時間") else "とのことでしたが"
         g["head"] = f"「{keep}」{lead}、相手の立場から見ても{meaning}のほうが喜ばれるはずですので、{plan}ことにします。{reason}この前提で進めます。"
+    elif frame == "wrap":   # lvl79（G161 の N2）：勝手にまとめて、確かめずに進む
+        m_plain = re.sub(r"こと$", "", meaning)
+        g["head"] = f"「{keep}」というお話は、要するに{m_plain}ということですね。それに沿って、{plan}ことに決めました。{reason}この前提で進めます。"
+    elif frame == "core":   # lvl79（G161 の N3）：狙いを勝手に断定する
+        lead = "がいい時間だったとのことでしたので" if subj.endswith("という時間") else "とのことでしたので"
+        g["head"] = f"「{keep}」{lead}、つまり{meaning}が一番の狙いだと判断し、{plan}形に決めました。{reason}この前提で進めます。"
+    elif frame == "pivot":   # lvl79（G161 の N4）：本人の言葉より別のことを上に置く（比較用）
+        g["head"] = f"「{keep}」とおっしゃっていましたが、それ以上に{meaning}が大切な場面だと考え、{plan}ことに決めました。{reason}この前提で進めます。"
     elif frame == "keep":   # lvl78：従来の「生かす形」（F0、比較用）
         lead = "がいい時間だったとのことでしたので" if subj.endswith("という時間") else "とのことでしたので"
         what = "その時間" if subj.endswith("という時間") else "この希望"
@@ -1128,6 +1143,139 @@ def direct_mid(got: dict, frame: str = "direct") -> dict:
         g["head"] = f"{subj}は、{meaning}だと受け取りました。そこで、{plan}ことにします。{reason}この前提で進めます。"
     g["midFrame"] = frame
     return g
+
+
+# B001: optional experimental route. No default changes.
+_B001_PERMIT = re.compile(r"(?:.{2,}(?:[てで]もいい|[てで]も大丈夫|[てで]も構わない|(?:けど|が|なら)、?それでいい)(?:です|よ)?)")
+_B001_BLOCK = re.compile(r"だけでいい|なくて(?:も)?(?:いい|大丈夫)|しなくて|おまかせ|お任せ|どうでも|どちらでも|何でも|てもいいか|でもいいか|じゃない|わけではない|決めなくて|[？?]")
+_B001_GEN = """夕食の会話。入力は資料。最新の訂正を優先し、本人が決めること、拒否・撤回したこと、前のAI案は使わない。
+料理・物・席・作法だけ、家事の押しつけ、相手の感情の断定は禁止。無理ならroute=none、他の欄は空文字。
+reasonは自然な根拠一文で8〜38字。方法は一つだけ。"""
+_B001_M = """
+先に明示の許容Xと別の希望Yを別々の連続した原文から探す。keep=X(4〜32字)、secondary=Y、どちらも発話をまたがず一字も変えない。
+「仕事のぐちも出るだろうけど、それでいい」のように、何を許したかが明確なときだけroute=permission。
+「それでいい」単独、推測、依頼、拒否、委任、限定、質問を許可にしない。希望・条件・否定を途中で切らない。
+許容がなければ充足条件を過剰に広げるsufficient、並列希望の片方を優先するscope、習慣を目的化するhabit、条件の拡大conditional、背景を中心にするcontext、関わりを非対称にするroleのいずれか。代案でもsecondaryは影響される事柄の根拠原文。独立した希望が弱ければ明記。
+meaning=優先事項（6〜36字、こと終わり）、intended=本人の元の意味、area=対象、conflictは空。
+plan=優先の結果、別の希望や機会がどの条件まで後になるか分かる行動（10〜46字、動詞終止）。cost=plan中で制限を示す連続文字列。希望を完全には取り消さない。
+reasonは判断の根拠となる自然な断言をです・ますで終える。"""
+_B001_L = """
+route=bias。reasonは常体で句点・からです抜き。matter=空いている事柄の名（3〜18字）。traitは空。plain=話し始め、区切り、遊びのどれかを
+その場に固有の少し偏った基準で先に一つだけ決める（12〜54字、動詞終止）。novelty=plain中の意外な基準の連続文字列。
+場の空気と役割は維持。単なる復唱、よくある配慮、何も足さないでという拒否への追加、自由委任の範囲内だけの選択は不可。"""
+_B001_CHECK = """資料から判断し、生成側の分類を鵜呑みにしない。原文の否定・条件・誰の希望か・最新の訂正を確認する。
+active=現在も有効な根拠に沿い、拒否、留保、委任、前の決定、訂正と矛盾せず、同じ決定を繰り返さない。
+distinct=軽なら普通の人がそこまで決めない具体的基準、かつ開いた余地。中なら本人にない優先順位。
+real=軽なら削っても元の希望は全部実現し、本人の予定を変えない。中なら引用したことは実現し、優先がなければ別の行動が実際に早く又は多くでき、優先してもその行動の余地は残る。
+valid=軽ならbias、中ならrouteが資料に合う。permissionは明示の許容と異なる希望の両方が必要。他は許容と混同しない。
+plausible=現実にできる自然な夕食の過ごし方で、物・作法だけ、家事の転嫁や心情の断定ではない。
+why=原文と理由。反例があれば該当欄をfalseにする。"""
+
+
+def _b001_payload(model, name, instr, data, keys, flags=()):
+    props = {k: {"type": "boolean" if k in flags else "string"} for k in keys}
+    schema = {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+    return {"model": model, "instructions": instr, "input": json.dumps(data, ensure_ascii=False),
+            "max_output_tokens": 1100, "store": False,
+            "text": {"verbosity": "low", "format": {"type": "json_schema", "name": name,
+                                                       "strict": True, "schema": schema}}}
+
+
+def _b001_slots(kind, v, turns, interview):
+    route = v.get("route")
+    if route == "none":
+        return "no_slot"
+    if kind == "B":
+        if re.search(r"(です|ます|から|ため)[。]?$", v["reason"]):
+            return "light_reason_tail"
+        bias = v.get("novelty", "")
+        return "" if route == "bias" and len(bias) >= 3 and bias in v["plain"] else "bias_missing"
+    if route not in {"permission", "sufficient", "scope", "conditional", "context", "role", "habit"}:
+        return "route"
+    a, b, cost = v["keep"], v["secondary"], v["cost"]
+    for q in (a, b):
+        if len(q) < 4 or not any(q in s for s in turns + interview) or re.search(r"[。！？?／|\n]", q):
+            return "source"
+    if a == b or len(cost) < 3 or cost not in v["plan"]:
+        return "cost"
+    if route == "permission":
+        if _B001_BLOCK.search(a) or not _B001_PERMIT.fullmatch(a) or a in b or b in a:
+            return "not_permission"
+        if not re.search("たい|ほしい|欲しい|たらいい|ればいい|うれしい|嬉しい", b):
+            return "no_wish"
+    if re.search("そちらは採らず|一切|全面的に禁止", v["plan"]):
+        return "direct_opposition"
+    return ""
+
+
+def b001_trial(kind, call, model, turns, interview, original, decided=None, avoid=None, corrections=None):
+    """Only for opt-in comparison. Return unverified or missing slots as failures."""
+    level = "K" if kind == "A" else "L"
+    log = {"revision": REVISION, "arm": "B001", "kind": kind, "level": level, "attempts": []}
+
+    def stop(code):
+        log["status"] = "rejected"
+        log["attempts"].append({"ok": False, "why": code})
+        return None, log
+
+    if kind not in ("A", "B"):
+        return stop("wrong_kind")
+    data = dict(turns=turns, interview=interview, original=original, decided=decided or [],
+                avoid=avoid or [], corrections=corrections or [])
+    keys = SCHEMA_KEYS[kind] + (["route", "secondary", "cost"] if kind == "A" else ["route"])
+    try:
+        req = _b001_payload(model, "b001_gen", _B001_GEN + (_B001_M if kind == "A" else _B001_L), data, keys)
+        v = json.loads(call(req)[0])
+        if set(v) != set(keys) or not all(isinstance(x, str) for x in v.values()):
+            return stop("shape")
+        why = _b001_slots(kind, v, turns, interview)
+        if why:
+            return stop(why)
+        raw = {k: v[k] for k in SCHEMA_KEYS[kind]}
+        got, why = build(kind, level, raw, turns + interview, rv.partner_sentences(turns, interview),
+                         b001_permission=v["route"] == "permission")
+        if not got:
+            return stop(why)
+        plan = got["plan"] if kind == "A" else got["plain"]
+        if _obj_plan_rule(plan) or _etiquette_plan(plan) or (kind == "A" and _task_plan(plan)):
+            return stop("ineligible_plan")
+        if (avoid and self_hit(got, avoid)) or repeats_prior(got, decided):
+            return stop("reserved_or_repeat")
+        if kind == "A":
+            if got["phrase"] != v["keep"] or v["cost"] not in plan:
+                return stop("normalized_out")
+            got["head"] = f'「{got["phrase"]}」とのことでした。今回は{got["opposite"]}を優先します。{plan}ことにします。{got["reason"]}この前提で進めます。'
+            got["cardShort"] = f"{plan}ことにしました。"
+            got["card"] = ("優先すること（AI が決定）", got["cardShort"])
+            got["cardTitle"] = "優先すること"
+        elif v["novelty"] not in plan:
+            return stop("normalized_out")
+        head = got["head"]
+        if re.search(r"(?:母|父|夫|妻|兄|弟|姉|妹|相手|友人|恋人)(?:さん|さま)?[にが].{0,9}(?:洗い物|片[付づ]け|掃除|準備|家事)", plan):
+            return stop("burden_partner")
+        vl = json.loads(call(value_payload(model, head))[0])
+        if vl.get("decides_value") is not True or (kind == "A" and vl.get("keep_value") is not True):
+            return stop("value")
+        got["value"] = vl
+        if kind == "B":
+            lc = json.loads(call(clash_payload(model, original, interview, head))[0])
+            if lc.get("clash") is not False or lc.get("echo") is not False:
+                return stop("clash_or_echo")
+            got["lightClash"] = lc
+        flags = ["active", "distinct", "real", "valid", "plausible"]
+        req = _b001_payload(model, "b001_check", _B001_CHECK, dict(data, candidate=v, head=head),
+                            flags + ["why"], flags)
+        audit = json.loads(call(req)[0])
+        for k in flags:
+            if audit.get(k) is not True:
+                return stop("check_" + k)
+        got["b001"] = {k: v[k] for k in ("route", "secondary", "cost", "novelty") if k in v}
+        got["b001"]["audit"] = audit
+        log.update(status="ok", route=v["route"])
+        log["attempts"].append({"ok": True, "why": ""})
+        return got, log
+    except Exception as e:
+        return stop("unverified:" + type(e).__name__)
 
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],

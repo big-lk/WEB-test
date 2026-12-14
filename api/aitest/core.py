@@ -4349,6 +4349,7 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         return got, {"revision": arc6_level_module().REVISION, "kind": kind, "level": "CB", "status": "ok" if got else why, "attempts": []}
     avoid = ([r["title"] for r in standing_requests(user_turns) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
              if str(body.get("cxSelfAvoid", "on")) != "off" else [])
+    original_b001 = list(user_turns)
     user_turns = [strip_request_sents(u) for u in user_turns]
     if body.get("_k3CorrSents") and user_turns and kind == "A":   # 12/11：前の回の刺激を直した文を、刺激の引用に使わない
         user_turns = user_turns[:-1] + [k3_drop_corrections(user_turns[-1], body["_k3CorrSents"])]
@@ -4358,13 +4359,18 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     _opp_kw = dict(avoid_plans=list(body.get("_k3OppPrior") or []), recent=[strip_request_sents(u) for u in user_turns[-3:]],
                    avoid_quotes=list(body.get("_k3PriorQuotes") or [])) if _opp else {}
     _vl = "A" if (kind == "A" and (_opp or body.get("_k3ValueMid"))) else "B" if (kind == "B" and body.get("_k3Light")) else ""
+    # B001: 手元比較専用。既定・OPP・旧比較条件はそのまま。
+    if not _opp and ((_vl == "A" and level == "K" and body.get("cxMidMechanism") == "priority")
+                     or (_vl == "B" and level == "L" and body.get("cxLightMechanism") == "bias")):
+        return arc6_level_module().b001_trial(kind, call_model, model, user_turns, interview, original_b001,
+                                              decided, avoid, body.get("_k3CorrSents"))
     if _vl and str(body.get("cxValue", "on")) != "off":   # 12/11 lvl50：k3 の三段は価値の水準だけ
         _opp_kw["value_level"] = _vl
     if _opp:
         _opp_kw["oppose"] = True
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
         _opp_kw["obj_anchor"] = True
-    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm", "reframe", "elevate", "partner", "keep"):
+    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm", "reframe", "elevate", "partner", "keep", "wrap", "core", "pivot"):
         _opp_kw["mid_frame"] = str(body.get("cxMidFrame", "firm"))   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
     if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
         _opp_kw["light_guard"] = True   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす

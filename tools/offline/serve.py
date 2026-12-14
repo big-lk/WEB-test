@@ -129,13 +129,20 @@ class OfflineHandler(core.Handler):
                     _k3b = {"cxMidFrame": str(body.get("midFrame") or "off")}   # lvl77：中の形ごとの注意文（"" は従来）
                     if body.get("k3Mid"):
                         core.k3_mid_note(_k3b, str(body.get("toneSid", "")), list(body.get("decided", [])))
+                    if body.get("mechanism") in ("priority", "bias"):   # 12/15：Codex C001 の試行の経路（中＝priority、軽＝bias）を lvlgen から
+                        _k = str(body.get("kind2", "A"))
+                        got, log = _lv.b001_trial(_k, core.call_model, sim_model(body, "claude-haiku-5-5"), list(body.get("userTurns", [])),
+                                                  list(body.get("interview", [])), list(body.get("original", body.get("userTurns", []))),
+                                                  decided=list(body.get("decided", [])) or None, avoid=list(body.get("avoid", [])) or None)
+                        self.send_json(200, {"got": got, "log": log})
+                        return
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),
                                             list(body.get("userTurns", [])), list(body.get("interview", [])), decided=list(body.get("decided", [])) or None,
                                             calib=bool(body.get("calib")), fixed=bool(body.get("fixed")),
                                             note=(_k3b["_k3Note"] if body.get("k3Mid") else str(body.get("note", "")))[:1500], tones=(_k3b.get("_k3Tones") if body.get("k3Mid") else None), k_replace=bool(body.get("kReplace")),
                                             value_level=str(body.get("valueLevel", "")), avoid_plans=list(body.get("avoidPlans", [])) or None,
                                             recent=list(body.get("recent", [])) or None, obj_anchor=bool(body.get("k3Mid")),
-                                            mid_frame=str(body.get("midFrame", "")), light_guard=bool(body.get("lightGuard")))
+                                            mid_frame=str(body.get("midFrame", "")), light_guard=bool(body.get("lightGuard")), oppose=bool(body.get("oppose")))
                     self.send_json(200, {"got": got, "log": log})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "pick":   # 取り違えの案を作るだけ（点検を含む。12/1、回退の割合を対話なしで測る。開発用）
