@@ -1176,7 +1176,7 @@ def _b001_payload(model, name, instr, data, keys, flags=()):
     props = {k: {"type": "boolean" if k in flags else "string"} for k in keys}
     schema = {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
     return {"model": model, "instructions": instr, "input": json.dumps(data, ensure_ascii=False),
-            "max_output_tokens": 1100, "store": False,
+            "max_output_tokens": 4000, "store": False,   # 12/15：1100 だと gpt-6-luna で T04（考える分で尽きる）3/6
             "text": {"verbosity": "low", "format": {"type": "json_schema", "name": name,
                                                        "strict": True, "schema": schema}}}
 
