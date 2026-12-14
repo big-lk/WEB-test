@@ -1276,7 +1276,7 @@ def b001_trial(kind, call, model, turns, interview, original, decided=None, avoi
         log["attempts"].append({"ok": True, "why": ""})
         return got, log
     except Exception as e:
-        return stop("unverified:" + type(e).__name__)
+        return stop("unverified:" + type(e).__name__ + ":" + str(getattr(e, "code", "") or e)[:80])   # 12/15：原因の切り分け用
 
 
 def generate(kind: str, level: str, call: Callable[[dict], tuple], model: str, user_turns: list[str], interview: list[str],
