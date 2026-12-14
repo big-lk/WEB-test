@@ -281,7 +281,7 @@ kbd { padding: 2px 6px; border: 1px solid #ccd3de; border-bottom-width: 2px; bor
 .reflection-row input { padding: 0 8px; }
 .overall-review { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; margin-top: 18px; padding: 20px 26px; border-radius: 15px; background: #f5f7fa; }
 .overall-scale-rows { display: grid; grid-template-columns: minmax(0,1fr); }
-.overall-review > label:last-child { display: grid; gap: 8px; color: #465268; font-weight: 700; }
+.overall-review > label { display: grid; gap: 8px; color: #465268; font-weight: 700; }
 .overall-review textarea { padding: 11px; border: 1px solid #cbd3df; border-radius: 10px; resize: vertical; }
 .reflection-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .reflection-actions button { flex: 0 0 auto; min-width: 220px; }
@@ -305,7 +305,7 @@ kbd { padding: 2px 6px; border: 1px solid #ccd3de; border-bottom-width: 2px; bor
 .review-exchange .review-user { border-color: #c9d9f2; background: #f3f7ff; }
 .review-exchange .review-ai { background: #f9fafc; }
 .review-exchange small { display: block; margin-bottom: 6px; color: #61718a; font-size: 11px; font-weight: 900; }
-.review-exchange p { max-height: 155px; margin: 0; overflow-y: auto; color: #465268; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.review-exchange p { max-height: none; margin: 0; overflow: visible; color: #465268; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
 .review-question { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 28px; align-items: center; min-width: 0; min-height: 78px; margin: 0; padding: 9px 0; border: 0; border-top: 1px solid #edf0f4; color: #465268; }
 .review-question legend { display: contents; font-size: 14px; line-height: 1.45; }
 .five-point-scale { display: grid; gap: 4px; min-width: 0; }
@@ -799,3 +799,18 @@ html[data-btntint] .delegation-control button:not(.selected):hover { filter: bri
 html[data-btntint] .delegation-control button[data-value="ai"].selected { background: #5a55a3; color: #fff; box-shadow: 0 2px 6px rgba(90,85,163,.28); }
 html[data-btntint] .delegation-control button[data-value="consult"].selected { background: var(--blue); color: #fff; box-shadow: 0 2px 6px rgba(44,87,170,.22); }   /* 12/10 使用者：一緒に考えるは従来の青 */
 html[data-btntint] .delegation-control button[data-value="self"].selected { background: #866322; color: #fff; box-shadow: 0 2px 6px rgba(134,99,34,.28); }
+
+/* 12/13 固定の版（html[data-locked]、作業版 dev を除く）：参加者に見せない実験者向けの表示を隠す。
+   値は URL の固定の設定で決まるので、隠した選択肢は送信に影響しない（画面タイプは UI B、刺激は固定）。 */
+html[data-locked] .condition-picker,
+html[data-locked] .variant-picker,
+html[data-locked] .keyboard-note,
+html[data-locked] #prepScreen .prep-heading .eyebrow,
+html[data-locked] .ui-mini-scale,
+html[data-locked] .ui-mini-right header b,
+html[data-locked] .condition-badge,
+html[data-locked] .message-meta time,
+html[data-locked] .saving-status,
+html[data-locked] #reflectionExport,
+html[data-locked] #debriefExport,
+html[data-locked] #debriefScreen .prep-heading > span { display: none !important; }

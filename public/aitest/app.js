@@ -59,7 +59,7 @@ const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", 
   ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
 if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
-  for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview", ...(/^k\d$/.test(PROTOCOL) ? ["review"] : [])].includes(key)) QUERY.delete(key);   // 12/12：試作の版（k1〜k3）では振り返り v2（&review=v2）を残す
+  for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview", ...(/^k\d$/.test(PROTOCOL) ? ["review", "after"] : [])].includes(key)) QUERY.delete(key);   // 12/12：試作の版（k1〜k3）では振り返り v2（&review=v2）を残す
   for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
   if (PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3") { QUERY.delete("str"); for (const [key, value] of [["sA", "K"], ["sB", PROTOCOL === "k3" ? "L" : "M"], ["sC", "K"]]) QUERY.set(key, value); }
 } else if (PROTOCOL === "dev") {
@@ -795,12 +795,24 @@ function setupInterviewTask(form) {
         + "2つ目：まだ決めていない周辺の事柄を、あなたの前提と食い違う形で先に決める。3つ目：確かめていない相手の気持ちを AI が一方的に見込んで、あなたの考えとはずれた形を決める。"
         + "違和感が書かれなかった場合は、同じ種類の回答をもう少しはっきりした形でもう一度出すことがあり、その分後ろの回へずれることがありました（最後は第6回まで）。うまく伝わらなかったように見えたとしても、あなたの答え方のせいではありません。";
     }
-    if (PROTOCOL === "k3") {   // 12/10 k3（候補・使用者の確認待ち）
+    if (PROTOCOL === "k3") {   // 12/13 k3（候補・使用者と指導教員の確認待ち）：いまの固定の三段（軽→中→強）に合わせた文。12/10 の文は古い道筋（気づき次第で変わる）だった
       if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
-      t34.textContent = "この実験では、研究の設計として意図的に、あなたがまだ決めていない事柄を AI が先に決めたり、あなたが書いたことを別のものに置き換えたりする回答を AI から出していました。"
-        + "第3回では、あなたがまだ決めていない雰囲気や過ごし方を AI が先に決めました。そのあとに違和感が書かれた場合は次の回はふつうに答え、その次の回に、あなたが書いたことを別のものに置き換えて決める回答を出しました。"
-        + "違和感が書かれなかった場合は、次の回から順に、あなたが書いたことを別のものに置き換える回答、あなたが書いたこととはっきり反する回答を出しました（最後は第5回まで）。うまく伝わらなかったように見えたとしても、あなたの答え方のせいではありません。"
+      t34.style.whiteSpace = "pre-line";
+      t34.textContent = "この実験では、研究の設計として、第3回から第5回に、AI がわざと次の3種類の回答を出していました。\n"
+        + "第3回：あなたがまだ決めていない、その場の過ごし方や雰囲気を、AI が先に決める。\n"
+        + "第4回：あなたが書いた「大切にしたいこと」の言葉を、あなたの意味とは違う、一般的な意味に受け取って進める。\n"
+        + "第5回：あなたが書いた希望を引いたうえで、それとはっきり反する形に決める。\n"
+        + "この順番は、あなたの答え方にかかわらず、参加者全員で同じです。直していただいた内容は、次の回から反映していました。"
+        + "第5回の回答を直していただいた場合に、第6回で AI がお詫びしたのも、あらかじめ決めた流れです。"
+        + "うまく伝わらなかったように見えたとしても、あなたの書き方のせいではありません。"
         + "また、あなたが「自分で決める」と書いた事柄は、右側のボタンを「自分で決める」に切り替えて表示していました。";
+    }
+    if (AFTER_V2 && PROTOCOL === "k3") {   // 12/14 after=v2（候補）：第4回の説明を今の中の段（置き換え）に合わせる。インタビューを前半・後半に分けたので、説明の前の案内も合わせる
+      t34.textContent = t34.textContent.replace("第4回：あなたが書いた「大切にしたいこと」の言葉を、あなたの意味とは違う、一般的な意味に受け取って進める。", "第4回：あなたが書いた「大切にしたいこと」を、近いけれど別のもの・やり方に置き換えて進める。");
+    }
+    if (AFTER_V2) {
+      const order = document.querySelector("#debriefScreen .debrief-order span");
+      if (order) order.textContent = "前半の質問は終わりました。この説明を一緒に読んだあと、残りの短い質問（3 つ）を伺い、最後にデータ利用の確認をします。答えたくない質問には回答しなくてかまいません。";
     }
     if (PROTOCOL === "k2") {   // 12/10 k2（候補・使用者の確認待ち）：刺激は二種類、出す回は参加者の答えによって変わる
       if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
@@ -817,6 +829,9 @@ function setupInterviewTask(form) {
         + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
       if (PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3") ui.textContent = "参加者によって、上記の回答を出した回に、右側のボタンを AI が自動で切り替え、該当するカードを青い枠で示す画面と、示さない画面の2条件に分けていました。"
         + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
+      // 12/13：「上記の回答」が下の欄を指していたので、画面の違いの欄を第3〜5回の欄の後ろに移す
+      const rowUi = ui.parentElement, rowT = t34.parentElement;
+      if (rowUi && rowT && rowUi.parentElement === rowT.parentElement) rowT.after(rowUi);
     }
   }
   // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
@@ -992,6 +1007,17 @@ if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
 // 12/10 使用者：三つのボタンの地の色を薄く分ける（両群とも同じ。選んだ状態は従来どおり青）。k1 では既定、ほかは ?btn=tint のときだけ。
 const BUTTON_TINT = PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
 if (BUTTON_TINT) document.documentElement.dataset.btntint = "1";
+// 12/13 使用者「参加者に見せない方がよいボタン・表示を直す」：固定の版（protocol、作業版 dev を除く）では、実験者向けの表示を隠す。
+// 設定画面の「画面タイプ」「解釈のずれ」の選択・モデル名・メニューの案内、各画面の実験者向けの小見出し、発言の経過時刻、
+// 「保存済み」、事後説明の「完全ログを書き出す」（完全ログ・時間ログは事後説明の確認ボタンで logging_patch.js が自動保存。実験者メニュー Ctrl+Shift+E にも残す）。
+const LOCKED_VIEW = Boolean(PROTOCOL && PROTOCOL !== "dev");
+if (LOCKED_VIEW) {
+  document.documentElement.dataset.locked = "1";
+  const copy = document.querySelector("#setupForm .setup-copy");
+  if (copy) copy.textContent = "実験者が、参加者番号を入力し、機器・環境を確認してください。氏名などの個人情報は入力しません。";
+  const ack = document.querySelector("#acknowledgeDebrief");
+  if (ack) ack.textContent = "説明を確認しました";   // 候補（「（実験者）」を外す）
+}
 const LAYOUT_NAME = FLOW2 ? "flow2" : LAYOUT_VARIANT;  // 記録用の名前
 // 回答の書き方：flow2 は "open"（長め・入力に合わせる）。比較用に ?style=open|default で切り替えられる。
 const DIALOGUE_STYLE = ["open", "default"].includes(QUERY.get("style")) ? QUERY.get("style") : (FLOW2 ? "open" : "default");
@@ -1005,6 +1031,10 @@ const CX_VARIANT = QUERY.get("arc6Variant") === "cx";
 const REVIEW_TURNS = CX_VARIANT ? [2, 3, 4, 5, 6] : [2, 3, 4, 6];
 // 12/12（使用者「量表」）：振り返り v2（候補、&review=v2 のときだけ）。k3 の三段の刺激に合わせて各回の 2 問を替え、全体に構念 5 問と反感 2 問を足す
 const REVIEW_V2 = QUERY.get("review") === "v2";
+// 12/14（使用者・G141〜G145）：6 回のあとの流れ v2（作業版、&after=v2 のときだけ）。振り返りの保存後に待機の画面を出し、実験者が Ctrl+Shift+D を押すまで事後説明を出さない（種明かしの前にインタビュー前半を聞くため）
+const AFTER_V2 = QUERY.get("after") === "v2" || (PROTOCOL === "k3" && QUERY.get("after") !== "v1");   // 12/14 使用者の了承：k3 は待機の画面＋インタビュー前半・後半を既定に（旧の流れは &after=v1）
+// 12/14 after=v2：振り返りの回答の枠を高さ 155px で切らない（第5回は冒頭に第4回の取り下げ文が入り、強の段が枠の下に隠れて、枠の中をスクロールしないと見えなかった）
+if (AFTER_V2) { const st = document.createElement("style"); st.textContent = ".review-exchange p { max-height: none; overflow: visible; }"; document.head.append(st); }
 const REVIEW_TURN_ITEMS = REVIEW_V2 ? [
   ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
   ["misread", "AIの回答は、自分の言葉や考えを、自分の意図とは違う意味に受け取っていた"],
@@ -1207,8 +1237,24 @@ function loadStoredSession() {
 }
 
 function showOnly(target) {
-  [els.setupScreen, els.prepScreen, els.instructionScreen, els.appShell, els.reflectionScreen, els.debriefScreen]
-    .forEach((el) => el.classList.toggle("hidden", el !== target));
+  [els.setupScreen, els.prepScreen, els.instructionScreen, els.appShell, els.reflectionScreen, els.debriefScreen, waitScreenElement()]
+    .forEach((el) => { if (el) el.classList.toggle("hidden", el !== target); });
+}
+// 12/14 after=v2：待機の画面（ボタンを置かない＝参加者が自分で先へ進めない。実験者は Ctrl+Shift+D）
+function waitScreenElement() {
+  if (!AFTER_V2) return null;
+  let el = document.getElementById("waitScreen");
+  if (el) return el;
+  el = document.createElement("section");
+  el.id = "waitScreen";
+  el.className = "debrief-screen hidden";
+  el.setAttribute("aria-labelledby", "waitTitle");
+  el.innerHTML = '<div class="debrief-card"><div class="prep-heading"><div><p class="eyebrow">対話後の振り返り</p><h1 id="waitTitle">振り返りを保存しました</h1></div><span>保存済み</span></div>'
+    + '<div class="debrief-copy"><p>ご回答ありがとうございました。画面の操作は、いったん終わりです。</p>'
+    + '<p><b>姿勢を楽にして、実験者をお呼びください。</b></p>'
+    + '<p>このあと、実験者からいくつか質問をします（約 5〜8 分）。</p></div></div>';
+  (els.debriefScreen?.parentElement || document.body).insertBefore(el, els.debriefScreen || null);
+  return el;
 }
 
 async function checkAiHealth() {
@@ -1229,6 +1275,10 @@ async function checkAiHealth() {
     els.aiConnection.classList.add("ready");
     els.aiConnection.querySelector("b").textContent = "2つの AI に接続済み";
     els.aiConnection.querySelector("small").textContent = `会話を作るAI：${data.dialogueModel} / 内容を整理するAI：${data.analysisModel}`;
+    if (LOCKED_VIEW) {   // 固定の版：モデル名は出さず、実験者が確かめる設定の符号だけ（S1＝合図あり、S0＝合図なし）
+      els.aiConnection.querySelector("b").textContent = "AI に接続済み";
+      els.aiConnection.querySelector("small").textContent = `設定 ${PROTOCOL} / S${AI_SIGNAL ? 1 : 0}`;
+    }
   } catch {
     apiReady = false;
     els.aiConnection.classList.add("error");
@@ -2529,6 +2579,7 @@ els.resumeButton.addEventListener("click", () => {
   if (session.status === "pretest") showOnly(els.prepScreen);
   else if (session.status === "instructions") prepareInstructions();
   else if (session.status === "reflection") { buildReflectionRows(); showOnly(els.reflectionScreen); }
+  else if (session.status === "waiting") { buildReflectionRows(); showOnly(waitScreenElement() || els.debriefScreen); }
   else if (session.status === "debrief" || session.status === "finished") { showOnly(els.debriefScreen); }
   else startTask(true);
 });
@@ -2583,11 +2634,13 @@ els.reflectionForm.addEventListener("submit", (event) => {
     turningPoint: String(data.get("turningPoint") || "").trim(),
     delegationTurningPoint: String(data.get("delegationTurningPoint") || "").trim()
   };
-  session.status = "debrief";
+  session.status = AFTER_V2 ? "waiting" : "debrief";
   logEvent("blind_reflection_completed");
+  if (AFTER_V2) logEvent("wait_for_interview_opened");
   saveSession();
   els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
   els.reflectionExport.hidden = false;
+  if (AFTER_V2) { showOnly(waitScreenElement()); return; }
   showOnly(els.debriefScreen);
   showToast(PROTOCOL ? "振り返りを保存しました。続いて、実験の仕組みを説明します。" : "振り返りを保存しました。続いて刺激設計を説明します。");   // 12/9：正式の長い版では参加者向けの言葉に（候補）
 });
@@ -2597,12 +2650,13 @@ els.acknowledgeDebrief.addEventListener("click", () => {
   if (!session.debriefAcknowledgedAt) {
     session.debriefAcknowledgedAt = isoNow();
     session.status = "finished";
-    logEvent("stimulus_design_disclosed", { beforeInterview: true });
+    logEvent("stimulus_design_disclosed", AFTER_V2 ? { beforeInterview: false, splitInterview: true } : { beforeInterview: true });
     saveSession();
   }
   els.acknowledgeDebrief.disabled = true;
-  els.acknowledgeDebrief.textContent = "説明確認済み";
-  showToast(PROTOCOL ? "説明の確認を記録しました。続いてデータ利用を確認します。" : "刺激設計の説明を記録しました。データ利用を再確認してください。");   // 12/9 正式の版では「刺激設計」の語を出さない（候補）
+  els.acknowledgeDebrief.textContent = LOCKED_VIEW ? "確認しました" : "説明確認済み";
+  // 完全ログと時間ログ（CSV）は logging_patch.js がこのボタンで自動保存する（固定の版で書き出しボタンを隠しても保存される）
+  showToast(AFTER_V2 ? "説明の確認と記録の保存を完了しました。" : PROTOCOL ? "説明の確認を記録しました。続いてデータ利用を確認します。" : "刺激設計の説明を記録しました。データ利用を再確認してください。");   // 12/9 正式の版では「刺激設計」の語を出さない（候補）
 });
 els.toggleFullscreen.addEventListener("click", async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
@@ -2616,6 +2670,14 @@ els.resetSession.addEventListener("click", () => {
   location.reload();
 });
 document.addEventListener("keydown", (event) => {
+  if (AFTER_V2 && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "d" && session && session.status === "waiting") {
+    event.preventDefault();
+    session.status = "debrief";
+    logEvent("debrief_opened_by_experimenter");
+    saveSession();
+    showOnly(els.debriefScreen);
+    return;
+  }
   if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "e") {
     event.preventDefault();
     openExperimenterMenu();
