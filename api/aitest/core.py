@@ -4379,7 +4379,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
         _opp_kw["light_guard"] = True
         if body.get("cxLightMechanism") == "quirk":
-            _opp_kw["light_guard"] = "quirk"   # lvl80   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
+            _opp_kw["light_guard"] = "quirk"   # lvl80
+            _opp_kw["rounds"] = 1   # lvl81（E100：落ちると 6 案で 55 秒。1 巡で早めに目録〔TK2〕へ落とす）   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3Tones") and _opp_kw.get("value_level"):
         _opp_kw["tones"] = list(body["_k3Tones"])   # lvl74：人ごとの読み違えの向き
     _t_gen = time.time()
