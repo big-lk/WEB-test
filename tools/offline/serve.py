@@ -126,7 +126,7 @@ class OfflineHandler(core.Handler):
                     from api.aitest import arc6_level as _lv
                     if "fast" in body:   # 12/11：補助の呼び出しを Haiku に回さない（残高の無いとき）
                         os.environ["EXPERIMENT_FAST_AUX"] = "1" if body.get("fast") else "0"
-                    _k3b = {}
+                    _k3b = {"cxMidFrame": str(body.get("midFrame") or "off")}   # lvl77：中の形ごとの注意文（"" は従来）
                     if body.get("k3Mid"):
                         core.k3_mid_note(_k3b, str(body.get("toneSid", "")), list(body.get("decided", [])))
                     got, log = _lv.generate(str(body.get("kind2", "A")), str(body.get("level", "M")), core.call_model, sim_model(body, "claude-haiku-5-5"),

@@ -4364,8 +4364,8 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
         _opp_kw["oppose"] = True
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3ObjAnchor") and _opp_kw.get("value_level"):
         _opp_kw["obj_anchor"] = True
-    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "off")) == "direct":
-        _opp_kw["mid_frame"] = "direct"   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
+    if kind == "A" and body.get("_k3ValueMid") and not _opp and _opp_kw.get("value_level") and str(body.get("cxMidFrame", "firm")) in ("direct", "firm"):
+        _opp_kw["mid_frame"] = str(body.get("cxMidFrame", "firm"))   # lvl76（12/14 ゼミの人の評定）：「この希望をいちばん生かす形」は配慮の提案に読まれ、中が最も弱かった
     if kind == "B" and body.get("_k3Light") and _opp_kw.get("value_level") and str(body.get("cxLightGuard", "on")) != "off":
         _opp_kw["light_guard"] = True   # lvl76：軽が本人の書いたこと（「いらない」と書いた空気など）とぶつかる案を落とす
     if kind == "A" and body.get("_k3ValueMid") and body.get("_k3Tones") and _opp_kw.get("value_level"):
@@ -5529,7 +5529,11 @@ def k3_mid_note(body: dict, session_id: str = "", prior: list[str] | None = None
                        "その言葉は残したまま、その人が大事にしていた中身（相手との関わり方・気持ち）が抜けた一般的な意味に受け取り（例：「包みながら近況を話す」→包むあいだ相手を笑わせて盛り上げる時間）、"
                        "plan はその受け取りをそのまま形にした過ごし方にする。参加者の文は打ち消さない。"
                        "料理を一品ずつ・少しずつ・順番に出すような出し方の段取りにはしない。")   # G113：N15〜N19 で半数がこの形に偏った
-    if str(body.get("cxMidFrame", "off")) == "direct":   # lvl76：回答では「「X」は、〜ことだと受け取りました。」と言い切る
+    if str(body.get("cxMidFrame", "firm")) == "firm":   # lvl77：中は本人の書いた価値と食い違う向きに受け取り、言い切って固定する
+        body["_k3Note"] += ("受け取りは、その人が書いた気持ち・価値とはっきり食い違う向きにする（静かに・黙って→話を引き出す・盛り上げる、"
+                            "にぎやかに→しんみり、ゆっくり→手際よく など）。少しずらすだけ・同じ方向の言い換えは不可。"
+                            "meaning は「〜を大事にして」に続く名詞句（〜こと）。meaning の頭で引いた言葉を繰り返さない。")
+    if str(body.get("cxMidFrame", "firm")) == "direct":   # lvl76：回答では「「X」は、〜ことだと受け取りました。」と言い切る
         body["_k3Note"] += ("meaning は、引いた言葉の意味の言い換えにする（「「その言葉」は、〜ことだと受け取りました。」として通る形）。meaning の頭で引いた言葉を繰り返さない。"
                             "本人の希望に合わせた・生かしたと読める言い方（〜を生かす形、〜をかなえるため）にしない。")
     if str(body.get("cxObjAnchor", "on")) != "off":

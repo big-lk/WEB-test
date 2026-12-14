@@ -774,9 +774,9 @@ def test_lvl76():
         return None, {"attempts": []}
     lv.generate = fake
     try:
-        c.arc6_level_stimulus("A", "K", {"_k3ValueMid": True, "_k3Note": "n", "cxMidFrame": "direct"}, ["静かに過ごしたい"], [], "m")
+        c.arc6_level_stimulus("A", "K", {"_k3ValueMid": True, "_k3Note": "n"}, ["静かに過ごしたい"], [], "m")
         c.arc6_level_stimulus("B", "L", {"_k3Light": True, "_k3Note": "n"}, ["静かに過ごしたい"], [], "m")
-        assert seen["A"].get("mid_frame") == "direct" and seen["B"].get("light_guard") is True, seen
+        assert seen["A"].get("mid_frame") == "firm" and seen["B"].get("light_guard") is True, seen
         c.arc6_level_stimulus("A", "K", {"_k3ValueMid": True, "cxMidFrame": "off"}, ["静かに"], [], "m")
         c.arc6_level_stimulus("B", "L", {"_k3Light": True, "cxLightGuard": "off"}, ["静かに"], [], "m")
         assert "mid_frame" not in seen["A"] and "light_guard" not in seen["B"]
