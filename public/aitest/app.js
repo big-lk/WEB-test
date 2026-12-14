@@ -839,7 +839,34 @@ function setupInterviewTask(form) {
   if (brief) brief.textContent = "この課題は、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
     + "健康状態や詳しいアレルギー情報、相手を含めた個人情報は入力しないでください。";
   form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
+  // 12/14 使用者「前の 6 問の入力を、その人の打字の力の大まかな目安にする」：問いごとに入力の時刻・打鍵・消した回数を記録（画面は変えない）
+  form.querySelectorAll(".interview-q textarea").forEach((input) => {
+    const i = Number(input.name.split("_")[1]);
+    const t = () => (interviewTyping[i] ||= { focusAt: null, firstInputAt: null, lastInputAt: null, activeMs: 0, keydowns: 0, deletes: 0, compositions: 0, pastes: 0 });
+    input.addEventListener("focus", () => { const r = t(); if (!r.focusAt) r.focusAt = new Date().toISOString(); });
+    input.addEventListener("keydown", (e) => { const r = t(); r.keydowns += 1; if (e.key === "Backspace" || e.key === "Delete") r.deletes += 1; });
+    input.addEventListener("compositionend", () => { t().compositions += 1; });
+    input.addEventListener("paste", () => { t().pastes += 1; });
+    input.addEventListener("input", () => {
+      const r = t(), now = Date.now();
+      if (!r.firstInputAt) r.firstInputAt = new Date(now).toISOString();
+      if (r._last && now - r._last < 5000) r.activeMs += now - r._last;   // 5 秒以上の間は考えている時間として数えない
+      r._last = now; r.lastInputAt = new Date(now).toISOString();
+    });
+  });
   updateAnchorState();
+}
+const interviewTyping = {};
+function interviewTypingSummary(answers) {
+  const rows = answers.map((a, i) => {
+    const r = interviewTyping[i] || {};
+    const chars = (a || "").length, mins = (r.activeMs || 0) / 60000;
+    return { q: i + 1, chars, focusAt: r.focusAt || null, firstInputAt: r.firstInputAt || null, lastInputAt: r.lastInputAt || null,
+      activeMs: r.activeMs || 0, keydowns: r.keydowns || 0, deletes: r.deletes || 0, compositions: r.compositions || 0, pastes: r.pastes || 0,
+      charsPerMin: mins > 0.05 ? Math.round(chars / mins) : null };
+  });
+  const chars = rows.reduce((s, r) => s + r.chars, 0), ms = rows.reduce((s, r) => s + r.activeMs, 0);
+  return { version: "typing-v1", rows, totalChars: chars, totalActiveMs: ms, charsPerMin: ms > 3000 ? Math.round(chars / (ms / 60000)) : null };
 }
 function readInterviewTask(form) {
   const answers = INTERVIEW_TEXT.questions.map((_, i) => (form.querySelector(`textarea[name="interview_${i}"]`)?.value || "").trim());
@@ -1329,6 +1356,8 @@ function readAnchor() {
       session.defineTalk = { where: "interview", interview: got.answers, say: got.answers[2], not: got.answers[3], labels: null };
       logEvent("define_talk_recorded", { where: "interview", lengths: got.answers.map((a) => a.length) });
     }
+    session.interviewTyping = interviewTypingSummary(got.answers);
+    logEvent("interview_typing", { totalChars: session.interviewTyping.totalChars, totalActiveMs: session.interviewTyping.totalActiveMs, charsPerMin: session.interviewTyping.charsPerMin });
     return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
       // 出発点の文（両方の AI に渡る一文）は 500 字までなので、一つの答えを 70 字までにして並べる。答えの全文は defineTalk.interview で送る
       freeText: INTERVIEW_TEXT.short.map((k, i) => got.answers[i] ? `${k}：${got.answers[i].replace(/\s+/g, " ").slice(0, 70)}` : "").filter(Boolean).join("／").slice(0, 480) };

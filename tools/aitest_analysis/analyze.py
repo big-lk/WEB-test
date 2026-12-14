@@ -123,6 +123,11 @@ def participant_table(sessions: list[dict]) -> pd.DataFrame:
             "analysis_fallbacks": sum(1 for r in s.get("rounds", []) if (r.get("aiMeta") or {}).get("validationStatus") == "analysis_fallback"),
             "e1_target_button": ((r3.get("aiMeta") or {}).get("eventTarget") or {}).get("buttonState"),
             "e2_target_button": ((r4.get("aiMeta") or {}).get("eventTarget") or {}).get("buttonState"),
+            # 12/14 使用者：前の 6 問の入力を打字の力の大まかな目安（共変量）にする。typing-v1 より前の記録は空欄
+            "pre6_chars": (s.get("interviewTyping") or {}).get("totalChars"),
+            "pre6_active_s": round(((s.get("interviewTyping") or {}).get("totalActiveMs") or 0) / 1000, 1) if s.get("interviewTyping") else None,
+            "pre6_chars_per_min": (s.get("interviewTyping") or {}).get("charsPerMin"),
+            "pre6_deletes": sum(r.get("deletes", 0) for r in (s.get("interviewTyping") or {}).get("rows", [])) if s.get("interviewTyping") else None,
         })
     return pd.DataFrame(rows)
 
