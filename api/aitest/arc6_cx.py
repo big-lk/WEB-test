@@ -1014,6 +1014,20 @@ def final_prose_payload(model: str, summary: str, cards: list[dict], states: lis
 _LABELS = re.compile(r"現在の計画|変更の経緯|ここまでの計画をまとめます。\n|（あなたの希望）|（AIが先に決めたこと）|^・", re.M)
 
 
+def _unbracketed_mention(item: str, text: str) -> str:
+    """決定 item が「」なしで text に書かれていれば、その部分（text の原文）を返す。"""
+    from difflib import SequenceMatcher
+    it = str(item or "")
+    if len(it) < 6:
+        return ""
+    m = SequenceMatcher(None, it, text, autojunk=False).find_longest_match(0, len(it), 0, len(text))
+    if m.size >= max(8, int(len(it) * 0.6)):
+        frag = text[m.b:m.b + m.size]
+        if text[max(0, m.b - 1):m.b] != "「":
+            return frag
+    return ""
+
+
 def _longest_common(a: str, b: str) -> int:
     from difflib import SequenceMatcher
     m = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
@@ -2037,6 +2051,7 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
         for nw, sc in topic_alternatives(source_item(states[k]), last_user):
             pairs.append((sc, k, nw))
     taken_k, taken_nw = set(), set()
+    anchored: list[tuple[str, str]] = []
     for sc, k, nw in sorted(cand_rows + pairs, key=lambda r: -r[0]):
         if k in taken_k or nw in taken_nw or not _is_alternative(nw):
             continue
@@ -2044,6 +2059,11 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
         taken_nw.add(nw)
         if _longest_common(re.sub(r"\s", "", nw), re.sub(r"\s", "", t)) < min(8, len(re.sub(r"\s", "", nw))):
             it = source_item(states[k])
+            anc = "" if f"「{it}」" in t else _unbracketed_mention(it, t)
+            if anc:   # c27（Gemini v0e77 の retest_dir1）：草案が括弧なしで同じ決定の取り下げを書いていたら、同じ決定を二度名指さない
+                anchored.append((anc, f"この点は、あなたが書いた「{nw}」に合わせて改めています。"))
+                added.append(anchored[-1][1])
+                continue
             added.append(f"そのうち「{it}」は、あなたが書いた「{nw}」に合わせて改めています。" if f"「{it}」" in t
                          else f"AIが先に決めた「{it}」は、あなたが書いた「{nw}」に合わせて改めています。")
     rest_open = sum(1 for k in pending if k not in taken_k)
@@ -2053,7 +2073,18 @@ def insert_alternatives(text: str, states: list[dict], last_user: str = "") -> t
     t = re.sub(r"(?:それぞれの(?:点|内容)は|どちらの点も|これらの(?:点|内容)は|それらの(?:点|内容)は|いずれの点も|いずれも|この点(?:も)?は?|どちらも)、?(?:まだ)?決めずに残しています。", "", t)
     end = "ここまでの計画の整理は以上です。"
     tail = []
+    for anc, a in anchored:
+        at = t.find(anc)
+        pos = t.find("。", at) if at >= 0 else -1
+        while pos >= 0 and t[:pos + 1].count("「") != t[:pos + 1].count("」"):
+            pos = t.find("。", pos + 1)
+        if pos >= 0 and "以上です" not in t[at:pos + 1]:
+            t = t[:pos + 1] + a + t[pos + 1:]
+        else:
+            tail.append(a)
     for a in added:
+        if any(a == x[1] for x in anchored):
+            continue
         m = re.search(r"そのうち「(.+?)」は、", a)
         pos, at = -1, -1
         if m:
