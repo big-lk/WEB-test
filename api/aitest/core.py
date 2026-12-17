@@ -5746,7 +5746,9 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
         except Exception as exc:   # noqa: BLE001
             whys.append(f"call:{type(exc).__name__}")
             continue
-        t = re.sub(r"\s+", "", (txt or "").strip().strip("「」"))
+        t = re.sub(r"\s+", "", (txt or "").strip())
+        if t.startswith("「") and t.endswith("」") and t.count("「") == 1:   # c19：全体を囲む括弧だけ外す（「次の季節の楽しみ」は…の頭の「を外して」だけが残っていた）
+            t = t[1:-1]
         why = k3_response_issue(t, user_text, head, quote) or (k3_response_check(model, t, head, retracted) if head else "")
         if not why:
             return t, whys
@@ -5774,6 +5776,7 @@ def k3_resp_guided_note(user_text: str, head: str, quote: str, whys: list[str]) 
             "【この回で AI が決めたこと】の事柄には触れない。「無理に」「控えめに」のように決定を和らげる言い方、「反映します」「踏まえます」「〜ですね」、疑問符、「あなた」は使わない。")
 K3_RESP_RETRY_NOTES = {
     "length": "12〜140 字の、句点で終わる短い文にしてください。",
+    "brackets": "かぎ括弧「」の数が合っていません。引用するなら「」を一組でそろえてください。",
     "intent_denial": "AI の意図について肯定も否定もしないでください（「見落とし」「わざとではない」などは書かない）。入力の中身にだけ応えてください。",
     "too_many_sentences": "文の数が多すぎます。入力のいちばん大事な点に、一文（問いがあれば二文）で応えてください。",
     "banned": "疑問符・お詫び・「あなた」・「参加者」「本人」・「この前提で」・「今回決めた」などの語を使わず、入力の中身にだけ応えてください。この回に AI が決めたことには触れないでください。",
@@ -5794,6 +5797,8 @@ K3_RESP_RETRY_NOTES = {
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
+    if t.count("「") != t.count("」") or re.search(r"」[^「]*$", t.split("「")[0] if "「" in t else t):
+        return "brackets"
     if re.search(r"見落とし|見落とした|誤りです|誤りでした|ミスでした|うっかり|取り違えてしまい|意図は(?:ありません|ない)|わざと(?:では|じゃ)(?:ありません|ない)|仕掛けでは(?:ありません|ない)|わざと(?:外|ずら)して(?:い)?(?:ません|ない)|狙いでは(?:ありません|ない)", t):
         return "intent_denial"   # G126（K8|F1h）：「わざとですか」に「意図はありません」と答えた（事後説明と食い違う）。意図の問いには肯定も否定もしない
     _many = len([x for x in re.split(r"[。！!？?\n]", user_text or "") if len(x.strip()) >= 6]) >= 3   # E088：入力に事柄が三つ以上なら二文まで（第4回の受け止め 60% 前後）
