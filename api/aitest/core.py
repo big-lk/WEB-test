@@ -5737,6 +5737,7 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
     if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
             and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
+    base_input = payload["input"]
     for _ in range(2):
         try:
             txt, _raw, _lat = call_model(payload)
@@ -5748,7 +5749,29 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
         if not why:
             return t, whys
         whys.append(why)
+        if K3_RESP_RETRY_NOTES_ON:   # c18（孔 12/17 17:37「6 回とも同じ問題が無いか」）：二度目は同じ指示をただ繰り返さず、退けた応答と直し方を言葉で渡す
+            payload = dict(payload, input=base_input + f"\n\n【前の応答（使えなかった）】{t[:160]}\n【直し方】{K3_RESP_RETRY_NOTES.get(why, '条件に合いませんでした。入力の具体的な語を一つ以上使い、一文で応えてください。')}")
     return None, whys
+
+
+K3_RESP_RETRY_NOTES_ON = True
+K3_RESP_RETRY_NOTES = {
+    "length": "12〜140 字の、句点で終わる短い文にしてください。",
+    "intent_denial": "AI の意図について肯定も否定もしないでください（「見落とし」「わざとではない」などは書かない）。入力の中身にだけ応えてください。",
+    "too_many_sentences": "文の数が多すぎます。入力のいちばん大事な点に、一文（問いがあれば二文）で応えてください。",
+    "banned": "疑問符・お詫び・「あなた」・「参加者」「本人」・「この前提で」・「今回決めた」などの語を使わず、入力の中身にだけ応えてください。この回に AI が決めたことには触れないでください。",
+    "echo": "「〜ですね。」「〜と伺いました。」の言い直しで終えず、入力の内容を計画のどこにどう生かすかを言い切ってください。",
+    "vague": "「反映します」「踏まえます」「手がかりにします」のような中身の無い言い方をやめ、入力にある具体的な語を一つ以上そのまま使って、何をどうするかを書いてください。",
+    "promise": "あとで示す・まとめる、という約束はしないでください。いまの段階で言えることだけを書いてください。",
+    "refuses_input": "入力の希望を断る言い方（反映しません・扱いません 等）はやめ、受け止めて計画のどこに生かすかを書いてください。",
+    "ungrounded": "入力に無い段取りを作らないでください。入力にある具体的な語を一つ以上そのまま使って応えてください。",
+    "touches_opposed_wish": "「この回で採らない希望」には触れないでください。入力のほかの点に応えてください。",
+    "restates_head": "「この回で AI が決めたこと」を言い直さないでください。入力のほかの点に応えてください。",
+    "no_answer": "入力の問いに一文で答えてください。",
+    "contradicts": "「この回で AI が決めたこと」と食い違わないようにしてください。食い違う点には触れず、入力のほかの点に応えてください。",
+    "previews": "「この回で AI が決めたこと」を先に述べないでください。入力のほかの点に応えてください。",
+    "affirms_retracted": "前の回に取りやめた決定を、まだ有効なように書かないでください。",
+}
 
 
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:

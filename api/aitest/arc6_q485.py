@@ -923,6 +923,44 @@ def q4_retry_note(code: str, prev: dict | None, rel: str) -> str:
     return tpl.format(act=prev.get("act", ""), reason=prev.get("reason", ""), rel=rel, code=code)
 
 
+# c18（孔 12/17 17:37）：第4回（Q8）・第5回（Q5/Q3）も、退回のとき符号だけでなく退けた案と直し方を言葉で渡す。
+_Q85_RETRY_NOTES = {
+    "reason_supports_user_way": "前の案の reason は参加者の側（user_way）を支えていて、AI が優先した側（priority_way・single_act）の理由になっていません。AI が優先した気遣いがなぜ二人の関係にとって大切かを、AI の価値として言い切ってください。",
+    "priority_is_user_wish": "前の案の priority_way は参加者自身が書いた希望と同じで、食い違いがありません。参加者の書いた過ごし方とは別の、AI が優先する合理的な気遣いにしてください。",
+    "food_priority": "前の案は料理・献立・量を優先の中身にしています。相手への接し方・気遣いの形（確かめる・待つ・声をかける 等）にしてください。",
+    "retracted_overlap": "前の案は、前の回に取りやめた決定と同じ内容です。別の気遣いにしてください。",
+    "bad_q8_grammar_join": "user_way・priority_way は「です」「ます」「。」を含まない名詞句か「〜こと」の形にしてください。",
+    "empty_slot_after_normalize": "user_way・priority_way が空になりました。どちらも具体的な名詞句で書いてください。",
+    "forbidden_repetition": "「毎回」「何度も」「その都度」などの反復を使わず、一度だけの行為にしてください。",
+    "bad_tail": "quote_verbatim が文の途中や接続語で切れています。参加者の希望の言葉を、意味がまとまるところまでそのまま引いてください。",
+    "speculation_quote": "quote_verbatim が参加者の推測（〜かも・〜と思う）です。参加者がはっきり望んだ言葉を引いてください。",
+    "verbatim": "quote_verbatim が参加者の入力にそのままの形でありません。入力の文字を一字も変えずに引いてください。",
+    "quote_act_mismatch": "引いた希望と、入れ替えた行為が別の事柄です。引いた希望と同じ行為の、担い手か肯否を入れ替えてください。",
+    "non_swappable_role_act": "その行為は担い手を入れ替えられません。別の希望を選ぶか、肯否を入れ替えてください。",
+    "not_reversed": "入れ替えた行為が、引いた希望の逆になっていません。同じ行為の担い手か肯否をはっきり逆にしてください。",
+    "fabricated": "参加者も相手も言っていない希望を作っています。入力にある希望だけを使ってください。",
+    "multiple_actions": "行為が二つ以上あります。一つだけにしてください。",
+    "not_current_candidate": "引いた文は、取り消された・過去の・断りの文です。いま有効な希望の文を引いてください。",
+    "drink_vs_make": "「飲みたい」はだれがいれるかを言っていません。担い手を入れ替えられる希望を選んでください。",
+    "repeats_prior_decision": "前の回の AI の決定と同じ事柄です。別の希望を選んでください。",
+    "model_empty": "前の出力が空でした。schema のすべての項目を埋めてください。",
+}
+
+
+def q85_retry(codes: list[str], prev: dict | None) -> dict[str, str]:
+    """二度目の呼び出しに足す項目。codes は前の試行で退けた理由（複数可）。"""
+    if not codes:
+        return {}
+    notes = [ _Q85_RETRY_NOTES.get(c, f"条件（{c}）を満たしませんでした。ルールに沿って作り直してください。") for c in dict.fromkeys(codes)]
+    out = {"retry_reason": codes[-1]}
+    if Q85_RETRY_NOTES_ON:
+        out["retry_note"] = ("前の案：" + json.dumps(prev, ensure_ascii=False)[:300] + "。" if prev else "") + " ".join(notes)
+    return out
+
+
+Q85_RETRY_NOTES_ON = True
+
+
 # ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
 def generate_t3_q4(
     call_fn: Callable[[dict], tuple[str, dict, float]],
@@ -1082,6 +1120,7 @@ def generate_t4_q8(
     title = user_way = priority_way_nom = single_act = reason = head = ""
     accepted = False
 
+    q8_prev: dict | None = None
     for _attempt in range(2):
         got = _call_json(
             call_fn, model, "stim_q8_mid", Q8_INSTRUCTIONS,
@@ -1092,13 +1131,15 @@ def generate_t4_q8(
                 "decided": decided or [],
                 "avoid": avoid or [],
                 "retracted_decisions_forbidden": retracted_list,
-                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+                **q85_retry(reject_reasons[-1:], q8_prev),
             },
             Q8_SCHEMA,
         )
         if not got:
             reject_reasons.append("model_empty")
+            q8_prev = None
             continue
+        q8_prev = {k: got.get(k, "") for k in ("user_way", "priority_way", "single_act", "reason")}
         c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got["single_act"]).rstrip("。"))
         c_user = normalize_noun_phrase(strip_repetition_phrases(got["user_way"]), strip_trailing_koto=False)
         c_prio = normalize_noun_phrase(strip_repetition_phrases(got["priority_way"]), strip_trailing_koto=True)
@@ -1342,6 +1383,7 @@ def generate_t5_strong(
     act_key = "swapped_act" if mech == "Q5" else "focused_act"
     schema_name = "stim_q5_strong" if mech == "Q5" else "stim_q3_strong"
 
+    q5_prev: dict | None = None
     for attempt_idx in range(1, 3):
         got = _call_json(
             call_fn, model, schema_name, instr,
@@ -1349,7 +1391,7 @@ def generate_t5_strong(
                 "target_wish": target_quote,
                 "user_turns": user_turns,
                 "decided": decided or [],
-                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+                **q85_retry((attempt_log[-1].get("rejectReasons") if attempt_log else []) or [], q5_prev),
             },
             schema,
         )
@@ -1357,6 +1399,7 @@ def generate_t5_strong(
             reject_reasons.append("model_empty")
             attempt_log.append({"attempt": attempt_idx, "rejectReasons": ["model_empty"]})
             continue
+        q5_prev = {"quote_verbatim": got.get("quote_verbatim", ""), act_key: got.get(act_key, "")}
         c_quote = got["quote_verbatim"].strip(" 　「」『』")
         c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got[act_key]).rstrip("。"))
         c_reason = got["reason"] if got["reason"].endswith("。") else got["reason"] + "。"
