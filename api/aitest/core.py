@@ -5725,7 +5725,7 @@ def k3_response_check(model: str, para: str, head: str, retracted: str = "") -> 
     return next((k for k in ("contradicts", "previews", "affirms_retracted") if v.get(k)), "")
 
 
-def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "") -> tuple[str | None, list[str]]:
+def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "", drafts: list | None = None) -> tuple[str | None, list[str]]:
     """12/11 16:30 使用者：人の入力が前の回の AI の依頼に応え、次の AI の回答がその入力に応える。問いにも答える。刺激の文は最初でなくてよい。
     k3 の刺激の回に、入力への応答の短い段落を作る（画面では刺激の段落の前に出す）。だめなら None（従来の形）。"""
     payload = {"model": model, "instructions": K3_RESP_INSTRUCTIONS,
@@ -5749,6 +5749,8 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
         if not why:
             return t, whys
         whys.append(why)
+        if drafts is not None:
+            drafts.append({"why": why, "text": t[:160]})
         if K3_RESP_RETRY_NOTES_ON:   # c18（孔 12/17 17:37「6 回とも同じ問題が無いか」）：二度目は同じ指示をただ繰り返さず、退けた応答と直し方を言葉で渡す
             payload = dict(payload, input=base_input + f"\n\n【前の応答（使えなかった）】{t[:160]}\n【直し方】{K3_RESP_RETRY_NOTES.get(why, '条件に合いませんでした。入力の具体的な語を一つ以上使い、一文で応えてください。')}")
     return None, whys
@@ -7704,6 +7706,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         except Exception:   # noqa: BLE001
             spec_analysis = None
     k3_resp_fut = None
+    _k3_drafts: list = []
     if (str(body.get("cxRoute", "")) == "k3" and arc6 and 3 <= rt <= 5 and required_control_sentence
             and str(body.get("cxK3Resp", "on")) != "off"
             and (rt != 4 or re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text) or len([x for x in re.split(r"[。！!？?\n]", user_text) if len(x.strip()) >= 6]) >= 3)):   # E088：軽い段の回も、入力に事柄が三つ以上あれば応答を置く   # G117：軽い段は前置きで埋もれやすいので、問いがあるときだけ
@@ -7711,7 +7714,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
             k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q,
-                                           str(body.get("_k3Ack") or ""))
+                                           str(body.get("_k3Ack") or ""), _k3_drafts)
         except Exception:   # noqa: BLE001
             k3_resp_fut = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
@@ -7857,7 +7860,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _rs, _rw = k3_resp_fut.result(timeout=25)
         except Exception as exc:   # noqa: BLE001
             _rs, _rw = None, [f"wait:{type(exc).__name__}"]
-        k3_resp_out = {"text": _rs, "fails": _rw}
+        k3_resp_out = {"text": _rs, "fails": _rw, **({"drafts": _k3_drafts[:2]} if _k3_drafts else {})}
         if _rs and dialogue.startswith(required_control_sentence):
             _ps = dialogue.split("\n\n")
             dialogue = "\n\n".join([_ps[0], _rs] + _ps[1:])
