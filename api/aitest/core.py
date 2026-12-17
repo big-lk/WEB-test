@@ -5779,7 +5779,8 @@ def k3_resp_guided_note(user_text: str, head: str, quote: str, whys: list[str]) 
     sents = [x.strip() for x in re.split(r"(?<=[。！!？?\n])", user_text or "") if len(x.strip()) >= 6]
     free = [x for x in sents if len(_k3_bigrams(x) & hb) <= 1][:3] or sents[:2]
     cands = "／".join(f"「{x[:60]}」" for x in free)
-    return ("【最後の試行・型どおりに】これまでの応答は使えませんでした（" + "・".join(dict.fromkeys(w for w in whys if not w.startswith("call:"))) + "）。"
+    _w = [w for w in dict.fromkeys(whys) if not w.startswith("call:") and w != "forced_test"]
+    return ("【最後の試行・型どおりに】これまでの応答は使えませんでした" + (f"（{'・'.join(_w)}）" if _w else "") + "。"
             f"次の入力の文から一つ選んでください：{cands}。"
             "その文にある具体的な語を一つ以上そのまま使い、「〜は、〜にします。」の一文（句点で終わる、70字以内）で、それを当日の計画にどう入れるかを言い切ってください。"
             "【この回で AI が決めたこと】の事柄には触れない。「無理に」「控えめに」のように決定を和らげる言い方、「反映します」「踏まえます」「〜ですね」、疑問符、「あなた」は使わない。")
@@ -5817,7 +5818,9 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
     if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
         return "echo"
-    if re.search(r"(?:に|へ|も)(?:反映します|生かします|組み込みます|反映していきます)。$", t) or re.search(r"記載が(?:ありません|ありませんでした)|書かれていません|お気持ちです。$", t):
+    if (any(re.search(r"(?:に|へ|も)(?:反映します|生かします|組み込みます|反映していきます)。$", x) or re.search(r"は、(?:当日の)?(?:計画|予定|段取り)にします。$", x)
+            for x in re.split(r"(?<=。)", t) if x)   # c19e：文ごとに見る（二文の一文目「…段取りに組み込みます。」が通っていた）
+            or re.search(r"記載が(?:ありません|ありませんでした)|書かれていません|お気持ちです。$", t)):
         return "vague"   # 12/17 Claude（Q485e）：中身の無い橋渡し文・入力の不足を指摘する文は応答にしない
     if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手(?:がかり|掛かり)に(?:します|して)|手(?:がかり|掛かり)を(?:いただ|頂|もら)|考える(?:材料|手(?:がかり|掛かり))を|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
@@ -6031,6 +6034,10 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True
             if x.endswith("ですね。") and len(x) <= 10:
                 return True   # 12/11 N10 の H6：「転職の話ですね。」
+            if re.fullmatch(r"[^。「」、]{1,14}ですね。", x) and "まま" not in x:   # G110：「…はそのままですね。」は残す
+                return True   # 12/17 c19e 自己点検（runs.json の 4/43）：「照り焼きの夕食ですね。」「後輩の話が出る食卓ですね。」＝本文の頭の短い言い直し
+            if re.search(r"(?:書いて|教えて|伝えて|挙げて)(?:くれ|くださ|いただき)(?:い)?ました。$", x) and len(x) <= 40:
+                return True   # 12/17 c19e：「照り焼きと洗い物の段取りも書いてくれました。」＝入力を評する文
             if re.fullmatch(r"[^。「」]{0,24}(?:描いて|考えて|書いて|伝えて|示して)いますね。", x):
                 return True   # 12/12 G128（D1|R1c 第4回）：「当日の流れを具体的に描いていますね。」
             if re.search(r"見立て|見通し", x) and len(x) <= 80:

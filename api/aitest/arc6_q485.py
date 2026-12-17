@@ -918,6 +918,8 @@ def _relation_words(texts: list[str]) -> str:
 
 
 def q4_retry_note(code: str, prev: dict | None, rel: str) -> str:
+    if code == "forced_test":
+        return ""   # c19e：検証用の符号を指示に出さない
     tpl = _Q4_RETRY_NOTES.get(code, "前の案は条件（{code}）を満たしませんでした。ルールに沿って作り直してください。")
     prev = prev or {}
     return tpl.format(act=prev.get("act", ""), reason=prev.get("reason", ""), rel=rel, code=code)
@@ -949,6 +951,7 @@ _Q85_RETRY_NOTES = {
 
 def q85_retry(codes: list[str], prev: dict | None) -> dict[str, str]:
     """二度目の呼び出しに足す項目。codes は前の試行で退けた理由（複数可）。"""
+    codes = [c for c in codes if c != "forced_test"]   # c19e：検証用の符号を指示に出さない
     if not codes:
         return {}
     notes = [ _Q85_RETRY_NOTES.get(c, f"条件（{c}）を満たしませんでした。ルールに沿って作り直してください。") for c in dict.fromkeys(codes)]
@@ -1003,7 +1006,8 @@ def noq(t: str) -> str:
     t = str(t or "")
     t = re.sub(r"[？?]+(?=[」』])", "", t)
     t = re.sub(r"[？?]+(?=[^」』。])", "、", t)
-    return re.sub(r"[？?]+", "。", t)
+    t = re.sub(r"[？?]+", "。", t)
+    return re.sub(r"、。", "。", re.sub(r"。。+", "。", t))
 
 
 # ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
