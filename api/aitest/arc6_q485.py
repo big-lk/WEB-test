@@ -474,7 +474,7 @@ TASK_ACT_RE = re.compile(
 
 FEELING_NEG_RE = re.compile(r"笑わず|笑わない|喜ばず|喜ばない|楽しまず|楽しまない|ほっとせず|安心させず|満足させず|うれしくない|嬉しくない|座らず|立って(?:ゆっくり)?(?:飲|食)|急いで(?:飲|食)|休ませず|くつろがせず")
 PARTNER_FEEL_RE = re.compile(r"(?:相手|おばあ|おじい|ばあちゃん|じいちゃん|お母|お父|親友|友人|友達|彼|彼女|妻|夫|母|父|姉|兄|妹|弟|後輩|先輩|祖母|祖父|みんな)[^。]{0,30}?(?:笑って|喜んで|楽しんで|ほっとして|安心して|元気になって|癒やされて|癒されて|満足して|うれしく|嬉しく|幸せな気持ちに|いい気分で|座って|休んで|くつろいで|楽にして|ゆっくり[^。、]{0,6}て|気にせず|気楽に)[^。]{0,12}(?:ほしい|欲しい|もらいたい|もらえたら|もらって|もらう|くれたら|くれると)")   # c27：相手の気持ち・体の楽さ（「座ってゆっくり飲んでもらいたい」）は反転すると故障に読める（再試験 T5_feeling_negated_dir2：「座らずに飲んでもらう」）
-MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか|いつも通り|いつもどおり|普段どおり|普段通り|自然体|(?:ゆっくり|ゆったり|穏やかに|のんびり)過ご|(?:あたたかい|温かい)気持ち")   # c27（R4 の N2）：「二人でゆっくり過ごしたい」は行為ではなく過ごし方の気分
+MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか|いつも通り|いつもどおり|いつものように|普段どおり|普段通り|自然体|(?:楽しく|気楽に|ゆっくり|のんびり)過ごしてほしい|(?:ゆっくり|ゆったり|穏やかに|のんびり)過ご|(?:あたたかい|温かい)気持ち")   # c27（R4 の N2）：「二人でゆっくり過ごしたい」は行為ではなく過ごし方の気分
 Q8_Y_HINT_ON = True
 OFF_SCOPE_RE = re.compile(r"もう一日|翌日|次の日|別の日|明日は|二日目|2日目|[0-9０-９一二三]泊|旅行|観光|お店に行|店に行|外食|大勢|みんなで|家族みんな|人数|呼ん|呼ぶ|招")   # c28（R8 の N2）：集まる人数を変える反転は場面の前提を変える   # c27（R5 の P145628）：この夕食の外（別の日・別の店）の希望は第5回の的にしない
 SPEC_TAIL_RE = re.compile(r"(?:かな|かも)(?:と思|。|$)|でしょう|と思います$|気がします")
@@ -1008,6 +1008,8 @@ def q4_retry_note(code: str, prev: dict | None, rel: str) -> str:
 
 # c18（孔 12/17 17:37）：第4回（Q8）・第5回（Q5/Q3）も、退回のとき符号だけでなく退けた案と直し方を言葉で渡す。
 _Q85_RETRY_NOTES = {
+    "value_overlap_t4": "前の案が引いたのは、第4回で後回しにした気遣いと同じ価値の希望でした。target_wish の希望を引いてください。",
+    "partner_feel_quote": "前の案が引いたのは、相手に楽にしてもらいたい・場面の外のことについての希望でした。参加者自身がする行為か、二人の過ごし方の希望を引いてください。",
     "value_overlap_outcome": "前の案は、第4回で後回しにした「相手を休ませる」ことを、相手に作業をさせる形でもう一度崩しています。target_wish とは別の、参加者がこの回に書いた希望か、二人の過ごし方の希望を逆にしてください。",
     "scene_quiet_window": "前の案は、参加者が静かに過ごしたい・話しかけないでほしいと書いた時間帯に、相手への働きかけを置きました。その時間帯は避け、参加者が話してよいと書いた時間帯か、書いていない別の時間帯にしてください。",
     "scene_no_topic": "前の案は、参加者が無理に話題を作りたくないと書いた時間帯に、話題を出す行為を置きました。話題を出さない行為にするか、別の時間帯にしてください。",
@@ -1881,7 +1883,7 @@ def q8_basis_check(c: dict, user_turns: list[str], interview: list[str] | None) 
     iv = [str(x or "") for x in (interview or [])]
     if basis not in turns and len(iv) > 3 and basis in iv[3] and not any(basis in x for k, x in enumerate(iv) if k != 3):
         return "x_basis_from_burden"   # 面接4は「気をつかった・疲れた瞬間」で、守りたい気遣いの宣言ではない
-    _care = re.search(r"大事|大切|ほしい|欲しい|たい|穏やか|ゆっくり|のんびり|楽し|笑|聞|話|喜|嬉し|うれし|気持|共感|過ご|一緒|気楽|安心|ほっと|伝え", basis)
+    _care = re.search(r"大事|大切|ほしい|欲しい|たい|穏やか|ゆっくり|のんびり|楽し|笑|聞|話|喜|嬉し|うれし|気持|共感|過ご|一緒|気楽|安心|ほっと|伝え|気にせ|気を遣|気をつか|負担|疲れ|休", basis)
     if not q8_kind_of(basis, Q8_KIND_USER_RE) and not _care:
         return "x_basis_not_care"   # 「洗い物は私」のような作業の分担だけの文（R8 の P149330：「節目も…一緒に喜べたら嬉しい」は通す）
     return ""
@@ -2273,6 +2275,12 @@ def kinds_with_near(k: str) -> set[str]:
     return out
 
 
+def _only_flagged(quote: str, wishes: list[dict], flag) -> bool:
+    """引用に当たる候補がすべて flag の付いたものか（同じ文の別の節に flag の無い候補があれば False）。"""
+    hits = [w for w in wishes if quote_in_candidates(quote, [w])]
+    return bool(hits) and all(flag(w) for w in hits)
+
+
 _PARTNER_LABOR_RE = re.compile(r"作|焼|用意|準備|片付|片づ|洗|運|注|盛り|包|巻|温め|並べ|出して|出す|切|煮|炒|揚|買")
 
 
@@ -2361,6 +2369,8 @@ def generate_t5_strong(
         w["spec"] = "1" if SPEC_TAIL_RE.search(w["quote"]) else "0"   # c27（R4 の N2）：「おばあちゃんも懐かしくてうれしいかなと思います」つきの文は、同じ並びの中で後ろへ
     if _avk or plan_obj or avoid_basis or any(w["spec"] == "1" for w in wishes):
         wishes = [w for _i, w in sorted(enumerate(wishes), key=lambda iw: (
+            iw[1].get("partnerFeel") == "1" or iw[1].get("offScope") == "1",   # c28（R9 の N2）：相手の楽さ・場面の外の希望は、並べ直しでも先頭に戻さない
+            iw[1].get("mood") == "1",
             iw[1]["overlapT4"] == "1",
             0 if int(iw[1].get("prio", 3)) <= 1 else 1,   # R2 の P141778：面接5の物の語を持つ古い回の文が、本回の行為を飛び越えていた
             0 if iw[1].get("relation") == "1" else (0 if iw[1]["planObj"] == "1" else 1),
@@ -2445,7 +2455,13 @@ def generate_t5_strong(
         if has_multiple_actions(c_act):
             reasons_this.append("multiple_actions")
         if not quote_in_candidates(c_quote, wishes):
-            reasons_this.append("not_current_candidate")   # 12/17 c8（Codex 06:57）：撤回・過去・断りの文を、別の有効な希望があるときに引かれた
+            reasons_this.append("not_current_candidate")
+        elif _only_flagged(c_quote, wishes, lambda w: w.get("partnerFeel") == "1" or w.get("offScope") == "1") \
+                and any(w.get("partnerFeel") != "1" and w.get("offScope") != "1" and w.get("mood") != "1" for w in wishes):
+            reasons_this.append("partner_feel_quote")
+        elif _only_flagged(c_quote, wishes, lambda w: w.get("overlapT4") == "1") \
+                and any(w.get("overlapT4") != "1" and w.get("partnerFeel") != "1" and w.get("offScope") != "1" and w.get("mood") != "1" for w in wishes):
+            reasons_this.append("value_overlap_t4")   # c28（R9 の P149330・N2）：後ろにした希望（第4回と同じ価値・相手の楽さ・場面の外）を、ほかに使える希望があるのにモデルが引いた
         if (re.search(r"いれ|淹れ|注|用意|準備|出し|出す", c_act) and re.search(r"コーヒー|お茶|紅茶|飲み物", c_quote)
                 and not re.search(r"いれ|淹れ|入れ|出す|出し|用意|作|注", c_quote)):
             reasons_this.append("drink_vs_make")   # 第10〜12条：「お茶を飲みたい」はだれがいれるかを言っていない
