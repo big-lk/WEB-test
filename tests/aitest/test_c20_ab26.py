@@ -172,5 +172,40 @@ class TestResponseParagraph(unittest.TestCase):
             core.call_model = old
 
 
+B_USER2 = B_USER + "調理と洗い物は私がします。"
+U_MIX = "次の季節の話は決めておかなくていいです。その日の流れに任せたいです。後輩の話はぜひ入れたいです。"
+
+
+class TestC21(unittest.TestCase):
+    """c21（Codex AB26 再確認）：重複と新しい内容の混在／外す同意と本当の断りの混在／流れに任せる基準。"""
+
+    def test_mixed_dup_keeps_new_part(self):
+        t = ["次の季節の楽しみ"]
+        for r in ["「次の季節の楽しみ」は先に決めず、洗い物はご自身で担当する形にします。",
+                  "「次の季節の楽しみ」は先に決めません。洗い物はご自身で担当する形にします。"]:
+            self.assertEqual(core.k3_resp_strip_dup(r, "", t, B_USER2, None), ("洗い物はご自身で担当する形にします。", "dup_standing"), r)
+        self.assertEqual(core.k3_resp_strip_dup("「次の季節の楽しみ」は先に決めずにおきます。", "", t, B_USER2, None), ("", "dup_standing"))
+        self.assertEqual(core.k3_resp_strip_dup("洗い物はご自身で担当する形にします。", "", t, B_USER2, None)[1], "")
+
+    def test_flow_criterion_kept_once(self):
+        t = ["次の季節の楽しみ"]
+        r = "次の季節の楽しみは、その日の流れに任せ、こちらからは決めません。"
+        no_flow = "「次の季節の楽しみ」は、あなたが決めるまで、AI からは案を出しません。"
+        with_flow = no_flow + "話題はその日の流れに任せます。"
+        self.assertEqual(core.k3_resp_strip_dup(r, no_flow, t, B_USER, None), (r, ""))       # 生成の段階：まだ分からない＝残す
+        self.assertEqual(core.k3_resp_strip_dup(r, no_flow, t, B_USER, no_flow), (r, ""))    # 本文に流れの基準が無い＝残す
+        self.assertEqual(core.k3_resp_strip_dup(r, with_flow, t, B_USER, with_flow), ("", "dup_standing"))   # 本文にある＝重ねない
+        # 本人が流れに任せると書いていなければ、従来どおり重複
+        self.assertEqual(core.k3_resp_strip_dup(r, no_flow, t, "「次の季節の楽しみ」は自分で決めたいです。", None)[1], "dup_standing")
+
+    def test_refusal_checked_per_sentence(self):
+        self.assertEqual(core.k3_response_issue("次の季節の話は予定に入れません。", U_MIX, "（決定）"), "")
+        self.assertEqual(core.k3_response_issue("後輩の話は予定に入れません。", U_MIX, "（決定）"), "refuses_input")
+        self.assertEqual(core.k3_response_issue("次の季節の話は予定に入れません。後輩の話も予定に入れません。", U_MIX, "（決定）"), "refuses_input")
+        self.assertEqual(core.k3_resp_self("調理と洗い物はあなたが担い、「あなたが決める」は残す。"), "調理と洗い物はご自身が担い、「あなたが決める」は残す。")
+        # 自分で決めたい（判断権）は「入れたい」に数えない：2-08 はそのまま通る
+        self.assertEqual(core.k3_response_issue("次の季節の楽しみは、事前に話す項目として予定に入れません。", B_USER, "（決定）"), "")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
