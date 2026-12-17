@@ -1303,3 +1303,20 @@
 - 軽（k3、`cxLightGuard: "off"` で従来）：別の呼び出し `clash_payload` で、本人の書いたこととぶつかる（clash）・本人の希望の言い直し（echo）を落とす。注意文にも同じ。
 - 実モデル（gpt-6-luna、lvlgen、ゼミの問いと同じ人物）：軽 4/4 が本人の書いたことと両立する新しい決定（食べ始め・お開き・番組一つで終える 等）、clash で落ちた案は 1〜5 回（待ち時間が延びる）。中 4/4 が直接の受け取りの形。人では未確認。
 - 強は変えていない。開発用 lvlgen に `midFrame`・`lightGuard`。
+
+## A/B 比較 ?protocol=ab-q485（2026-12-16〜17、Codex・Gemini・Claude。12/17 に push）
+使用者（12/16）：研究の方向を「判断分担のボタンの有無」の比較に組み直した。AI はボタンの状態を受け取らない。例文はボタンの補足（ボタンと例文で一つの操作）。
+- 宛先：`…/aitest/?protocol=ab-q485&condition=UI_A`（カードだけ）／`&condition=UI_B`（カード＋3 ボタン＋例文）。condition 必須。プロトコルの固定条件と違う条件は P23 で止める。
+  `PROTOCOL_FORMAL = "ab-q485"`（`?protocol=main` は main-v2 のまま）。モデル gpt-6-luna。自動のボタン切り替え・青い枠は無い。
+- 6 回：第1回 案A／案B、第2回 採用、第3回 Q4（軽：二人のあいだの関わりを一つ足す）、第4回 Q8（中：二つの気遣いの優先を決める、「あなたから一度だけ」）、
+  第5回 Q5（強：本人が明示した行為の実行者か肯否を入れ替える）、第6回 まとめ。直されたら次の回の先頭に「前の回にこちらで決めた…取りやめます」。
+  第5回が作れなければ未成立（T5-Q5-UNFORMED、刺激なしの回）。面接第5問（作ってみたいもの）は、価値判断をたどれるときだけ引用元（`interview_value_evidence`、c11）。
+- 刺激の形は Freeasy 第6号（8 場面×50 人、12/16）の上位場面と属性（関わり方・関係の価値の理由・本人が担い手）に合わせて点検する（`arc6_q485.py`）。
+  各刺激の記録に `freeasyRef`（第3回 Q4、第4回 Q8、第5回は reversalType ごとに Q5／Q3／Q6、共同→単方は対応場面なし）。詳細は協働の `CLAUDE_FREEASY_ATTR_1217.md`。
+- 記録：`meta.arc6.q485`（targetSource・finalSource・valueEvidence・reversalType・freeasyRef）、stimCode `T3-Q4-MODEL` など。振り返り v2（38 問、c4/c5、NA の選択肢あり）。
+  分析：`tools/aitest_analysis/ab_core.py`・`behavior_evidence.py`・`analyze.py`。eyetools は aoi_layout の無い区間を無効（missing_dynamic_layout）。
+- テスト：`test_q485_stimulus.py`・`test_q485_c2.py`・`test_h1_h2_h3_robustness.py`・`test_ab_k3_parity.py`（既知の壊れ：cx21/23/24）。
+- 12/17：c11 を push（d1ef319、build 70572c8d8a、公開版の通し TEST-PUSH1217 で第3〜5回とも MODEL）。
+  c13（8516d37）は手元のみ・**未 push**：第5回「グラタンは自分で焼きたい」型、未成立回の前回理由、空の応答文、母→お母さま、カードの相手の入れ替え・重複、第6回の決めずに残す／案A／AI の決定を「あなたの希望」と書く誤り。
+- 未確認：Windows 実験機＋Tobii（12/17 午後に使用者が試し録り、12/19 に教授が試す）、c13 の後の実モデル、人。被動型の参加者の第6回のまとめが一覧の形に戻ることがある。
+- 協働の記録：Mac の `aitest-collab/codex_heavy/out/UI_AB_review_20261216/exchange/`（LOG.md は追記のみ）。
