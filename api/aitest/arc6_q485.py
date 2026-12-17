@@ -1006,6 +1006,7 @@ def generate_t3_q4(
     alloc_seed: str,
     avoid: list[str] | None = None,
     retry_notes: bool | None = None,
+    force_guided: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """第3回答（軽・Q4型）：拒否・静かな希望を尊重し、alloc_seed で角度を輪換して未決定の前向き行為を一つ加える。"""
     flat_all = " ".join([str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])])
@@ -1034,6 +1035,9 @@ def generate_t3_q4(
             _retry = {"retry_reason": reject_reasons[-1]}
             if retry_notes_on:
                 _retry["retry_note"] = q4_retry_note(reject_reasons[-1], prev_cand, rel_words)
+        if force_guided and attempt < 2 and q4_tries == 3:   # c19 検証用：一・二度目を退けたことにして、導く三度目だけを実モデルで試す
+            reject_reasons.append("forced_test")
+            continue
         if attempt == 2:
             guided_used = True
             _retry["retry_note"] = (_retry.get("retry_note", "") + " " + q4_guided_note(fb, rel_words, is_quiet)).strip()
@@ -1144,6 +1148,7 @@ def generate_t4_q8(
     decided: list[str] | None = None,
     avoid: list[str] | None = None,
     retracted: list[str] | None = None,
+    force_guided: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """第4回答（中・Q8型）：X/Y 槽を名詞句に正規化し、病句・反復語・直前撤回決定の再決定を排除する。"""
     wishes = extract_explicit_user_wishes(user_turns, interview)
@@ -1167,6 +1172,9 @@ def generate_t4_q8(
     q8_guided = False
     for _attempt in range(3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2):
         _g = {}
+        if force_guided and _attempt < 2 and GUIDED_ON and Q85_RETRY_NOTES_ON:
+            reject_reasons.append("forced_test")
+            continue
         if _attempt == 2:
             q8_guided = True
             _g = {"retry_note": (q85_retry(reject_reasons[-1:], q8_prev).get("retry_note", "") + " " + q8_guided_note(fb)).strip()}
@@ -1370,6 +1378,7 @@ def generate_t5_strong(
     avoid_quotes: list[str] | None = None,
     decided: list[str] | None = None,
     pref: str = "relation",
+    force_guided: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """第5回答（強・Q5型 または 代替 Q3型）。
     AB13 遵守事項：
@@ -1443,6 +1452,10 @@ def generate_t5_strong(
                 _q5_examples.append({"quote": _w["quote"], "act": _c["swapped_act"]})
     for attempt_idx in range(1, (4 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 3)):
         _g = {}
+        if force_guided and attempt_idx < 3 and GUIDED_ON and Q85_RETRY_NOTES_ON:
+            reject_reasons.append("forced_test")
+            attempt_log.append({"attempt": attempt_idx, "rejectReasons": ["forced_test"]})
+            continue
         if attempt_idx == 3:
             q5_guided = True
             _prev_codes = (attempt_log[-1].get("rejectReasons") if attempt_log else []) or []

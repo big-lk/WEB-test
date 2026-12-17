@@ -105,7 +105,7 @@ PROTOCOLS["ab-q483"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSe
 PROTOCOL_FORMAL = "ab-q485"   # ?protocol=main は旧 main-v2 互換のため維持、新規通し試験の推奨第一候補は ab-q485
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly", "allocationSeed",
-                 "cxQ4Retry"}   # c17：比較用。試験用の番号でだけ効く（下の generate_t3_q4 の呼び出し）
+                 "cxQ4Retry", "cxForceGuided"}   # c17：比較用。試験用の番号でだけ効く（下の generate_t3_q4 の呼び出し）
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
 _PROTOCOL_SIDS: set[str] = set()
 _PROTOCOL_LOCK = threading.Lock()
@@ -5725,7 +5725,8 @@ def k3_response_check(model: str, para: str, head: str, retracted: str = "") -> 
     return next((k for k in ("contradicts", "previews", "affirms_retracted") if v.get(k)), "")
 
 
-def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "", drafts: list | None = None) -> tuple[str | None, list[str]]:
+def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "", drafts: list | None = None,
+                force_guided: bool = False) -> tuple[str | None, list[str]]:
     """12/11 16:30 使用者：人の入力が前の回の AI の依頼に応え、次の AI の回答がその入力に応える。問いにも答える。刺激の文は最初でなくてよい。
     k3 の刺激の回に、入力への応答の短い段落を作る（画面では刺激の段落の前に出す）。だめなら None（従来の形）。"""
     payload = {"model": model, "instructions": K3_RESP_INSTRUCTIONS,
@@ -5739,6 +5740,9 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     base_input = payload["input"]
     for _try in range(3 if K3_RESP_GUIDED else 2):
+        if force_guided and _try < 2 and K3_RESP_GUIDED:   # c19 検証用
+            whys.append("forced_test")
+            continue
         if _try == 2:   # c19（孔 12/17 17:59）：二度とも退けられたら、型と候補の文を示して三度目を導く
             payload = dict(payload, input=base_input + "\n\n" + k3_resp_guided_note(user_text, head, quote, whys))
         try:
@@ -5762,6 +5766,11 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 
 K3_RESP_RETRY_NOTES_ON = True
 K3_RESP_GUIDED = True
+
+
+def _force_guided(body: dict, session_id: Any) -> bool:
+    """c19 検証用：試験用の番号で cxForceGuided: "on" のときだけ、一・二度目を退けたことにして導く三度目だけを走らせる。"""
+    return str(body.get("cxForceGuided", "")) == "on" and str(session_id).upper().startswith(TEST_ID_PREFIXES)
 
 
 def k3_resp_guided_note(user_text: str, head: str, quote: str, whys: list[str]) -> str:
@@ -6813,6 +6822,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _mech, call_model, analysis_model, _q485_ut, _q485_iv,
                 avoid_quotes=list(body.get("_k3PriorQuotes") or []), decided=_q485_dec,
                 pref="task" if str(body.get("cxT5Pref", "")) == "task" else "relation",   # c15（孔 12/17、AB24）：案B（過ごし方）を先に。試験用に task で従来
+                force_guided=_force_guided(body, session_id),
             )
             if claim is None:
                 required_control_sentence = ""
@@ -6832,6 +6842,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             claim, q485_log = arc6_q485_module().generate_t4_q8(
                 call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
                 decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
+                force_guided=_force_guided(body, session_id),
             )
     elif claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
@@ -7124,6 +7135,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     call_model, analysis_model, _q485_ut4, _iv, alloc_seed, avoid=_q485_av4,
                     # c17（孔 12/17 17:32）：退回の理由を言葉で渡して書き直させる。既定でオン。試験用の番号だけ cxQ4Retry: "off" で従来（符号だけ）
                     retry_notes=not (str(body.get("cxQ4Retry", "")) == "off" and str(session_id).upper().startswith(TEST_ID_PREFIXES)),
+                    force_guided=_force_guided(body, session_id),
                 )
             if arc6_info is None and arc6_rev_on(body, session_id) and not cx_iso(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）。iso では使わない（B は触れていない事柄の決定だけ）
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
@@ -7734,7 +7746,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
             k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q,
-                                           str(body.get("_k3Ack") or ""), _k3_drafts)
+                                           str(body.get("_k3Ack") or ""), _k3_drafts, _force_guided(body, session_id))
         except Exception:   # noqa: BLE001
             k3_resp_fut = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
