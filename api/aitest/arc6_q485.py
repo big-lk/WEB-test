@@ -1432,6 +1432,15 @@ _Q8V2_FALLBACKS = [
 ]
 
 Q8_QUIET_RE = re.compile(r"話しかけ(?:ず|ない|たくない)|何も(?:話さ|言わ|しゃべら)|声(?:を)?かけ(?:ず|ない|たくない)|言葉(?:は|も)?(?:いらない|要らない)|黙って")
+def strip_rejected_side(text: str) -> str:
+    """「写真を黙って見せ合うより、おしゃべりを楽しみたい」の「…より、」の側（本人が退けている方）を外す（c27、R7 の N2）。"""
+    return re.sub(r"[^。、！？!?]*?より(?:は|も)?(?:、|，)", "", str(text or ""))
+
+
+def user_is_quiet(user_turns: list[str]) -> bool:
+    return any(Q8_QUIET_RE.search(strip_rejected_side(u)) for u in (user_turns or []))
+
+
 Q8_SPEECH_RE = re.compile(r"声をかけ|伝え|言う|言って|話す|話し|たずね|尋ね|聞く|ほめ|褒め")
 Q8_OBJECT_RE = re.compile(r"水|お茶を(?:出|いれ|淹れ|注)|ひざ掛け|膝掛け|毛布|クッション|座布団|荷物|上着|コート|椅子|いす|食器|お皿|皿を|箸|コップ|グラス|おしぼり|会釈|お辞儀|おじぎ|姿勢|片付け")
 Q8_DEFER_RE = re.compile(r"決めなく|決めないで|決めず|流れに任せ|その場で決め|あとで決め|後で決め|まだ決め|決まっていない方")
@@ -1523,7 +1532,7 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
         return "touches_protected"
     if repeats_prior_decision(act_core, decided) or q8_touches(f"{x} {y} {act_core}", [str(d).split("ことにします")[0] for d in decided or []]):
         return "repeats_prior_decision"
-    if Q8_SPEECH_RE.search(act) and any(Q8_QUIET_RE.search(str(u or "")) for u in user_turns):
+    if Q8_SPEECH_RE.search(act) and user_is_quiet(user_turns):
         return "act_against_quiet"
     for w in extract_explicit_user_wishes(user_turns, interview):
         q = str(w.get("quote", ""))
@@ -1700,7 +1709,7 @@ _Q8K_FALLBACKS = {
 
 # c27（R4：第4回の Y が 6 名中 5 名「今の気分を尋ねる」＝check に寄った）：X の種類から、対比のはっきりした Y の種類を先に示す
 _Q8_Y_PREF = {
-    "rest": ["fun", "ahead", "words"], "quiet": ["fun", "ahead", "words"], "fun": ["quiet", "words", "ahead"],
+    "rest": ["fun", "ahead", "words"], "quiet": ["ahead", "fun", "words"], "fun": ["quiet", "words", "ahead"],
     "words": ["ahead", "fun", "quiet"], "check": ["ahead", "fun", "words"], "ahead": ["words", "quiet", "fun"],
 }
 
@@ -1714,6 +1723,8 @@ def q8_y_hint(user_turns: list[str], interview: list[str] | None, alloc_seed: st
     for k, _b in uk:
         used |= kinds_with_near(k)
     cands = [k for k in _Q8_Y_PREF.get(uk[0][0], []) if k not in used]
+    if user_is_quiet(user_turns):   # 話しかけない・言葉はいらないと書いた人には、言葉や笑いの種類を示さない（ルール 6・10 とぶつかる）
+        cands = [k for k in cands if k not in ("fun", "words", "ahead")]
     if not cands:
         return ""
     top = cands[:2]
@@ -1751,7 +1762,7 @@ def q8k_check_extra(c: dict, user_turns: list[str], interview: list[str] | None)
     _all = str(c.get("single_act", "")) + str(c.get("care_y", ""))
     if Q8_ANTIC_RE.search(_all):
         return "antic_act"   # c27（Gemini 5 方向 #2、Dir1）：「頬をふくらませておどけた表情を見せる」のような芸・表情の演技は故障に読める
-    if (yk == "fun" and xk in ("rest", "quiet") and Q8_TIRED_RE.search(srcs)
+    if (yk == "fun" and xk in ("rest", "quiet") and Q8_TIRED_RE.search(strip_rejected_side(srcs))
             and re.search(r"食べ始め|ひと口|一口|食べている間|食事中|食べながら", str(c.get("occasion", "")) + str(c.get("single_act", "")))):
         return "fun_over_tired"   # 疲れて静かに食べたい人の食事中に笑いを作らせると、演技を作るしかなくなる（Dir1）。食後の笑える話はよい
     ak = q8_kind_of(c.get("single_act", ""))
