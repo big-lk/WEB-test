@@ -1532,7 +1532,8 @@ function waitScreenElement() {
   el.innerHTML = '<div class="debrief-card"><div class="prep-heading"><div><p class="eyebrow">対話後の振り返り</p><h1 id="waitTitle">振り返りを保存しました</h1></div><span>保存済み</span></div>'
     + '<div class="debrief-copy"><p>ご回答ありがとうございました。画面の操作は、いったん終わりです。</p>'
     + '<p><b>姿勢を楽にして、実験者をお呼びください。</b></p>'
-    + '<p>このあと、実験者からいくつか質問をします（約 5〜8 分）。</p></div></div>';
+    + '<p>このあと、実験者からいくつか質問をします（約 5〜8 分）。</p></div>'
+    + '<p class="experimenter-hint" lang="zh-CN">实验者：访谈结束后按 Ctrl+Shift+D 进入事後説明；在事後説明画面按确认按钮，会自动保存完整日志 JSON 和时间日志 CSV。Ctrl+Shift+E 打开记录保管。</p></div>';   // 12/17 c12（孔 23:12）：待機画面から事後説明への入り方が分からなかった
   (els.debriefScreen?.parentElement || document.body).insertBefore(el, els.debriefScreen || null);
   return el;
 }

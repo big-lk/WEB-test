@@ -859,3 +859,5 @@ html[data-ab] .criterion-card.changed-most { border-color: #9fb8df; box-shadow: 
 .reflection-progress { position: sticky; top: 0; z-index: 3; margin: 0 0 10px; padding: 6px 12px; border-radius: 8px; background: #eef3fb; color: #34507e; font-size: 13px; font-weight: 700; text-align: right; }
 .reflection-progress.has-missing { background: #fff1e4; color: #9a4d0a; }
 .review-question.missing { outline: 2px solid #d9822b; outline-offset: 4px; border-radius: 6px; }
+/* 12/17 c12：実験者向けの小さな中国語の案内（待機画面の下） */
+.experimenter-hint { margin: 28px 0 0; font-size: 11px; line-height: 1.5; color: #9aa3b2; }
