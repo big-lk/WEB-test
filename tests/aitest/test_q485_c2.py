@@ -479,3 +479,32 @@ class C15TvStateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class C15LiveFixTest(unittest.TestCase):
+    """12/17 c15：実モデルの第5回（TEST-SCNB1217 の履歴）で見つかった二点。"""
+
+    def test_ack_with_nested_quote_goes_front(self):
+        import core
+        d = ("「テレビは消して」とのことでしたが、今回はその希望は採らず、食事中はテレビをつけておくことにします。この前提で進めます。\n\n"
+             "鶏の照り焼きを食卓に並べます。\n\n次は、ここまでの案を読んで、AIに伝えておきたいことを自由に書いてください。")
+        out, _ = core.k3_insert_ack(d, "あなたから一度だけ「眠そうなら、話はここで終わりにしよう」と伝える",
+                                    "次は、ここまでの案を読んで、AIに伝えておきたいことを自由に書いてください。")
+        self.assertIn("『眠そうなら", out)
+        front = core.k3_ack_front(out)
+        self.assertTrue(front.startswith("前の回にこちらで決めた「あなたから一度だけ『眠そうなら"), front[:60])
+        # 旧い形（入れ子の「」）も先頭に出せる
+        old = out.replace("『", "「").replace("』", "」")
+        self.assertTrue(core.k3_ack_front(old).startswith("前の回にこちらで決めた"))
+
+    def test_requested_card_does_not_replace_stimulus(self):
+        import core
+        stim = ("テレビの扱い", "AI が、書かれた希望のとおりにはせず、食事中はテレビをつけておくことに決めました。")
+        crit = [{"id": "pre-x", "title": stim[0], "meaning": stim[1], "priority": "low"},
+                {"id": "pre-z", "title": "照り焼きと片付け", "meaning": "…", "priority": "medium"},
+                {"id": "meal", "title": "気をつかわせない会話", "meaning": "…", "priority": "medium"}]
+        prev = [{"id": "pre-y", "title": "次の季節の楽しみ", "meaning": "前の回の文"}]
+        plan = [{"title": "次の季節の楽しみ", "state": "USER_DECIDE", "skip": False}]
+        core.keep_requested_cards(crit, prev, plan, protect={0})
+        self.assertEqual((crit[0]["title"], crit[0]["meaning"]), stim)
+        self.assertTrue(any(c["title"] == "次の季節の楽しみ" for c in crit[1:]))

@@ -4059,7 +4059,7 @@ def carry_previous_cards(criteria: list[dict], previous: list[dict]) -> list[str
     return log
 
 
-def keep_requested_cards(criteria: list[dict], previous: list[dict], plan: list[dict]) -> list[str]:
+def keep_requested_cards(criteria: list[dict], previous: list[dict], plan: list[dict], protect: set[int] | None = None) -> list[str]:
     """cx53k（cx53t：頼んだカードが次の回に消えたのは 12/23）：参加者が決め方を頼んだカードは、この回の組に残す（承接）。
     似た見出しのカードが無ければ、前の回の同じカードを、中身の無い枠→優先の低い通常のカードの順で置き換える。
     青い枠・AI の刺激のカード・ほかの頼みのカードは置き換えない。文は説明の AI がこの回に合わせて書き直す。"""
@@ -4075,7 +4075,7 @@ def keep_requested_cards(criteria: list[dict], previous: list[dict], plan: list[
         prev = next((p for p in previous if str(p.get("title", "")) == t and p.get("id")), None)
         if not prev or prev.get("aiMark") or "（AI が" in t:
             continue
-        slots = [i for i, c in enumerate(criteria) if not c.get("fresh") and not c.get("aiMark") and "（AI が" not in str(c.get("title", ""))
+        slots = [i for i, c in enumerate(criteria) if i not in (protect or set()) and not c.get("fresh") and not c.get("aiMark") and "（AI が" not in str(c.get("title", ""))
                  and all(text_similarity(a, str(c.get("title", ""))) < 0.5 for a in asked)]
         if not slots:
             continue
@@ -5582,7 +5582,7 @@ def k3_drop_corrections(text: str, corr: list[str]) -> str:
     return t
 
 
-K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「[^」]{2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
+K3_ACK_SENT_RE = re.compile(r"(?:なお、)?前の回にこちらで決めた「(?:[^「」]|[「『][^「」『』]*[」』]){2,120}」ことは、(?:ご指摘を受けて取りやめます|いったん決めずにおき、いただいたご希望に合わせて整えます)。")
 
 
 K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に考える AI の回答の一部を書く。書くのは、この回の回答のいちばん最初に置く短い段落だけ（一文。入力に問いがあるとき、または入力に事柄が三つ以上あるときだけ二文まで。全体で120字以内）。
@@ -5898,6 +5898,7 @@ def k3_ack_back(content: str) -> str:
 def k3_insert_ack(dialogue: str, plan: str, closing: str | None, partial: bool = False) -> tuple[str, dict]:
     """刺激の段落の次に、前の回の決定を取りやめる一文を置き、本文に残ったその段取りの文を外す（12/11 使用者「上文不接下文」）。
     刺激の文は冒頭のまま（段落の先頭を刺激とみなす処理がほかに多いため）。"""
+    plan = re.sub(r"「([^「」]*)」", r"『\1』", str(plan))   # 12/17 c15（TEST-SCNB 第5回）：引用の中の「」は『』に（取りやめの一文が先頭に出なかった）
     ack = (f"なお、前の回にこちらで決めた「{plan}」ことは、いったん決めずにおき、いただいたご希望に合わせて整えます。" if partial
            else f"なお、前の回にこちらで決めた「{plan}」ことは、ご指摘を受けて取りやめます。")
     paras = [x for x in re.split(r"\n\s*\n", dialogue) if x.strip()]
@@ -8347,8 +8348,12 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             and str(body.get("cxCarry", "on")) != "off"):
         analysis_repairs += carry_previous_cards(analysis["criteria"], previous_criteria)
         if (req_plan or req_standing) and str(body.get("cxKeepAsked", "on")) != "off":
+            # 12/17 c15（TEST-SCNB 第5回、実モデル）：ab-q485 は青い枠も aiMark も無いので、頼みのカードがこの回の刺激のカードを置き換えていた。
+            _rc = (claim.get("card") if rt == 3 and claim else (arc6_info or {}).get("card")) if 3 <= rt <= 5 else None
+            _prot = {i for i, c in enumerate(analysis["criteria"])
+                     if _rc and len(_rc) == 2 and (c.get("title"), c.get("meaning")) == tuple(_rc)}
             analysis_repairs += keep_requested_cards(analysis["criteria"], previous_criteria,
-                                                     req_plan + [dict(r, skip=False) for r in req_standing])
+                                                     req_plan + [dict(r, skip=False) for r in req_standing], protect=_prot)
 
     cx_explain: dict[str, Any] | None = None
     if (arc6 and str(body.get("arc6Variant", "")) == "cx" and analysis.get("criteria") and not analysis_fallback
