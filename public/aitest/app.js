@@ -1,7 +1,8 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c9";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
+const FRONTEND_VERSION = "ab-q485-20261217-c10";   // c10：旧版の記録を退避したら主の置き場所を空ける（空けないと新しい記録が保存されなかった）
+// c9 の注記：   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
   recommendedProtocol: "ab-q485",
@@ -1401,7 +1402,18 @@ function archiveIncompatibleStoredSession() {
   const raw = localStorage.getItem(key);
   if (!raw) return null;
   const archiveKey = `${key}__archived_${Date.now()}`;
-  localStorage.setItem(archiveKey, raw);
+  // 12/17 c10：写しを作ったあと、主の置き場所を空ける。空けないと、AB では新しい記録が「別の未完了記録」とみなされて
+  // 一度も保存されず（saveSession の上書き禁止）、押すたびに同じ写しが増えていた。写しが書けなければ何も消さない。
+  try { localStorage.setItem(archiveKey, raw); }
+  catch { return null; }
+  if (localStorage.getItem(archiveKey) !== raw) return null;
+  localStorage.removeItem(key);
+  if (AB_PROTOCOL) {
+    let old = {};
+    try { old = JSON.parse(raw) || {}; } catch { /* 壊れた記録 */ }
+    custodyLedger({ at: isoNow(), action: "archive_incompatible", archiveKey, participantId: old.participantId || "", sessionId: old.sessionId || "",
+      status: old.status || "", frontendVersion: old.frontendVersion || "" });
+  }
   return archiveKey;
 }
 
@@ -3323,6 +3335,10 @@ els.setupForm.addEventListener("submit", async (event) => {
   const incompatible = getIncompatibleStoredSession();
   if (incompatible && !PILOT && !SCRIPT_ID) {
     const archivedKey = archiveIncompatibleStoredSession();
+    if (!archivedKey) {   // c10：写しが書けないまま始めると、新しい記録が保存されない
+      showToast("旧版の記録を退避できませんでした（保存領域の不足など）。始める前に、実験者は Ctrl+Shift+E で記録を書き出してください。");
+      return;
+    }
     showToast(`互換性のない旧版記録を退避保存しました（${archivedKey}）。元の記録は上書きされません。`);
   }
   const unfinished = loadStoredSession();
