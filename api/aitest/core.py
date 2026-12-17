@@ -6986,11 +6986,25 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             for _r in k3_retracted(body, arc6_plan_out):
                 if _r and str(_r) not in _q485_retracted:
                     _q485_retracted.append(str(_r))
-            claim, q485_log = arc6_q485_module().generate_t4_q8(
-                call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
-                decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
-                force_guided=_force_guided(body, session_id),
-            )
+            _q8mod = arc6_q485_module()
+            if str(body.get("cxQ8", "")) == "legacy" and _privileged(session_id):   # c23：試験用の番号だけ、12/17 までの「XよりもY」の型
+                claim, q485_log = _q8mod.generate_t4_q8_legacy(
+                    call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
+                    decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
+                    force_guided=_force_guided(body, session_id),
+                )
+            else:   # c23（AB30・Codex 第4回の決定稿）：同じ機会の、まだ決まっていない二つの気遣いの順位
+                claim, q485_log = _q8mod.generate_t4_q8(
+                    call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
+                    decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
+                    force_guided=_force_guided(body, session_id),
+                    form="yori" if (str(body.get("cxQ8Form", "")) == "yori" and _privileged(session_id)) else _q8mod.Q8_FORM_DEFAULT,
+                )
+                if claim is None:   # 成立しなければ刺激なしの回（T5 の未成立と同じ扱い）。別の食い違いを無理に入れない
+                    required_control_sentence = ""
+                    define = None
+                    generic_info = None
+                    body["_q485Unformed"] = True
     elif claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:

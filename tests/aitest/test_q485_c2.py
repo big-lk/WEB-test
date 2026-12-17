@@ -135,7 +135,7 @@ class C5FreeasyTest(unittest.TestCase):
         def food(_p):
             return json.dumps({"title": "肉料理", "user_way": "予定を決めずにのんびり過ごすこと", "priority_way": "失敗しにくい肉料理で前祝いらしさを出すこと",
                                "single_act": "手順が簡単な肉料理を一品選んで前祝いの食卓にする", "reason": "親しい相手だからこそ、失敗の不安を減らすほうがよいと考えました。"}, ensure_ascii=False), {}, 1.0
-        claim, log = arc6_q485.generate_t4_q8(food, "stub", ["食後は予定を決めずにのんびりしたい。"], [], "H3")
+        claim, log = arc6_q485.generate_t4_q8_legacy(food, "stub", ["食後は予定を決めずにのんびりしたい。"], [], "H3")   # c23：旧型の回帰
         self.assertIn("food_priority", log["rejectHistory"])
         self.assertTrue(log["fallback"])
 

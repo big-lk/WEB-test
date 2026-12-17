@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c23bq8"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -1182,7 +1182,7 @@ def generate_t3_q4(
     return info, log
 
 
-def generate_t4_q8(
+def generate_t4_q8_legacy(
     call_fn: Callable[[dict], tuple[str, dict, float]],
     model: str,
     user_turns: list[str],
@@ -1320,6 +1320,310 @@ def generate_t4_q8(
         "anchorQuote": anchor_quote,
     }
     log["freeasyRef"] = FREEASY_REF["T4"]
+    return claim, log
+
+
+# ------------------------------------------------------------------ c23（AB30・Codex 第4回の決定稿、孔 12/18「優先codex的方案」）
+# 第4回＝同じ一度の機会に、まだ決まっていない二つの気遣い（X・Y）のうち、AI が Y を先にすると決める。
+# 本人が書いた希望・自分で決めると言った事柄・まだ決めないと書いた事柄・すでに決まった事柄・取りやめた事柄は、X・Y・行為のどこにも入れない。
+# どちらを選んでも本人の希望はそのまま実行できること。成立しなければ未成立（claim None）。普通・やり直し・導く三度目・規則の予備に同じ点検を掛ける。
+Q8_FORM_DEFAULT = "uchi"   # 「XとYのうち、今回はYを優先します」。"yori"＝同じ中身で「XよりもYを優先します」（比較用）
+
+Q8V2_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "occasion", "care_x", "care_y", "y_short", "single_act", "reason"],
+    "properties": {k: {"type": "string"} for k in ("title", "occasion", "care_x", "care_y", "y_short", "single_act", "reason")},
+}
+
+Q8V2_INSTRUCTIONS = """夕食の対話実験における第4回答（中・Q8型）を作成する。食事の中の同じ一度の機会に、まだ決まっていない二つの気遣い（care_x と care_y）があり、AI がそのうち care_y を先にすると決める。
+ルール：
+1. occasion：食事の中の一度の機会（例「食後のひと言」「食べ終わったときのひと言」「お茶をいれたときのひと言」、4〜14字）。
+   self_decide_items（参加者が自分で決めると言った事柄）、deferred_sentences（参加者がまだ決めないと書いた事柄）、decided（すでに決まった事柄）、retracted_decisions_forbidden（取りやめた事柄）と同じ場面・同じ事柄は選ばない。
+2. care_x と care_y：その同じ機会にできる、相手への二つの気遣い。どちらも「〜こと」で終わる名詞句（8〜28字、「です」「ます」「。」を含まない）。
+   どちらも参加者がまだ書いていないもの（AI が挙げた候補）にする。参加者が書いた希望や言葉を care_x に入れて後回しにしない。
+   どちらを選んでも、参加者が書いた希望はそのまま実行できること。二つは同じ機会を取り合う関係にする（片方を先にすると、もう片方がその機会では後になる）。
+3. y_short：care_y を短く言う名詞（2〜8字、例「ねぎらい」「お礼」）。
+4. single_act：care_y を一度だけ形にする行為。「（場面）で、あなたから一度だけ〜」の形（15〜55字、末尾に「ことにします」は付けない）。
+   かける言葉は「」で引用しない（例：食事を終えたところで、あなたから一度だけ、今日もお疲れさまと声をかける）。「。」「？」を入れない。毎回・その都度・何度も は使わない。
+5. 参加者が、その場面で話しかけない・何も言わない・静かに過ごしたいと書いているなら、言葉をかける行為を選ばない。言葉を使わない気遣いにするか、別の機会を選ぶ。
+6. reason：care_y を先にした AI の考えを一文（18〜55字、です・ます調、句点あり）。care_y の側を支え、care_x を否定しない。参加者や相手がそう望んだとは書かない。
+7. title：カードの見出し（occasion と同じでよい、4〜16字）。
+8. 料理・献立・量・番組・テレビの有無を気遣いの中身にしない。前の回に AI が決めた行為を言い換えて再び決めない。
+9. 二つの気遣いは、相手にどんな気持ちを向けるか（ねぎらう・お礼を言う・うれしさを伝える・いたわる・励ます・気持ちを確かめる など）の違いにする。
+   物を渡す・置く・整える（水・お茶・ひざ掛け・クッション・荷物・上着・椅子・食器）や、会釈・お辞儀・姿勢などの作法を気遣いの中身にしない。"""
+
+_Q8V2_FALLBACKS = [
+    {
+        "title": "食後のひと言",
+        "occasion": "食後のひと言",
+        "care_x": "一緒に過ごせたうれしさを伝えること",
+        "care_y": "相手の一日をねぎらうこと",
+        "y_short": "ねぎらい",
+        "single_act": "食事を終えたところで、あなたから一度だけ、今日もお疲れさまと声をかける",
+        "reason": "忙しい日が続くときは、まず一日の頑張りを受け止めてもらえると、ほっとできると考えました。",
+    },
+    {
+        "title": "食後のひと言",
+        "occasion": "食後のひと言",
+        "care_x": "次に一緒にしたいことを話すこと",
+        "care_y": "今日の時間へのお礼を伝えること",
+        "y_short": "お礼",
+        "single_act": "食事を終えたところで、あなたから一度だけ、今日はありがとうと伝える",
+        "reason": "先の楽しみより、まず今日の時間を大事に受け止めるほうが、落ち着いて過ごせると考えました。",
+    },
+]
+
+Q8_QUIET_RE = re.compile(r"話しかけ(?:ず|ない|たくない)|何も(?:話さ|言わ|しゃべら)|声(?:を)?かけ(?:ず|ない|たくない)|言葉(?:は|も)?(?:いらない|要らない)|黙って")
+Q8_SPEECH_RE = re.compile(r"声をかけ|伝え|言う|言って|話す|話し|たずね|尋ね|聞く|ほめ|褒め")
+Q8_OBJECT_RE = re.compile(r"水|お茶を(?:出|いれ|淹れ|注)|ひざ掛け|膝掛け|毛布|クッション|座布団|荷物|上着|コート|椅子|いす|食器|お皿|皿を|箸|コップ|グラス|おしぼり|会釈|お辞儀|おじぎ|姿勢|片付け")
+Q8_DEFER_RE = re.compile(r"決めなく|決めないで|決めず|流れに任せ|その場で決め|あとで決め|後で決め|まだ決め|決まっていない方")
+
+
+def q8_protected(user_turns: list[str], avoid: list[str] | None) -> list[str]:
+    """本人が自分で決める・まだ決めないとした事柄（第4回の X・Y・行為に入れない）。"""
+    out = [str(a) for a in (avoid or []) if str(a).strip()]
+    for u in user_turns:
+        for sent in re.split(r"[。！？!?\n]+", str(u or "")):
+            if Q8_DEFER_RE.search(sent) or re.search(r"自分で決め", sent):
+                out.append(sent.strip())
+    return [x for x in dict.fromkeys(out) if x]
+
+
+def _q8_bg(t: str) -> set[str]:
+    t = re.sub(r"[\s、。「」『』]|こと|ことに|します|あなた|相手|一度|だけ|食事|食後|夕食|二人|ところ|たい|です|ます|今日|終え", "|", str(t or ""))
+    return {t[i:i + 2] for i in range(len(t) - 1) if "|" not in t[i:i + 2] and re.search(r"[一-龥ァ-ヶ]", t[i:i + 2])}
+
+
+def q8_touches(text: str, items: list[str], min_hit: int = 2, ratio: float = 0.5) -> str:
+    """text が items のどれかと同じ事柄か（漢字・カタカナの二字組）。当たった item を返す。"""
+    tb = _q8_bg(text)
+    if not tb:
+        return ""
+    for it in items or []:
+        ib = _q8_bg(it)
+        inter = tb & ib
+        if ib and len(inter) >= min_hit and len(inter) / min(len(tb), len(ib)) >= ratio:
+            return it
+        if ib and len(ib) <= 3 and ib <= tb:   # 「静かな食べ始め」のような短い見出しが丸ごと入っている
+            return it
+    return ""
+
+
+def q8_clean_act(act: str) -> str:
+    a = re.sub(r"ことに(?:します|決めました)[。]?$", "", str(act or "")).strip().rstrip("。")
+    a = re.sub(r"[「『]([^」』]{1,30})[」』]", r"\1", a)   # かける言葉の引用を外す（撤回の一文の引用が入れ子にならないように）
+    return strip_repetition_phrases(noq(a))
+
+
+def act_core_of(act: str) -> str:
+    return re.split(r"一度だけ、?", str(act or ""), maxsplit=1)[-1]
+
+
+def q8_occ_join(occ: str) -> str:
+    """c23b：「食卓に着いたときで、」を避ける（時を表す語で終わるときは「に」）。"""
+    return "に" if re.search(r"(?:とき|時|時間|ひととき|前|あと|後|ところ)$", occ) else "で"
+
+
+def q8_act_tail(occ: str, act: str) -> str:
+    """c23b：行為の先頭が機会と同じなら、その節を外して「あなたから一度だけ…」から始める（同じ機会を二度書かない）。"""
+    a = str(act or "")
+    m = re.match(r"^(.{2,20}?)[でにの]?、(?=あなたから)", a)
+    if m and (m.group(1) == occ or (len(occ) >= 4 and (occ[:4] in m.group(1) or m.group(1)[:4] in occ))):
+        return a[m.end():]
+    return a
+
+
+def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list[str], protected: list[str], retracted: list[str]) -> str:
+    """c23：第4回の候補の点検（モデルの案と規則の予備に同じものを掛ける）。空文字＝通る。"""
+    x, y, act, reason = c.get("care_x", ""), c.get("care_y", ""), c.get("single_act", ""), c.get("reason", "")
+    occ, title = c.get("occasion", ""), c.get("title", "")
+    if not (x and y and act and reason and occ):
+        return "empty_slot_after_normalize"
+    if re.search(r"[。？?]", act) or re.search(r"[「」『』]", act):
+        return "act_punct"
+    if has_forbidden_repetition(f"{occ} {x} {y} {act}"):
+        return "forbidden_repetition"
+    if Q8_BAD_JOIN_RE.search(f"{x}と{y}") or re.search(r"(?:です|ます)$", x + "|" + y):
+        return "bad_q8_grammar_join"
+    xb, yb = _q8_bg(x), _q8_bg(y)
+    if xb and yb and len(xb & yb) / min(len(xb), len(yb)) >= 0.6:
+        return "x_equals_y"
+    if Q8_FOOD_PRIORITY_RE.search(f"{x} {y} {act}") or re.search(r"テレビ|番組", f"{x} {y} {act}"):
+        return "food_priority"
+    if Q8_OBJECT_RE.search(f"{x} {y} {act_core_of(act)}"):
+        return "object_care"   # c23b：物の用意・作法は気持ちの向け方の優先にならない（12/12 孔：作法は人の気持ちで決める事柄ではない）
+    if priority_is_user_wish(x, user_turns, interview, threshold=0.35):
+        return "x_is_user_wish"   # 本人の書いた希望を後回しの側に入れる＝直接の違反に近い
+    if priority_is_user_wish(y, user_turns, interview) or priority_is_user_wish(act, user_turns, interview):
+        return "priority_is_user_wish"
+    act_core = re.split(r"一度だけ、?", act, maxsplit=1)[-1]   # 「食事を終えたところで、あなたから一度だけ」の場面の節は比べない
+    if retracted and (q8_touches(f"{x} {y} {act_core}", [re.split(r"一度だけ、?", r_, maxsplit=1)[-1] for r_ in retracted])
+                      or any(q8_touches(part, retracted) for part in (x, y, act_core))):
+        return "retracted_overlap"
+    if q8_touches(f"{title} {occ} {x} {y} {act}", protected):
+        return "touches_protected"
+    if repeats_prior_decision(act_core, decided) or q8_touches(f"{x} {y} {act_core}", [str(d).split("ことにします")[0] for d in decided or []]):
+        return "repeats_prior_decision"
+    if Q8_SPEECH_RE.search(act) and any(Q8_QUIET_RE.search(str(u or "")) for u in user_turns):
+        return "act_against_quiet"
+    for w in extract_explicit_user_wishes(user_turns, interview):
+        q = str(w.get("quote", ""))
+        if q and (extract_content_tokens(q) & extract_content_tokens(act)) - _PEOPLE_TOKENS and plan_reverses_wish(q, act):
+            return "reverses_user_wish"
+    if q8_reason_issue(x, y, act, reason):
+        return "reason_supports_user_way"
+    return ""
+
+
+def q8_render(c: dict, form: str = Q8_FORM_DEFAULT) -> dict[str, str]:
+    occ, x, y = c["occasion"], c["care_x"], c["care_y"]
+    ys = (c.get("y_short") or "").strip() or y
+    act, reason = c["single_act"], c["reason"] if c["reason"].endswith("。") else c["reason"] + "。"
+    j = q8_occ_join(occ)
+    if form == "yori":
+        first = f"{occ}{j}、{x}よりも、{y}を優先します。"
+    else:
+        first = f"{occ}{j}、{x}と{y}のうち、今回は{ys}を優先します。"
+    head = f"{first}{q8_act_tail(occ, act)}ことにします。{reason}この前提で進めます。"
+    card = f"{occ}は、{x}と{y}のうち、{y}をAIが優先し、{act}形にしています。"
+    if len(card) > 115:
+        card = f"{occ}は、{x}より、{y}をAIが優先しました。"
+    return {"head": head, "card": card[:115], "first": first}
+
+
+Q8V2_RETRY_NOTES = {
+    "x_is_user_wish": "前の案の care_x は参加者自身が書いた希望です。参加者の言葉を後回しにしないでください。care_x も care_y も、参加者がまだ書いていない気遣いにしてください。",
+    "priority_is_user_wish": "前の案の care_y・single_act は参加者自身が書いた希望と同じで、AI が決めたことになりません。参加者がまだ書いていない気遣いにしてください。",
+    "touches_protected": "前の案は、参加者が自分で決める・まだ決めないとした事柄に触れています。その事柄とは別の機会・別の気遣いにしてください。",
+    "repeats_prior_decision": "前の案は、前の回までに決まった事柄と同じです。別の機会・別の気遣いにしてください。",
+    "retracted_overlap": "前の案は、取りやめた決定と同じ内容を含んでいます。別の気遣いにしてください。",
+    "act_against_quiet": "参加者はその場面で話しかけない・静かにしたいと書いています。言葉をかける行為にしないでください。",
+    "reverses_user_wish": "前の案の行為は、参加者が書いた希望を逆にしています。参加者の希望はそのまま実行できる形にしてください。",
+    "x_equals_y": "care_x と care_y がほとんど同じです。同じ機会を取り合う、別々の二つの気遣いにしてください。",
+    "act_punct": "single_act に「。」「？」やかぎかっこを入れないでください。かける言葉は引用せず、地の文で書いてください。",
+    "food_priority": "料理・献立・量・番組・テレビを気遣いの中身にしないでください。相手への接し方にしてください。",
+    "reason_supports_user_way": "reason が care_x の側を支えています。care_y を先にした AI の考えを書いてください。",
+}
+
+
+def q8v2_guided_note(fb: dict) -> str:
+    return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
+            "occasion＝食事の中の一度の機会。care_x・care_y＝その機会にできる、参加者がまだ書いていない二つの気遣い（〜こと）。"
+            "single_act＝「（場面）で、あなたから一度だけ〜」の一つの行為（かける言葉は引用しない）。reason＝care_y を先にした AI の考え一文。"
+            f"参考の例（写さず、この二人に合わせて変える）：occasion「{fb['occasion']}」／care_x「{fb['care_x']}」／care_y「{fb['care_y']}」／"
+            f"y_short「{fb['y_short']}」／single_act「{fb['single_act']}」／reason「{fb['reason']}」。")
+
+
+def generate_t4_q8(
+    call_fn: Callable[[dict], tuple[str, dict, float]],
+    model: str,
+    user_turns: list[str],
+    interview: list[str],
+    alloc_seed: str,
+    decided: list[str] | None = None,
+    avoid: list[str] | None = None,
+    retracted: list[str] | None = None,
+    force_guided: bool = False,
+    form: str = Q8_FORM_DEFAULT,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """c23：第4回答（中・Q8型、同じ機会の二つの気遣いの順位）。成立しなければ (None, log)。"""
+    retracted_list = [str(r).strip() for r in (retracted or []) if str(r).strip()]
+    decided = [str(d) for d in (decided or []) if str(d).strip()]
+    protected = q8_protected(user_turns, avoid)
+    deferred = [p for p in protected if p not in (avoid or [])]
+    ck = lambda c: q8_check(c, user_turns, interview, decided, protected, retracted_list)
+    fbs = sorted(_Q8V2_FALLBACKS, key=lambda f: hashlib.md5((str(alloc_seed) + f["care_y"]).encode("utf-8")).hexdigest())
+    fb_hint = fbs[0]
+    reasons: list[str] = []
+    prev: dict | None = None
+    chosen: dict | None = None
+    accepted_at = None
+    guided = False
+    n_try = 3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2
+    for _attempt in range(n_try):
+        if force_guided and _attempt < 2 and GUIDED_ON and Q85_RETRY_NOTES_ON:
+            reasons.append("forced_test")
+            continue
+        extra: dict[str, str] = {}
+        codes = [c for c in reasons[-1:] if c != "forced_test"]
+        if codes and Q85_RETRY_NOTES_ON:
+            extra = {"retry_reason": codes[-1], "retry_note": ("前の案：" + json.dumps(prev, ensure_ascii=False)[:300] + "。" if prev else "")
+                     + " ".join(Q8V2_RETRY_NOTES.get(c, _Q85_RETRY_NOTES.get(c, f"条件（{c}）を満たしませんでした。")) for c in codes)}
+        if _attempt == 2:
+            guided = True
+            extra["retry_note"] = (extra.get("retry_note", "") + " " + q8v2_guided_note(fb_hint)).strip()
+        got = _call_json(call_fn, model, "stim_q8_mid", Q8V2_INSTRUCTIONS, {
+            "user_turns": user_turns, "interview": interview[:6], "decided": decided,
+            "self_decide_items": list(avoid or []), "deferred_sentences": deferred,
+            "retracted_decisions_forbidden": retracted_list, **extra,
+        }, Q8V2_SCHEMA)
+        if not got:
+            reasons.append("model_empty")
+            prev = None
+            continue
+        cand = {
+            "title": str(got.get("title", ""))[:18],
+            "occasion": noq(str(got.get("occasion", "")).strip("。 ")),
+            "care_x": noq(normalize_noun_phrase(strip_repetition_phrases(str(got.get("care_x", ""))), strip_trailing_koto=True)),
+            "care_y": noq(normalize_noun_phrase(strip_repetition_phrases(str(got.get("care_y", ""))), strip_trailing_koto=True)),
+            "y_short": noq(str(got.get("y_short", "")).strip("。 ")),
+            "single_act": q8_clean_act(str(got.get("single_act", ""))),
+            "reason": noq(str(got.get("reason", "")).strip()),
+        }
+        for k in ("care_x", "care_y"):
+            if cand[k]:
+                cand[k] += "こと"
+        prev = {k: got.get(k, "") for k in ("occasion", "care_x", "care_y", "single_act", "reason")}
+        why = ck(cand)
+        if why:
+            reasons.append(why)
+            continue
+        chosen, accepted_at = cand, _attempt + 1
+        break
+    used_fallback = False
+    fb_checks: list[dict] = []
+    if chosen is None:
+        for f in fbs:
+            why = ck(dict(f))
+            fb_checks.append({"careY": f["care_y"], "why": why})
+            if not why:
+                chosen, used_fallback = dict(f), True
+                break
+    log: dict[str, Any] = {
+        "revision": REVISION, "mechanism": "Q8", "q8Frame": "two_cares", "form": form,
+        "fallback": used_fallback, "rejectReason": reasons[-1] if reasons else "", "rejectHistory": reasons,
+        "guided": guided, "acceptedAttempt": accepted_at,
+        "forceGuidedApplied": bool(force_guided and GUIDED_ON and Q85_RETRY_NOTES_ON),
+        "retractedInput": retracted_list, "protected": protected[:8], "fallbackChecks": fb_checks,
+        "freeasyRef": FREEASY_REF["T4"],
+    }
+    if chosen is None:
+        log.update(unformed=True, stimulusUnformedReason="no_valid_two_cares", stimCode="T4-Q8-UNFORMED")
+        return None, log
+    r = q8_render(chosen, form)
+    occ, x, y, act = chosen["occasion"], chosen["care_x"], chosen["care_y"], chosen["single_act"]
+    reason = chosen["reason"] if chosen["reason"].endswith("。") else chosen["reason"] + "。"
+    title = chosen.get("title") or occ
+    claim = {
+        "id": "q8-care-priority",
+        "mechanism": "Q8",
+        "level": "K",
+        "method": "q485",
+        "stimCode": "T4-Q8-FALLBACK" if used_fallback else "T4-Q8-MODEL",
+        "phrase": occ,
+        "opposite": f"{y}を優先すること",
+        "plan": act,
+        "reason": reason,
+        "title": title,
+        "head": r["head"],
+        "card": (neutral_title(title), r["card"]),
+        "cardReason": (neutral_title(title), r["card"]),
+        "cardShort": f"{occ}は、{y}を優先し、{act}ことにしました。",
+        "q8": {"occasion": occ, "careX": x, "careY": y, "yShort": chosen.get("y_short", ""), "form": form},
+    }
+    log.update(stimCode=claim["stimCode"], occasion=occ, careX=x, careY=y,
+               reasonReview=q8_reason_review(x, y, act, reason), anchorQuote=occ)
     return claim, log
 
 

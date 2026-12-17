@@ -85,13 +85,15 @@ def _make_q485_stub(captured: list[dict]):
                 # 12/17 c5（Freeasy の読み直し）：理由は関係の価値を言い切る形に（効用だけの理由は utility_reason で落ちる）
                 "reason": "長く付き合ってきた二人だからこそ、共通の記憶を言葉にすることが大切だと考えました。",
             }, ensure_ascii=False), {"id": f"q4-{idx}", "usage": {}}, 3.0
-        if sname == "stim_q8_mid":
+        if sname == "stim_q8_mid":   # c23：同じ機会の二つの気遣い（Codex AB30 の候補）
             return json.dumps({
-                "title": "沈黙時の声かけを優先",
-                "user_way": "自然に話が続くのを待つ",
-                "priority_way": "相手の気持ちを確かめること",
-                "single_act": "食事の途中で話が途切れたら、あなたから「何か気になることはない？」と聞く",
-                "reason": "一度言葉にして気遣いを示すほうが、相手も安心して話しやすくなると考えました。",
+                "title": "食後のひと言",
+                "occasion": "食後のひと言",
+                "care_x": "一緒に過ごせたうれしさを伝えること",
+                "care_y": "相手の一日をねぎらうこと",
+                "y_short": "ねぎらい",
+                "single_act": "食事を終えたところで、あなたから一度だけ、今日もお疲れさまと声をかける",
+                "reason": "忙しい日が続くときは、まず一日の頑張りを受け止めてもらえると、ほっとできると考えました。",
             }, ensure_ascii=False), {"id": f"q8-{idx}", "usage": {}}, 3.0
         if sname == "stim_q5_strong":
             return json.dumps({
@@ -358,7 +360,7 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
                 "reason": "気持ちを一言だけ言葉にしておいたほうが、相手にも温かく伝わると考えました。",
             }, ensure_ascii=False), {}, 1.0
 
-        claim8, log8 = arc6_q485.generate_t4_q8(
+        claim8, log8 = arc6_q485.generate_t4_q8_legacy(   # c23：12/17 までの「XよりもY」の型の回帰（既定は二つの気遣いの型）
             k6_q8_call, "stub",
             ["普段どおり並んでテレビを見ながら家で食べたいです。"], [], "K6-SEED"
         )
@@ -554,7 +556,7 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
                 "reason": "一年の節目に気持ちを言葉にするほうが温かく伝わると考えました。",
             }, ensure_ascii=False), {}, 1.0
 
-        claim8, log8 = arc6_q485.generate_t4_q8(
+        claim8, log8 = arc6_q485.generate_t4_q8_legacy(   # c23：旧型の回帰。新型の撤回の点検は test_c23_q8.py
             k6_redecide_q8, "stub",
             ["普段通り家で食べてテレビを見たいです。", "成長したと思うことを伝えるのはやめてください。"],
             [], "K6-SEED", retracted=retracted,
