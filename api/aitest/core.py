@@ -7987,6 +7987,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _slot = 1 if rt == 4 else 2   # 第4回は2枚目、第5回は3枚目に「AI が決めた」カード
         _c = analysis["criteria"][_slot]
         _c["title"], _c["meaning"] = arc6_info["card"]
+        _c["stimCard"] = True   # 12/17 c16（孔「优先保证标在刺激位置」）：この回の刺激のカード。画面の青い線はこれに付ける
         analysis_repairs.append(f"arc6_card:t{rt}")
         # 同じ決定をほかの枠が繰り返していれば、前の回のその枠に戻す（Codex M044。P5 第4回「当日の終わり時刻｜…とAIが決めました」）
         analysis_repairs += arc6_fix_dup_cards(analysis["criteria"], _slot, arc6_info["card"][1] + str(arc6_info.get("head", "")), previous_criteria, rt,
@@ -8006,6 +8007,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         for c in analysis["criteria"]:
             if c.get("id") == PRECHOICE_IDS[0]:
                 c["title"], c["meaning"] = claim["card"]
+                c["stimCard"] = True   # 12/17 c16：この回の刺激のカード
                 analysis_repairs.append("takeover_card")
     if claim and claim.get("conflict") and not analysis_fallback and rt == 3:
         # 12/1 03:00（E003 4 節）：取り違えの回に、ほかのカードが本人の本来の意図（conflict）をそのまま「受け取っています」と持つと、
@@ -8351,7 +8353,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # 12/17 c15（TEST-SCNB 第5回、実モデル）：ab-q485 は青い枠も aiMark も無いので、頼みのカードがこの回の刺激のカードを置き換えていた。
             _rc = (claim.get("card") if rt == 3 and claim else (arc6_info or {}).get("card")) if 3 <= rt <= 5 else None
             _prot = {i for i, c in enumerate(analysis["criteria"])
-                     if _rc and len(_rc) == 2 and (c.get("title"), c.get("meaning")) == tuple(_rc)}
+                     if c.get("stimCard") or (_rc and len(_rc) == 2 and (c.get("title"), c.get("meaning")) == tuple(_rc))}
             analysis_repairs += keep_requested_cards(analysis["criteria"], previous_criteria,
                                                      req_plan + [dict(r, skip=False) for r in req_standing], protect=_prot)
 
@@ -8453,6 +8455,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     if _qq:
                         _c["title"] = (f"「{_qq[:10]}」の扱い" if len(_qq) <= 10 else f"「{_qq[:9]}…」の扱い")
                         analysis_repairs.append(f"k3_opp_title:{_i}")
+        if _q485_on and _fresh is None:
+            # 12/17 c16：ab-q485 は見出しに印が無く fresh が立たないので、下の重複の守りが一度も効いていなかった。刺激のカード（stimCard）を使う
+            _fresh = next((i for i, c in enumerate(analysis["criteria"]) if c.get("stimCard")), None) if 3 <= rt <= 5 else None
         if _q485_on and 3 <= rt <= 5 and _fresh is not None and str(body.get("cxDupStim", "on")) != "off":
             # 12/17 Claude（TEST-Z1217A 第5回）：刺激のカードと同じ理由（「「煮物は私が作って」という希望より、親子なら頼ることも…」）を、
             # 別の見出しのカードがもう一度書いた。説明の前の文に戻す（それも同じなら、見出しに合わせた中立の文）
@@ -8605,6 +8610,20 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     q485_polish_cards(analysis, body)
     if str(body.get("cxStimSet", "")) == "q485":
         analysis_repairs.extend("q485_dup_card_id:" + x for x in q485_unique_card_ids(analysis, body))
+    if _q485_on and isinstance(analysis, dict):
+        # 12/17 c16：刺激のカードの印は一枚だけ。刺激の回でないとき（未成立・第1・2・6回）は付けない。途中でカードが入れ替わって印が消えたときは、登録した文面の見出しで探す
+        _sc = [i for i, c in enumerate(analysis.get("criteria") or []) if c.get("stimCard")]
+        _reg = ((claim or {}).get("card") if rt == 3 else (arc6_info or {}).get("card")) if 3 <= rt <= 5 and not body.get("_q485Unformed") else None
+        if not _sc and _reg:
+            _sc = [i for i, c in enumerate(analysis.get("criteria") or []) if str(c.get("title", "")) == str(_reg[0])][:1]
+            if _sc:
+                analysis["criteria"][_sc[0]]["stimCard"] = True
+                analysis_repairs.append(f"stim_card_by_title:{_sc[0]}")
+        for i, c in enumerate(analysis.get("criteria") or []):
+            if c.get("stimCard") and (not _reg or i != (_sc[0] if _sc else -1)):
+                c.pop("stimCard", None)
+        if _reg:
+            analysis_repairs.append(f"stim_card:{_sc[0] if _sc else 'none'}")
     return {
         "dialogue": q485_polish(k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue, body),
         "analysis": analysis,

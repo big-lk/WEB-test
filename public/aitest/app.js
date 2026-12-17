@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c8";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
+const FRONTEND_VERSION = "ab-q485-20261217-c9";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
   recommendedProtocol: "ab-q485",
@@ -2153,10 +2153,11 @@ function buildDelegationExampleAB(criteria, delegation, touched, originMap) {
 }
 const EXAMPLE_NO_SELECTION_NOTE = "どれかのカードのボタンを選ぶと、その選択をもとに例文を作ります。";
 
-// 12/17 孔（c8）：ab-q485 では優先度のタグ（「AIの優先度：高い」）は出さず、左の青い線を「この回でいちばん変わったカード」の強調に使う（両 UI 共通）。
-// 刺激の回（記録に AI が決めた一文 arc6.head があり、未成立でない回）：その一文といちばん重なるカード（二字組の重なり 0.2 以上）。
-// ほかの回：前の回のどのカードとも重ならない度合い（1−最大の重なり）がいちばん大きいカード（0.6 以上）。第1回・第6回（まとめ）は付けない。
-// 12/17 の A・B の記録で、第3〜5回は 6/6 がその回の刺激のカードに付いた。結果は回答の回の記録に一度だけ書き、ログ changed_most_marked に残す。
+// 12/17 孔（c8・c9）：ab-q485 では優先度のタグ（「AIの優先度：高い」）は出さず、左の青い線を「この回でいちばん変わったカード」の強調に使う（両 UI 共通）。
+// c9（孔「优先保证标在刺激位置」「前2回合没有的问题」）：毎回かならず一枚に付ける（刺激の回だけに出ると、線そのものが合図になるため）。
+//  刺激の回：サーバーが印を付けたカード（criterion.stimCard、c16）。印が無い古いサーバーの記録では、AI が決めた一文 arc6.head といちばん重なるカード。
+//  第1回：AI の回答の第1段落といちばん重なるカード。ほかの回（第2回・第6回・刺激が未成立の回）：前の回のどのカードとも重ならない度合いが最大のカード。
+// 結果は回答の回の記録に一度だけ書き（再描画で変わらない）、ログ changed_most_marked に残す。
 function changedMostOf(source) {
   if (!AB_PROTOCOL || !source?.analysis) return null;
   if (source.changedMost !== undefined) return source.changedMost;
@@ -2164,21 +2165,21 @@ function changedMostOf(source) {
   const prev = session.rounds.filter((r) => r.analysis && r.turn < source.turn).at(-1);
   const arc6 = source.aiMeta?.arc6 || {};
   const text = (c) => `${c.title || ""}${c.meaning || ""}`;
+  const pickMax = (score) => cards.reduce((best, c) => { const sc = Math.round(score(c) * 100) / 100; return (!best || sc > best.score) ? { key: c.id || c.title, score: sc } : best; }, null);
   let best = null, rule = "";
-  if (!prev || source.turn >= MAX_TURNS) {
-    rule = "none";
+  const flagged = cards.find((c) => c.stimCard);
+  if (flagged) {
+    rule = "server_stimulus"; best = { key: flagged.id || flagged.title, score: 1 };
   } else if (arc6.head && !/UNFORMED/.test(String(arc6.stimCode || ""))) {
-    rule = "stimulus";
-    cards.forEach((c) => { const sc = Math.round(titleOverlap(arc6.head, text(c)) * 100) / 100; if (sc >= 0.2 && (!best || sc > best.score)) best = { key: c.id || c.title, score: sc }; });
+    rule = "stimulus_overlap"; best = pickMax((c) => titleOverlap(arc6.head, text(c)));
+  } else if (!prev) {
+    rule = "first_answer"; best = pickMax((c) => titleOverlap(String(source.aiText || "").split("\n\n")[0], text(c)));
   } else {
     rule = "novelty";
     const prevCards = (prev.analysis.criteria || []).filter((c) => !isPlaceholderCriterion(c.id || c.title));
-    cards.forEach((c) => {
-      const sc = Math.round((1 - Math.max(0, ...prevCards.map((p) => titleOverlap(text(p), text(c))))) * 100) / 100;
-      if (sc >= 0.6 && (!best || sc > best.score)) best = { key: c.id || c.title, score: sc };
-    });
+    best = pickMax((c) => 1 - Math.max(0, ...prevCards.map((p) => titleOverlap(text(p), text(c)))));
   }
-  source.changedMost = best ? { key: best.key, score: best.score, rule, rev: "ab-changed-most-v2" } : null;
+  source.changedMost = best ? { key: best.key, score: best.score, rule, rev: "ab-changed-most-v3" } : null;
   logEvent("changed_most_marked", { turn: source.turn, key: best?.key || null, score: best?.score ?? null, rule });
   saveSession();
   return source.changedMost;
