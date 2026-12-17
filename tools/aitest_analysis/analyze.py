@@ -22,6 +22,7 @@ import argparse
 import csv
 import math
 import random
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -109,17 +110,52 @@ def make_template(sessions: list[dict], out: Path, seed: int = 1) -> None:
     print(f"コーディング表を書き出しました：{out}（{len(rows)}名、条件は伏せています）")
 
 
+def _norm_sent(t: str) -> str:
+    return re.sub(r"[\s「」『』。、，,.!！?？]", "", str(t or ""))
+
+
+def verbatim_example_sentences(round_: dict) -> list[str]:
+    """c14（孔 12/17 14:21）：その回に生成した例文の文を、送信文がそのまま含む文（句読点・括弧を除いて一致）。"""
+    ex_sents: set[str] = set()
+    texts = [round_.get("exampleText") or ""] + [str((h or {}).get("text") or "") for h in (round_.get("exampleHistory") or []) if isinstance(h, dict)]
+    for t in texts:
+        for x in re.split(r"(?<=[。！？!?])|\n", str(t)):
+            n = _norm_sent(x)
+            if len(n) >= 4:
+                ex_sents.add(n)
+    out = []
+    for x in re.split(r"(?<=[。！？!?])|\n", str(round_.get("userText") or "")):
+        if _norm_sent(x) and _norm_sent(x) in ex_sents:
+            out.append(x.strip())
+    return out
+
+
 def make_division_template(sessions: list[dict], out: Path, key_out: Path, seed: int = 2) -> None:
+    """盲判表と対応表。c14（孔 12/17 14:21）：例文の文をそのまま送った回は、その文を除いた版も同じ表に混ぜて判定してもらい
+    （判定者には区別させない）、H1 の感度分析（逐語の例文の寄与を 0 にした回数）に使う。除いて何も残らない回は自動で 0。"""
     rows = []
     for s in sessions:
         if sum(1 for r in s.get("rounds", []) if r.get("aiText")) < 6:
             continue
         for r in s.get("rounds", []):
             if r.get("turn") in DIVISION_TURNS:
-                rows.append({"participant_id": s.get("participantId", ""), "turn": r.get("turn"), "text": r.get("userText", "")})
-    random.Random(seed).shuffle(rows)
-    for i, row in enumerate(rows, 1):
+                pid = s.get("participantId", "")
+                rows.append({"participant_id": pid, "turn": r.get("turn"), "text": r.get("userText", ""), "variant": "main", "verbatim": "", "auto": ""})
+                vs = verbatim_example_sentences(r) if s.get("condition") == "UI_B" else []
+                if vs:
+                    rest = str(r.get("userText", ""))
+                    for v in vs:
+                        rest = rest.replace(v, "", 1)
+                    rest = rest.strip()
+                    rows.append({"participant_id": pid, "turn": r.get("turn"), "text": rest, "variant": "wo_example",
+                                 "verbatim": " / ".join(vs), "auto": "" if _norm_sent(rest) else "0"})
+    coded = [r for r in rows if r["auto"] == ""]
+    random.Random(seed).shuffle(coded)
+    for i, row in enumerate(coded, 1):
         row["id"] = f"U{i:03d}"
+    auto = [r for r in rows if r["auto"] != ""]
+    for i, row in enumerate(auto, 1):
+        row["id"] = f"Z{i:03d}"
     write_csv_dicts(
         Path(out),
         [{
@@ -128,7 +164,7 @@ def make_division_template(sessions: list[dict], out: Path, key_out: Path, seed:
             "standard_coder1": "", "standard_coder2": "", "standard_final": "", "standard_quote": "",
             "restate_coder1": "", "restate_coder2": "", "restate_final": "",
             "note": "",
-        } for r in rows],
+        } for r in coded],
         fieldnames=[
             "id", "text",
             "div_coder1", "div_coder2", "div_final",
@@ -139,10 +175,12 @@ def make_division_template(sessions: list[dict], out: Path, key_out: Path, seed:
     )
     write_csv_dicts(
         Path(key_out),
-        [{"id": r["id"], "participant_id": r["participant_id"], "turn": r["turn"]} for r in rows],
-        fieldnames=["id", "participant_id", "turn"],
+        [{"id": r["id"], "participant_id": r["participant_id"], "turn": r["turn"], "variant": r["variant"],
+          "verbatim_example": r["verbatim"], "auto_div_final": r["auto"]} for r in coded + auto],
+        fieldnames=["id", "participant_id", "turn", "variant", "verbatim_example", "auto_div_final"],
     )
-    print(f"分担表明の判定表：{out}（{len(rows)}文）／対応表：{key_out}（判定者には渡さない）")
+    n_wo = sum(1 for r in rows if r["variant"] == "wo_example")
+    print(f"分担表明の判定表：{out}（{len(coded)}文、うち例文を除いた版 {n_wo - len(auto)}）／対応表：{key_out}（判定者には渡さない。自動 0：{len(auto)}）")
 
 
 # ------------------------------------------------------------------ 2) 参加者ごとの表
@@ -401,6 +439,18 @@ def run(args) -> None:
             f"{r['diff']:.2f} [{r['ci_low']:.2f}, {r['ci_high']:.2f}] | {r['t']:.2f} ({r['df']:.1f}) | "
             f"{fmt_p(r['p'])} | {fmt_p(pa)} | {r['d']:.2f} |"
         )
+    # c14（孔 12/17 14:21）：H1 の感度分析。逐語の例文の寄与を 0 にした回数（同じ人・同じ五回の機会）。Holm の族には入れない
+    va_s, vb_s = _col_vals(rows_a, "division_statements_wo_verbatim_example"), _col_vals(rows_b, "division_statements_wo_verbatim_example")
+    if len(va_s) >= 2 and len(vb_s) >= 2:
+        rs = welch_pure(va_s, vb_s)
+        n_turns = sum(int(r.get("division_verbatim_example_turns") or 0) for r in rows_b)
+        lines += ["", "## H1 の感度分析（逐語の例文の寄与を 0 にした場合、Holm の対象外）", "",
+                  f"UI B で例文の文をそのまま送った回：{n_turns} 回。その回はその文を除いた版の判定に置き換えた（何も残らない回は 0）。", ""]
+        if rs.get("note"):
+            lines.append(f"- {rs['note']}")
+        else:
+            lines.append(f"- UI A {rs['MA']:.2f} ({rs['SDA']:.2f})、UI B {rs['MB']:.2f} ({rs['SDB']:.2f})、差 {rs['diff']:.2f} [{rs['ci_low']:.2f}, {rs['ci_high']:.2f}]、"
+                         f"t({rs['df']:.1f}) = {rs['t']:.2f}、p = {fmt_p(rs['p'])}、d = {rs['d']:.2f}")
     lines += ["", "## 記述統計（検定しない）", "", "| 指標 | UI A M (SD) | UI B M (SD) |", "|---|---|---|"]
     for label, col in DESCRIPTIVE:
         va, vb = _col_vals(rows_a, col), _col_vals(rows_b, col)

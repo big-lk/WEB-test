@@ -376,6 +376,9 @@ def score_division_strict(
             vals.append(c)
         return float(sum(vals)) if len(vals) == len(DIVISION_TURNS) else None
 
+    # c14（孔 12/17 14:21）：例文の逐語文を除いた版（variant=wo_example）は主の計数に入れず、感度分析だけに使う
+    wo_rows = [r for r in key_rows if str(r.get("variant", "") or "main").strip() == "wo_example"]
+    key_rows = [r for r in key_rows if str(r.get("variant", "") or "main").strip() in ("", "main")]
     # 3) 按 participant_id 分组密钥行
     keys_per_pid: dict[str, list[dict[str, Any]]] = {pid: [] for pid in participant_ids}
     unknown_pids: set[str] = set()
@@ -467,7 +470,39 @@ def score_division_strict(
                 "pure_restate_only_statements": None,
             }
         else:
+            # 感度分析：逐語の例文を含む回は、その文を除いた版の判定（何も残らなければ 0）に置き換える。同じ人・同じ五回の機会のまま
+            sens = None
+            sens_reason = ""
+            wo_by_turn = {}
+            for wr in wo_rows:
+                if str(wr.get("participant_id", "")).strip() == pid:
+                    t_w = _to_float_or_none(wr.get("turn"))
+                    if t_w is not None:
+                        wo_by_turn[int(t_w)] = wr
+            tot = 0
+            for kr in krows:
+                t_k = int(_to_float_or_none(kr.get("turn")))
+                main_c = _to_strict_binary_code(div_by_id[str(kr.get("id", "")).strip()].get("div_final"))
+                wr = wo_by_turn.get(t_k)
+                if wr is None:
+                    tot += int(main_c or 0)
+                    continue
+                auto = str(wr.get("auto_div_final", "") or "").strip()
+                if auto != "":
+                    tot += int(_to_strict_binary_code(auto) or 0)
+                    continue
+                wd = div_by_id.get(str(wr.get("id", "")).strip())
+                wc = _to_strict_binary_code((wd or {}).get("div_final"))
+                if wc is None:
+                    sens_reason = "missing_wo_example_code"
+                    break
+                tot += int(wc)
+            if not sens_reason:
+                sens = float(tot)
             out[pid] = {
+                "division_statements_wo_verbatim_example": sens,
+                "division_verbatim_example_turns": len(wo_by_turn),
+                "division_sensitivity_reason": sens_reason,
                 "division_statements": float(sum(valid_codes)),
                 "division_coded_turns": len(valid_codes),
                 "division_missing_turns": 0,

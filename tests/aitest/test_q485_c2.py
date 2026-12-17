@@ -291,7 +291,7 @@ class C10DecisionRightTest(unittest.TestCase):
             arc6_q485._call_json = old
         self.assertIn("煮物", c["phrase"])
         self.assertEqual(l["finalSource"], "interview_5")
-        self.assertEqual(l["targetSource"], "turn_2")
+        self.assertEqual(l["targetSource"], "interview_5")   # c14：「作りたい」を行為として扱うので、入れ替えられる面接 5 が先（音楽を楽しむは入れ替えられない）
 
 
 class C11InterviewValueTest(unittest.TestCase):
@@ -358,6 +358,42 @@ class C14DupCardIds(unittest.TestCase):
         pass
         an = {"criteria": [{"id": "a"}, {"id": "b"}]}
         self.assertEqual(core.q485_unique_card_ids(an, {}), [])
+
+
+class C14Codex1407(unittest.TestCase):
+    """Codex 14:07 の反例（AB16・AB13）。"""
+    IV = ["友人です。", "先週、家で。", "特にないです。", "特にないです。", "特にありません。", "特にないです。"]
+    def wishes(self, turns, iv5=None):
+        iv = list(self.IV)
+        if iv5 is not None:
+            iv[4] = iv5
+        w = arc6_q485.extract_explicit_user_wishes(turns, iv)
+        out = []
+        for x in w:
+            if x["source"].startswith("interview") and not arc6_q485.interview_value_evidence(x["quote"], iv, turns):
+                continue
+            out.append(x["quote"])
+        return out
+    def test_advice_and_question_not_commitment(self):
+        for t in ["食後の片付けはAIの意見も聞きたいです。", "食後の片付けについてはAIにアドバイスがほしいです。",
+                  "洗い物は誰がするのがいいと思いますか？", "洗い物は誰がするのがいいと思いますか", "誰が洗い物をするかは私が決めます。"]:
+            self.assertEqual(self.wishes(["お任せします。", t]), [], t)
+    def test_question_keeps_other_clause(self):
+        self.assertEqual(self.wishes(["お任せします。", "洗い物は私がします。お茶はどうしたらいいと思いますか？"]), ["洗い物は私がします"])
+    def test_cancel_variants(self):
+        self.assertEqual(self.wishes(["お任せします。", "食後はテレビを見たいです。やっぱり、なしで。"]), [])
+        self.assertEqual(self.wishes(["食後はテレビを見たいです。", "やっぱりなしで。"]), [])
+    def test_yarimasu(self):
+        self.assertEqual(self.wishes(["お任せします。", "食後の片付けは私がやります。"]), ["食後の片付けは私がやります"])
+        self.assertEqual(self.wishes(["お任せします。", "食後の片付けは私がします。"]), ["食後の片付けは私がします"])
+    def test_interview_value_same_object(self):
+        iv5 = "煮物を作りたいです。"
+        for t in ["お任せします。", "昔から甘い物を食べるのが好きです。", "贈り物を喜んでくれるとうれしいです。"]:
+            self.assertNotIn(iv5.rstrip("。"), self.wishes(["お任せします。", t], iv5), t)
+        self.assertNotIn(iv5.rstrip("。"), self.wishes(["お任せします。", "一緒に買い物をする時間も楽しみです。"], iv5))
+        self.assertIn(iv5.rstrip("。"), self.wishes(["お任せします。", "煮物は母の好物なので、喜んでほしいです。"], iv5))
+        self.assertIn(iv5.rstrip("。"), self.wishes(["お任せします。", "煮物を作ります。それは母の好物なので。"], iv5))
+        self.assertIn("母がいつも作ってくれた煮物を、今度は私が作りたいです", self.wishes(["お任せします。", "お任せします。"], "母がいつも作ってくれた煮物を、今度は私が作りたいです。"))
 
 if __name__ == "__main__":
     unittest.main()

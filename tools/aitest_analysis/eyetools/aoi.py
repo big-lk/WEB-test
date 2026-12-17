@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import re
 from bisect import bisect_right
 from dataclasses import dataclass
 
@@ -38,6 +39,8 @@ GROUP = {
     # 空の帯は PANEL（カード本文）に数えない。確認は入力欄の上に出るので、入力の領域として数える。
     "EMPTY_1": "PANEL_EMPTY", "EMPTY_2": "PANEL_EMPTY", "EMPTY_3": "PANEL_EMPTY",
     "SEND_CONFIRM": "INPUT",
+    # c14（Codex 12/17 14:07 AB08/AB10）：TEXT を記録する版で、カードはあるのにその TEXT_n が無い点は本文に数えない（座標欠落）
+    "CARD_NOTEXT_1": "PANEL_MISSING", "CARD_NOTEXT_2": "PANEL_MISSING", "CARD_NOTEXT_3": "PANEL_MISSING",
 }
 
 STATIC = {
@@ -68,7 +71,8 @@ def _distance(x: float, y: float, r: Rect) -> float:
     return (dx * dx + dy * dy) ** 0.5
 
 
-def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0, rule: str = AOI_RULE_VERSION) -> str:
+def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0, rule: str = AOI_RULE_VERSION,
+        require_text: bool = False) -> str:
     """最も小さい（＝内側の）矩形を優先して返す。どこにもなければ 'OTHER'。
 
     rule='v2_strict_blank'（既定、AB08 修正）：
@@ -84,6 +88,8 @@ def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0, rule: s
             best, area = name, r[2] * r[3]
     if best.startswith("CARD_"):
         n = best[5:]
+        if require_text and f"TEXT_{n}" not in rects and f"EMPTY_{n}" not in rects:
+            return f"CARD_NOTEXT_{n}"   # c14：本文の座標が無いカード。本文（PANEL）にも余白にも数えない
         if f"TEXT_{n}" in rects:
             if rule == "legacy_nearest":
                 parts = {k: rects[k] for k in (f"TEXT_{n}", f"BTN_{n}") if k in rects}
@@ -103,6 +109,7 @@ class LayoutTimeline:
     times: list[float]
     layouts: list[dict[str, Rect]]
     is_dynamic: bool = True
+    text_aware: bool = False   # c14：本文の矩形（TEXT_n）を記録する版（logging-patch-v3 以降）。このときは本文の座標を必須にする
 
     def has_layout_before(self, t: float) -> bool:
         if not self.is_dynamic or not self.times:
@@ -119,10 +126,29 @@ class LayoutTimeline:
         rects = self.at(t)
         if not rects:
             return False
+        prefixes = ("TEXT_",) if self.text_aware else ("TEXT_", "CARD_")
         return any(
-            (k.startswith("TEXT_") or k.startswith("CARD_")) and len(r) == 4 and r[2] > 0 and r[3] > 0
+            k.startswith(prefixes) and len(r) == 4 and r[2] > 0 and r[3] > 0
             for k, r in rects.items()
         )
+
+    def panel_text_status(self, t0: float, t1: float) -> str:
+        """c14（Codex 14:07）：区間の始まりの配置と区間内のすべての配置の変化で、見えているカード（CARD_n）に
+        本文の矩形（TEXT_n、空の帯なら EMPTY_n）があるかを見る。一つでも欠ければ 'missing_text_rect'。
+        TEXT を記録しない版（text_aware=False）では従来どおり 'ok'。"""
+        if not self.text_aware or not self.is_dynamic or not self.times:
+            return "ok"
+        i0 = max(bisect_right(self.times, t0) - 1, 0)
+        i1 = bisect_right(self.times, t1)
+        for rects in self.layouts[i0:max(i1, i0 + 1)]:
+            for k, r in rects.items():
+                if not re.fullmatch(r"CARD_\d+", k) or len(r) != 4 or r[2] <= 0 or r[3] <= 0:
+                    continue
+                n = k[5:]
+                tr = rects.get(f"TEXT_{n}") or rects.get(f"EMPTY_{n}")
+                if not tr or len(tr) != 4 or tr[2] <= 0 or tr[3] <= 0:
+                    return "missing_text_rect"
+        return "ok"
 
 
 def layout_from_session(session, to_tobii) -> LayoutTimeline:
@@ -134,4 +160,6 @@ def layout_from_session(session, to_tobii) -> LayoutTimeline:
         return LayoutTimeline([float("-inf")], [static], is_dynamic=False)
     times = [to_tobii(parse_ts(e.get("at") or e["time"])) for e in ev]
     layouts = [{k: tuple(v) for k, v in e["rects"].items()} for e in ev]
-    return LayoutTimeline(times, layouts, is_dynamic=True)
+    text_aware = any(k.startswith("TEXT_") for lay in layouts for k in lay) or \
+        str((session.raw.get("loggingPatch") or {}).get("version", "") if isinstance(session.raw.get("loggingPatch"), dict) else session.raw.get("loggingPatch") or "").startswith("logging-patch-v3")
+    return LayoutTimeline(times, layouts, is_dynamic=True, text_aware=bool(text_aware))

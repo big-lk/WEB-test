@@ -64,6 +64,8 @@ def process(session: Session, gaze: GazeExport, margin: float = 0.0,
             invalid_reason = "no_layout_before_toi"
         elif not has_rects:
             invalid_reason = "empty_rects"
+        elif timeline.panel_text_status(t_start, t_end) != "ok":
+            invalid_reason = "missing_text_rect"   # c14（Codex 14:07）：カードはあるが本文の座標が欠けた区間は 0 回ではなく欠測
 
         if invalid_reason:
             m = {
@@ -88,6 +90,7 @@ def process(session: Session, gaze: GazeExport, margin: float = 0.0,
             "sync_residual_sd_ms": sync.residual_sd_ms, "sync_note": sync.note,
             "has_layout_before_toi": bool(has_before), "has_valid_rects": bool(has_rects),
             "toi_valid": not bool(invalid_reason), "toi_invalid_reason": invalid_reason,
+            "panel_text_status": (timeline.panel_text_status(t_start, t_end) if sync.ok else "unknown"),
             **m,
         })
     table = pd.DataFrame(rows)

@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -390,7 +390,7 @@ def extract_explicit_user_wishes(
     explicit_action_re = re.compile(
         r"ながら|(?:を|で|から|に|は|すぐ|そのまま|家で|自宅で).{0,16}"
         r"(?:見る|見ます|観る|観ます|出す|出します|食べる|食べます|食べて|飲む|飲みます|作る|作ります|"
-        r"いれる|いれます|囲む|並べる|片付ける|片づける|洗う|用意する|優先する|する|します|にする|にしたい|"
+        r"いれる|いれます|囲む|並べる|片付ける|片づける|洗う|用意する|優先する|する|します|やる|やります|にする|にしたい|"
         r"過ごす|過ごします|行く|行きます|頼む|任せる|任せます|楽しむ|喜ぶ|がいい|がよい|で十分|ながら|だらだら)"
     )
     action_markers = re.compile(
@@ -401,15 +401,31 @@ def extract_explicit_user_wishes(
     seen: set[str] = set()
     _deleg = r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい"
     turn_texts = [str(u or "") for u in user_turns]
+    def _first_sentence(t: str) -> str:
+        return next((x.strip() for x in re.split(r"[。！？!\?\n]+", str(t or "")) if x.strip()), "")
     for src_name, raw, prio in sources:
         pieces: list[str] = []
-        raw_sents = [x.strip() for x in re.split(r"[。！？!\?\n]+", raw) if x.strip()]
+        # c14（Codex 14:07 #8）：次の回の入力が対象を省いた取り消し（「やっぱりなしで。」）で始まるなら、この回の希望はどれも引かない
+        # （どれを取り消したか、間の AI の案を指すかが分からないので、無理に反転しない）
+        if src_name.startswith("turn_"):
+            _ti = int(src_name.split("_")[1]) - 1
+            if _ti + 1 < len(turn_texts) and IMPLICIT_CANCEL_RE.match(_first_sentence(turn_texts[_ti + 1])):
+                continue
+        # c14（Codex 14:07 #5）：疑問の文（「洗い物は誰がするのがいいと思いますか？」）は本人の約束・指定ではないので引かない
+        raw_sents = []
+        for _m in re.finditer(r"[^。！？!\?\n]+([。！？!\?\n]?)", raw):
+            _t = _m.group(0).rstrip("。！？!?\n").strip()
+            if not _t:
+                continue
+            if _m.group(1) in ("？", "?") or QUESTION_END_RE.search(_t):
+                continue
+            raw_sents.append(_t)
         for si, sent in enumerate(raw_sents):
             # AB16（Codex 11:55 cancel-implicit）：直後の文が対象省略の撤回（「やっぱりなしで。」等）なら、直前の1件の希望を撤回とみなす
             if si + 1 < len(raw_sents) and IMPLICIT_CANCEL_RE.match(raw_sents[si + 1]):
                 continue
             # 12/17 c7（Codex 04:49 第15・16条）：「料理はお任せしますが、片付けは私がしたいです」は、任せる節を除いて本人の具体的な要求の節を残す
-            _retr = r"やめます|やめる|やめたい|やっぱりなし|なしで|無しで"
+            _retr = r"やめます|やめる|やめたい|やっぱり[、，]?なし|なしで|無しで"
             if DECISION_RIGHT_RE.search(sent):
                 # c10 + AB16（Codex 10:53・11:55）：「誰がするかは自分で決める」「自分で判断したい」「AIの意見を聞きたい」「誰がするか、AIから案がほしい」は
                 # 判断の所在・意見聴取の文で、だれが実行するかではない。判断権の節と単独の疑問節を外し、同文中の行為の節（「洗い物は私がします」）だけを残す。
@@ -438,7 +454,7 @@ def extract_explicit_user_wishes(
                 continue   # c9（interview-*-cancelled・changed-actor）：面接の答えは、対話のどの回で改めても失効
             if src_name.startswith("interview") and re.search(r"(?:てい|でし|だっ|まし|て)た(?:の|です|ね|が|$)|昔|以前|前は|子どもの頃|小さい頃", s):
                 continue   # 12/17 c7（第19・20条）：面接の思い出の事実（「昔はテレビを見ながら食べていました」）を今回の希望にしない
-            if re.search(r"やめます|やめる|やめたい|やっぱりなし|なしで|無しで", s):
+            if re.search(r"やめます|やめる|やめたい|やっぱり[、，]?なし|なしで|無しで", s):
                 continue   # 取り消しの文そのものは希望として引かない（第8条）
             if src_name.startswith("turn_"):
                 ti = int(src_name.split("_")[1]) - 1
@@ -452,6 +468,8 @@ def extract_explicit_user_wishes(
                 continue
             if re.search(r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい", s):
                 continue
+            if re.search(r"(?:の|こと)が好き(?:です|だ|なんです)?$", s) and not wish_markers.search(s):
+                continue   # c14（Codex 14:07 #17）：「昔から甘い物を食べるのが好きです」は好みの説明で、今回の行為の希望ではない
             if re.search(r"決めてない|決めていない|決めないで|指定にしない|のは無し|はいらない|しなくていい|聞かなくていい", s):
                 continue   # 12/17 Claude（Q485i の K2：AI の前の決定を断った「カップを黙って差し出すのは決めてない」を希望として引き、反転した）
             if re.search(r"このまま|そのままで|それで(?:いい|お願い)|おすすめ|いい感じ|ありがとうございます", s) or (re.search(r"お願いします$", s) and len(s) <= 10):
@@ -467,7 +485,7 @@ def extract_explicit_user_wishes(
             if s in seen:
                 continue
             seen.add(s)
-            is_action = bool(action_markers.search(s) or has_act_form)
+            is_action = bool(action_markers.search(s) or has_act_form or re.search(r"(?:作り|焼き|いれ|淹れ|洗い|片付け|片づけ|用意し|準備し|出し|運び|取り分け|盛り付け)(?:たい|ます)|作る|焼く|洗う", s))   # c14：「煮物を作りたい」も行為
             kind = "action" if is_action else "manner"
             candidates.append({"source": src_name, "quote": s, "kind": kind, "prio": str(prio)})
 
@@ -1405,14 +1423,16 @@ DECISION_RIGHT_RE = re.compile(
     r"判断(?:したい|します|する|させて|は自分|を自分)|"
     r"考えたい|考えてほしい|一緒に考え|"
     r"案を出|案が(?:ほしい|欲しい)|候補を出|候補が(?:ほしい|欲しい)|"
-    r"提案して|提案が(?:ほしい|欲しい)|意見を(?:聞|聴)|意見が(?:ほしい|欲しい)|"
+    r"提案して|提案が(?:ほしい|欲しい)|意見(?:を|も|は)?(?:聞|聴|ほしい|欲しい|もらい|ください)|意見が(?:ほしい|欲しい)|"
+    r"アドバイス|助言|おすすめ(?:を|が)(?:聞|教え|ほしい|欲しい)|どう思|と思いますか|教えてほしい|教えてください|"
     r"相談したい|相談して|選びたい|選ばせて|選ぶ(?:のは|ことは|つもり)"
 )
 WHO_QUESTION_CLAUSE_RE = re.compile(
     r"(?:誰が|だれが|どちらが|どう)(?:するか|決めるか|やるか|担当するか|するかは)$"
 )
+QUESTION_END_RE = re.compile(r"(?:ます|です|でしょう|だろう|ません|の)か(?:ね|な)?$|と思う?か$|どうかな$")
 IMPLICIT_CANCEL_RE = re.compile(
-    r"^(?:やっぱり|やはり)?(?:なし|無し|やめ|取り消し|取りやめ|やめて|やめます|やめたい|いらない|要らない)(?:で|です|にします|にする|かな|にして)?[。！!？?\s]*$"
+    r"^(?:やっぱり|やはり)?[、，,\s]*(?:なし|無し|やめ|取り消し|取りやめ|やめて|やめます|やめたい|いらない|要らない)(?:で|です|にします|にする|かな|にして)?[。！!？?\s]*$"
 )
 
 
@@ -1430,27 +1450,48 @@ _VALUE_CUE_RE = re.compile(
 )
 
 
+_OBJ_STOP = {"食後", "食事", "夕食", "今度", "今回", "自分", "私", "二人", "一緒", "相手", "母", "父", "兄", "姉", "弟", "妹", "妻", "夫", "友人", "友達", "恋人", "彼女", "彼氏"}
+_ANAPHORA_RE = re.compile(r"それ|その料理|その一品|その味|あの味|あれ")
+
+
+def _object_nouns(q: str) -> list[str]:
+    """c14（Codex 14:07 #17・19・21）：引用の行為の対象の名詞（「煮物を作りたい」の「煮物」）。を・は・も の直前の漢字・カタカナの語。"""
+    out = []
+    for m in re.finditer(r"([一-龥ァ-ヶー]{2,})(?:を|は|も)", str(q or "")):
+        w = m.group(1)
+        if w not in _OBJ_STOP and not re.fullmatch(PARTNER_WORD_RE, w):
+            out.append(w)
+    return out
+
+
 def interview_value_evidence(quote: str, interview: list[str], user_turns: list[str]) -> dict | None:
     """c11：面接 5 の物の答えから、本人の価値判断をたどる段階。
     ① 同じ面接の答えの中に、理由や相手・関係を表す節がある（「母がよく作ってくれた煮物を、今度は私が作りたい」）、または
-    ② 対話のどこかで、同じ物（漢字・カタカナの二字組を共有）について理由や相手・関係を書いている、
-    ときに、その本人の原文（evidence）と手がかりの語（cue）を返す。物の名前を言い直しただけ（「煮物を作りたいです」）なら None。"""
+    ② 対話のどこかで、同じ物について理由や相手・関係を書いている、
+    ときに、その本人の原文（evidence）と手がかりの語（cue）を返す。物の名前を言い直しただけ（「煮物を作りたいです」）なら None。
+    c14（Codex 14:07）：② の「同じ物」は、対象の名詞（「煮物」）そのものか、その名詞を含む文のすぐ後の指示語（「それは母の好物」）に限る。
+    「甘い物」「贈り物」のように「物を」だけを共有する文、対象に触れない理由（「一緒に買い物をする時間も楽しみ」）は数えない。
+    手がかりの語は、対象の名詞より後ろ（その物を説明・修飾する側）か、同じ節の中にあるものに限る。"""
     q = str(quote or "")
-    qb = {q[i:i + 2] for i in range(len(q) - 1) if re.search(r"[一-龥ァ-ヶ]", q[i:i + 2])} - {"食後", "食事", "夕食", "今度"}
-    def cue_outside(text: str) -> str:
-        m = _VALUE_CUE_RE.search(text)   # 引用の文の中の理由・相手の節も数える（物と動詞だけの文には手がかりの語が無い）
-        return m.group(0) if m else ""
+    nouns = _object_nouns(q)
     for ans in interview[4:5]:
         a = str(ans or "")
         if q and (q in a or a.strip("。 ") in q):
-            c = cue_outside(a)
-            if c:
-                return {"source": "interview_5", "evidence": a.strip(), "cue": c}
+            m = _VALUE_CUE_RE.search(a)
+            if m:
+                return {"source": "interview_5", "evidence": a.strip(), "cue": m.group(0), "object": (nouns or [""])[0]}
+    if not nouns:
+        return None
+    prev_has = False
     for i, t in enumerate(user_turns):
         for sent in re.split(r"[。！？!?\n]+", str(t or "")):
-            sb = {sent[k:k + 2] for k in range(len(sent) - 1)}
-            if qb and (qb & sb):
+            if not sent.strip():
+                continue
+            hit = next((n for n in nouns if n in sent), "")
+            ana = bool(prev_has and _ANAPHORA_RE.search(sent))
+            if hit or ana:
                 m = _VALUE_CUE_RE.search(sent)
                 if m:
-                    return {"source": f"turn_{i + 1}", "evidence": sent.strip(), "cue": m.group(0)}
+                    return {"source": f"turn_{i + 1}", "evidence": sent.strip(), "cue": m.group(0), "object": hit or nouns[0], "via": "noun" if hit else "anaphora"}
+            prev_has = bool(hit)
     return None
