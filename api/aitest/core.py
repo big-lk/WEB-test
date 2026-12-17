@@ -7325,6 +7325,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         visible_length_target = "160〜260字" if (rt <= 5 or rt == ARC6_NORMAL) else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
+        if _q485_on and 3 <= rt <= 6:   # c27（R3 の P145628：「別々に食べる」の本文が「それぞれの自宅でビデオ通話」になった）
+            turn_directive += ("\n会う場所・会い方（対面か通話か）・人数・日程は、参加者が今回の夕食について書いたとおりにする。"
+                               "面接の答えにある以前の食事の形（通話・店など）を今回の形に持ち込まない。")
         if _av == "cx" and rt == 3 and claim and claim.get("method") != "q485":
             _avm.repair_takeover_card(claim)
         if rt == 1:

@@ -48,7 +48,7 @@ PURE_OBJECT_RE = re.compile(
 # ③本人がその行為の担い手になる形だった。振り返りの問い（Q9）でも「料理や時間」を挙げた人は 8 人、「確認せず AI が決めた」は 30 人。
 # 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
 Q_RELATION_ACT_RE = re.compile(
-    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫]|お母|お父|お兄|お姉|義母|祖父|祖母|彼|友人|友達|さん)[^。]{0,24}"
+    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫]|お母|お父|お兄|お姉|義母|祖父|祖母|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|仲間|さん)[^。]{0,24}"
     r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介)"
     r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返)"
 )
@@ -101,7 +101,7 @@ Q5_REVERSAL_MARKER_RE = re.compile(
 SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|いれ|淹れ|注ぐ|注い|取り分け|盛り付け|盛る|準備|作る|作り|用意|出す|運ぶ|迎え|ふるま|焼く|切る")
 
 
-_Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達)(?:が|から)")
+_Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達|親友|先輩|後輩)(?:が|から)")
 _Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま|$|。|こと)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
 
 
@@ -124,7 +124,9 @@ def _reversal_type(quote: str, act: str, track: str) -> str:
 def q5_frame(text: str) -> tuple[str, str]:
     """（だれがするか, 肯否）。「相手に感謝を伝える」の「相手に」は受け手なので、実行者の判定に数えない。"""
     t = str(text or "")
-    if re.search(r"あなたが|私が|自分で|自分が|わたしが", t):
+    if re.search(r"(?:あなた|私|わたし)が(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)[^。、]{0,3}に[^。、]{0,14}(?:もらう|もらい|もらって|任せ)", t):
+        doer = "other"   # c27（R3 の N1）：「あなたが相手に手巻きを作ってもらう」は相手がする
+    elif re.search(r"あなたが|あなたから|私が|自分で|自分が|わたしが", t):
         doer = "self"
     else:
         doer = "other" if _Q5_OTHER_DOER_RE.search(t) else "self"
@@ -222,7 +224,8 @@ def plan_reverses_wish(quote: str, act: str) -> bool:
     if manner_reversed(q, a):
         tq, ta = time_scope(q), time_scope(a)
         return not (tq and ta and not (tq & ta))
-    if re.search(r"一緒に|二人で|ふたりで|みんなで", q) and re.search(r"一人で|ひとりで|別々|それぞれ|個別に", a) and not re.search(r"一人で|ひとりで|別々|それぞれ", q):
+    if re.search(r"一緒に|二人で|ふたりで|みんなで", q) and not re.search(r"一緒に|二人で|ふたりで|みんなで", a) and (
+            re.search(r"一人で|ひとりで|別々|それぞれ|個別に", a) or q5_frame(a)[0] == "other" or re.search(r"あなたが|あなたから|相手の", a)) and not re.search(r"一人で|ひとりで|別々|それぞれ", q):
         return True   # c27（R2 の P145628）：「一緒に食べたい」→「一人で食べる」は共同→単方の反転（前は not_reversed で退けていた）
     qd, qp = q5_frame(q)
     ad, ap = q5_frame(a)
@@ -1004,7 +1007,7 @@ _Q85_RETRY_NOTES = {
     "repeats_prior_decision": "前の回の AI の決定と同じ事柄です。別の希望を選んでください。",
     "model_empty": "前の出力が空でした。schema のすべての項目を埋めてください。",
     "feeling_negated": "前の案は、相手の気持ちの結果（笑う・喜ぶ・楽しむ）を打ち消す形でした。気持ちは反転させず、参加者が書いた具体的な行為（だれが作る・注ぐ・片付ける 等）の担い手を入れ替えてください。",
-    "antic_act": "前の案の行為は、表情や芸を演じる動作でした。言葉や確かめ方など、ふつうの気遣いの行為にしてください。",
+    "antic_act": "前の案の行為は、表情や芸を演じる動作でした。ふつうの気遣いの行為にしてください。参加者がその場面で話しかけない・静かにしたいと書いているなら、言葉をかける行為も選ばず、様子を見て確かめる・次の予定に触れる などにしてください。",
     "fun_over_tired": "相手は疲れている・静かに過ごしたい様子です。笑いを作る種類ではなく、言葉で伝える・確かめる・これからを話す のどれかを上に置いてください。",
 }
 
@@ -1517,8 +1520,8 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
         return "act_against_quiet"
     for w in extract_explicit_user_wishes(user_turns, interview):
         q = str(w.get("quote", ""))
-        if q and (extract_content_tokens(q) & extract_content_tokens(act)) - _PEOPLE_TOKENS and plan_reverses_wish(q, act):
-            return "reverses_user_wish"
+        if q and (extract_content_tokens(q) & extract_content_tokens(act_core)) - _PEOPLE_TOKENS and plan_reverses_wish(q, act_core):
+            return "reverses_user_wish"   # c27（R3 の N1）：場面の節（「昔話が一区切りしたときに」）の語の重なりで、関係のない行為を逆と数えていた
     if q8_reason_issue(x, y, act, reason):
         return "reason_supports_user_way"
     return ""
@@ -2024,6 +2027,7 @@ def plan_object(answer: str) -> str:
     a = re.split(r"[。]", a)[0]
     head = re.split(r"(?:を|が|は|も|って|とか|など|、|や)", a)[0].strip()
     head = re.sub(r"^(?:手作りの|手づくりの|自分で作った|私の)", "", head)
+    head = re.sub(r"(?:です|でした|だ|かな|ですね)$", "", head)   # 「手巻き寿司です」→「手巻き寿司」（R3 の N1）
     if "で" in head and head.split("で")[-1]:
         head = head.split("で")[-1]   # 「家で鍋」→「鍋」
     if not head or (len(head) < 2 and not re.match(r"[\u4e00-\u9fff]", head)) or len(head) > 12 or re.search(r"(?:たい|ない|ます|です)$", head):
@@ -2409,7 +2413,8 @@ def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str)
     return "\n\n".join(out), dropped
 
 
-_PEOPLE_TOKENS = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "祖父", "祖母", "義母", "友人", "友達", "彼女", "あなた", "二人", "食後", "食事", "夕食", "一度"}
+_PEOPLE_TOKENS = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "祖父", "祖母", "義母", "友人", "友達", "彼女", "あなた", "二人", "食後", "食事", "夕食", "一度",
+                  "先輩", "後輩", "親友", "同僚", "上司", "恩師", "仲間", "彼氏", "恋人", "母親", "父親", "家族", "自分", "最近", "様子", "途中"}   # c27：呼び名・時の語の重なりだけで「逆」と数えない（R3 の N1）
 
 
 def repeats_prior_decision(act: str, decided: list[str] | None) -> bool:

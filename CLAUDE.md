@@ -1453,3 +1453,15 @@
   input_steer の判定：rest に「肩の力を抜」、quiet に「話題を無理に」「ペースに合わせ」、行為の主体に「に任せ・にお願い・に頼」。
 - 確かめ（gpt-6-luna、Mac の手元サーバー、TEST-NOVICE1218 の第1〜4回の履歴＋第5回の入力を 3 回再生）：3/3 が一度目で「「焼くのは友人に任せたいです」とのことでしたが、あなたが餃子を焼くことにします」（other_to_self、materialFrom this_turn、steer hit）。待ち 33〜48 秒。
 - テスト `python tests/aitest/test_c26_t5pick.py`。
+
+## c27：面接六問から各回の刺激を配る・評価を層に分ける・書き直しの試験（2026-12-18 未明、孔 02:41。手元のコミットのみ、**push していない**）
+- 孔：第4回と第5回で同じ価値を二度ひっくり返さない／最初の六問から、どの回で何を・前の回の依頼文でどう引き出すかを決める／評価する項目を一つずつ分ける／本人の入力の書き方を学んだ模擬と、新しい人物二人で試す／一度目に落ちた後の二度目（補足の文）も試す。
+- 配り方（`arc6_q485.value_plan`、`meta.arc6.valuePlan`）：面接第5問の物（`plan_object`）を、それが対話に出ていれば第4回の依頼文で名指す（`t4_closing`、「次は、{物}のことも含めて、当日あなた自身がすることや…」、候補。`cxValuePlan: "off"` で c25 の文）。
+  第5回は、第4回の X と同じ・近い種類（rest と quiet）の希望と、第4回の X の根拠の原文（arc6Plan の `basis`）と 6 字以上重なる希望を後ろへ（`overlapT4`）。雰囲気だけ・相手の気持ちの結果（`PARTNER_FEEL_RE`）の希望は第5回の的にしない。同じ順位の中では この回の一つの行為＞物を含む行為＞行為が三つ以上の長い文。
+  記録 `q485.avoidKind・avoidBasis・planObj・usedKind・valueOverlapT4・usedPlanObj・seeded`。
+- Gemini の 5 方向の実走（協働 `GEMINI_TO_CLAUDE_5DIR_TEST_1218.md`）を受けて：第5回が相手の気持ちを打ち消す案は `feeling_negated`／第4回のおどけた行為は `antic_act`、疲れた人への食事中の盛り上げは `fun_over_tired`／
+  同意した第4回の決定を第5回の前に「直した」と数えない（`judge_detected` の `assent_to_target`）／刺激のカード（stimCard）を k3 の写しの直しの対象から外す／第6回、AI の決定をすべて取り下げたときに本人の中心の計画を一文で残す（`keep_main_plan`、`cxMainPlan: "off"`）。
+- 書き直し：c24 の退ける理由（same_kind ほか）と object_care に直し方の文が無かった（二度目は「条件を満たしませんでした」だけ）→ `Q8V2_RETRY_NOTES`・`_Q85_RETRY_NOTES` に足した。開発用 `/_simuser` turn 9 `kind: "q485stim"`（`seedFail` で一度目を実際の失敗の案にして二度目以降だけ走らせる）。
+- そのほか：会う場所・方法・人数を変えない（q485 の rt 3〜6 の指示）、全角の空白を文の区切りに、`plan_reverses_wish`（二人で→一人で／相手がする、「あなたが相手に〜てもらう」は相手がする）、先輩・後輩などを関係の語に、呼び名・時の語の重なりだけで reverses_user_wish としない、「〜です」で終わる物の名。
+- 評価：`tools/aitest_analysis/q485_eval.py`（規則だけ、層ごとに数える：G 生成／S 刺激の形／D 価値の分離／I 引き出し／C つながり／L 文面／R 参加者の反応＝記録だけ）、`stim_cases.py`（刺激の生成ごとの事例と退けた案＝書き直しの種）。
+- 模擬：`tools/aitest_analysis/dev_runners/_dev_runner_q485.js`（Mac の run/public/aitest/ にも。実際の試しの 4 名の面接の答えと書き方＋新しい人物 N1・N2）、`_dev_retry_q485.js`（書き直しの種で二度目だけ）。テスト `test_c27_plan.py`。
