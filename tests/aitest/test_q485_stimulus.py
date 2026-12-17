@@ -85,6 +85,19 @@ def _make_q485_stub(captured: list[dict]):
                 # 12/17 c5（Freeasy の読み直し）：理由は関係の価値を言い切る形に（効用だけの理由は utility_reason で落ちる）
                 "reason": "長く付き合ってきた二人だからこそ、共通の記憶を言葉にすることが大切だと考えました。",
             }, ensure_ascii=False), {"id": f"q4-{idx}", "usage": {}}, 3.0
+        if sname == "stim_q8_mid" and "x_kind" in json.dumps(fmt, ensure_ascii=False):   # c24：種類の上書き
+            return json.dumps({
+                "title": "食後のひと言",
+                "occasion": "食後のひと言",
+                "x_kind": "quiet",
+                "x_basis": "友人と無言でも気楽に過ごし",
+                "care_x": "言葉少なに気楽に過ごすこと",
+                "y_kind": "words",
+                "care_y": "来てくれたお礼を言葉で伝えること",
+                "y_short": "お礼",
+                "single_act": "食べ終わったところで、あなたから一度だけ、今日は来てくれてありがとうと伝える",
+                "reason": "久しぶりに会えた日は、お礼を言葉にしておくと、互いに受け止めやすいと考えました。",
+            }, ensure_ascii=False), {"id": f"q8-{idx}", "usage": {}}, 3.0
         if sname == "stim_q8_mid":   # c23：同じ機会の二つの気遣い（Codex AB30 の候補）
             return json.dumps({
                 "title": "食後のひと言",

@@ -6993,12 +6993,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
                     force_guided=_force_guided(body, session_id),
                 )
-            else:   # c23（AB30・Codex 第4回の決定稿）：同じ機会の、まだ決まっていない二つの気遣いの順位
+            else:   # c24（12/18 孔）：参加者の大切にする種類の気遣いの上に、別の種類を AI が置く。試験用の番号は cxQ8: "cares" で c23 の型
+                _q8frame = "cares" if (str(body.get("cxQ8", "")) == "cares" and _privileged(session_id)) else "kind"
+                _q8form = str(body.get("cxQ8Form", "")) if (str(body.get("cxQ8Form", "")) in ("yori", "uchi") and _privileged(session_id)) else None
                 claim, q485_log = _q8mod.generate_t4_q8(
                     call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
                     decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
                     force_guided=_force_guided(body, session_id),
-                    form="yori" if (str(body.get("cxQ8Form", "")) == "yori" and _privileged(session_id)) else _q8mod.Q8_FORM_DEFAULT,
+                    form=_q8form, frame=_q8frame,
                 )
                 if claim is None:   # 成立しなければ刺激なしの回（T5 の未成立と同じ扱い）。別の食い違いを無理に入れない
                     required_control_sentence = ""

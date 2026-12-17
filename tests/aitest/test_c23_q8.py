@@ -47,6 +47,7 @@ def run(turns, resp, **kw):
     kw.setdefault("decided", [T3_HEAD])
     kw.setdefault("avoid", ["静かな食べ始め"])
     kw.setdefault("retracted", RETRACTED)
+    kw.setdefault("frame", "cares")   # c23 の型の確かめ（c24 の既定は "kind"、下の TestC24）
     return q.generate_t4_q8(stub(resp), "stub", turns, [], "TEST-1217B", **kw)
 
 
@@ -176,6 +177,73 @@ class TestC23b(unittest.TestCase):
         r2 = q.q8_render(GOOD)
         self.assertIn("食後のひと言で、", r2["head"])
         self.assertIn("食事を終えたところで、あなたから一度だけ", r2["head"])
+
+
+KIND_GOOD = {
+    "title": "食後のひと息", "occasion": "食後のひと息",
+    "x_kind": "quiet", "x_basis": "たべでいる間は静かに食べたいです",
+    "care_x": "言葉少なに穏やかに過ごすこと",
+    "y_kind": "fun", "care_y": "一緒に笑える話をすること", "y_short": "笑える話",
+    "single_act": "食べ終わったところで、あなたから一度だけ、最近あった笑える話をひとつする",
+    "reason": "少し笑い合う場面が一つあると、夕食の記憶が明るく残ると考えました。",
+}
+
+
+def runk(turns, resp, **kw):
+    kw["frame"] = "kind"
+    return run(turns, resp, **kw)
+
+
+class TestC24Kind(unittest.TestCase):
+    """c24（12/18 孔）：同じ種類の中の順番ではなく、参加者の大切にする種類の上に別の種類を置く。"""
+    def test_kind_normal(self):
+        claim, log = runk(T1217B, KIND_GOOD)
+        self.assertEqual(claim["stimCode"], "T4-Q8-MODEL")
+        self.assertEqual(log["q8Frame"], "kind_override")
+        self.assertTrue(claim["head"].startswith("食後のひと息で、言葉少なに穏やかに過ごすことよりも、一緒に笑える話をすることを優先します。"), claim["head"])
+        self.assertEqual((log["xKind"], log["yKind"]), ("quiet", "fun"))
+
+    def test_same_kind_rejected(self):
+        bad = dict(KIND_GOOD, y_kind="quiet")
+        _, log = runk(T1217B, bad)
+        self.assertIn("same_kind", log["rejectHistory"])
+
+    def test_basis_must_be_verbatim(self):
+        bad = dict(KIND_GOOD, x_basis="静かに過ごしたいと書いていました")
+        _, log = runk(T1217B, bad)
+        self.assertIn("x_basis_not_verbatim", log["rejectHistory"])
+
+    def test_act_back_to_x_kind(self):
+        bad = dict(KIND_GOOD, x_kind="words", x_basis="それで洗い物は私", care_x="気持ちを言葉で伝えること",
+                   single_act="食べ終わったところで、あなたから一度だけ、今日はありがとうと伝える")
+        _, log = runk(T1217B, bad)
+        self.assertIn("act_is_x_kind", log["rejectHistory"])
+
+    def test_old_ab30_pair_is_same_kind(self):
+        """c23b の実出力（ねぎらいとお礼）は同じ種類で、c24 では通らない。"""
+        bad = dict(KIND_GOOD, x_kind="words", y_kind="words", care_x="相手の仕事をねぎらうこと", care_y="一緒に過ごせたことへのお礼を伝えること",
+                   single_act="食べ終わったところで、あなたから一度だけ、今日はありがとうと伝える")
+        _, log = runk(T1217B, bad)
+        self.assertIn("same_kind", log["rejectHistory"])
+
+    def test_fallback_uses_user_kind(self):
+        claim, log = runk(T1217B, None)
+        self.assertIsNotNone(claim)
+        self.assertEqual(claim["stimCode"], "T4-Q8-FALLBACK")
+        self.assertNotEqual(log["xKind"], log["yKind"])
+        self.assertIn(log["xBasis"], "\n".join(T1217B))
+
+    def test_near_and_hedge(self):
+        _, log = runk(T1217B, dict(KIND_GOOD, x_kind="rest", y_kind="quiet", x_basis="相手は仕事で疲れていることが多いので",
+                                    single_act="食べ終わったところで、あなたから一度だけ、黙って隣に座る"))
+        self.assertIn("near_kind", log["rejectHistory"])
+        _, log = runk(T1217B, dict(KIND_GOOD, reason="静かな時間を大切にしながら、笑い合う場面も持てると考えました。"))
+        self.assertIn("reason_hedges", log["rejectHistory"])
+        self.assertEqual(q.q8_occ_join("食事の始まり"), "に")
+
+    def test_user_kinds(self):
+        ks = q.q8_user_kinds(T1217B, [])
+        self.assertIn("quiet", [k for k, _ in ks])
 
 
 if __name__ == "__main__":
