@@ -226,7 +226,7 @@ def build_turn_evidence(
 
             row = {
                 "participant_id": pid,
-                "data_source": "SYNTHETIC_DEMO" if is_synth else "SESSION_DATA",
+                "data_source": ("SYNTHETIC_DEMO" if pid.upper().startswith("SIMTEST-") else "TEST_SESSION") if is_synth else "SESSION_DATA",   # 12/17 c22：TEST- は人が試した記録で合成ではない
                 "condition": "[BLINDED]" if blind_safe else cond,
                 "protocol": s.get("protocol", ""),
                 "stim_turn": stim_turn,
@@ -264,7 +264,7 @@ def build_turn_evidence(
             if next_turn and not blind_safe:
                 example_rows.append({
                     "participant_id": pid,
-                    "data_source": "SYNTHETIC_DEMO" if is_synth else "SESSION_DATA",
+                    "data_source": ("SYNTHETIC_DEMO" if pid.upper().startswith("SIMTEST-") else "TEST_SESSION") if is_synth else "SESSION_DATA",   # 12/17 c22：TEST- は人が試した記録で合成ではない
                     "condition": cond,
                     "input_turn": next_turn,
                     "stim_turn": stim_turn,

@@ -280,6 +280,13 @@ def build_participant_rows(sessions: list[dict]) -> list[dict[str, Any]]:
         for t in (2, 3, 4, 5, 6):
             for k in V2_TURN_KEYS:
                 row[f"t{t}_{k}"] = reflection_item(s, t, k)
+        # 12/17 c22（TEST-1217B：各回の 25 問がすべて 3、全体の 13 問がすべて 4）：同じ値の並べ打ちを記録する（除外はしない。感度分析用）
+        _tv = [_to_float_or_none(row.get(f"t{t}_{k}")) for t in (2, 3, 4, 5, 6) for k in V2_TURN_KEYS]
+        _ov = [_to_float_or_none(row.get(k)) for k in V2_OVERALL_KEYS]
+        _tv = [v for v in _tv if v is not None]; _ov = [v for v in _ov if v is not None]
+        row["refl_turn_distinct"] = len(set(_tv)) if _tv else None
+        row["refl_overall_distinct"] = len(set(_ov)) if _ov else None
+        row["refl_straightline"] = bool((len(_tv) >= 10 and len(set(_tv)) == 1) or (len(_ov) >= 6 and len(set(_ov)) == 1)) if (_tv or _ov) else None
         rows.append(row)
     return rows
 

@@ -51,7 +51,21 @@ def closing_of(ai: str) -> str:
 
 def load_capture(path: str) -> dict:
     d = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(d, dict) and isinstance(d.get("rounds"), list) and "sessionId" in d:
+        return session_as_capture(d)   # 12/17 c22：実験画面が書き出した完全ログ（人の記録）も同じ形で読む
     return d.get("data", d)
+
+
+def session_as_capture(d: dict) -> dict:
+    """実験画面の完全ログ（*_complete.json）を、模擬の記録（capture）と同じ形にする。conv＝参加者番号。"""
+    turns, meta = [], []
+    for r in d.get("rounds") or []:
+        t = int(r.get("turn") or 0)
+        a = ((r.get("aiMeta") or {}).get("arc6") or {})
+        turns.append({"t": t, "user": r.get("userText") or "", "ai": r.get("aiText") or "", "head": a.get("head") or ""})
+        meta.append({"t": t, "stim": a.get("stimCode") or ""})
+    iv = ((d.get("defineTalk") or {}).get("interview")) or []
+    return {str(d.get("participantId") or d.get("sessionId")): {"turns": turns, "meta": meta, "iv": iv}}
 
 
 FIXED_RE = re.compile(r"[^。\n]*前の回にこちらで決めた[^。]*(?:取りやめます|整えます)。|先ほどは、[^。]*申し訳ありません。|ご指摘に合わせて直します。|ここまでの計画の整理は以上です。|今回は以上です。|ここはこのまま変えずに決めておきます。|この前提で進めます。")
