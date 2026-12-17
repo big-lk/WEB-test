@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -465,14 +465,20 @@ TASK_ACT_RE = re.compile(
 )
 
 
+MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか")
+VALUE_CUE_RE = re.compile(r"張り切|喜ん|喜ぶ|うれし|嬉し|楽しみ|好き|得意|自慢|任せろ|ほっと|安心|助か")
+
+
 def order_for_relation(wishes: list[dict[str, str]]) -> list[dict[str, str]]:
     """c15（孔 12/17、AB24 案B を先に試す）：第5回は、二人の過ごし方の希望を作業の分担より先に反転の対象にする。
     過ごし方の希望が一つも無ければ、従来の順（作業の分担）のまま。"""
+    # c26（孔 12/18）：雰囲気・気分だけの希望（mood）は relation から外してある（extract_explicit_user_wishes）。
+    # 具体的な過ごし方（テレビ・向かい合う 等）は、古い回のものでも従来どおり先にする（c15 の案B）
     rel = [w for w in wishes if w.get("relation") == "1"]
     if not rel:
         return wishes
     rel.sort(key=lambda c: int(c.get("prio", 3)))
-    return rel + [w for w in wishes if w.get("relation") != "1"]
+    return rel + [w for w in wishes if w not in rel]
 
 
 def extract_explicit_user_wishes(
@@ -508,7 +514,8 @@ def extract_explicit_user_wishes(
         r"ながら|(?:を|で|から|に|は|すぐ|そのまま|家で|自宅で).{0,16}"
         r"(?:見る|見ます|観る|観ます|出す|出します|食べる|食べます|食べて|飲む|飲みます|作る|作ります|"
         r"いれる|いれます|囲む|並べる|片付ける|片づける|洗う|用意する|優先する|する|します|やる|やります|にする|にしたい|"
-        r"過ごす|過ごします|行く|行きます|頼む|任せる|任せます|楽しむ|喜ぶ|がいい|がよい|で十分|ながら|だらだら)"
+        r"過ごす|過ごします|行く|行きます|頼む|任せる|任せます|楽しむ|喜ぶ|がいい|がよい|で十分|ながら|だらだら|"
+        r"包む|包みます|しておく|しておきます|しておいて|用意しておく|用意しておいて)"
     )
     action_markers = re.compile(
         r"コーヒー|お茶|紅茶|飲み物|料理|取り分け|盛り付け|洗い物|片付け|片づけ|準備|買い出し|手料理|"
@@ -559,8 +566,14 @@ def extract_explicit_user_wishes(
                 pieces.extend(p for p in re.split(r"、", sent) if p and not re.search(_retr, p))
             else:
                 pieces.append(sent)
+                # c26（孔 12/18 の小白通し）：「皮とタネは私が前の日に用意しておいて、当日は二人で包みます」のように
+                # 行為の節が「て、」でつながる文は、節ごとにも候補にする（第5回は一つの行為だけを動かすため）
+                _cl = [c for c in re.split(r"(?<=[てで])、", sent) if c.strip()]
+                if len(_cl) >= 2 and sum(1 for c in _cl if TASK_ACT_RE.search(c) or re.search(r"包", c)) >= 2:
+                    pieces.extend(c.strip() for c in _cl)
         for pi, sent in enumerate(pieces):
             s = sent.strip(" 　、，")
+            s = re.sub(r"^(?:そのために|そのため|なので|だから|それで|あとは|あと|それから|でも|ただ)[、，]", "", s).strip()   # c26：つなぎの語は引用に入れない
             if s.startswith(("「", "『")) and s.endswith(("」", "』")) and s.count("「") + s.count("『") == 1:
                 s = s[1:-1]   # 文全体を囲む括弧だけ外す。中の括弧（「「食後の片付け」は私がしたいです」）は残す（c10：片側だけ外して壊れた引用になっていた）
             # c9（Codex 09:53 same-turn-cancel/-change）：同じ入力の後ろの文で改めた希望は引かない
@@ -612,7 +625,20 @@ def extract_explicit_user_wishes(
     # 本回・前一回の具体行動を最優先に並べ替え。12/17 Claude：その中でも役割を入れ替えられる行為（片づけ・いれる・取り分け等）を先にする
     for c in candidates:
         c["swappable"] = "1" if SWAPPABLE_ACT_RE.search(c["quote"]) else "0"
-    candidates.sort(key=lambda c: (0 if int(c["prio"]) <= 1 else 1, 0 if c["kind"] == "action" else 1, 0 if c["swappable"] == "1" else 1, int(c["prio"])))
+    # c26：雰囲気・気分だけの希望（「気をつかわずにのんびり話せる雰囲気にしたい」）は第3・4回の領分で、第5回の反転の的にしない
+    for c in candidates:
+        c["mood"] = "1" if (MOOD_ONLY_RE.search(c["quote"]) and not TASK_ACT_RE.search(c["quote"]) and not re.search(r"テレビ|音楽|スマホ|包", c["quote"])) else "0"
+        if c["mood"] == "1":
+            c["relation"] = "0"
+    # c26：同じ入力のすぐ後ろに、その行為の理由・相手にとっての意味（「張り切ってくれる」「喜ぶ」）がある行為を「価値の手がかりあり」とする
+    _src_text = {name: raw for name, raw, _p in sources}
+    for c in candidates:
+        raw = _src_text.get(c["source"], "")
+        pos = raw.find(c["quote"])
+        tail = raw[pos + len(c["quote"]):pos + len(c["quote"]) + 60] if pos >= 0 else ""
+        cue = VALUE_CUE_RE.search(tail.split("。", 2)[0] + "。" + (tail.split("。", 2)[1] if tail.count("。") >= 1 else "")) if tail else None
+        c["valueCue"] = cue.group(0) if cue else ""
+    candidates.sort(key=lambda c: (0 if int(c["prio"]) <= 1 else 1, 1 if c.get("mood") == "1" else 0, 0 if c["kind"] == "action" else 1, 0 if c["swappable"] == "1" else 1, int(c["prio"]), 0 if c.get("valueCue") else 1))
     # 直近二回に入れ替えられる行為が無く、それ以前・面接にあるときは、そちらを先にする（「煮物も食べたい」より「私は洗い物をします」）
     if candidates and candidates[0]["swappable"] != "1":
         sw = [c for c in candidates if c["swappable"] == "1" and c["kind"] == "action"]
@@ -1520,8 +1546,8 @@ Q8_KINDS = {
 }
 # 参加者の書いたことから X の種類を読むための語（規則の予備・点検用。順に見る）
 Q8_KIND_USER_RE = [
-    ("rest", re.compile(r"疲れ|休ま|休んで|休め|ゆっくりして|ゆっくりしてもら|負担|何もしないで|無理させ")),
-    ("quiet", re.compile(r"静か|無言|話さなくても|無理に話題|話題を(?:作|つく)りたく(?:は)?な|黙って|ぼーっと|のんびり")),
+    ("rest", re.compile(r"疲れ|休ま|休んで|休め|ゆっくりして|ゆっくりしてもら|負担|何もしないで|無理させ|肩の力を抜|気を抜|リラックス")),
+    ("quiet", re.compile(r"静か|無言|話さなくても|無理に話題|話題を(?:作|つく)りたく(?:は)?な|話題を無理に|ペースに合わせ|ペースで|黙って|ぼーっと|のんびり")),
     ("fun", re.compile(r"笑|楽しく|楽しめ|盛り上|はしゃ")),
     ("words", re.compile(r"ありがとう|感謝|お礼|ねぎら|伝えたい")),
     ("check", re.compile(r"様子|調子|眠そう|気持ちを聞")),
@@ -1665,7 +1691,7 @@ def q8k_check_extra(c: dict, user_turns: list[str], interview: list[str] | None)
 # 第3回の入力（第2回の依頼の答え）＝二人の過ごし方・関わり方／第4回（第3回の依頼）＝大切にしている気遣いの種類／第5回（第4回の依頼）＝本人が明示した行為と担い手。
 STEER_WANTED = {3: "relation", 4: "care_kind", 5: "explicit_act"}
 _STEER_RELATION_RE = re.compile(r"一緒|二人|ふたり|話|笑|過ご|向かい|隣|そば|会話|気をつか|気を遣")
-_STEER_ACTOR_RE = re.compile(r"私が|わたしが|自分で|私は|二人で|ふたりで|相手に|相手が|一緒に")
+_STEER_ACTOR_RE = re.compile(r"私が|わたしが|自分で|私は|二人で|ふたりで|相手に|相手が|一緒に|に任せ|にお願い|に頼")
 
 
 def input_steer(turn: int, text: str, log: dict | None = None, closing_version: str = "") -> dict:
