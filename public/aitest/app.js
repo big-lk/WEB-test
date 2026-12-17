@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c6";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
+const FRONTEND_VERSION = "ab-q485-20261217-c7";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
   recommendedProtocol: "ab-q485",
@@ -2929,24 +2929,88 @@ function custodyTargets() {
   holdKeys().forEach((k) => { const r = storedRaw(k); if (r && !r.custody?.clearedAt) out.push({ key: k, rec: r, live: false, held: true }); });
   return out;
 }
+function parseCsv(text) {
+  // 引用符の中の改行・カンマを含む CSV を行ごとに読む（12/17：入力の改行で照合が必ず失敗していた）
+  const rows = []; let row = []; let cell = ""; let q = false;
+  const t = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < t.length; i += 1) {
+    const ch = t[i];
+    if (q) {
+      if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i += 1; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\r") { /* 次の \n で行を閉じる */ }
+    else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.length > 1 || r[0] !== "");
+}
+function verifyRecordObject(rec, j) {
+  if (!j || j.sessionId !== rec.sessionId) return { ok: false, why: "別の記録のファイルです（sessionId が違う）" };
+  const a = (rec.rounds || []).map((r) => r.userText || ""), b = (j.rounds || []).map((r) => r.userText || "");
+  if (a.length !== b.length || a.some((x, i) => x !== b[i])) return { ok: false, why: "対話の回数か入力が端末内の記録と違います" };
+  if (JSON.stringify(j.reflection || null) !== JSON.stringify(rec.reflection || null)) return { ok: false, why: "振り返りの答えが端末内の記録と違います" };
+  return { ok: true, rounds: b.length };
+}
+function verifyCsvText(rec, text) {
+  const rows = parseCsv(text);
+  const head = rows[0] || [];
+  const iSid = head.indexOf("session_id");
+  if (iSid < 0) return { ok: false, why: "時間ログの CSV ではありません" };
+  const body = rows.slice(1);
+  if (body.some((r) => r[iSid] !== rec.sessionId)) return { ok: false, why: "別の記録の行があります" };
+  if (body.length !== (rec.rounds || []).length) return { ok: false, why: "行の数が対話の回数と違います" };
+  return { ok: true, rounds: body.length };
+}
 async function verifyCustodyFile(rec, file, kind) {
   const text = await file.text();
   if (kind === "json") {
     let j; try { j = JSON.parse(text); } catch { return { ok: false, why: "JSON として読めません" }; }
-    if (j.sessionId !== rec.sessionId) return { ok: false, why: "別の記録のファイルです（sessionId が違う）" };
-    const a = (rec.rounds || []).map((r) => r.userText || ""), b = (j.rounds || []).map((r) => r.userText || "");
-    if (a.length !== b.length || a.some((x, i) => x !== b[i])) return { ok: false, why: "対話の回数か入力が端末内の記録と違います" };
-    if (JSON.stringify(j.reflection || null) !== JSON.stringify(rec.reflection || null)) return { ok: false, why: "振り返りの答えが端末内の記録と違います" };
-    return { ok: true, rounds: b.length };
+    return verifyRecordObject(rec, j);
   }
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
-  const head = (lines[0] || "").split(",");
-  const iSid = head.indexOf("session_id");
-  if (iSid < 0) return { ok: false, why: "時間ログの CSV ではありません" };
-  const rows = lines.slice(1).filter((l) => l.split(",")[iSid] === rec.sessionId);
-  if (!rows.length || rows.length !== lines.length - 1) return { ok: false, why: "別の記録の行があるか、この記録の行がありません" };
-  if (rows.length !== (rec.rounds || []).length) return { ok: false, why: "行の数が対話の回数と違います" };
-  return { ok: true, rounds: rows.length };
+  return verifyCsvText(rec, text);
+}
+// 12/17 使用者：保留の記録も含め、すべての記録を書き出してバックアップしてからでないと消せないようにする。
+// まとめファイル（記録の全文＋時間ログ CSV＋台帳）を一つで書き出し、外付け HDD に置いたそのファイルを選んで照合する。
+function custodyBundle(targets) {
+  let ledger = [];
+  try { ledger = JSON.parse(localStorage.getItem(`${STORAGE_KEY}__ledger`) || "[]"); } catch { /* ignore */ }
+  return {
+    kind: "aitest-backup", version: 1, createdAt: isoNow(), frontendVersion: FRONTEND_VERSION, protocol: PROTOCOL || "",
+    records: targets.map((t) => ({ storageKey: t.key, held: Boolean(t.held), heldReason: t.rec.custody?.heldReason || "",
+      status: t.rec.status || "", participantId: t.rec.participantId || "", sessionId: t.rec.sessionId || "",
+      record: t.rec, timingCsv: csvTextOf(t.rec) })),
+    ledger
+  };
+}
+function exportCustodyBundle() {
+  const targets = custodyTargets();
+  if (!targets.length) return;
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "");
+  download(JSON.stringify(custodyBundle(targets), null, 2), `aitest_backup_${stamp}.json`, "application/json");
+  targets.forEach((t) => custodyNote(t.live ? session : t.rec, "bundle", "custody"));
+  custodyLedger({ at: isoNow(), action: "bundle_export", count: targets.length, sessionIds: targets.map((t) => t.rec.sessionId || "") });
+}
+async function verifyCustodyBundle(file) {
+  let j; try { j = JSON.parse(await file.text()); } catch { return { ok: false, why: "JSON として読めません", results: [] }; }
+  if (!j || j.kind !== "aitest-backup" || !Array.isArray(j.records)) return { ok: false, why: "まとめファイルではありません", results: [] };
+  const results = custodyTargets().map((t) => {
+    const item = j.records.find((r) => r.sessionId === t.rec.sessionId);
+    if (!item) return { t, ok: false, why: "このファイルに入っていません" };
+    const r1 = verifyRecordObject(t.rec, item.record);
+    if (!r1.ok) return { t, ok: false, why: r1.why };
+    const r2 = verifyCsvText(t.rec, item.timingCsv);
+    if (!r2.ok) return { t, ok: false, why: `時間ログ：${r2.why}` };
+    return { t, ok: true };
+  });
+  return { ok: results.every((r) => r.ok), results };
+}
+function custodyBackedUp(c) {
+  // 書き出したファイルで照合済み（JSON と CSV、またはまとめファイル）で、外付け HDD への保存を実験者が確かめたもの
+  const v = c?.verified || {};
+  return Boolean(((v.json && v.csv) || v.bundle) && c?.backupAt);
 }
 function renderCustodyPanel() {
   let box = $("#custodyPanel");
@@ -2961,7 +3025,14 @@ function renderCustodyPanel() {
   if (!AB_PROTOCOL || !targets.length) { box.hidden = true; box.innerHTML = ""; return; }
   box.hidden = false;
   const fmt = (t) => (t ? new Date(t).toLocaleString("ja-JP", { hour12: false }) : "—");
-  box.innerHTML = `<h3>完了した記録の保管確認（片付けが済むまで、この端末の記録は消えません）</h3>` + targets.map((t, i) => {
+  const bundleBox = `<div class="custody-item custody-bundle">
+      <p><b>まとめてバックアップ</b>（下の ${targets.length} 件。保留中の記録も含みます）</p>
+      <div class="custody-row"><button type="button" data-act="bundle">すべての記録をまとめて書き出す</button></div>
+      <div class="custody-row"><label>外付け HDD に保存したまとめファイルを選んで照合 <input type="file" accept=".json,application/json" data-act="vbundle"></label></div>
+      <div class="custody-row"><label><input type="checkbox" data-act="bundleok" ${targets.some((t) => t.rec.custody?.verified?.bundle) && targets.filter((t) => t.rec.custody?.verified?.bundle).every((t) => t.rec.custody?.backupAt) ? "checked disabled" : ""}> 照合したまとめファイルを、暗号化した外付け HDD に保存した</label></div>
+      <p class="custody-msg" data-bmsg></p>
+      <p><small>片付け（端末から消す）は、どの記録も「ファイルで照合済み」かつ「外付け HDD に保存した」になってからです。撤回の記録も同じで、バックアップ側の削除は撤回の手順で行います。</small></p></div>`;
+  box.innerHTML = `<h3>記録の保管確認（完了・保留。バックアップして片付けるまで、この端末の記録は消えません）</h3>` + bundleBox + targets.map((t, i) => {
     const c = t.rec.custody || {};
     const ex = (c.exports || []);
     const last = (k) => { const e = ex.filter((x) => x.kind === k); return e.length ? `${e.length} 回（最後 ${fmt(e[e.length - 1].at)}）` : "まだ"; };
@@ -2972,6 +3043,8 @@ function renderCustodyPanel() {
       <div class="custody-row"><button type="button" data-act="rejson">完全ログ JSON を書き出す</button><button type="button" data-act="recsv">時間ログ CSV を書き出す</button></div>
       <div class="custody-row"><label>保存した JSON を選んで照合 <input type="file" accept=".json,application/json" data-act="vjson"></label> <span>${v.json ? "照合済み " + escapeHtml(fmt(v.json)) : "未照合"}</span></div>
       <div class="custody-row"><label>保存した CSV を選んで照合 <input type="file" accept=".csv,text/csv" data-act="vcsv"></label> <span>${v.csv ? "照合済み " + escapeHtml(fmt(v.csv)) : "未照合"}</span></div>
+      <div class="custody-row">照合：${v.bundle ? "まとめファイルで照合済み " + escapeHtml(fmt(v.bundle)) : (v.json && v.csv ? "JSON・CSV で照合済み" : "未照合")}　
+        <label><input type="checkbox" data-act="backup" ${c.backupAt ? "checked disabled" : ""}> 照合したファイルを暗号化した外付け HDD に保存した${c.backupAt ? "（" + escapeHtml(fmt(c.backupAt)) + "）" : ""}</label></div>
       <div class="custody-row">データ利用の意向（口頭で確かめたもの）：
         ${[["continue", "利用を続ける"], ["withdraw", "撤回"], ["pending", "未確認"]].map(([val, lab]) => `<label><input type="radio" name="dataUse${i}" value="${val}" ${c.dataUse === val ? "checked" : ""}> ${lab}</label>`).join(" ")}</div>
       <div class="custody-row custody-danger">番号の末尾 4 字 <input type="text" inputmode="latin" maxlength="8" data-act="tail" autocomplete="off">
@@ -2979,10 +3052,47 @@ function renderCustodyPanel() {
         <button type="button" data-act="hold">消さずに保留へ移す</button></div>
       <p class="custody-msg" data-msg></p></div>`;
   }).join("");
-  box.querySelectorAll(".custody-item").forEach((item) => {
+  const persistTarget = (t) => { if (t.live) { saveSession(); return true; } try { localStorage.setItem(t.key, JSON.stringify(t.rec)); return true; } catch { return false; } };
+  const bmsg = (m) => { box.querySelector("[data-bmsg]").textContent = m; };
+  box.querySelector("[data-act=bundle]").addEventListener("click", () => { exportCustodyBundle(); setTimeout(() => { renderCustodyPanel(); $("#custodyPanel [data-bmsg]").textContent = "書き出しました。外付け HDD に移してから、そのファイルを選んで照合してください。"; }, 50); });
+  box.querySelector("[data-act=vbundle]").addEventListener("change", async (ev) => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    const r = await verifyCustodyBundle(f);
+    const okN = r.results.filter((x) => x.ok).length;
+    r.results.forEach(({ t, ok, why }) => {
+      const c = custodyOf(t.rec);
+      c.verifyLog = [...(c.verifyLog || []), { kind: "bundle", at: isoNow(), ok, why: why || "", fileName: f.name, size: f.size }];
+      if (ok) c.verified = { ...(c.verified || {}), bundle: isoNow(), bundleFile: f.name };
+      persistTarget(t);
+    });
+    custodyLedger({ at: isoNow(), action: "bundle_verify", fileName: f.name, ok: okN, total: r.results.length });
+    renderCustodyPanel();
+    const bad = r.results.filter((x) => !x.ok).map((x) => `${pidTail(x.t.rec)}：${x.why}`);
+    $("#custodyPanel [data-bmsg]").textContent = r.why ? `${f.name}：${r.why}。` :
+      `${f.name}：${okN} / ${r.results.length} 件が端末内の記録と一致しました。${bad.length ? "一致しない記録：" + bad.join("／") : ""}`;
+  });
+  box.querySelector("[data-act=bundleok]").addEventListener("change", (ev) => {
+    if (!ev.target.checked) return;
+    const done = targets.filter((t) => t.rec.custody?.verified?.bundle);
+    if (!done.length) { ev.target.checked = false; bmsg("まず保存したまとめファイルを選んで照合してください。"); return; }
+    done.forEach((t) => { const c = custodyOf(t.rec); if (!c.backupAt) { c.backupAt = isoNow(); c.backupVia = "bundle"; persistTarget(t); } });
+    custodyLedger({ at: isoNow(), action: "backup_confirmed", via: "bundle", count: done.length });
+    renderCustodyPanel();
+    $("#custodyPanel [data-bmsg]").textContent = `${done.length} 件を「外付け HDD に保存した」にしました。`;
+  });
+  box.querySelectorAll(".custody-item[data-i]").forEach((item) => {
     const t = targets[Number(item.dataset.i)];
     const msg = (m) => { item.querySelector("[data-msg]").textContent = m; };
-    const persist = () => { if (t.live) saveSession(); else { try { localStorage.setItem(t.key, JSON.stringify(t.rec)); } catch { msg("端末に書けませんでした。"); } } };
+    const persist = () => { if (!persistTarget(t)) msg("端末に書けませんでした。"); };
+    item.querySelector("[data-act=backup]").addEventListener("change", (ev) => {
+      const c = custodyOf(t.rec);
+      const v = c.verified || {};
+      if (!((v.json && v.csv) || v.bundle)) { ev.target.checked = false; msg("先に、保存したファイルで照合してください（JSON と CSV、またはまとめファイル）。"); return; }
+      c.backupAt = isoNow(); c.backupVia = v.bundle ? "bundle" : "files"; persist();
+      custodyLedger({ at: c.backupAt, action: "backup_confirmed", via: c.backupVia, sessionId: t.rec.sessionId || "" });
+      renderCustodyPanel();
+    });
     item.querySelector("[data-act=rejson]").addEventListener("click", () => { exportJson("custody", t.live ? null : t.rec); setTimeout(renderCustodyPanel, 50); });
     item.querySelector("[data-act=recsv]").addEventListener("click", () => { exportCsv("custody", t.live ? null : t.rec); setTimeout(renderCustodyPanel, 50); });
     ["json", "csv"].forEach((kind) => item.querySelector(`[data-act=v${kind}]`).addEventListener("change", async (ev) => {
@@ -3007,10 +3117,10 @@ function renderCustodyPanel() {
       const c = custodyOf(t.rec);
       if (!tailOk()) { msg("番号の末尾 4 字が一致しません。片付けていません。"); return; }
       if (c.dataUse === "pending" || !c.dataUse) { msg("データ利用の意向が未確認です。片付けずに「保留へ移す」を使ってください。"); return; }
-      if (c.dataUse === "continue" && !(c.verified?.json && c.verified?.csv)) { msg("JSON と CSV の両方を、保存したファイルで照合してから片付けてください。"); return; }
+      if (!custodyBackedUp(c)) { msg("この記録はまだバックアップが確かめられていません。保存したファイルで照合し、外付け HDD への保存に印を付けてから片付けてください。"); return; }
       c.clearedAt = isoNow();
       custodyLedger({ at: c.clearedAt, action: "clear", dataUse: c.dataUse, participantId: t.rec.participantId || "", sessionId: t.rec.sessionId || "",
-        verified: c.verified || {}, exports: (c.exports || []).length });
+        verified: c.verified || {}, backupAt: c.backupAt || "", backupVia: c.backupVia || "", held: Boolean(t.held), exports: (c.exports || []).length });
       try { localStorage.removeItem(t.key); } catch { /* ignore */ }
       if (t.live) { releaseLock(); session = null; }
       msg("片付けました。");
@@ -3070,6 +3180,13 @@ function exportCsv(source = "auto", target = null) {
   const s0 = target || session;
   if (!s0) return;
   const reexport = Boolean(target && target !== session);
+  download(csvTextOf(s0),
+    reexport ? `${safeName(s0.sessionId)}_timing_reexport_${Date.now()}.csv` : `${safeName(s0.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
+  if (reexport) { custodyNote(s0, "csv", source); return; }
+  custodyNote(s0, "csv", source, false);
+  logEvent("export_csv", { source: source });
+}
+function csvTextOf(s0) {
   const header = [
     "participant_id", "session_id", "protocol", "ui_condition", "effective_condition",
     "frontend_version", "backend_fingerprint", "review_version", "after_version",
@@ -3083,7 +3200,7 @@ function exportCsv(source = "auto", target = null) {
   ];
   const reviewVer = s0.reflection?.version || s0.entryMeta?.reviewVersion || (REVIEW_V2 ? "v2" : "v1");
   const afterVer = s0.entryMeta?.afterVersion || (AFTER_V2 ? "v2" : "v1");
-  const rows = s0.rounds.map((round) => {
+  const rows = (s0.rounds || []).map((round) => {
     const activeExampleText = round.exampleStale ? "" : (round.exampleText || "");
     const activeExampleSource = round.exampleStale ? "" : (round.exampleSource || "");
     return [
@@ -3112,11 +3229,7 @@ function exportCsv(source = "auto", target = null) {
       round.userText || ""
     ];
   });
-  download([header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"),
-    reexport ? `${safeName(s0.sessionId)}_timing_reexport_${Date.now()}.csv` : `${safeName(s0.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
-  if (reexport) { custodyNote(s0, "csv", source); return; }
-  custodyNote(s0, "csv", source, false);
-  logEvent("export_csv", { source: source });
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
 function csvCell(value) {
   const text = String(value ?? "");
