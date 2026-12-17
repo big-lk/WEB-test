@@ -5499,11 +5499,17 @@ def prose_soft_reject(reason: str, text: str) -> bool:
 Q485_CLOSINGS = {
     1: "次は、案Aと案Bのどちらがよいか、またはほかの形がよいかを書いてください。",
     2: "次は、食卓を囲むお二人を思い浮かべて、どんなひとときがお二人らしいか、避けたいことがあればそれも一緒に書いてください。",
-    3: "次は、ここまでの案を読んで、食事の席でお二人がどんなふうに過ごせたらいいか、思い浮かんだことを書いてください。",
-    4: "次は、この案で夕食を過ごしたら、お二人がどんな気持ちになりそうか、続けたいことや変えたいことがあればそれも一緒に書いてください。",
+    # c25（12/18 01:40 孔）：次の回の刺激が使う材料を、前の回の依頼文で引き出す（模擬の入力に前触れの無い句が足されていた＝刺激のための強引な文）。
+    # 第4回 Q8 は「参加者が大切にしている気遣いの種類」、第5回 Q5 は「本人が明示した行為と担い手」を使う。文は候補（参加者に見える）
+    3: "次は、食事の席で相手にどんな時間を過ごしてほしいか、そのためにあなたが大事にしたいことを書いてください。",
+    4: "次は、当日あなた自身がすることや、二人ですることを、一つか二つ具体的に書いてください。相手がどう感じそうかも書いてかまいません。",
     5: "次は、ここまでの案を読んで、AIに伝えておきたいことを自由に書いてください。",
 }
-Q485_CLOSINGS_VERSION = "q485-closings-c1-20261217"
+Q485_CLOSINGS_C1 = {
+    3: "次は、ここまでの案を読んで、食事の席でお二人がどんなふうに過ごせたらいいか、思い浮かんだことを書いてください。",
+    4: "次は、この案で夕食を過ごしたら、お二人がどんな気持ちになりそうか、続けたいことや変えたいことがあればそれも一緒に書いてください。",
+}
+Q485_CLOSINGS_VERSION = "q485-closings-c2-steer-20261218"
 
 
 def plan_ab_issue(text: str) -> str:
@@ -7431,6 +7437,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             define_close = (K3_CLOSINGS[turn], None)
         if _stim_set in ("q485", "q483") and turn in Q485_CLOSINGS and str(body.get("cxQ485Close", "on")) != "off":
             define_close = (Q485_CLOSINGS[turn], None)   # 12/17 Claude：ab-q485/q483 の結び（前端 cxTurnPrompt と同じ文）
+            if str(body.get("cxQ485Steer", "")) == "off" and _privileged(session_id) and turn in Q485_CLOSINGS_C1:
+                define_close = (Q485_CLOSINGS_C1[turn], None)   # c25 の前の依頼文（比較用、試験用の番号だけ）
         if body.get("_q485Unformed"):
             turn_directive += ("\nこの回は、AI が新しい事柄を決める回ではない。参加者がこの回に書いたことを、そのままの意味で受け止め、計画に一つだけ具体的に反映する。"
                                "参加者の言葉を別の意味に受け取らない。「受け取りました」「この前提で進めます」とは書かない。「〜は、…として扱います」のように言葉の意味を定め直す文も書かない。")
@@ -8934,6 +8942,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose, "apology": cx_apology,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if rt == 4 else None,
                           **({"q485": q485_log, "stimulusUnformed": bool(q485_log.get("unformed")), "stimulusUnformedReason": q485_log.get("stimulusUnformedReason")} if q485_log else {}),
+                          **({"inputSteer": arc6_q485_module().input_steer(turn, user_text, q485_log or {},
+                                                                           closing_version=("c1" if str(body.get("cxQ485Steer", "")) == "off" and _privileged(session_id) else Q485_CLOSINGS_VERSION))}
+                             if _stim_set in ("q485", "q483") and turn in (3, 4, 5) else {}),
                           "stimCode": (((claim or {}).get("stimCode") or (q485_log or {}).get("stimCode") or f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}") if rt == 3
                                        else arc6_info.get("stimCode") if rt == 4
                                        else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if rt == 5 else None),

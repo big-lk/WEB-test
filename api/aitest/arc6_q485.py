@@ -1661,6 +1661,37 @@ def q8k_check_extra(c: dict, user_turns: list[str], interview: list[str] | None)
     return ""
 
 
+# c25（12/18 01:40 孔）：前の回の依頼文が、次の回の刺激が使う材料（入力の文の特性）を引き出しているかの記録。
+# 第3回の入力（第2回の依頼の答え）＝二人の過ごし方・関わり方／第4回（第3回の依頼）＝大切にしている気遣いの種類／第5回（第4回の依頼）＝本人が明示した行為と担い手。
+STEER_WANTED = {3: "relation", 4: "care_kind", 5: "explicit_act"}
+_STEER_RELATION_RE = re.compile(r"一緒|二人|ふたり|話|笑|過ご|向かい|隣|そば|会話|気をつか|気を遣")
+_STEER_ACTOR_RE = re.compile(r"私が|わたしが|自分で|私は|二人で|ふたりで|相手に|相手が|一緒に")
+
+
+def input_steer(turn: int, text: str, log: dict | None = None, closing_version: str = "") -> dict:
+    t = str(text or "")
+    want = STEER_WANTED.get(int(turn))
+    if not want:
+        return {}
+    if want == "relation":
+        hit = bool(_STEER_RELATION_RE.search(t))
+        detail = ""
+    elif want == "care_kind":
+        ks = q8_user_kinds([t], [])
+        hit, detail = bool(ks), ",".join(k for k, _ in ks)
+    else:
+        ws = [w for w in extract_explicit_user_wishes([t], []) if _STEER_ACTOR_RE.search(str(w.get("quote", "")))]
+        hit, detail = bool(ws), (ws[0]["quote"][:40] if ws else "")
+    lg = log or {}
+    used = ""
+    for k in ("xBasis", "targetQuote", "quoteUsed", "anchorQuote"):
+        q = str(lg.get(k) or "").strip("「」")
+        if len(q) >= 4:
+            used = "this_turn" if q in t else "earlier"
+            break
+    return {"closingVersion": closing_version, "wanted": want, "hit": hit, "detail": detail, "materialFrom": used or None}
+
+
 def q8k_guided_note(fb: dict) -> str:
     return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
             "x_kind＝参加者がいちばん大切にしている種類、x_basis＝その根拠の参加者の文（一字も変えない）。"
