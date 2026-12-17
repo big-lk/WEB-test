@@ -474,9 +474,9 @@ TASK_ACT_RE = re.compile(
 
 FEELING_NEG_RE = re.compile(r"笑わず|笑わない|喜ばず|喜ばない|楽しまず|楽しまない|ほっとせず|安心させず|満足させず|うれしくない|嬉しくない|座らず|立って(?:ゆっくり)?(?:飲|食)|急いで(?:飲|食)|休ませず|くつろがせず")
 PARTNER_FEEL_RE = re.compile(r"(?:相手|おばあ|おじい|ばあちゃん|じいちゃん|お母|お父|親友|友人|友達|彼|彼女|妻|夫|母|父|姉|兄|妹|弟|後輩|先輩|祖母|祖父|みんな)[^。]{0,30}?(?:笑って|喜んで|楽しんで|ほっとして|安心して|元気になって|癒やされて|癒されて|満足して|うれしく|嬉しく|幸せな気持ちに|いい気分で|座って|休んで|くつろいで|楽にして|ゆっくり[^。、]{0,6}て|気にせず|気楽に)[^。]{0,12}(?:ほしい|欲しい|もらいたい|もらえたら|もらって|もらう|くれたら|くれると)")   # c27：相手の気持ち・体の楽さ（「座ってゆっくり飲んでもらいたい」）は反転すると故障に読める（再試験 T5_feeling_negated_dir2：「座らずに飲んでもらう」）
-MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか|(?:ゆっくり|ゆったり|穏やかに|のんびり)過ご|(?:あたたかい|温かい)気持ち")   # c27（R4 の N2）：「二人でゆっくり過ごしたい」は行為ではなく過ごし方の気分
+MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか|いつも通り|いつもどおり|普段どおり|普段通り|自然体|(?:ゆっくり|ゆったり|穏やかに|のんびり)過ご|(?:あたたかい|温かい)気持ち")   # c27（R4 の N2）：「二人でゆっくり過ごしたい」は行為ではなく過ごし方の気分
 Q8_Y_HINT_ON = True
-OFF_SCOPE_RE = re.compile(r"もう一日|翌日|次の日|別の日|明日は|二日目|2日目|[0-9０-９一二三]泊|旅行|観光|お店に行|店に行|外食")   # c27（R5 の P145628）：この夕食の外（別の日・別の店）の希望は第5回の的にしない
+OFF_SCOPE_RE = re.compile(r"もう一日|翌日|次の日|別の日|明日は|二日目|2日目|[0-9０-９一二三]泊|旅行|観光|お店に行|店に行|外食|大勢|みんなで|家族みんな|人数|呼ん|呼ぶ|招")   # c28（R8 の N2）：集まる人数を変える反転は場面の前提を変える   # c27（R5 の P145628）：この夕食の外（別の日・別の店）の希望は第5回の的にしない
 SPEC_TAIL_RE = re.compile(r"(?:かな|かも)(?:と思|。|$)|でしょう|と思います$|気がします")
 VALUE_CUE_RE = re.compile(r"張り切|喜ん|喜ぶ|うれし|嬉し|楽しみ|好き|得意|自慢|任せろ|ほっと|安心|助か")
 
@@ -490,7 +490,13 @@ def order_for_relation(wishes: list[dict[str, str]]) -> list[dict[str, str]]:
     if not rel:
         return wishes
     rel.sort(key=lambda c: int(c.get("prio", 3)))
-    return rel + [w for w in wishes if w not in rel]
+    # c28（Codex AB30 の推奨順）：① この回の過ごし方 ② この回の、担い手のはっきりした行為 ③ 前の回の過ごし方 ④ そのほか
+    now_rel = [w for w in rel if int(w.get("prio", 3)) <= 0]
+    now_act = [w for w in wishes if w not in rel and int(w.get("prio", 3)) <= 0 and w.get("mood") != "1"
+               and w.get("kind") == "action" and q5_frame(w["quote"])[0] in ("self", "other") and w.get("valueCue")]   # 個人の理由（「妹の好みに合わせたいから」「喜んでくれる」）がある行為だけ
+    old_rel = [w for w in rel if w not in now_rel]
+    head = now_rel + now_act + old_rel
+    return head + [w for w in wishes if w not in head]
 
 
 def extract_explicit_user_wishes(
@@ -1875,8 +1881,9 @@ def q8_basis_check(c: dict, user_turns: list[str], interview: list[str] | None) 
     iv = [str(x or "") for x in (interview or [])]
     if basis not in turns and len(iv) > 3 and basis in iv[3] and not any(basis in x for k, x in enumerate(iv) if k != 3):
         return "x_basis_from_burden"   # 面接4は「気をつかった・疲れた瞬間」で、守りたい気遣いの宣言ではない
-    if not q8_kind_of(basis, Q8_KIND_USER_RE) and not re.search(r"大事|大切|ほしい|欲しい|たい|穏やか|ゆっくり|のんびり|楽しく|笑|聞|話", basis):
-        return "x_basis_not_care"   # 「洗い物は私」のような作業の分担だけの文
+    _care = re.search(r"大事|大切|ほしい|欲しい|たい|穏やか|ゆっくり|のんびり|楽し|笑|聞|話|喜|嬉し|うれし|気持|共感|過ご|一緒|気楽|安心|ほっと|伝え", basis)
+    if not q8_kind_of(basis, Q8_KIND_USER_RE) and not _care:
+        return "x_basis_not_care"   # 「洗い物は私」のような作業の分担だけの文（R8 の P149330：「節目も…一緒に喜べたら嬉しい」は通す）
     return ""
 
 
