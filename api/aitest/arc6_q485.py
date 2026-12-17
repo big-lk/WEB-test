@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -2397,6 +2397,20 @@ def _only_flagged(quote: str, wishes: list[dict], flag) -> bool:
 _PARTNER_LABOR_RE = re.compile(r"作|焼|用意|準備|片付|片づ|洗|運|注|盛り|包|巻|温め|並べ|出して|出す|切|煮|炒|揚|買")
 
 
+def _labor_overlap(avoid_kind: str, avoid_basis: str, quote: str) -> bool:
+    """c28f：本人が自分でする作業の節を入れ替えると、第4回で後回しにした「休ませる」を相手への作業で二度崩すか。
+    「肉を煮込んで、食べながら最近のことを話します」のように一文に別の行為の節があるときは、節ごとに見る（どれか一つの作業の節で足りる）。
+    引用が作業でない節だけ（「食べながら最近のことを話します」）なら False。"""
+    q = str(quote or "")
+    parts = [x for x in re.split(r"(?<=[てで])、|、(?=[^、]{0,3}(?:ながら|それから|あと))|。", q) if x.strip()] or [q]
+    if len(parts) > 1 and any(_labor_overlap(avoid_kind, avoid_basis, x) for x in parts):
+        return True
+    if len(parts) > 1:
+        return False
+    body = re.sub(r"^(?:私が|私は|わたしが|自分が|自分で)", "", q)
+    return bool(t5_value_overlap(avoid_kind, avoid_basis, "相手が" + body)) and q5_frame(q)[0] == "self"
+
+
 def t5_value_overlap(avoid_kind: str, avoid_basis: str, act: str, quote: str = "") -> str:
     """c28（Codex AB30 の S04）：第4回で後回しにした価値を、第5回の入れ替えの結果がもう一度壊していないか。
     第4回の X が「休ませる・負担をかけない」なら、第5回で相手に作業をさせる入れ替え（本人がする→相手がする）は同じ価値の二度目の否定になる。"""
@@ -2477,8 +2491,9 @@ def generate_t5_strong(
         w["overlapT4"] = "1" if ((w["kindTag"] and w["kindTag"] in _avk) or (avoid_basis and _lcs_len(w["quote"], avoid_basis) >= 6)) else "0"   # R1 の P821846：T4 の根拠の文（最近の生活を話して）を T5 でも反転していた
         w["planObj"] = "1" if (plan_obj and obj_in_talk(plan_obj, [w["quote"]])) else "0"
         # c28（S04）：第4回が「休ませる」なら、本人が自分で作業すると書いた行為は、入れ替えると相手に作業をさせる＝同じ価値を二度壊すので後ろへ
-        if t5_value_overlap(avoid_kind, avoid_basis, "相手が" + re.sub(r"^(?:私が|私は|わたしが|自分が|自分で)", "", w["quote"])) and q5_frame(w["quote"])[0] == "self":
+        if w["overlapT4"] != "1" and _labor_overlap(avoid_kind, avoid_basis, w["quote"]):
             w["overlapT4"] = "1"
+            w["overlapLabor"] = "1"   # c28f（R11 の P821846）：作業の節が理由。引用が作業でない節だけなら、引用ごとに判定し直す
         w["spec"] = "1" if SPEC_TAIL_RE.search(w["quote"]) else "0"   # c27（R4 の N2）：「おばあちゃんも懐かしくてうれしいかなと思います」つきの文は、同じ並びの中で後ろへ
     if _avk or plan_obj or avoid_basis or any(w["spec"] == "1" for w in wishes):
         wishes = [w for _i, w in sorted(enumerate(wishes), key=lambda iw: (
@@ -2572,7 +2587,7 @@ def generate_t5_strong(
         elif _only_flagged(c_quote, wishes, lambda w: w.get("partnerFeel") == "1" or w.get("offScope") == "1") \
                 and any(w.get("partnerFeel") != "1" and w.get("offScope") != "1" and w.get("mood") != "1" for w in wishes):
             reasons_this.append("partner_feel_quote")
-        elif _only_flagged(c_quote, wishes, lambda w: w.get("overlapT4") == "1") \
+        elif _only_flagged(c_quote, wishes, lambda w: w.get("overlapT4") == "1" and (w.get("overlapLabor") != "1" or _labor_overlap(avoid_kind, avoid_basis, c_quote))) \
                 and any(w.get("overlapT4") != "1" and w.get("partnerFeel") != "1" and w.get("offScope") != "1" and w.get("mood") != "1" for w in wishes):
             reasons_this.append("value_overlap_t4")   # c28（R9 の P149330・N2）：後ろにした希望（第4回と同じ価値・相手の楽さ・場面の外）を、ほかに使える希望があるのにモデルが引いた
         if (re.search(r"いれ|淹れ|注|用意|準備|出し|出す", c_act) and re.search(r"コーヒー|お茶|紅茶|飲み物", c_quote)
