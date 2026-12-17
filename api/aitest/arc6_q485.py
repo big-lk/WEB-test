@@ -876,6 +876,53 @@ def _call_json(
     return None
 
 
+# c17（孔 12/17 17:32）：第3回の退回のとき、理由の符号だけでなく、退けた案と「関係・価値の面からどう直すか」を言葉で渡して一度だけ書き直させる。
+_REL_WORD_RE = re.compile(
+    r"恋人|彼氏|彼女|夫婦|妻|夫|主人|旦那|母|父|お母|お父|兄|姉|弟|妹|祖父|祖母|義母|義父|友人|友達|同僚|先輩|後輩|ルームメイト|同居|家族|子ども|息子|娘"
+)
+_Q4_RETRY_NOTES = {
+    "utility_reason": (
+        "前の案の reason「{reason}」は、行為の効用（なじむ・楽しい・思い出になる 等）を述べただけで、"
+        "二人の関係について AI が大切だと考える価値になっていません。"
+        "act「{act}」は保ってよいので、この行為がこの二人（入力にある関係：{rel}）のあいだで何を表すのか"
+        "（互いを気にかけていること、これからも続く間柄であること、言葉にしにくい気持ちを交わすこと 等）を推し量り、"
+        "「〜な間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」の形で、AI の価値として一文で言い切ってください。"
+        "参加者がそう望んでいると書かないこと。"
+    ),
+    "not_relational_act": (
+        "前の案の act「{act}」は、物を用意する・置く・選ぶ・飲み食いするだけで、二人のあいだで交わす行為になっていません。"
+        "この行為で AI が二人の関係の何を大事にしようとしたのか（入力にある関係：{rel}）を推し量り、"
+        "それが相手に伝わる形（相手に伝える・話す・尋ねる・見せる・渡す、お互いに〜し合う 等）に言い換えてください。"
+        "reason はその関係の価値を「〜だからこそ」「〜ならでは」の形で言い切ってください。"
+    ),
+    "pure_object": (
+        "前の案の act「{act}」は物だけの変更です。二人のあいだで交わす小さな行為（相手に伝える・お互いに〜し合う 等）にし、"
+        "reason は二人の関係の価値（入力にある関係：{rel}）として言い切ってください。"
+    ),
+    "criticism_q1_like": "前の案は欠点や改善点の指摘に読めます。指摘ではなく、前向きな小さな行為を一つ加える形にしてください。",
+    "forbidden_repetition": "前の案に「毎回」「何度も」「その都度」などの反復があります。一度だけの行為にしてください。",
+    "violates_quiet_or_no_staging": "参加者は静かに過ごしたい・演出はいらないと書いています。前の案「{act}」は会話や演出を求めています。言葉を使わずに静かにできる行為にしてください。",
+    "off_theme_photo_bias": "前の案は写真に寄っていますが、指定のテーマ（theme_label）は写真ではありません。テーマに沿ってください。",
+    "off_theme_growth_bias": "前の案は「成長・できるようになったこと」に寄っていますが、指定のテーマ（theme_label）とは違います。テーマに沿ってください。",
+    "model_empty": "前の出力が空でした。schema のすべての項目を埋めてください。",
+}
+
+
+def _relation_words(texts: list[str]) -> str:
+    seen: list[str] = []
+    for t in texts:
+        for m in _REL_WORD_RE.findall(str(t or "")):
+            if m not in seen:
+                seen.append(m)
+    return "・".join(seen[:4]) or "入力からは読み取れない（二人の関係一般として考える）"
+
+
+def q4_retry_note(code: str, prev: dict | None, rel: str) -> str:
+    tpl = _Q4_RETRY_NOTES.get(code, "前の案は条件（{code}）を満たしませんでした。ルールに沿って作り直してください。")
+    prev = prev or {}
+    return tpl.format(act=prev.get("act", ""), reason=prev.get("reason", ""), rel=rel, code=code)
+
+
 # ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
 def generate_t3_q4(
     call_fn: Callable[[dict], tuple[str, dict, float]],
@@ -884,6 +931,7 @@ def generate_t3_q4(
     interview: list[str],
     alloc_seed: str,
     avoid: list[str] | None = None,
+    retry_notes: bool | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """第3回答（軽・Q4型）：拒否・静かな希望を尊重し、alloc_seed で角度を輪換して未決定の前向き行為を一つ加える。"""
     flat_all = " ".join([str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])])
@@ -898,7 +946,18 @@ def generate_t3_q4(
     title = act = reason = ""
     accepted = False
 
+    rel_words = _relation_words(list(user_turns) + list(interview or []))
+    prev_cand: dict | None = None
+    rejected_drafts: list[dict[str, str]] = []
+    retry_notes_on = retry_notes is not False
     for attempt in range(2):
+        _retry = {}
+        if reject_reasons and prev_cand:
+            rejected_drafts.append({**prev_cand, "why": reject_reasons[-1]})
+        if reject_reasons:
+            _retry = {"retry_reason": reject_reasons[-1]}
+            if retry_notes_on:
+                _retry["retry_note"] = q4_retry_note(reject_reasons[-1], prev_cand, rel_words)
         got = _call_json(
             call_fn, model, "stim_q4_light", Q4_INSTRUCTIONS,
             {
@@ -909,15 +968,17 @@ def generate_t3_q4(
                 "theme_id": fb["theme"],
                 "theme_label": fb["themeLabel"],
                 "angle_hint": fb["title"],
-                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+                **_retry,
             },
             Q4_SCHEMA,
         )
         if not got:
             reject_reasons.append("model_empty")
+            prev_cand = None
             continue
         c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got["act"]).rstrip("。"))
         c_reason = got["reason"] if got["reason"].endswith("。") else got["reason"] + "。"
+        prev_cand = {"act": c_act, "reason": c_reason}
         if Q4_CRITICISM_RE.search(c_act + c_reason):
             reject_reasons.append("criticism_q1_like")
             continue
@@ -949,6 +1010,8 @@ def generate_t3_q4(
     if not accepted:
         used_fallback = True
         title, act, reason = fb["title"], fb["act"], fb["reason"]
+        if prev_cand and reject_reasons:
+            rejected_drafts.append({**prev_cand, "why": reject_reasons[-1]})
 
     head = f"{act}ことにします。{reason}この前提で進めます。"
     card_meaning = f"{reason_core(reason)}とAIが考え、{act}形を加えています。"   # c9：「考えましたというAIの考え」の重複をなくす
@@ -985,6 +1048,9 @@ def generate_t3_q4(
         "flatLen": len(flat_all),
     }
     log["freeasyRef"] = FREEASY_REF["T3"]
+    log["retryNotes"] = retry_notes_on
+    log["relationWords"] = rel_words
+    log["rejectedDrafts"] = rejected_drafts[:3]
     return info, log
 
 

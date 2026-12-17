@@ -104,7 +104,8 @@ PROTOCOLS["ab-q485"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSe
 PROTOCOLS["ab-q483"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSet="q483")
 PROTOCOL_FORMAL = "ab-q485"   # ?protocol=main は旧 main-v2 互換のため維持、新規通し試験の推奨第一候補は ab-q485
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
-                 "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly", "allocationSeed"}
+                 "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly", "allocationSeed",
+                 "cxQ4Retry"}   # c17：比較用。試験用の番号でだけ効く（下の generate_t3_q4 の呼び出し）
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
 _PROTOCOL_SIDS: set[str] = set()
 _PROTOCOL_LOCK = threading.Lock()
@@ -7076,6 +7077,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 _q485_av4 = [r["title"] for r in standing_requests(_q485_ut4) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
                 arc6_info, q485_log = arc6_q485_module().generate_t3_q4(
                     call_model, analysis_model, _q485_ut4, _iv, alloc_seed, avoid=_q485_av4,
+                    # c17（孔 12/17 17:32）：退回の理由を言葉で渡して書き直させる。既定でオン。試験用の番号だけ cxQ4Retry: "off" で従来（符号だけ）
+                    retry_notes=not (str(body.get("cxQ4Retry", "")) == "off" and str(session_id).upper().startswith(TEST_ID_PREFIXES)),
                 )
             if arc6_info is None and arc6_rev_on(body, session_id) and not cx_iso(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）。iso では使わない（B は触れていない事柄の決定だけ）
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
