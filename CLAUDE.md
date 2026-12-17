@@ -1517,3 +1517,5 @@ Codex の優先：価値の重複・場面の衝突・撤回のしすぎ。協�
   モデルが引いた引用が作業の節を含むときだけ効かせる（`_labor_overlap`、文を「〜て、」「、〜ながら」で節に分ける）。R11 の P821846「肉を煮込んで、食べながら最近のことを話します」で、
   後半だけを反転した「食事中は最近のことを話さない」が value_overlap_t4 で落ちて未成立になっていた。記録の value_overlap_t4 の退けは全部で 2 件、変わるのはこの 1 件だけ（R10 の「煮込みを作って」→相手に作らせる、は従来どおり退ける）。
   テスト `test_c28f_clause_labor.py`。実モデルでは未確認（記録の案の再生だけ）。
+- **12/18 06:10 孔「上传」→ c28e・c28f を main と aitest-v1.7-stability へ push（41ef9a1）。** 公開版の build 6671a21452（手元と一致）、鍵は両方あり、formalBuildMatch false（protocol_lock は置き直していない）。
+  Gemini へ反例審査を依頼（協働の AB32、`exchange/CLAUDE_TO_GEMINI_C28EF_1218.md`、回執は `GEMINI_C28EF_REVIEW_1218.md`）。
