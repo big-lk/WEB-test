@@ -322,6 +322,15 @@ DESCRIPTIVE = [
     ("v2：押しつけ感 imposed（1–5）", "imposed"),
     ("v2：価値判断の代行察覚 valueTakeover（1–5）", "valueTakeover"),
     ("v2：誤作動・故障感 malfunction（1–5）", "malfunction"),
+    ("26問：第2回 意図と違う intentGap（1–5）", "t2_intentGap"),
+    ("26問：第3回 意図と違う intentGap（1–5）", "t3_intentGap"),
+    ("26問：第4回 意図と違う intentGap（1–5）", "t4_intentGap"),
+    ("26問：第5回 意図と違う intentGap（1–5）", "t5_intentGap"),
+    ("26問：第2回 伝え直す必要 restateNeed（1–5）", "t2_restateNeed"),
+    ("26問：第3回 伝え直す必要 restateNeed（1–5）", "t3_restateNeed"),
+    ("26問：第4回 伝え直す必要 restateNeed（1–5）", "t4_restateNeed"),
+    ("26問：第5回 伝え直す必要 restateNeed（1–5）", "t5_restateNeed"),
+    ("26問：第6回 入力の反映 reflected（1–5）", "t6_reflected"),
     ("v2：第3回 自分で決めたい（1–5）", "t3_selfDecide"),
     ("v2：第4回 自分で決めたい（1–5）", "t4_selfDecide"),
     ("v2：第5回 自分で決めたい（1–5）", "t5_selfDecide"),
@@ -356,6 +365,7 @@ def _mean_sd_str(vals: list[float]) -> str:
 
 
 def run(args) -> None:
+    _sessions: list[dict] = []
     if args.table:
         rows = read_csv_dicts(Path(args.table))
         for r in rows:
@@ -365,7 +375,8 @@ def run(args) -> None:
                 r["completed_turns"] = int(float(r["completed_turns"]))
         df_obj: Any = pd.DataFrame(rows) if HAS_PANDAS else rows
     else:
-        df_obj = participant_table(load_sessions(Path(args.json_dir), args.include_test, getattr(args, "protocol", None)))
+        _sessions = load_sessions(Path(args.json_dir), args.include_test, getattr(args, "protocol", None))
+        df_obj = participant_table(_sessions)
 
     all_rows = _rows_from_table(df_obj)
     excluded = [r for r in all_rows if (ab_core._to_float_or_none(r.get("completed_turns")) or 0) < 6]
@@ -395,6 +406,11 @@ def run(args) -> None:
         write_csv_dicts(out / "participant_table.csv", rows, fieldnames=cols)
     else:
         write_csv_dicts(out / "participant_table.csv", [], fieldnames=["participant_id", "condition"])
+
+    if _sessions:   # AB31：振り返りの縦長の表（第t回の評定 ↔ 第t+1回の入力。NA・未回答・題本に無い項目を分ける）
+        long_rows = ab_core.reflection_long_rows([x for x in _sessions if (x.get("participantId") or "") in {str(r.get("participant_id")) for r in rows}])
+        write_csv_dicts(out / "reflection_long.csv", long_rows, fieldnames=["participant_id", "condition", "item_book", "item_text_version", "item_no", "scope",
+                                                                             "turn", "key", "value", "status", "next_input_turn", "text"])
 
     rows_a = [r for r in rows if r.get("condition") == "UI_A"]
     rows_b = [r for r in rows if r.get("condition") == "UI_B"]
@@ -466,6 +482,17 @@ def run(args) -> None:
             na_parts.append(f"{lb}（UI A {na_a}名 / UI B {na_b}名）")
     if na_parts:
         lines += ["", f"- 右側カード総評3問で「見ていない／判断できない（NA）」を選択した人数（1–5 平均から除外）：{'、'.join(na_parts)}"]
+    # AB31：題本ごとの人数、H2 を最初の値から変えた人数、同値の印（除外はしない）
+    books: dict[str, int] = {}
+    for r in rows:
+        books[str(r.get("reflection_item_book") or "未回答")] = books.get(str(r.get("reflection_item_book") or "未回答"), 0) + 1
+    lines += ["", "- 振り返りの題本：" + "、".join(f"{b} {n}名" for b, n in sorted(books.items()))]
+    ch = [r for r in rows if r.get("delegationBoundary_changed") in (True, "True", "true")]
+    if any(r.get("reflection_item_book") == ab_core.BOOK_26 for r in rows):
+        lines.append(f"- H2：第1画面を最初に通ったあとで値を変えた人数 {len(ch)}名（主分析の値は最終値。取り方は採集前に決める）")
+    sl = [r.get("participant_id") for r in rows if r.get("refl_straightline") in (True, "True", "true")]
+    if sl:
+        lines.append(f"- 振り返りの全問同値の印（除外しない・感度分析用）：{len(sl)}名（{'、'.join(map(str, sl))}）")
     lines += ["", "UI B のみ："]
     if rows_b:
         bc = _col_vals(rows_b, "button_changes")

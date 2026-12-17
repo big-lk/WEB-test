@@ -21,6 +21,40 @@ VALID_TURNS = {1, 2, 3, 4, 5, 6}
 V2_OVERALL_KEYS = ("involve", "correctable", "lead", "meaning", "continueUse", "irritation", "imposed", "valueTakeover", "malfunction")
 V2_TURN_KEYS = ("reflected", "misread", "aiDecided", "selfDecide", "needRevision")
 V1_TURN_KEYS = ("reflected", "partialUptake", "proxyPriority", "easyNext", "needRevision")
+# 12/18 AB31：26 問の題本（q485-26）。第2〜5回は 4 問、第6回は reflected の 1 問、全体は H2 を含む 9 問。
+# 新しい 2 問（intentGap・restateNeed）は旧キー（misread・needRevision）に流用しない。
+BOOK_26 = "q485-26"
+V26_TURN_KEYS = ("intentGap", "aiDecided", "selfDecide", "restateNeed")
+V26_TURN_TURNS = (2, 3, 4, 5)
+V26_FINAL_KEYS = ("reflected",)
+V26_OVERALL_KEYS = ("delegationBoundary", "involve", "lead", "meaning", "understanding", "noticeGap", "nextInput", "valueTakeover", "malfunction")
+STRAIGHTLINE_MIN_TURN = 10   # 逐回の数値がこの数以上あり、すべて同じ値のとき印を付ける（除外はしない）
+STRAIGHTLINE_MIN_OVERALL = 6
+
+
+def reflection_book(ref: dict | None) -> str:
+    """振り返りの題本を返す：q485-26／v2-38（c1〜c5）／v1／空（未回答）。旧版は旧の項目表で読む。"""
+    ref = ref or {}
+    if not ref:
+        return ""
+    if ref.get("itemBook") == BOOK_26 or any("intentGap" in (r or {}) or "restateNeed" in (r or {}) for r in ref.get("rounds", [])):
+        return BOOK_26
+    if ref.get("version") == "v2":
+        return "v2-38"
+    if ref.get("version") == "v1":
+        return "v1"
+    return str(ref.get("version") or "")
+
+
+def reflection_items_of(book: str) -> tuple[list[tuple[int, str]], list[str]]:
+    """題本ごとの（回, 項目）の並びと全体項目。同値チェックと読み戻しに使う。"""
+    if book == BOOK_26:
+        turn = [(t, k) for t in V26_TURN_TURNS for k in V26_TURN_KEYS] + [(6, k) for k in V26_FINAL_KEYS]
+        return turn, list(V26_OVERALL_KEYS)
+    if book == "v1":
+        return [(t, k) for t in (2, 3, 4, 5, 6) for k in V1_TURN_KEYS], ["understanding", "noticeGap", "nextInput", "delegationBoundary"]
+    return ([(t, k) for t in (2, 3, 4, 5, 6) for k in V2_TURN_KEYS],
+            ["understanding", "noticeGap", "nextInput", "delegationBoundary", *V2_OVERALL_KEYS])
 
 
 def _is_nan(v: Any) -> bool:
@@ -242,6 +276,7 @@ def build_participant_rows(sessions: list[dict]) -> list[dict[str, Any]]:
             "stimulus_version": meta.get("stimulusVersion", ""),
             "closing_version": meta.get("closingVersion", ""),
             "reflection_version": ref.get("version"),
+            "reflection_item_book": reflection_book(ref),
             # c9（Codex 09:53）：同じ v2 でも文の版が違う／後端の版が途中で変わった／第3〜5回の刺激の成立を、行に残す
             "reflection_item_text_version": ref.get("itemTextVersion") or "",
             "backend_fingerprints": "|".join(sorted({str((r.get("aiMeta") or {}).get("protocolBuild") or "") for r in s.get("rounds", []) if (r.get("aiMeta") or {}).get("protocolBuild")})),
@@ -280,15 +315,62 @@ def build_participant_rows(sessions: list[dict]) -> list[dict[str, Any]]:
         for t in (2, 3, 4, 5, 6):
             for k in V2_TURN_KEYS:
                 row[f"t{t}_{k}"] = reflection_item(s, t, k)
+        # AB31：26 問の題本の新しい 2 問（第2〜5回）。旧の題本では空欄
+        for t in V26_TURN_TURNS:
+            for k in ("intentGap", "restateNeed"):
+                row[f"t{t}_{k}"] = reflection_item(s, t, k)
+        book = row["reflection_item_book"]
+        # H2：最終値を delegationBoundary に置く。第1画面を最初に通ったときの値と、変えたかも残す（主分析の取り方は孔が採集前に決める）
+        row["delegationBoundary_first"] = ref.get("delegationBoundaryFirst") if book == BOOK_26 else None
+        row["delegationBoundary_changed"] = ref.get("delegationBoundaryChanged") if book == BOOK_26 else None
+        row["refl_answered"] = ref.get("answeredCount")
+        row["refl_na_count"] = ref.get("naCount")
         # 12/17 c22（TEST-1217B：各回の 25 問がすべて 3、全体の 13 問がすべて 4）：同じ値の並べ打ちを記録する（除外はしない。感度分析用）
-        _tv = [_to_float_or_none(row.get(f"t{t}_{k}")) for t in (2, 3, 4, 5, 6) for k in V2_TURN_KEYS]
-        _ov = [_to_float_or_none(row.get(k)) for k in V2_OVERALL_KEYS]
+        # AB31：題本ごとの項目で数える（26 問の題本は逐回 17、全体 9。NA は数値に入れない）
+        if book == BOOK_26:
+            turn_items, overall_items = reflection_items_of(book)
+        else:   # 旧の題本は従来どおりの数え方（結果を変えない）
+            turn_items, overall_items = [(t, k) for t in (2, 3, 4, 5, 6) for k in V2_TURN_KEYS], list(V2_OVERALL_KEYS)
+        _tv = [_to_float_or_none(reflection_item(s, t, k)) for t, k in turn_items]
+        _ov = [_to_float_or_none(ref.get(k)) for k in overall_items]
         _tv = [v for v in _tv if v is not None]; _ov = [v for v in _ov if v is not None]
+        row["refl_turn_n"] = len(_tv)
+        row["refl_overall_n"] = len(_ov)
         row["refl_turn_distinct"] = len(set(_tv)) if _tv else None
         row["refl_overall_distinct"] = len(set(_ov)) if _ov else None
-        row["refl_straightline"] = bool((len(_tv) >= 10 and len(set(_tv)) == 1) or (len(_ov) >= 6 and len(set(_ov)) == 1)) if (_tv or _ov) else None
+        row["refl_straightline"] = bool((len(_tv) >= STRAIGHTLINE_MIN_TURN and len(set(_tv)) == 1) or (len(_ov) >= STRAIGHTLINE_MIN_OVERALL and len(set(_ov)) == 1)) if (_tv or _ov) else None
         rows.append(row)
     return rows
+
+
+def reflection_long_rows(sessions: list[dict]) -> list[dict[str, Any]]:
+    """振り返りの各回の項目を縦長に並べる。第t回の評定は第t+1回の入力と対応（第6回は次の入力なし）。
+    NA は value 空・status=not_viewed_na、未回答は status=missing、題本に無い項目は出さない。"""
+    out: list[dict[str, Any]] = []
+    for s in sessions:
+        ref = s.get("reflection") or {}
+        book = reflection_book(ref)
+        if not book:
+            continue
+        turn_items, overall_items = reflection_items_of(book)
+        if book != BOOK_26:   # 旧の題本は記録にある回だけ
+            present = {r.get("turn") for r in ref.get("rounds", [])}
+            turn_items = [(t, k) for t, k in turn_items if t in present]
+        texts = ref.get("itemTexts") or {}
+        nos = {(it.get("turn"), it.get("key")): it.get("no") for it in ref.get("items") or []}
+        for t, k in turn_items:
+            v = reflection_item(s, t, k)
+            out.append({"participant_id": s.get("participantId", ""), "condition": s.get("condition", ""), "item_book": book,
+                        "item_text_version": ref.get("itemTextVersion") or "", "item_no": nos.get((t, k), ""), "scope": "turn",
+                        "turn": t, "key": k, "value": v if v != "NA" else "", "status": "not_viewed_na" if v == "NA" else ("scored" if _to_float_or_none(v) is not None else "missing"),
+                        "next_input_turn": t + 1 if t < 6 else "", "text": texts.get(k, "")})
+        for k in overall_items:
+            v = ref.get(k)
+            out.append({"participant_id": s.get("participantId", ""), "condition": s.get("condition", ""), "item_book": book,
+                        "item_text_version": ref.get("itemTextVersion") or "", "item_no": nos.get((None, k), ""), "scope": "overall",
+                        "turn": "", "key": k, "value": v if v != "NA" else "", "status": "not_viewed_na" if v == "NA" else ("scored" if _to_float_or_none(v) is not None else "missing"),
+                        "next_input_turn": "", "text": texts.get(k, "")})
+    return out
 
 
 # ------------------------------------------------------------------ H1 严格盲判校验

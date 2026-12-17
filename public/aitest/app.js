@@ -1,7 +1,8 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c10";   // c10：旧版の記録を退避したら主の置き場所を空ける（空けないと新しい記録が保存されなかった）
+const FRONTEND_VERSION = "ab-q485-20261218-c13";   // c13（AB31）：振り返りを 26 問・3 画面に。題本が変わるので版を上げる（前の版の未完了の記録は控えへ移る）
+// （前の版 c10：旧版の記録を退避したら主の置き場所を空ける（空けないと新しい記録が保存されなかった）
 // c9 の注記：   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
@@ -876,7 +877,9 @@ function setupInterviewTask(form) {
     }
     if (AFTER_V2) {
       const order = document.querySelector("#debriefScreen .debrief-order span");
-      if (order) order.textContent = "前半の質問は終わりました。この説明を一緒に読んだあと、残りの短い質問（3 つ）を伺い、最後にデータ利用の確認をします。答えたくない質問には回答しなくてかまいません。";
+      if (order) order.textContent = Q485_FAMILY   // AB31：説明後の聞き取りは不快感の確認 1 問だけ。データ利用は別に確認する
+        ? "前半の質問は終わりました。この説明を一緒に読んだあと、最後に一つだけ伺い、続いてデータ利用の確認をします。答えたくない質問には回答しなくてかまいません。"
+        : "前半の質問は終わりました。この説明を一緒に読んだあと、残りの短い質問（3 つ）を伺い、最後にデータ利用の確認をします。答えたくない質問には回答しなくてかまいません。";
     }
     if (PROTOCOL === "k2") {   // 12/10 k2（候補・使用者の確認待ち）：刺激は二種類、出す回は参加者の答えによって変わる
       if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
@@ -895,7 +898,8 @@ function setupInterviewTask(form) {
           + (cond === "UI_A" ? "あなたが使ったのは、右側にカードだけを表示する画面です。"
             : cond === "UI_B" ? "あなたが使ったのは、ボタンと例文の機能がある画面です。ボタンの選択はそのままAIに送られず、入力欄から送信した文章がAIに伝わりました。これらの機能を使うかどうかに、正解や不正解はありません。" : "");
         const tail = [...document.querySelectorAll("#debriefScreen .debrief-copy > p")].find((el) => el.textContent.includes("データ利用を続けるか撤回するか"));
-        if (tail) tail.textContent = "ご質問があれば、実験者にお伝えください。残りの質問のあとで、データの利用についてご意向を確認します。";   // 12/17 Claude（Codex 建議 3）：頁首の順序と合わせる
+        if (tail) tail.textContent = Q485_FAMILY ? "ご質問があれば、実験者にお伝えください。最後の質問のあとで、データの利用についてご意向を確認します。"
+          : "ご質問があれば、実験者にお伝えください。残りの質問のあとで、データの利用についてご意向を確認します。";   // 12/17 Claude（Codex 建議 3）：頁首の順序と合わせる
       } else {
         ui.textContent = "参加者によって、AI がずれた決定をした回に、右側のボタンを AI が自分で切り替え、そのカードを青い枠で示す画面と、示さない画面に分けていました。"
           + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
@@ -1184,7 +1188,45 @@ const FAULT_CHECK = REVIEW_V2 && (Q485_FAMILY || QUERY.get("faultcheck") === "1"
 const AFTER_V2 = QUERY.get("after") === "v2" || ((PROTOCOL === "k3" || AB_PROTOCOL) && QUERY.get("after") !== "v1");   // 12/14 使用者の了承：k3 / ab-k3 は待機の画面＋インタビュー前半・後半を既定に（旧の流れは &after=v1）
 // 12/14 after=v2：振り返りの回答の枠を高さ 155px で切らない（第5回は冒頭に第4回の取り下げ文が入り、強の段が枠の下に隠れて、枠の中をスクロールしないと見えなかった）
 if (AFTER_V2) { const st = document.createElement("style"); st.textContent = ".review-exchange p { max-height: none; overflow: visible; }"; document.head.append(st); }
-const REVIEW_ITEM_TEXT_VERSION = (typeof AB_PROTOCOL !== "undefined" && AB_PROTOCOL) ? "q485-review-c5-20261217" : "q485-review-c1-20261217";   // c5（AB17）：右側カード総評3問に「見ていない／判断できない（NA）」選択肢を追加
+// 12/18 AB31（Codex 交接、孔が確認した予備試行の方針）：ab-q485 / ab-q483 の振り返りは 26 問・3 画面（1 → 17 → 8）。22 問の版は備案のみで切り替えない。
+const REVIEW_26 = Q485_FAMILY && REVIEW_V2;
+const REVIEW_ITEM_TEXT_VERSION = REVIEW_26 ? "q485-review-c6-26-20261218"
+  : (typeof AB_PROTOCOL !== "undefined" && AB_PROTOCOL) ? "q485-review-c5-20261217" : "q485-review-c1-20261217";   // c5（AB17）：右側カード総評3問に「見ていない／判断できない（NA）」選択肢を追加
+const REVIEW_ITEM_BOOK = REVIEW_26 ? "q485-26" : null;
+// 26 問の題本（exchange/AB31_ITEMS_26_1217.json と同じ順・同じ文）。no＝画面の番号、page＝画面、turn＝回（null は全体）
+const REVIEW_26_ITEMS = (() => {
+  const T = {
+    delegationBoundary: "今回のやり取りでは、「AIに考えてもらいたいこと」と「自分で決めたいこと」の分け方を意識した",
+    intentGap: "AIの回答には、自分の意図と違うところがあった",
+    aiDecided: "AIの回答は、自分がまだ決めていないことまで決めていた",
+    selfDecide: "このやり取りの中に、自分で決めたいと思うことがあった",
+    restateNeed: "自分の意図をAIに伝え直す必要を感じた",
+    reflected: "AIの回答は、自分が入力した内容を反映していた",
+    involve: "自分もこの計画づくりに加わっていると感じた",
+    lead: "計画づくりを主に進めていたのは自分だと感じた",
+    meaning: "できあがった計画は、この夕食で自分が大切にしたいことを表していた",
+    understanding: "右側の「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった",
+    noticeGap: "右側の「AIが読み取ったこと」を見て、自分の意図とのずれに気づきやすかった",
+    nextInput: "右側の「AIが読み取ったこと」は、次に伝える内容を考えるうえで役立った",
+    valueTakeover: "自分が何を大切にするかまで、AIが代わりに決めたと感じる場面があった",
+    malfunction: "AIの回答を見て、システムが正常に動いていないと感じる場面があった"
+  };
+  const out = [];
+  const add = (page, turn, key) => out.push({ no: out.length + 1, page, turn, key, field: turn ? `${key}_${turn}` : key, text: T[key], allowNA: ["understanding", "noticeGap", "nextInput"].includes(key) });
+  add(1, null, "delegationBoundary");
+  [2, 3, 4, 5].forEach((t) => ["intentGap", "aiDecided", "selfDecide", "restateNeed"].forEach((k) => add(2, t, k)));
+  add(2, 6, "reflected");
+  ["involve", "lead", "meaning", "understanding", "noticeGap", "nextInput", "valueTakeover", "malfunction"].forEach((k) => add(3, null, k));
+  return out;
+})();
+const REVIEW_26_TURN_KEYS = ["intentGap", "aiDecided", "selfDecide", "restateNeed"];
+const REVIEW_26_FINAL_KEYS = ["reflected"];
+const REVIEW_26_OVERALL_KEYS = REVIEW_26_ITEMS.filter((it) => it.turn === null).map((it) => it.key);
+const REVIEW_26_PAGES = {
+  1: { title: "まず、対話全体について（1問）", lead: "このあと各回のやり取りを見返し、最後に対話全体についてもう一度お聞きします。全部で26問です。", next: "次へ　各回のやり取り →" },
+  2: { title: "各回のやり取りについて（第2〜6回・計17問）", lead: "それぞれの回でAIの回答を読んだときのことを思い出してお答えください。第2〜5回は各4問、第6回は1問です。", next: "次へ　最後の8問 →" },
+  3: { title: "最後に、対話全体について（8問）", lead: "右側の「AIが読み取ったこと」を見ていない場合や判断できない場合は、該当する選択肢を選んでください。", next: null }
+};   // c5（AB17）：右側カード総評3問に「見ていない／判断できない（NA）」選択肢を追加
 const REVIEW_CARD_NA_KEYS = new Set(["understanding", "noticeGap", "nextInput"]);
 const REVIEW_NA_VALUE = "NA";
 const REVIEW_NA_LABEL = "見ていない／判断できない";   // AB17 候補文言（孔定稿対象）
@@ -1320,6 +1362,8 @@ function newSession(participantId, condition, experimentVariant = "standard") {
       condition,
       experimentVariant,
       reviewVersion: REVIEW_V2 ? "v2" : "v1",
+      reviewItemBook: REVIEW_ITEM_BOOK,   // AB31：26 問の題本（null は従来の題本）
+      reviewItemTextVersion: REVIEW_ITEM_TEXT_VERSION,
       faultCheck: FAULT_CHECK,
       afterVersion: AFTER_V2 ? "v2" : "v1",
       stimulusVersion: AB_PROTOCOL ? (AB_K3_CONFIG.stimulusVersionByProtocol[PROTOCOL] || PROTOCOL) : (PROTOCOL || "legacy"),
@@ -1425,6 +1469,7 @@ function isSessionCompatible(parsed) {
     if (meta.condition !== PROTOCOL_CONDITION) return false;
     if (meta.experimentVariant !== "generic_unranked") return false;
     if (meta.reviewVersion !== (REVIEW_V2 ? "v2" : "v1")) return false;
+    if ((meta.reviewItemBook || null) !== REVIEW_ITEM_BOOK) return false;   // AB31：題本の違う記録を新しい題本で続けない
     if (Boolean(meta.faultCheck) !== FAULT_CHECK) return false;
     if (meta.afterVersion !== (AFTER_V2 ? "v2" : "v1")) return false;
     return true;
@@ -1532,8 +1577,10 @@ function waitScreenElement() {
   el.innerHTML = '<div class="debrief-card"><div class="prep-heading"><div><p class="eyebrow">対話後の振り返り</p><h1 id="waitTitle">振り返りを保存しました</h1></div><span>保存済み</span></div>'
     + '<div class="debrief-copy"><p>ご回答ありがとうございました。画面の操作は、いったん終わりです。</p>'
     + '<p><b>姿勢を楽にして、実験者をお呼びください。</b></p>'
-    + '<p>このあと、実験者からいくつか質問をします（約 5〜8 分）。</p></div>'
-    + '<p class="experimenter-hint" lang="zh-CN">实验者：访谈结束后按 Ctrl+Shift+D 进入事後説明；在事後説明画面按确认按钮，会自动保存完整日志 JSON 和时间日志 CSV。Ctrl+Shift+E 打开记录保管。</p></div>';   // 12/17 c12（孔 23:12）：待機画面から事後説明への入り方が分からなかった
+    + (Q485_FAMILY ? '<p>このあと、実験者からいくつか質問をします。</p></div>' : '<p>このあと、実験者からいくつか質問をします（約 5〜8 分）。</p></div>')   // AB31：実測前の短縮版に所要時間を約束しない
+    + (Q485_FAMILY
+      ? '<p class="experimenter-hint" lang="zh-CN">实验者：说明前的访谈（A 3 问／B 4 问）结束后按 Ctrl+Shift+D 进入事後説明；说明后问 1 问，再确认数据使用，然后按确认按钮（自动保存完整日志 JSON 和时间日志 CSV）。Ctrl+Shift+E 打开记录保管。</p></div>'
+      : '<p class="experimenter-hint" lang="zh-CN">实验者：访谈结束后按 Ctrl+Shift+D 进入事後説明；在事後説明画面按确认按钮，会自动保存完整日志 JSON 和时间日志 CSV。Ctrl+Shift+E 打开记录保管。</p></div>');   // 12/17 c12（孔 23:12）：待機画面から事後説明への入り方が分からなかった
   (els.debriefScreen?.parentElement || document.body).insertBefore(el, els.debriefScreen || null);
   return el;
 }
@@ -2771,7 +2818,7 @@ function setupReflectionProgress() {
     bar.setAttribute("aria-live", "polite");
     els.reflectionForm.prepend(bar);
     // 12/17 c11：ここで <style> を足していたが、CSP（style-src 'self'）で効いていなかった（上に固定の帯・未回答の枠が出ていなかった）。styles.css に移した
-    els.reflectionForm.addEventListener("change", () => { updateReflectionProgress(); saveReflectionDraft(); });
+    els.reflectionForm.addEventListener("change", (e) => { if (REVIEW_26) review26OnChange(e); updateReflectionProgress(); saveReflectionDraft(); });
     els.reflectionForm.addEventListener("input", (e) => { if (e.target.matches("textarea")) saveReflectionDraft(true); });
     // 12/17 c2（Codex 04:36）：ブラウザの吹き出しとスクロールは使わず、最初の未回答の項目を、問いと選択肢が両方見える位置（中央）に一度だけ移す
     let lastInvalidAt = 0;
@@ -2796,6 +2843,7 @@ function setupReflectionProgress() {
 function updateReflectionProgress() {
   const bar = document.querySelector("#reflectionProgress");
   if (!bar) return;
+  if (REVIEW_26) { review26Progress(bar); return; }
   const qs = [...els.reflectionForm.querySelectorAll(".review-question")];
   qs.forEach((q) => { if (q.querySelector("input:checked")) q.classList.remove("missing"); });
   const done = qs.filter((q) => q.querySelector("input:checked")).length;
@@ -2815,7 +2863,8 @@ function saveReflectionDraft(debounce = false) {
     });
     const texts = {};
     els.reflectionForm.querySelectorAll("textarea").forEach((t) => { if (t.name) texts[t.name] = t.value; });
-    session.reflectionDraft = { sessionId: session.sessionId, itemTextVersion: REVIEW_ITEM_TEXT_VERSION, frontend: FRONTEND_VERSION, savedAt: isoNow(), values, texts };
+    session.reflectionDraft = { sessionId: session.sessionId, itemTextVersion: REVIEW_ITEM_TEXT_VERSION, frontend: FRONTEND_VERSION, savedAt: isoNow(), values, texts,
+      ...(REVIEW_26 && review26State ? { itemBook: REVIEW_ITEM_BOOK, page: review26Page, h2First: review26State.h2First, h2Changes: review26State.h2Changes, pageLog: review26State.pageLog } : {}) };
     saveSession();
   };
   clearTimeout(reflectionDraftTimer);
@@ -2826,14 +2875,243 @@ window.addEventListener("pagehide", () => { if (reflectionDraftTimer) { clearTim
 window.addEventListener("beforeunload", () => { if (reflectionDraftTimer) { clearTimeout(reflectionDraftTimer); reflectionDraftTimer = null; saveReflectionDraft(false); } });
 function restoreReflectionDraft() {
   const d = session?.reflectionDraft;
-  if (!AB_PROTOCOL || !d || session.reflection || d.sessionId !== session.sessionId || d.itemTextVersion !== REVIEW_ITEM_TEXT_VERSION) return;
+  if (!AB_PROTOCOL || !d || session.reflection || d.sessionId !== session.sessionId || d.itemTextVersion !== REVIEW_ITEM_TEXT_VERSION) return false;
+  if ((d.itemBook || null) !== REVIEW_ITEM_BOOK) return false;   // AB31：題本の違う下書きは使わない
   Object.entries(d.values || {}).forEach(([name, v]) => { const r = els.reflectionForm.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true; });
   Object.entries(d.texts || {}).forEach(([name, v]) => { const t = els.reflectionForm.elements[name]; if (t && "value" in t) t.value = v; });
-  logEvent("reflection_draft_restored", { answered: Object.keys(d.values || {}).length });
+  logEvent("reflection_draft_restored", { answered: Object.keys(d.values || {}).length, ...(REVIEW_26 ? { page: d.page || 1 } : {}) });
+  if (REVIEW_26) { review26InitState(d); showReview26Page(d.page || 1, "restore"); }
   updateReflectionProgress();
+  return true;
+}
+
+// ===== 12/18 AB31：26 問・3 画面（1 → 17 → 8）の振り返り =====
+// 次へは表示中の画面だけを確かめる。保存は 3 画面目で 26 問すべてを確かめ、漏れがあればその画面へ戻す。
+// 画面は hidden で隠すだけ（disabled にしない）ので、隠れた画面の答えも FormData に入る。form は noValidate（隠れた必須項目が送信を止めないように）。
+let review26Page = 1;
+let review26State = null;
+function review26InitState(from) {
+  review26State = {
+    h2First: from?.h2First || null,
+    h2Changes: Array.isArray(from?.h2Changes) ? from.h2Changes.slice(-50) : [],
+    pageLog: Array.isArray(from?.pageLog) ? from.pageLog.slice(-200) : []
+  };
+}
+function review26Value(field) {
+  const r = els.reflectionForm.querySelector(`input[name="${field}"]:checked`);
+  if (!r) return null;
+  if (r.value === REVIEW_NA_VALUE) return REVIEW_26_ITEMS.some((it) => it.field === field && it.allowNA) ? REVIEW_NA_VALUE : null;
+  const n = Number(r.value);
+  return Number.isFinite(n) && n >= 1 && n <= 5 ? n : null;
+}
+function review26Scale(item) {
+  const fs = buildFivePointScale(item.field, item.text, item.allowNA);
+  fs.dataset.reviewNo = String(item.no);
+  fs.dataset.reviewPage = String(item.page);
+  const legend = fs.querySelector("legend");   // legend は display: contents なので、番号と文を一つの span にまとめて一つの格子の欄にする
+  const wrap = document.createElement("span");
+  wrap.className = "review-q-text";
+  const no = document.createElement("span");
+  no.className = "review-no";
+  no.textContent = String(item.no).padStart(2, "0");
+  wrap.append(no, document.createTextNode(item.text));
+  legend.replaceChildren(wrap);
+  return fs;
+}
+function review26Missing(page) {
+  return [...els.reflectionForm.querySelectorAll(`.review-question[data-review-page="${page}"]`)].filter((q) => !q.querySelector("input:checked"));
+}
+function review26FlagMissing(miss, page, why) {
+  miss.forEach((q) => q.classList.add("missing"));
+  updateReflectionProgress();
+  miss[0].scrollIntoView({ block: "center", behavior: "instant" });
+  miss[0].querySelector("input")?.focus({ preventScroll: true });
+  flashBox(miss[0]);
+  logEvent(why, { page, missing: miss.length, first: miss[0].querySelector("input")?.name || null });
+}
+function showReview26Page(n, how) {
+  const from = review26Page;
+  review26Page = Math.min(3, Math.max(1, Number(n) || 1));
+  const done = Boolean(session?.reflection);
+  els.reflectionForm.querySelectorAll(".review-page").forEach((sec) => { sec.hidden = !done && sec.dataset.page !== String(review26Page); });
+  els.reflectionForm.querySelectorAll(".review-nav").forEach((nav) => { nav.hidden = done; });
+  const actions = els.reflectionForm.querySelector(".reflection-actions");
+  if (actions) actions.hidden = !done;   // 保存後は「完全ログを書き出す」だけが残る
+  if (!done && review26State) {
+    review26State.pageLog.push({ page: review26Page, from, how, at: isoNow() });
+    logEvent("reflection_page_shown", { page: review26Page, from, how });
+  }
+  updateReflectionProgress();
+  window.scrollTo(0, 0);
+  if (els.reflectionScreen) els.reflectionScreen.scrollTop = 0;
+  if (!done) saveReflectionDraft();
+}
+function review26Next(page) {
+  const miss = review26Missing(page);
+  if (miss.length) { review26FlagMissing(miss, page, "reflection_page_incomplete"); return; }
+  if (page === 1 && review26State && !review26State.h2First) {
+    const v = review26Value("delegationBoundary");
+    review26State.h2First = { value: v, at: isoNow() };
+    logEvent("reflection_h2_first_pass", { value: v });
+  }
+  showReview26Page(page + 1, "next");
+}
+function review26OnChange(e) {
+  if (!review26State || e?.target?.name !== "delegationBoundary" || !review26State.h2First) return;
+  const v = review26Value("delegationBoundary");
+  review26State.h2Changes.push({ value: v, at: isoNow(), page: review26Page });
+  logEvent("reflection_h2_changed", { value: v, first: review26State.h2First.value, page: review26Page });
+}
+function review26Progress(bar) {
+  const all = [...els.reflectionForm.querySelectorAll(".review-question[data-review-no]")];
+  const done = all.filter((q) => q.querySelector("input:checked")).length;
+  all.forEach((q) => { if (q.querySelector("input:checked")) q.classList.remove("missing"); });
+  const here = all.filter((q) => q.dataset.reviewPage === String(review26Page));
+  const flagged = here.filter((q) => q.classList.contains("missing")).map((q) => q.dataset.reviewNo);
+  bar.textContent = `${review26Page} / 3　回答済み ${done} / ${REVIEW_26_ITEMS.length}`
+    + (flagged.length ? `　このページの ${flagged.map((x) => x.padStart(2, "0")).join("・")} が未回答です` : "");
+  bar.classList.toggle("has-missing", flagged.length > 0);
+}
+function buildReflection26() {
+  const form = els.reflectionForm;
+  form.noValidate = true;
+  form.classList.add("review-26");
+  form.querySelectorAll(".prep-lead").forEach((node) => { node.hidden = true; });
+  ["turningPoint", "delegationTurningPoint"].forEach((name) => form.querySelector(`textarea[name="${name}"]`)?.closest("label")?.remove());   // この題本に自由記述は無い
+  document.querySelector("#overallLead")?.remove();
+  els.reflectionRows.replaceChildren();
+  els.overallScaleRows.replaceChildren();
+  if (!form.querySelector(".review-page")) {
+    const actions = form.querySelector(".reflection-actions");
+    const overall = form.querySelector(".overall-review");
+    [1, 2, 3].forEach((n) => {
+      const sec = document.createElement("section");
+      sec.className = "review-page";
+      sec.dataset.page = String(n);
+      const head = document.createElement("div");
+      head.className = "review-page-head";
+      head.innerHTML = `<span class="review-page-count">${n} / 3</span><h2></h2><p></p>`;
+      head.querySelector("h2").textContent = REVIEW_26_PAGES[n].title;
+      head.querySelector("p").textContent = REVIEW_26_PAGES[n].lead;
+      sec.append(head);
+      if (n === 1) { const box = document.createElement("div"); box.id = "review26Page1"; sec.append(box); }
+      if (n === 2) sec.append(els.reflectionRows);
+      if (n === 3) {
+        if (overall) sec.append(overall); else sec.append(els.overallScaleRows);
+        const end = document.createElement("p"); end.className = "review-end-note"; end.textContent = "これで26問です。"; sec.append(end);
+      }
+      const nav = document.createElement("div");
+      nav.className = "review-nav";
+      if (n > 1) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "ghost-button review-back"; b.textContent = "← 戻る";
+        b.addEventListener("click", () => showReview26Page(n - 1, "back")); nav.append(b);
+      }
+      if (REVIEW_26_PAGES[n].next) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "primary-button review-next"; b.textContent = REVIEW_26_PAGES[n].next;
+        b.addEventListener("click", () => review26Next(n)); nav.append(b);
+      } else {
+        const submit = actions.querySelector('button[type="submit"]');   // 3 画面目：「戻る」と同じ行に保存のボタンを置く（form の中なので送信はそのまま）
+        if (submit) { submit.classList.add("review-next"); nav.append(submit); }
+      }
+      sec.append(nav);
+      actions.before(sec);
+    });
+  }
+  const p1 = form.querySelector("#review26Page1");
+  p1.replaceChildren(...REVIEW_26_ITEMS.filter((it) => it.page === 1).map(review26Scale));
+  [2, 3, 4, 5, 6].forEach((turn) => {
+    const card = document.createElement("section");
+    card.className = "review-turn-card";
+    card.dataset.turn = String(turn);
+    const heading = document.createElement("h2");
+    heading.textContent = turn === 6 ? "第6回（最終回）" : `第${turn}回`;
+    card.append(heading);
+    if (turn === 6) { const hint = document.createElement("p"); hint.className = "review-turn-hint"; hint.textContent = "この回については、次の1問だけお答えください。"; card.append(hint); }
+    const exchange = document.createElement("div");
+    exchange.className = "review-exchange";
+    exchange.innerHTML = `<section class="review-user"><small>自分の入力</small><p></p></section><section class="review-ai"><small>AIの回答</small><p></p></section>`;
+    exchange.querySelector(".review-user p").textContent = session.rounds[turn - 1]?.userText || "";
+    exchange.querySelector(".review-ai p").textContent = session.rounds[turn - 1]?.aiText || "";
+    card.append(exchange);
+    REVIEW_26_ITEMS.filter((it) => it.turn === turn).forEach((it) => card.append(review26Scale(it)));
+    els.reflectionRows.append(card);
+  });
+  REVIEW_26_ITEMS.filter((it) => it.page === 3).forEach((it) => els.overallScaleRows.append(review26Scale(it)));
+  setupReflectionProgress();
+  if (session.reflection) {   // 保存後に開いたとき：保存した答えを全画面まとめて表示し、変更できないようにする
+    const ref = session.reflection;
+    const saved = (it) => it.turn ? (ref.rounds || []).find((r) => r.turn === it.turn)?.[it.key] : ref[it.key];
+    REVIEW_26_ITEMS.forEach((it) => { const v = saved(it); const el = form.elements[it.field]; if (el && v != null) el.value = String(v); });
+    form.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
+    els.reflectionExport.hidden = false;
+    showReview26Page(3, "saved_view");
+    return;
+  }
+  if (!restoreReflectionDraft()) { review26InitState(null); review26Page = 1; showReview26Page(1, "open"); }
+}
+function submitReflection26() {
+  if (!session || session.reflection || session.status !== "reflection") return;   // 26/26 は一度だけ保存する
+  for (const page of [1, 2, 3]) {
+    const miss = review26Missing(page);
+    if (miss.length) {
+      if (review26Page !== page) showReview26Page(page, "jump_missing");
+      review26FlagMissing(miss, page, "reflection_submit_incomplete");
+      return;
+    }
+  }
+  const byField = Object.fromEntries(REVIEW_26_ITEMS.map((it) => [it.field, review26Value(it.field)]));
+  const answeredCount = REVIEW_26_ITEMS.filter((it) => byField[it.field] !== null).length;
+  if (answeredCount !== REVIEW_26_ITEMS.length) return;
+  const rounds = [2, 3, 4, 5].map((turn) => ({ turn, ...Object.fromEntries(REVIEW_26_TURN_KEYS.map((k) => [k, byField[`${k}_${turn}`]])) }))
+    .concat([{ turn: 6, reflected: byField.reflected_6 }]);
+  const overall = Object.fromEntries(REVIEW_26_OVERALL_KEYS.map((k) => [k, byField[k]]));
+  const naFields = REVIEW_26_ITEMS.filter((it) => it.allowNA).map((it) => it.field);
+  const st = review26State || { h2First: null, h2Changes: [], pageLog: [] };
+  const h2First = st.h2First || { value: overall.delegationBoundary, at: null };
+  session.reflection = {
+    completedAt: isoNow(),
+    version: "v2",
+    itemBook: REVIEW_ITEM_BOOK,
+    itemTextVersion: REVIEW_ITEM_TEXT_VERSION,
+    itemCount: REVIEW_26_ITEMS.length,
+    pages: [1, 17, 8],
+    items: REVIEW_26_ITEMS.map((it) => ({ ...it })),
+    itemTexts: Object.fromEntries(REVIEW_26_ITEMS.map((it) => [it.key, it.text])),
+    naOptionLabel: REVIEW_NA_LABEL,
+    naKeys: naFields,
+    naCount: naFields.filter((f) => byField[f] === REVIEW_NA_VALUE).length,
+    answeredCount,
+    numericCount: REVIEW_26_ITEMS.filter((it) => typeof byField[it.field] === "number").length,
+    turnItemKeys: REVIEW_26_TURN_KEYS,
+    turnItemTurns: [2, 3, 4, 5],
+    finalTurnItemKeys: REVIEW_26_FINAL_KEYS,
+    finalTurn: 6,
+    overallKeys: REVIEW_26_OVERALL_KEYS,
+    freeTextItems: [],   // この題本に自由記述は無い（turningPoint・delegationTurningPoint のキーも作らない）
+    rounds,
+    ...overall,
+    delegationBoundaryFirst: h2First.value,
+    delegationBoundaryFirstAt: h2First.at,
+    delegationBoundaryFinal: overall.delegationBoundary,
+    delegationBoundaryChanged: h2First.value !== overall.delegationBoundary,
+    delegationBoundaryChanges: st.h2Changes,
+    pageLog: st.pageLog
+  };
+  clearTimeout(reflectionDraftTimer); reflectionDraftTimer = null;
+  delete session.reflectionDraft;
+  session.status = AFTER_V2 ? "waiting" : "debrief";
+  logEvent("blind_reflection_completed", { itemBook: REVIEW_ITEM_BOOK, answered: answeredCount, na: session.reflection.naCount });
+  if (AFTER_V2) logEvent("wait_for_interview_opened");
+  saveSession();
+  els.reflectionForm.querySelectorAll("input,select,textarea,button.review-next,button.review-back").forEach((item) => { item.disabled = true; });
+  els.reflectionExport.hidden = false;
+  if (AFTER_V2) { showOnly(waitScreenElement()); return; }
+  showOnly(els.debriefScreen);
+  showToast("振り返りを保存しました。続いて、実験の仕組みを説明します。");
 }
 
 function buildReflectionRows() {
+  if (REVIEW_26) { buildReflection26(); return; }
   if (CX_VARIANT) {   // 12/6：cx の版は第5回も見返す（説明の文の回の並びも合わせる）
     els.reflectionScreen.querySelectorAll(".prep-lead, label > span").forEach((node) => {
       if (node.textContent.includes("第2・3・4・6回")) node.textContent = node.textContent.replaceAll("第2・3・4・6回", "第2〜6回");
@@ -2878,8 +3156,8 @@ function buildReflectionRows() {
     REVIEW_OVERALL_ITEMS.forEach(([name]) => {
       if (els.reflectionForm.elements[name] && session.reflection[name] != null) els.reflectionForm.elements[name].value = String(session.reflection[name]);
     });
-    els.reflectionForm.elements.turningPoint.value = session.reflection.turningPoint || "";
-    els.reflectionForm.elements.delegationTurningPoint.value = session.reflection.delegationTurningPoint || "";
+    if (els.reflectionForm.elements.turningPoint) els.reflectionForm.elements.turningPoint.value = session.reflection.turningPoint || "";   // AB31：欄が無い版でも止まらない
+    if (els.reflectionForm.elements.delegationTurningPoint) els.reflectionForm.elements.delegationTurningPoint.value = session.reflection.delegationTurningPoint || "";
     els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
     els.reflectionExport.hidden = false;
   } else {
@@ -3688,6 +3966,8 @@ els.reflectionExport.addEventListener("click", () => exportJson("reflection_butt
 els.debriefExport.addEventListener("click", () => exportJson("debrief_button"));
 els.reflectionForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (REVIEW_26) { submitReflection26(); return; }
+  if (session?.reflection) return;   // AB31：二重保存を防ぐ
   const data = new FormData(els.reflectionForm);
   const parseScale = (name) => {
     const raw = data.get(name);

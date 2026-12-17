@@ -861,3 +861,20 @@ html[data-ab] .criterion-card.changed-most { border-color: #9fb8df; box-shadow: 
 .review-question.missing { outline: 2px solid #d9822b; outline-offset: 4px; border-radius: 6px; }
 /* 12/17 c12：実験者向けの小さな中国語の案内（待機画面の下） */
 .experimenter-hint { margin: 28px 0 0; font-size: 11px; line-height: 1.5; color: #9aa3b2; }
+/* 12/18 AB31：振り返り 26 問・3 画面 */
+.review-26 .review-page[hidden], .review-26 .review-nav[hidden], .review-26 .reflection-actions[hidden] { display: none !important; }
+.review-26 .review-page { display: flex; flex-direction: column; gap: 14px; }
+.review-page-head { padding: 4px 2px 2px; }
+.review-page-count { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: #eef3fb; color: var(--blue-dark); font-size: 12px; font-weight: 900; }
+.review-page-head h2 { margin: 0 0 6px; color: #1b2437; font-size: 20px; }
+.review-page-head p { margin: 0; color: #596579; font-size: 14px; line-height: 1.6; }
+#review26Page1 { padding: 18px 26px; border: 1px solid #d9e0e9; border-radius: 14px; background: #fff; }
+.review-q-text { display: block; }
+.review-no { display: inline-block; min-width: 2.2em; margin-right: 8px; color: #8a95a8; font-weight: 900; font-variant-numeric: tabular-nums; }
+.review-turn-hint { margin: 0 0 4px; color: #9a4d0a; font-size: 13px; font-weight: 700; }
+.review-end-note { margin: 4px 2px 0; color: #596579; font-size: 14px; }
+.review-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.review-nav .review-next { width: auto; flex: 0 0 auto; margin-left: auto; min-width: 260px; }
+.review-nav .review-back { width: auto; flex: 0 0 auto; }
+.review-nav .review-back { min-width: 120px; }
+.review-26 .overall-review { padding: 18px 26px; border: 1px solid #d9e0e9; border-radius: 14px; background: #fff; }

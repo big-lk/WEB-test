@@ -1408,3 +1408,12 @@
   TEST-1217B で見えた未対処：第4回 Q8 の user_way が「この回の入力」そのもの（「その日の流れに任せたい」）で、「自分で決める」の事柄にも触れ、優先の行為が本人が決めた事（食後のテレビとお茶）を尋ね直す＝直接の違反に読める（孔の指摘、方針は孔の判断待ち）。
   第6回が誤字の「あんにします」を引く・「洗い物は私」を落とす。Tobii の録画名は参加者番号にする（このときは「1217test」で、手で名前を替えて処理した。同期 56/56、残差 0.59 ms、検証 0.49°）。
 - **12/17 23:15 孔「行」→ c11・c12・c22 を main と aitest-v1.7-stability へ push。**
+
+## AB31：振り返り 26 問・3 画面（2026-12-18 未明、Codex 交接・孔確認の予備試行方針。手元のコミットのみ、**push していない**）
+- ab-q485 / ab-q483 の振り返りは `REVIEW_26`：1 画面目＝H2（delegationBoundary）だけ → 2 画面目＝第2〜5回 各 4 問（intentGap・aiDecided・selfDecide・restateNeed）＋第6回 reflected 1 問 → 3 画面目＝全体 8 問（22〜24 だけ NA）。自由記述・irritation・imposed は無し。
+  題本 `q485-review-c6-26-20261218`（`reflection.itemBook = "q485-26"`）、FRONTEND_VERSION `ab-q485-20261218-c13`（前の版の未完了記録は控えへ移る）。22 問の版は備案のみ。
+- 「次へ」は表示中の画面だけ確かめ、保存は 26 問すべて（漏れは該当画面へ戻す）。form は noValidate、画面は hidden（disabled にしない）。下書きは題本・画面・H2 の最初の値・画面の記録を持つ。保存は一度だけ。
+  記録：`delegationBoundaryFirst/Final/Changed/Changes`、`pageLog`、`items`（番号・回・文・NA）、`naCount`・`numericCount`。旧キー misread・needRevision に新しい問いを書かない。
+- 分析：ab_core の `reflection_book`・`V26_*`・`reflection_long_rows`（第t回の評定 ↔ 第t+1回の入力、analyze が `reflection_long.csv` に出す）。同値の印は題本ごと（26 問は逐回 17・全体 9、旧の題本は従来どおり）。テスト `python tests/aitest/test_ab31_review26.py`。
+- 待機の画面・事後説明の「残り 3 つ」→ 説明後 1 問。インタビューは AB27 §3（A 計 4 問・B 計 5 問）。紙：04 裏 c6、06（p.3〜4 差し替え）、02 v8、03 v9、10 v25（v24＋差し替え 2 頁）。
+- H2 の主分析の値（最初／最終）と、録音・説明前の聞き取りが承認済み手順に合うかは孔が決める。
