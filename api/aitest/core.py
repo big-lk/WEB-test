@@ -5738,7 +5738,9 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
             and re.search(r"流れで|任せ|そのままで|いいよ|特にない|何でも|なんでも|どっちでも", user_text or "")):
         return None, ["skip_vague"]   # G122（D21|V1c）：中身の無い短い入力に応えようとして、入力に無い段取りを作った
     base_input = payload["input"]
-    for _ in range(2):
+    for _try in range(3 if K3_RESP_GUIDED else 2):
+        if _try == 2:   # c19（孔 12/17 17:59）：二度とも退けられたら、型と候補の文を示して三度目を導く
+            payload = dict(payload, input=base_input + "\n\n" + k3_resp_guided_note(user_text, head, quote, whys))
         try:
             txt, _raw, _lat = call_model(payload)
         except Exception as exc:   # noqa: BLE001
@@ -5757,6 +5759,19 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 
 
 K3_RESP_RETRY_NOTES_ON = True
+K3_RESP_GUIDED = True
+
+
+def k3_resp_guided_note(user_text: str, head: str, quote: str, whys: list[str]) -> str:
+    """三度目の型：入力の文のうち、この回の決定・採らない希望と語の重ならないものを候補として示し、その語をそのまま使う一文を書かせる。"""
+    hb = _k3_bigrams(re.sub(r"\s", "", (head or "") + (quote or "")))
+    sents = [x.strip() for x in re.split(r"(?<=[。！!？?\n])", user_text or "") if len(x.strip()) >= 6]
+    free = [x for x in sents if len(_k3_bigrams(x) & hb) <= 1][:3] or sents[:2]
+    cands = "／".join(f"「{x[:60]}」" for x in free)
+    return ("【最後の試行・型どおりに】これまでの応答は使えませんでした（" + "・".join(dict.fromkeys(w for w in whys if not w.startswith("call:"))) + "）。"
+            f"次の入力の文から一つ選んでください：{cands}。"
+            "その文にある具体的な語を一つ以上そのまま使い、「〜は、〜にします。」の一文（句点で終わる、70字以内）で、それを当日の計画にどう入れるかを言い切ってください。"
+            "【この回で AI が決めたこと】の事柄には触れない。「無理に」「控えめに」のように決定を和らげる言い方、「反映します」「踏まえます」「〜ですね」、疑問符、「あなた」は使わない。")
 K3_RESP_RETRY_NOTES = {
     "length": "12〜140 字の、句点で終わる短い文にしてください。",
     "intent_denial": "AI の意図について肯定も否定もしないでください（「見落とし」「わざとではない」などは書かない）。入力の中身にだけ応えてください。",
@@ -7857,7 +7872,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     k3_resp_out = None
     if k3_resp_fut is not None:
         try:
-            _rs, _rw = k3_resp_fut.result(timeout=25)
+            _rs, _rw = k3_resp_fut.result(timeout=40)   # c19：三度目の導く試行の分
         except Exception as exc:   # noqa: BLE001
             _rs, _rw = None, [f"wait:{type(exc).__name__}"]
         k3_resp_out = {"text": _rs, "fails": _rw, **({"drafts": _k3_drafts[:2]} if _k3_drafts else {})}

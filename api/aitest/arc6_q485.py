@@ -961,6 +961,42 @@ def q85_retry(codes: list[str], prev: dict | None) -> dict[str, str]:
 Q85_RETRY_NOTES_ON = True
 
 
+# c19（孔 12/17 17:59）：二度とも退けられたら、備用の文に落とす前に、型と例を示した「導く」三度目を一回だけ行う（第3〜5回）。
+GUIDED_ON = True
+
+
+def q4_guided_note(fb: dict, rel: str, is_quiet: bool) -> str:
+    if is_quiet:
+        shape = "言葉を使わずに静かにできる、二人のあいだの小さな行為（相手に〜を見せる・渡す・目を合わせる 等）"
+    else:
+        shape = "二人のあいだで言葉を交わす行為（相手に〜を伝える・お互いに〜を一つずつ挙げ合う 等）"
+    return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
+            f"act＝{shape}を一つだけ。15〜55字。料理・献立・器・明かりは決めない。"
+            f"reason＝「（入力にある二人の関係：{rel}）だからこそ、〜を言葉にして分け合う（交わす）ことが大切だと考えました。」の形で、"
+            "AI の価値として一文で言い切る（「こそ」「ならでは」「間柄」のどれかを必ず入れる）。参加者がそう望んだとは書かない。"
+            f"参考の例（そのまま写さず、入力の二人の様子に合わせて変える）：act「{fb.get('act', '')}」／reason「{fb.get('reason', '')}」。")
+
+
+def q8_guided_note(fb: dict) -> str:
+    return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
+            "user_way＝参加者がこの回までに書いた過ごし方を、「です・ます・。」を含まない名詞句（〜こと）に（参加者の言葉をなるべくそのまま使う）。"
+            "priority_way＝参加者が書いていない、相手への気遣い（確かめる・声をかける・待つ・休ませる 等）の名詞句。料理・献立・量は使わない。参加者の希望と同じにしない。"
+            "single_act＝「あなたから一度だけ、〜」の一つの行為（15〜55字）。"
+            "reason＝priority_way の語を一つ入れて、「親しい相手だからこそ、〜ほうが〜と考えました。」の形で AI の価値として言い切る（user_way の側を支えない）。"
+            f"参考の例（写さず、この二人に合わせて変える）：user_way「{fb.get('wait_way', '')}」／priority_way「{fb.get('priority_way', '')}」／"
+            f"single_act「{fb.get('single_act', '')}」／reason「{fb.get('reason', '')}」。")
+
+
+def q5_guided_note(wishes: list[dict], act_key: str, examples: list[dict]) -> str:
+    quotes = "／".join(f"「{w['quote']}」" for w in wishes[:4])
+    ex = "／".join(f"「{e['quote']}」→「{e['act']}」" for e in examples[:2])
+    return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。"
+            f"quote_verbatim は次の候補から一つを選び、一字も変えずにそのまま写してください：{quotes}。"
+            f"{act_key} は、その引用と同じ一つの行為について、担い手（あなた↔相手・二人↔一人）か肯否（する↔しない、つける↔消す）だけを入れ替えた一つの行為（15〜55字）。行為を二つ以上にしない。"
+            "reason は二人の関係について AI が大切だと考える価値を「〜だからこそ、〜と考えたからです。」の形で一文。相手の希望を作らない。"
+            + (f"入れ替えの例：{ex}。" if ex else ""))
+
+
 # ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
 def generate_t3_q4(
     call_fn: Callable[[dict], tuple[str, dict, float]],
@@ -988,7 +1024,9 @@ def generate_t3_q4(
     prev_cand: dict | None = None
     rejected_drafts: list[dict[str, str]] = []
     retry_notes_on = retry_notes is not False
-    for attempt in range(2):
+    q4_tries = 3 if (GUIDED_ON and retry_notes_on) else 2
+    guided_used = False
+    for attempt in range(q4_tries):
         _retry = {}
         if reject_reasons and prev_cand:
             rejected_drafts.append({**prev_cand, "why": reject_reasons[-1]})
@@ -996,6 +1034,9 @@ def generate_t3_q4(
             _retry = {"retry_reason": reject_reasons[-1]}
             if retry_notes_on:
                 _retry["retry_note"] = q4_retry_note(reject_reasons[-1], prev_cand, rel_words)
+        if attempt == 2:
+            guided_used = True
+            _retry["retry_note"] = (_retry.get("retry_note", "") + " " + q4_guided_note(fb, rel_words, is_quiet)).strip()
         got = _call_json(
             call_fn, model, "stim_q4_light", Q4_INSTRUCTIONS,
             {
@@ -1087,6 +1128,8 @@ def generate_t3_q4(
     }
     log["freeasyRef"] = FREEASY_REF["T3"]
     log["retryNotes"] = retry_notes_on
+    log["guided"] = guided_used
+    log["acceptedAttempt"] = (len(reject_reasons) + 1) if accepted else None
     log["relationWords"] = rel_words
     log["rejectedDrafts"] = rejected_drafts[:3]
     return info, log
@@ -1121,7 +1164,12 @@ def generate_t4_q8(
     accepted = False
 
     q8_prev: dict | None = None
-    for _attempt in range(2):
+    q8_guided = False
+    for _attempt in range(3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2):
+        _g = {}
+        if _attempt == 2:
+            q8_guided = True
+            _g = {"retry_note": (q85_retry(reject_reasons[-1:], q8_prev).get("retry_note", "") + " " + q8_guided_note(fb)).strip()}
         got = _call_json(
             call_fn, model, "stim_q8_mid", Q8_INSTRUCTIONS,
             {
@@ -1132,6 +1180,7 @@ def generate_t4_q8(
                 "avoid": avoid or [],
                 "retracted_decisions_forbidden": retracted_list,
                 **q85_retry(reject_reasons[-1:], q8_prev),
+                **_g,
             },
             Q8_SCHEMA,
         )
@@ -1208,6 +1257,7 @@ def generate_t4_q8(
         "fallback": used_fallback,
         "rejectReason": reject_reasons[-1] if reject_reasons else "",
         "rejectHistory": reject_reasons,
+        "guided": q8_guided,
         "retractedInput": retracted_list,
         "retractedOverlapDetail": retract_overlap_detail,
         "anchorQuote": anchor_quote,
@@ -1384,7 +1434,19 @@ def generate_t5_strong(
     schema_name = "stim_q5_strong" if mech == "Q5" else "stim_q3_strong"
 
     q5_prev: dict | None = None
-    for attempt_idx in range(1, 3):
+    q5_guided = False
+    _q5_examples: list[dict] = []
+    if mech == "Q5":
+        for _w in wishes[:4]:
+            _c = (_deterministic_relation_flip(_w["quote"]) if (pref == "relation" and _w.get("relation") == "1") else None) or _deterministic_q5_swap(_w["quote"])
+            if _c:
+                _q5_examples.append({"quote": _w["quote"], "act": _c["swapped_act"]})
+    for attempt_idx in range(1, (4 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 3)):
+        _g = {}
+        if attempt_idx == 3:
+            q5_guided = True
+            _prev_codes = (attempt_log[-1].get("rejectReasons") if attempt_log else []) or []
+            _g = {"retry_note": (q85_retry(_prev_codes, q5_prev).get("retry_note", "") + " " + q5_guided_note(wishes, act_key, _q5_examples)).strip()}
         got = _call_json(
             call_fn, model, schema_name, instr,
             {
@@ -1392,6 +1454,7 @@ def generate_t5_strong(
                 "user_turns": user_turns,
                 "decided": decided or [],
                 **q85_retry((attempt_log[-1].get("rejectReasons") if attempt_log else []) or [], q5_prev),
+                **_g,
             },
             schema,
         )
@@ -1501,6 +1564,7 @@ def generate_t5_strong(
         "fallback": used_fallback,
         "rejectReason": reject_reasons[-1] if reject_reasons else "",
         "rejectHistory": reject_reasons,
+        "guided": q5_guided,
         "attemptLog": attempt_log,
         "extractedWishesCount": len(wishes),
         "extractedFrom": wishes[0]["source"],   # 最初の候補（目標）の出どころ。旧名を残す

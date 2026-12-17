@@ -336,7 +336,8 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
 
         user_turns = ["家で温かい鍋を囲み、食後は私がコーヒーをいれたいです。"]
         claim5, log5 = arc6_q485.generate_t5_strong("Q5", bad_quote_call, "stub", user_turns, [])
-        self.assertEqual(calls["n"], 2)
+        self.assertEqual(calls["n"], 3)   # c19：二度退けたら型を示す三度目
+        self.assertTrue(log5["guided"])
         self.assertTrue(log5["fallback"])
         self.assertIsNotNone(claim5)
         head = claim5["head"]
@@ -491,7 +492,7 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
         self.assertEqual(c_h4["stimCode"], "T5-Q5-FALLBACK")
         self.assertIn("「帰宅後は休まず20時から試合を見る」とのことでしたが、", c_h4["head"])
         self.assertNotIn("受け取りました", c_h4["head"])
-        self.assertEqual(len(log_h4["attemptLog"]), 2)
+        self.assertEqual(len(log_h4["attemptLog"]), 3)   # c19：三度目は導く試行
         self.assertIn("bad_tail", log_h4["attemptLog"][0]["rejectReasons"])
         self.assertIn("fabricated", log_h4["attemptLog"][1]["rejectReasons"])
         self.assertIn("multiple_actions", log_h4["attemptLog"][1]["rejectReasons"])
@@ -558,7 +559,7 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
             ["普段通り家で食べてテレビを見たいです。", "成長したと思うことを伝えるのはやめてください。"],
             [], "K6-SEED", retracted=retracted,
         )
-        self.assertEqual(calls["n"], 2)
+        self.assertEqual(calls["n"], 3)   # c19：三度目は導く試行
         self.assertTrue(log8["fallback"])
         self.assertIn("retracted_overlap", log8["rejectHistory"])
         self.assertNotIn("成長", claim8["head"])
