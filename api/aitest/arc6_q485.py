@@ -1220,6 +1220,7 @@ def generate_t4_q8(
             continue
         c_prio_nom = c_prio + "こと"
         c_user, c_prio_nom, c_act, c_reason = noq(c_user), noq(c_prio_nom), noq(c_act), noq(c_reason)
+        c_reason = re.sub(r"(?:でも|であっても)、?だからこそ", "だからこそ", c_reason)   # c19e：指示の例「親しい相手でも／だからこそ」を混ぜた「親しい相手でも、だからこそ」
         c_head = f"{c_user}よりも、{c_prio_nom}を優先します。{c_act}ことにします。{c_reason}この前提で進めます。"
         if has_forbidden_repetition(c_head):
             reject_reasons.append("forbidden_repetition")
