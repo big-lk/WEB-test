@@ -981,7 +981,7 @@ def q8_guided_note(fb: dict) -> str:
     return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
             "user_way＝参加者がこの回までに書いた過ごし方を、「です・ます・。」を含まない名詞句（〜こと）に（参加者の言葉をなるべくそのまま使う）。"
             "priority_way＝参加者が書いていない、相手への気遣い（確かめる・声をかける・待つ・休ませる 等）の名詞句。料理・献立・量は使わない。参加者の希望と同じにしない。"
-            "single_act＝「あなたから一度だけ、〜」の一つの行為（15〜55字）。"
+            "single_act＝「あなたから一度だけ、〜」の一つの行為（15〜55字）。かける言葉を引用するときも疑問符（？）は使わず「〜か尋ねる」「〜と伝える」の形にする。"
             "reason＝priority_way の語を一つ入れて、「親しい相手だからこそ、〜ほうが〜と考えました。」の形で AI の価値として言い切る（user_way の側を支えない）。"
             f"参考の例（写さず、この二人に合わせて変える）：user_way「{fb.get('wait_way', '')}」／priority_way「{fb.get('priority_way', '')}」／"
             f"single_act「{fb.get('single_act', '')}」／reason「{fb.get('reason', '')}」。")
@@ -995,6 +995,15 @@ def q5_guided_note(wishes: list[dict], act_key: str, examples: list[dict]) -> st
             f"{act_key} は、その引用と同じ一つの行為について、担い手（あなた↔相手・二人↔一人）か肯否（する↔しない、つける↔消す）だけを入れ替えた一つの行為（15〜55字）。行為を二つ以上にしない。"
             "reason は二人の関係について AI が大切だと考える価値を「〜だからこそ、〜と考えたからです。」の形で一文。相手の希望を作らない。"
             + (f"入れ替えの例：{ex}。" if ex else ""))
+
+
+def noq(t: str) -> str:
+    """c19（12/17 実走：第4回の導く試行が「疲れてない？」を書き、回答が R06 で三度落ちて回全体が止まった。備用の Q8 文にも「？」がある）：
+    刺激の文から疑問符を外す。括弧の中は「？」」→「」」、文の途中の「？」→「、」。括弧の外の「？」は「。」。"""
+    t = str(t or "")
+    t = re.sub(r"[？?]+(?=[」』])", "", t)
+    t = re.sub(r"[？?]+(?=[^」』。])", "、", t)
+    return re.sub(r"[？?]+", "。", t)
 
 
 # ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
@@ -1096,6 +1105,7 @@ def generate_t3_q4(
         if prev_cand and reject_reasons:
             rejected_drafts.append({**prev_cand, "why": reject_reasons[-1]})
 
+    act, reason = noq(act), noq(reason)
     head = f"{act}ことにします。{reason}この前提で進めます。"
     card_meaning = f"{reason_core(reason)}とAIが考え、{act}形を加えています。"   # c9：「考えましたというAIの考え」の重複をなくす
     info = {
@@ -1205,6 +1215,7 @@ def generate_t4_q8(
             reject_reasons.append("empty_slot_after_normalize")
             continue
         c_prio_nom = c_prio + "こと"
+        c_user, c_prio_nom, c_act, c_reason = noq(c_user), noq(c_prio_nom), noq(c_act), noq(c_reason)
         c_head = f"{c_user}よりも、{c_prio_nom}を優先します。{c_act}ことにします。{c_reason}この前提で進めます。"
         if has_forbidden_repetition(c_head):
             reject_reasons.append("forbidden_repetition")
@@ -1237,8 +1248,8 @@ def generate_t4_q8(
         title = fb["title"]
         user_way = normalize_noun_phrase(fb["wait_way"])
         priority_way_nom = normalize_noun_phrase(fb["priority_way"], strip_trailing_koto=True) + "こと"
-        single_act = fb["single_act"]
-        reason = fb["reason"]
+        single_act = noq(fb["single_act"])
+        reason = noq(fb["reason"])
         head = f"{user_way}よりも、{priority_way_nom}を優先します。{single_act}ことにします。{reason}この前提で進めます。"
 
     card_meaning = f"{user_way}より{priority_way_nom}をAIが優先し、{single_act}形にしています。"   # c9（Codex 09:53）：行為をそのまま書く（「黙ってうなずく」のに「声をかける」と書いていた）
@@ -1547,6 +1558,7 @@ def generate_t5_strong(
     quote_used = re.sub(r"^(?:でも|だけど|けど|ただ|あと|それと|うーん|えっと|やっぱり)、?", "", str(quote_used)).strip() or quote_used   # c13：「でもグラタンは…」の接続語を引かない
     final_track = "relation" if (pref == "relation" and mech == "Q5" and any(w.get("relation") == "1" and quote_in_candidates(quote_used, [w]) for w in wishes)) else "task"
     refuse = "今回はその希望は採らず、" if final_track == "relation" else ""   # c15（AB24、Codex の短縮候補）：過ごし方の反転は、採らないことをはっきり言う（文言は候補）
+    act, reason = noq(act), noq(reason)
     head = f"「{str(quote_used).replace('「', '『').replace('」', '』')}」とのことでしたが、{refuse}{act}ことにします。{reason}この前提で進めます。"
     card_meaning = (
         f"ご自身の希望を踏まえつつ、{reason_core(reason)}とAIが考え、{act}形に置き換えています。"
