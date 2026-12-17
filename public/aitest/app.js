@@ -813,6 +813,7 @@ function setupInterviewTask(form) {
     + t.questions.map((q, i) => (INTERVIEW_KEEP && !INTERVIEW_KEEP.includes(i)) ? ""
       : `<label class="interview-q" data-q="${i}"><span></span><textarea name="interview_${i}" rows="2" maxlength="200" autocomplete="off"></textarea></label>`).join("") + "</fieldset>");
   form.querySelectorAll(".interview-q span").forEach((span) => { span.textContent = t.questions[Number(span.parentElement.dataset.q)]; });
+  watchInterviewEnd(form);
   goal.hidden = true;
   const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
   const intro = form.querySelector(".anchor-intro");
@@ -939,6 +940,52 @@ function interviewTypingSummary(answers) {
   });
   const chars = rows.reduce((s, r) => s + r.chars, 0), ms = rows.reduce((s, r) => s + r.activeMs, 0);
   return { version: "typing-v1", rows, totalChars: chars, totalActiveMs: ms, charsPerMin: ms > 3000 ? Math.round(chars / (ms / 60000)) : null };
+}
+// 12/17 c11（孔 21:34）：六つの問いが一画面に収まらない（1920×1080 で三問目まで）。最後の問いが画面に入るまでは進めない。
+// 灰色のボタンを押すと、まだのところ（場面・空の問い・下の問い）へ移して枠を光らせる。案内の文は候補。
+let interviewSeenEnd = false;
+function watchInterviewEnd(form) {
+  const qs = form.querySelectorAll(".interview-q");
+  const last = qs[qs.length - 1];
+  if (!last || typeof IntersectionObserver === "undefined") { interviewSeenEnd = true; return; }
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    interviewSeenEnd = true; io.disconnect();
+    logEvent("interview_end_seen", {});
+    updateAnchorState();
+  }, { threshold: 0.9 });
+  io.observe(last);
+}
+function interviewStatus(form) {
+  const got = readInterviewTask(form);
+  const asked = INTERVIEW_KEEP || got.answers.map((_, i) => i);
+  const done = asked.filter((i) => got.answers[i].length >= 1).length;
+  const scenario = Boolean(form.querySelector('input[name="scenario"]:checked'));
+  // 案内は、押したときに移る先（上から順に最初のまだの所）と同じ順で書く
+  const count = `（回答 ${done} / ${asked.length}）`;
+  const below = interviewSeenEnd ? count : `問いは下にも続いています${count}。`;
+  const hint = !scenario ? `場面を一つ選んでください。${below}`
+    : done < asked.length ? `まだ答えていない問いがあります。なければ「特にない」で構いません。${below}`
+    : !interviewSeenEnd ? `最後の問いまでスクロールして、確認してください${count}。`
+    : INTERVIEW_TEXT.hint;
+  return { ready: interviewSeenEnd && scenario && got.ready, hint, done, total: asked.length };
+}
+function flashBox(el) {
+  if (!el) return;
+  el.classList.remove("flash-missing"); void el.offsetWidth; el.classList.add("flash-missing");
+  setTimeout(() => el.classList.remove("flash-missing"), 2600);
+}
+function jumpInterviewMissing() {
+  const form = els.anchorForm;
+  const scenario = form.querySelector('input[name="scenario"]:checked');
+  const empty = [...form.querySelectorAll(".interview-q")].find((q) => !(q.querySelector("textarea")?.value || "").trim());
+  const qs = form.querySelectorAll(".interview-q");
+  const target = !scenario ? form.querySelector(".scenario-picker") : empty || qs[qs.length - 1];
+  if (!target) return;
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.querySelector("textarea")?.focus({ preventScroll: true });
+  flashBox(target);
+  logEvent("interview_start_blocked", { reason: !interviewSeenEnd ? "not_scrolled" : !scenario ? "no_scenario" : "empty_answer", target: target.dataset.q ?? "scenario" });
 }
 function readInterviewTask(form) {
   const answers = INTERVIEW_TEXT.questions.map((_, i) => (form.querySelector(`textarea[name="interview_${i}"]`)?.value || "").trim());
@@ -2722,11 +2769,7 @@ function setupReflectionProgress() {
     bar.className = "reflection-progress";
     bar.setAttribute("aria-live", "polite");
     els.reflectionForm.prepend(bar);
-    const st = document.createElement("style");
-    st.textContent = ".reflection-progress{position:sticky;top:0;z-index:3;margin:0 0 10px;padding:6px 12px;border-radius:8px;background:#eef3fb;color:#34507e;font-size:13px;font-weight:700;text-align:right}"
-      + ".reflection-progress.has-missing{background:#fff1e4;color:#9a4d0a}"
-      + ".review-question.missing{outline:2px solid #d9822b;outline-offset:4px;border-radius:6px}";
-    document.head.append(st);
+    // 12/17 c11：ここで <style> を足していたが、CSP（style-src 'self'）で効いていなかった（上に固定の帯・未回答の枠が出ていなかった）。styles.css に移した
     els.reflectionForm.addEventListener("change", () => { updateReflectionProgress(); saveReflectionDraft(); });
     els.reflectionForm.addEventListener("input", (e) => { if (e.target.matches("textarea")) saveReflectionDraft(true); });
     // 12/17 c2（Codex 04:36）：ブラウザの吹き出しとスクロールは使わず、最初の未回答の項目を、問いと選択肢が両方見える位置（中央）に一度だけ移す
@@ -2743,6 +2786,7 @@ function setupReflectionProgress() {
       updateReflectionProgress();
       missing[0].scrollIntoView({ block: "center", behavior: "instant" });
       missing[0].querySelector("input")?.focus({ preventScroll: true });
+      flashBox(missing[0]);   // 12/17 c11：移った先の枠を二度光らせる
       logEvent("reflection_submit_incomplete", { missing: missing.length, first: missing[0].querySelector("input")?.name || null });
     }, true);
   }
@@ -2851,15 +2895,17 @@ function updateCharCount() { els.charCount.textContent = `${els.messageInput.val
 function updateAnchorState() {
   const scenarioSelected = Boolean(els.anchorForm.querySelector('input[name="scenario"]:checked'));
   const textLength = els.anchorText.value.trim().length;
-  const ready = DEFINE_TASK ? (scenarioSelected && readDefineTask(els.anchorForm).ready)
+  const ivs = INTERVIEW && els.anchorForm.querySelector(".interview-q") ? interviewStatus(els.anchorForm) : null;
+  const ready = ivs ? ivs.ready : DEFINE_TASK ? (scenarioSelected && readDefineTask(els.anchorForm).ready)
     : scenarioSelected && textLength >= 4 && (!PRECHOICE || prechoicePicked.length === 2)
     && (!SCENE || (els.anchorForm.querySelector('input[name="prechoice_scene"]')?.value || "").trim().length >= 2);
   els.anchorCharCount.textContent = `${els.anchorText.value.length} / 160`;
   els.startTask.disabled = !ready;
   els.startTaskHint.textContent = ready
     ? (AB_PROTOCOL ? "準備できました。練習に進めます。" : "準備できました。対話を開始できます。")
-    : INTERVIEW ? INTERVIEW_TEXT.hint : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
+    : ivs ? ivs.hint : INTERVIEW ? INTERVIEW_TEXT.hint : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
   els.startTaskHint.classList.toggle("ready", ready);
+  els.startTaskHint.classList.toggle("warn", Boolean(ivs) && !ready);
 }
 function autoResize() {
   els.messageInput.style.height = "auto";
@@ -3601,6 +3647,13 @@ setupDefineTask(els.anchorForm);
 els.anchorForm.addEventListener("input", updateAnchorState);
 els.anchorForm.addEventListener("change", updateAnchorState);
 els.startTask.addEventListener("click", () => startTask(false));
+// 灰色（disabled）のボタンはクリックを受けないので、CSS で pointer-events を外し、下の枠で受ける（面接の版だけ）
+els.startTask.parentElement.addEventListener("click", (event) => {
+  if (!INTERVIEW || !els.startTask.disabled || event.target === els.startTask) return;
+  const b = els.startTask.getBoundingClientRect();
+  if (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom) return;
+  jumpInterviewMissing();
+});
 els.composer.addEventListener("submit", (event) => { event.preventDefault(); submitTurn(); });
 els.createExample.addEventListener("click", createNextInputExample);
 els.messageInput.addEventListener("input", () => {

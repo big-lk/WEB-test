@@ -849,3 +849,13 @@ html[data-ab] .criterion-card .criterion-tags { visibility: hidden; }
 html[data-ab] .criterion-card[data-priority="中心"] { border-color: #d8dee7; box-shadow: 0 3px 10px rgba(31,42,61,.045); }
 html[data-ab] .criterion-card.focus { border-color: #d8dee7; }
 html[data-ab] .criterion-card.changed-most { border-color: #9fb8df; box-shadow: inset 4px 0 0 var(--blue), 0 3px 10px rgba(31,42,61,.045); }
+
+/* 12/17 c11：面接の画面の灰色のボタン（下の枠でクリックを受ける）と、まだの所の案内・光る枠。振り返りの未回答の枠にも使う */
+.instruction-actions #startTask:disabled { pointer-events: none; }
+#startTaskHint.warn { color: #9a4d0a; font-weight: 700; }
+.flash-missing { animation: flash-missing 1.2s ease-in-out 2; border-radius: 8px; }
+@keyframes flash-missing { 0%, 100% { box-shadow: 0 0 0 0 rgba(217,130,43,0); } 50% { box-shadow: 0 0 0 4px rgba(217,130,43,.85); } }
+/* 振り返りの回答数（上に固定）と未回答の枠。12/17 c2 で app.js から <style> で足していたが CSP で効いていなかったので、ここへ移した（c11） */
+.reflection-progress { position: sticky; top: 0; z-index: 3; margin: 0 0 10px; padding: 6px 12px; border-radius: 8px; background: #eef3fb; color: #34507e; font-size: 13px; font-weight: 700; text-align: right; }
+.reflection-progress.has-missing { background: #fff1e4; color: #9a4d0a; }
+.review-question.missing { outline: 2px solid #d9822b; outline-offset: 4px; border-radius: 6px; }
