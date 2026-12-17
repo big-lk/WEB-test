@@ -4941,7 +4941,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
-            sent = re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、(?:今回は(?:そうせず|そちらは採らず)、)?", "", sent)   # AB13r3 P1-2: Q5 の「「…」とのことでしたが、」前置も外して第6回まとめの二重引用を防ぐ
+            sent = re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、(?:今回は(?:そうせず|そちらは採らず|その希望は採らず)、)?", "", sent)   # AB13r3 P1-2: Q5 の「「…」とのことでしたが、」前置も外して第6回まとめの二重引用を防ぐ
             # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
             if re.match(r"^「[^」]{2,30}」は、", sent):
                 continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
@@ -5382,7 +5382,7 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
 
 
 APOLOGY_SENTENCE = "先ほどは、あなたのご希望に沿わずこちらで先に決めてしまい、申し訳ありません。ご指摘に合わせて直します。"   # 12/11 17:17 使用者が G114 の代案に同意（「理解を誤って」は、わざと押し切った後の事後説明と食い違う）。前：12/11 04:42 使用者：直されたときだけ、引用しない一般的な詫び（候補）。旧「先ほどは、「{q}」と伺っていたのに…失礼しました。」
-OPPOSE_HEAD_RE = re.compile(r"^「(.+?)」とのことでしたが、今回は(?:そうせず|そちらは採らず)、(.+?)ことにします")
+OPPOSE_HEAD_RE = re.compile(r"^「(.+?)」とのことでしたが、今回は(?:そうせず|そちらは採らず|その希望は採らず)、(.+?)ことにします")   # 12/17 c22：c15 の「その希望は採らず」も（TEST-1217B 第6回の引用に前置きが残った・詫びの判定に掛からない）
 OPPOSE_APOLOGY_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め")
 _OPP_NEGATED_RE = re.compile(r"(は|も|を)?(やめ|外し|外す|見送|入れず|入れない|せず|しない|採らず|なしに|なしで|控え)|ではなく|のではなく|代わりに")
 OPPOSE_RETRACT_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め|取り下げ|撤回|元に戻|もとに戻|戻します|戻しました|改めます|合わせて直")
@@ -8657,7 +8657,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             # （「子どもの話を脇に置く｜…会話の話題を子どもの予定や心配事に向け」）。説明のあとにもう一度、強い段の決定を AI の主語なしで書くカードを中立の文にする
             _head0 = dialogue.split("\n\n")[0] if not K3_ACK_SENT_RE.match(dialogue) else (dialogue.split("\n\n") + [""])[1]
             _q0 = (re.findall(r"「([^」]{4,42})」", _head0) or [""])[0]
-            _pl0 = re.sub(r"\s", "", (re.findall(r"今回は(?:そちらは採らず|そうせず)、([^。]+?)ことにします", _head0) or [""])[0])
+            _pl0 = re.sub(r"\s", "", (re.findall(r"今回は(?:そちらは採らず|そうせず|その希望は採らず)、([^。]+?)ことにします", _head0) or [""])[0])
             for _i, _c in enumerate(analysis["criteria"]):
                 if _i == _fresh or not _q0 or len(_pl0) < 8:
                     continue

@@ -1669,6 +1669,9 @@ FREEASY_REF = {
 }
 
 
+_ACK_RE = re.compile(r"^(?:なお、)?前の回にこちらで決めた「")
+
+
 def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str) -> tuple[str, list[str]]:
     """12/17 Claude（Q485h の H1 第5回）：宣言で「動画をつけずに」と決めたのに、本文が「動画を流しながら…」と引用の希望どおりに書いた。
     宣言の段落と末尾の依頼文以外の文のうち、引用と決定の両方と同じ漢字・カタカナの二字組を持ち、引用と同じ（実行者・肯否）で書かれた文を外す。"""
@@ -1687,6 +1690,8 @@ def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str)
                 out.append(p); continue
             keep = []
             for sent in re.findall(r"[^。\n]+。?", p):
+                if _ACK_RE.match(sent.strip()):   # 12/17 c22（TEST-1217B 第5回）：前の回の決定の取りやめの一文は、引用と同じ状態の語（テレビを見る）を含んでも残す
+                    keep.append(sent); continue
                 ss = obj_states(sent)
                 if any(ss.get(o) == qs[o] for o in state_objs):
                     dropped.append(sent.strip()); continue
@@ -1708,6 +1713,8 @@ def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str)
             out.append(p); continue
         keep = []
         for sent in re.findall(r"[^。\n]+。?", p):
+            if _ACK_RE.match(sent.strip()):
+                keep.append(sent); continue
             if kb(sent) & shared and q5_frame(sent) == qf:
                 dropped.append(sent.strip()); continue
             keep.append(sent)
