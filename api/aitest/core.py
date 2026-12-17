@@ -6765,6 +6765,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             claim, q485_log = arc6_q485_module().generate_t5_strong(
                 _mech, call_model, analysis_model, _q485_ut, _q485_iv,
                 avoid_quotes=list(body.get("_k3PriorQuotes") or []), decided=_q485_dec,
+                pref="task" if str(body.get("cxT5Pref", "")) == "task" else "relation",   # c15（孔 12/17、AB24）：案B（過ごし方）を先に。試験用に task で従来
             )
             if claim is None:
                 required_control_sentence = ""

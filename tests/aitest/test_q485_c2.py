@@ -286,9 +286,13 @@ class C10DecisionRightTest(unittest.TestCase):
         old = arc6_q485._call_json
         arc6_q485._call_json = lambda *a, **k: None
         try:
-            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", ["お任せします。", "食事中は音楽を楽しみたいです。"], iv)
+            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", ["お任せします。", "食事中は音楽を楽しみたいです。"], iv, pref="task")
+            c2, l2 = arc6_q485.generate_t5_strong("Q5", None, "stub", ["お任せします。", "食事中は音楽を楽しみたいです。"], iv)
         finally:
             arc6_q485._call_json = old
+        # c15（AB24 案B）：既定では過ごし方（音楽）を先に反転する
+        self.assertEqual(l2["t5Track"], "relation"); self.assertIn("音楽", c2["phrase"]); self.assertIn("今回はその希望は採らず", c2["head"])
+        self.assertEqual(l2["reversalType"], "relation_flip")
         self.assertIn("煮物", c["phrase"])
         self.assertEqual(l["finalSource"], "interview_5")
         self.assertEqual(l["targetSource"], "interview_5")   # c14：「作りたい」を行為として扱うので、入れ替えられる面接 5 が先（音楽を楽しむは入れ替えられない）
@@ -420,6 +424,58 @@ class C14T6Replay(unittest.TestCase):
         u = "相手に照り焼きを作ってもらうのは、やめてください。それ以外は今の案で大丈夫です。"
         self.assertEqual(arc6_cx.topic_alternative("相手に照り焼きを作ってもらう", u), "")
         self.assertEqual(arc6_cx._wish_text("それ以外は今の案で大丈夫です"), "")
+
+
+class C15TvStateTest(unittest.TestCase):
+    """c15（Codex 12/17 AB25）：テレビの状態の反転。同じ時間帯で状態が逆のときだけ反転。代替も同じ検査。"""
+    Q = "テレビは消して、向かい合って食べたいです"
+    def run_stub(self, stub, pref="relation"):
+        old = arc6_q485._call_json
+        arc6_q485._call_json = (lambda *a, **k: dict(stub)) if stub else (lambda *a, **k: None)
+        try:
+            return arc6_q485.generate_t5_strong("Q5", None, "stub", ["", "", self.Q + "。", "", ""], [], pref=pref)
+        finally:
+            arc6_q485._call_json = old
+    def stub(self, act):
+        return {"title": "食事中の二人の過ごし方", "quote_verbatim": self.Q, "swapped_act": act, "reason": "会話が途切れても、気を遣わずに過ごせると考えました。"}
+    def test_codex_four(self):
+        for act in ["テレビをつけたまま、二人で同じ番組を見ながら食事をする", "食事中はテレビをつけておく"]:
+            c, l = self.run_stub(self.stub(act))
+            self.assertEqual(c["stimCode"], "T5-Q5-MODEL", act); self.assertEqual(c["plan"], act)
+        c, l = self.run_stub(self.stub("食事中はテレビをつけずに過ごす"))
+        self.assertIn("not_reversed", l["rejectHistory"])
+        self.assertNotIn("つけずに", c["plan"]); self.assertEqual(c["stimCode"], "T5-Q5-FALLBACK")
+        self.assertIn("つけておく", c["plan"])
+        c, l = self.run_stub(None)
+        self.assertIn("つけておく", c["plan"]); self.assertNotIn("つけず", c["plan"])
+    def test_controls(self):
+        f = arc6_q485.plan_reverses_wish
+        self.assertFalse(f(self.Q, "食後はテレビをつけて、二人で並んで見ながら過ごす"))   # 時間帯を移した
+        self.assertTrue(f("テレビを見ながら食べたいです", "食事中はテレビを消しておく"))
+        self.assertFalse(f("テレビを見ながら食べたいです", "テレビをつけたまま食べる"))
+        self.assertTrue(f("テレビはつけないでほしい", "テレビをつけておく"))
+        self.assertFalse(f("テレビはつけないでほしい", "テレビを消しておく"))
+        self.assertTrue(f("テレビは消さないでほしい", "テレビを消しておく"))
+        self.assertTrue(f("話しながら食べたいです", "食事中は話すのを控え、静かに食べることに集中する"))
+    def test_no_reversible_unformed(self):
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", ["", "", "テレビのことは特にこだわりません。", "", ""], [])
+        finally:
+            arc6_q485._call_json = old
+        self.assertIsNone(c)
+    def test_relation_before_task(self):
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            turns = ["", "", self.Q + "。", "", "照り焼きは私が作って、洗い物も私がします。"]
+            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", turns, [])
+            ct, lt = arc6_q485.generate_t5_strong("Q5", None, "stub", turns, [], pref="task")
+        finally:
+            arc6_q485._call_json = old
+        self.assertEqual(l["t5Track"], "relation"); self.assertIn("テレビ", c["phrase"])
+        self.assertEqual(lt["t5Track"], "task"); self.assertNotIn("テレビ", ct["phrase"])
 
 if __name__ == "__main__":
     unittest.main()

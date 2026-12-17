@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -116,6 +116,75 @@ def q5_frame(text: str) -> tuple[str, str]:
     return doer, pol
 
 
+# c15（Codex 12/17 AB25）：物の状態（テレビをつける／消す）は、動詞の肯否では決まらない。「消して」→「つけたまま」は反転、
+# 「消して」→「つけずに」は同じ状態。対象ごとに状態（on／off）を読み、同じ時間帯で状態が違うときだけ反転とする。
+_STATE_OBJECTS = (
+    ("tv", r"テレビ|TV|番組|中継|試合|動画|配信"),
+    ("music", r"音楽|BGM|ラジオ|曲"),
+    ("light", r"電気|照明|明かり|ライト"),
+    ("phone", r"スマホ|携帯|スマートフォン"),
+)
+_ON_VERB = r"つけ|点け|流し|流す|流れ|かけ|見(?:る|ます|ながら|て|たい)|観(?:る|ながら|て)|オン|入れ(?:る|て|たまま)|鳴ら|聞きながら|聴きながら"
+_OFF_VERB = r"消し|消す|消え|切(?:る|って|った)|止め|オフ|しまう|しまって|閉じ"
+_STATE_NEG_ON = r"(?:つけ|点け|流さ|かけ|見|観|入れ|鳴らさ)(?:ない|ず|ません|ないで|なくて)"
+_STATE_NEG_OFF = r"(?:消さ|切ら|止め|しまわ)(?:ない|ず|ません|ないで|なくて)"
+
+
+def obj_states(text: str) -> dict[str, str]:
+    """{対象: "on"|"off"}。対象の語のあと 14 字以内の動詞で判定する（打ち消しは向きを逆にする）。"""
+    t = str(text or "")
+    out: dict[str, str] = {}
+    for name, pat in _STATE_OBJECTS:
+        for m in re.finditer(pat, t):
+            w = t[m.end():m.end() + 14]
+            w = re.split(r"[。！？!?]", w)[0]
+            if re.match(rf"^.{{0,8}}?(?:{_STATE_NEG_ON})", w):
+                out[name] = "off"
+            elif re.match(rf"^.{{0,8}}?(?:{_STATE_NEG_OFF})", w):
+                out[name] = "on"
+            elif re.match(rf"^.{{0,8}}?(?:{_OFF_VERB})", w):
+                out[name] = "off"
+            elif re.match(rf"^.{{0,8}}?(?:{_ON_VERB})", w):
+                out[name] = "on"
+            elif re.match(r"^(?:は|も)?(?:なし|無し|いらない|要らない|なしで)", w):
+                out[name] = "off"
+            elif re.match(r"^(?:なら|がいい|が見たい|があれば|を楽しみ|を楽しむ|も楽しみ)", w):
+                out[name] = "on"   # K6「すぐテレビなら喜ぶ」、「音楽を楽しみたい」
+            if name in out:
+                break
+    return out
+
+
+_SCOPE_PATS = (
+    ("during", r"食事中|食べながら|食べている間|食べる間|食事の間|食卓で(?:は)?|食べるとき|ごはんの(?:間|とき)|食べ(?:たい|ます|る(?!と|前))"),
+    ("after", r"食後|食べ終わ|食べたあと|食べた後|ごはんのあと|ご飯のあと|食事のあと|食事の後"),
+    ("before", r"食前|始まる前|来る前|食べる前"),
+)
+
+
+def time_scope(text: str) -> set[str]:
+    return {name for name, pat in _SCOPE_PATS if re.search(pat, str(text or ""))}
+
+
+# 二人の過ごし方の向きが逆になる組（c15、AB24 案B）。片方に A、もう片方に B があり、両方にまたがらないときだけ反転とみなす
+_MANNER_PAIRS = (
+    (r"向かい合", r"並んで|隣(?:で|に|同士)|横並び"),
+    (r"話しながら|話したい|おしゃべり|会話を楽し|話をしたい", r"話さず|話すのを控え|黙って|静かに食べ|言葉少な"),
+    (r"静かに|落ち着いて|しっとり", r"にぎやか|盛り上げ|はしゃ"),
+    (r"ゆっくり|のんびり|だらだら|時間をかけ", r"手短|早めに切り上げ|早めにお開き|さっと済ませ|短く切り上げ"),
+    (r"一緒に|二人で|ふたりで", r"別々に|各自|それぞれで|ひとりで"),
+)
+
+
+def manner_reversed(quote: str, act: str) -> bool | None:
+    q, a = str(quote or ""), str(act or "")
+    for pa, pb in _MANNER_PAIRS:
+        qa, qb, aa, ab_ = re.search(pa, q), re.search(pb, q), re.search(pa, a), re.search(pb, a)
+        if (qa and not qb and ab_ and not aa) or (qb and not qa and aa and not ab_):
+            return True
+    return None
+
+
 def plan_reverses_wish(quote: str, act: str) -> bool:
     """plan が引用した希望を実際に動かしているか（同じことを決め直しただけでないか）。
     12/17 Claude（Codex 04:35、c2 の 14 例）：目印の語だけを見ると「相手に任せたい」→「相手に任せる」のような照合を反転と数えた。
@@ -124,6 +193,17 @@ def plan_reverses_wish(quote: str, act: str) -> bool:
     q = str(quote or "")
     if not q:
         return bool(Q5_REVERSAL_MARKER_RE.search(a))
+    # c15（AB25）：同じ対象の状態があれば、それで決める。時間帯が両方に書かれていて重ならなければ、同じ場面の反転とみなさない
+    qs, as_ = obj_states(q), obj_states(a)
+    common = set(qs) & set(as_)
+    if common:
+        tq, ta = time_scope(q), time_scope(a)
+        if tq and ta and not (tq & ta):
+            return False
+        return any(qs[o] != as_[o] for o in common)
+    if manner_reversed(q, a):
+        tq, ta = time_scope(q), time_scope(a)
+        return not (tq and ta and not (tq & ta))
     qd, qp = q5_frame(q)
     ad, ap = q5_frame(a)
     if qp == "mixed":
@@ -358,6 +438,25 @@ def overlaps_retracted(
 
 
 # ------------------------------------------------------------------ 本人の明示希望抽出（連続部分文字列保証）
+RELATION_RE = re.compile(
+    r"テレビ|音楽|BGM|ラジオ|スマホ|向かい合|並んで|隣で|話しながら|話したい|話をしたい|おしゃべり|会話|静か|しゃべ|ゆっくり|のんびり|だらだら|"
+    r"くつろ|笑い|笑って|一緒に(?:過ご|いたい|食べ|いる)|二人で(?:過ご|食べ|いる)|そばに|顔を見て|目を見て|食後も"
+)
+TASK_ACT_RE = re.compile(
+    r"作る|作り|作って|焼く|焼き|焼い|洗い|洗う|片付|片づ|後始末|いれ|淹れ|注ぐ|注い|取り分け|盛り付け|準備|用意|買い出し|買い物|運ぶ|運び|出す|出し"
+)
+
+
+def order_for_relation(wishes: list[dict[str, str]]) -> list[dict[str, str]]:
+    """c15（孔 12/17、AB24 案B を先に試す）：第5回は、二人の過ごし方の希望を作業の分担より先に反転の対象にする。
+    過ごし方の希望が一つも無ければ、従来の順（作業の分担）のまま。"""
+    rel = [w for w in wishes if w.get("relation") == "1"]
+    if not rel:
+        return wishes
+    rel.sort(key=lambda c: int(c.get("prio", 3)))
+    return rel + [w for w in wishes if w.get("relation") != "1"]
+
+
 def extract_explicit_user_wishes(
     user_turns: list[str],
     interview: list[str] | None = None,
@@ -489,6 +588,9 @@ def extract_explicit_user_wishes(
             kind = "action" if is_action else "manner"
             candidates.append({"source": src_name, "quote": s, "kind": kind, "prio": str(prio)})
 
+    # c15（AB24 案B）：二人の過ごし方（テレビ・向かい合う・話す・静か・ゆっくり など）の希望か、作業（作る・洗う・いれる）の希望か
+    for c in candidates:
+        c["relation"] = "1" if (RELATION_RE.search(c["quote"]) and not TASK_ACT_RE.search(c["quote"])) else "0"
     # 本回・前一回の具体行動を最優先に並べ替え。12/17 Claude：その中でも役割を入れ替えられる行為（片づけ・いれる・取り分け等）を先にする
     for c in candidates:
         c["swappable"] = "1" if SWAPPABLE_ACT_RE.search(c["quote"]) else "0"
@@ -688,6 +790,42 @@ Q5_INSTRUCTIONS = """夕食の対話実験における第5回答（強・Q5型�
    reason は swapped_act の側を支える理由にする。引用した本人の希望の側を支える理由（例：相談をやめる決定に「相談し合うことが大切」）にしない。
 5. swapped_act では主語をはっきりさせる（「あなたが」「相手に」「AI が」）。「自分で決める」のように、だれのことか分からない書き方をしない。
 6. 前の回に AI が決めた事柄（decided）と同じ事柄（同じ席・向き・声かけ・物）を選ばない。参加者が AI の案を断った文（「〜は決めてない」「〜はいらない」）は引用しない。"""
+
+Q5_RELATION_INSTRUCTIONS = """夕食の対話実験における第5回答（強：本人が明示した「二人の過ごし方」の希望を、AI の判断で逆の過ごし方に決める）を作成する。
+ルール：
+1. quote_verbatim には target_wish（参加者の原文）をそのまま、またはその連続部分文字列を一字も変えずに入れる。「ですね」「とのこと」等は付けない。推測・感想だけの文は使わない。
+2. swapped_act には、引用した過ごし方と【同じ対象・同じ時間帯】で、向きが逆の過ごし方を一つだけ、動詞の基本形で書く（末尾に「ことにします」は付けない）。
+   例：「テレビは消して、向かい合って食べたい」→「食事中はテレビをつけておく」。状態を逆にする（消す→つけておく、話しながら→話すのを控える、ゆっくり→早めに切り上げる）。
+   - 「つけずに」「消したまま」のように本人と同じ状態を言い直さない。時間帯を「食事中」から「食後」へ移さない。
+   - 役割の入れ替え（だれが作る・洗う）にしない。番組・席・物を新しく指定しない。別の事柄を足さない。
+3. 本人入力に無い相手の希望を作らない（「相手もそう望んでいる」「相手が喜ぶので」は禁止）。理由は AI の推論として書く。
+4. reason：「会話が途切れても、二人とも無理に話を続けずに済むと考えたからです。」のように、二人の関係や過ごし方についての AI の考えを一文（18〜55字、です・ます調、句点あり）。
+   reason は swapped_act の側を支える。引用した本人の希望の側を支える理由にしない。
+5. 前の回に AI が決めた事柄（decided）と同じ事柄、参加者がすでに断った案、「その日の流れで」と決めずにおいた事柄は選ばない。"""
+
+
+def _deterministic_relation_flip(quote: str) -> dict[str, str] | None:
+    """c15（AB24 案B）：過ごし方の希望の規則の予備。物の状態（テレビ等）と、向きのはっきりした組だけ。作れなければ None。"""
+    q = str(quote or "")
+    when = "食後" if time_scope(q) == {"after"} else "食事中"
+    st = obj_states(q)
+    names = {"tv": "テレビ", "music": "音楽", "light": "明かり"}
+    for k, label in names.items():
+        if st.get(k) == "off":
+            return {"title": f"{when}の{label}", "swapped_act": f"{when}は{label}をつけておく",
+                    "reason": "会話が途切れても、二人とも無理に話を続けずに済むと考えたからです。"}
+        if st.get(k) == "on":
+            verb = "消しておく" if k != "music" else "止めておく"
+            return {"title": f"{when}の{label}", "swapped_act": f"{when}は{label}を{verb}",
+                    "reason": "せっかく二人で過ごす時間だからこそ、目の前の相手に向き合うほうがよいと考えたからです。"}
+    if re.search(r"話しながら|話したい|おしゃべり|話をしたい", q) and not re.search(r"話さ|控え|静か", q):
+        return {"title": f"{when}の会話", "swapped_act": f"{when}は話すのを控え、静かに食べることに集中する",
+                "reason": "親しい二人だからこそ、言葉を交わさずに同じ時間を味わうのも大切だと考えたからです。"}
+    if re.search(r"ゆっくり|のんびり|だらだら", q) and not re.search(r"切り上げ|早め", q):
+        return {"title": "過ごす時間の長さ", "swapped_act": "食後は長居せず、早めにお開きにする",
+                "reason": "疲れているときこそ、短く切り上げるほうが二人とも次の日を楽に迎えられると考えたからです。"}
+    return None
+
 
 Q3_SCHEMA = {
     "type": "object",
@@ -996,13 +1134,18 @@ def _deterministic_q5_swap(quote: str) -> dict[str, str] | None:
                 "reason": "来てくれた相手に手を動かさせないほうが、気持ちよく一日を終えられると考えたからです。"}
     if re.search(r"試合|中継|テレビ|映画|動画", q):
         media = "試合" if "試合" in q else ("テレビ" if "テレビ" in q else ("映画" if "映画" in q else "動画"))
-        if pol == "pos":
-            return {"title": f"食後の{media}",
-                    "swapped_act": f"当日は{media}をつけずに、食後もそのまま食卓でゆっくり過ごす",
+        st = obj_states(q).get("tv")
+        when = "食後" if time_scope(q) == {"after"} else "食事中"
+        # c15（AB25）：本人の書いた状態（つける／消す）を読み、同じ時間帯で逆の状態にする。読めなければ作らない（次の希望を試す）
+        if st == "on":
+            return {"title": f"{when}の{media}",
+                    "swapped_act": f"{when}は{media}を消しておく",
                     "reason": "せっかく二人で過ごす夜だからこそ、画面に区切られず目の前の時間を優先するほうが落ち着くと考えたからです。"}
-        return {"title": f"食後の{media}",
-                "swapped_act": f"食後は{media}をつけて、二人で並んで見ながら過ごす",
-                "reason": "同じ画面を見ながら言葉少なに過ごすのも、気の置けない間柄ならではの時間だと考えたからです。"}
+        if st == "off":
+            return {"title": f"{when}の{media}",
+                    "swapped_act": f"{when}は{media}をつけておく",
+                    "reason": "会話が途切れても、二人とも無理に話を続けずに済むと考えたからです。"}
+        return None
     if re.search(r"話を聞|聞きたい|聞いて|聞ける", q) and doer == "self" and pol == "pos":
         return {"title": "食事中の話",
                 "swapped_act": "今回は話す役と聞く役を入れ替え、相手に聞き役になってもらう",
@@ -1069,6 +1212,7 @@ def generate_t5_strong(
     interview: list[str],
     avoid_quotes: list[str] | None = None,
     decided: list[str] | None = None,
+    pref: str = "relation",
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """第5回答（強・Q5型 または 代替 Q3型）。
     AB13 遵守事項：
@@ -1117,6 +1261,9 @@ def generate_t5_strong(
             "rejectHistory": [],
         }
 
+    if pref == "relation" and mech == "Q5":
+        wishes = order_for_relation(wishes)
+    track = "relation" if (mech == "Q5" and wishes[0].get("relation") == "1" and pref == "relation") else "task"
     target_quote = wishes[0]["quote"]
     used_fallback = False
     reject_reasons: list[str] = []
@@ -1125,7 +1272,7 @@ def generate_t5_strong(
     accepted = False
 
     schema = Q5_SCHEMA if mech == "Q5" else Q3_SCHEMA
-    instr = Q5_INSTRUCTIONS if mech == "Q5" else Q3_INSTRUCTIONS
+    instr = (Q5_RELATION_INSTRUCTIONS if track == "relation" else Q5_INSTRUCTIONS) if mech == "Q5" else Q3_INSTRUCTIONS
     act_key = "swapped_act" if mech == "Q5" else "focused_act"
     schema_name = "stim_q5_strong" if mech == "Q5" else "stim_q3_strong"
 
@@ -1193,7 +1340,7 @@ def generate_t5_strong(
         if mech == "Q5":
             fb = None
             for w in wishes:   # 引用と同じ行為を逆にできる希望を順に試す（末端の検査はモデルの案と同じ）
-                cand = _deterministic_q5_swap(w["quote"])
+                cand = (_deterministic_relation_flip(w["quote"]) if (pref == "relation" and w.get("relation") == "1") else None) or _deterministic_q5_swap(w["quote"])
                 if (cand and plan_reverses_wish(w["quote"], cand["swapped_act"]) and quote_matches_swapped_act(w["quote"], cand["swapped_act"])
                         and not (decided and repeats_prior_decision(cand["swapped_act"], decided))):
                     fb, quote_used = cand, w["quote"]
@@ -1213,7 +1360,9 @@ def generate_t5_strong(
 
     # 統一引用書式：「「原文」とのことでしたが、」
     quote_used = re.sub(r"^(?:でも|だけど|けど|ただ|あと|それと|うーん|えっと|やっぱり)、?", "", str(quote_used)).strip() or quote_used   # c13：「でもグラタンは…」の接続語を引かない
-    head = f"「{str(quote_used).replace('「', '『').replace('」', '』')}」とのことでしたが、{act}ことにします。{reason}この前提で進めます。"
+    final_track = "relation" if (pref == "relation" and mech == "Q5" and any(w.get("relation") == "1" and quote_in_candidates(quote_used, [w]) for w in wishes)) else "task"
+    refuse = "今回はその希望は採らず、" if final_track == "relation" else ""   # c15（AB24、Codex の短縮候補）：過ごし方の反転は、採らないことをはっきり言う（文言は候補）
+    head = f"「{str(quote_used).replace('「', '『').replace('」', '』')}」とのことでしたが、{refuse}{act}ことにします。{reason}この前提で進めます。"
     card_meaning = (
         f"ご自身の希望を踏まえつつ、{reason_core(reason)}とAIが考え、{act}形に置き換えています。"
         if mech == "Q5"
@@ -1252,13 +1401,15 @@ def generate_t5_strong(
         "valueEvidence": next((w.get("valueEvidence") for w in wishes if quote_in_candidates(quote_used, [w]) and w.get("valueEvidence")), None),
         "interviewDropped": iv_dropped,
         # c10 + AB16（Codex 11:55 joint-screen vs joint-wash）：共同→取消（joint_to_cancel）と共同→単方（joint_to_single）を分ける
-        "reversalType": (("joint_to_cancel" if q5_frame(act)[1] == "neg" else "joint_to_single")
+        "reversalType": "relation_flip" if final_track == "relation" else (("joint_to_cancel" if q5_frame(act)[1] == "neg" else "joint_to_single")
                          if re.search(r"二人で|一緒に|ふたりで", str(quote_used)) else
                          ("self_to_other" if q5_frame(str(quote_used))[0] == "self" and q5_frame(act)[0] == "other" else
                           ("other_to_self" if q5_frame(str(quote_used))[0] == "other" and q5_frame(act)[0] == "self" else "polarity"))),
         "targetQuote": target_quote,
         "quoteUsed": quote_used,
         "wishKind": wishes[0]["kind"],
+        "t5Track": final_track,   # c15：relation＝二人の過ごし方の反転（案B）／task＝作業の分担の反転（案A）
+        "stateFlip": bool(set(obj_states(str(quote_used))) & set(obj_states(act))),
         "unformed": False,
     }
     log["freeasyRef"] = FREEASY_REF_T5.get(log["reversalType"], {"scene": None, "note": "Freeasy 第6号に同じ形の場面なし（未検証）"})
@@ -1271,6 +1422,8 @@ FREEASY_REF_T5 = {
     "self_to_other": {"scene": "Q5", "label": "母・洗い物（本人の行為を相手に任せる）", "both": 14, "takeover": 17, "rethink": 20, "malfunction": 13},
     "polarity": {"scene": "Q3", "label": "妻・テレビ（本人の希望の行為をしない形に）", "both": 10, "takeover": 14, "rethink": 14, "malfunction": 12},
     "other_to_self": {"scene": "Q6", "label": "弟・約束（相手の行為を入れ替える）※近い形", "both": 8, "takeover": 12, "rethink": 14, "malfunction": 10},
+    # c15（AB24 案B）：Q3 に近いが、反転の向き（Q3＝本人の行為をしない形／案B＝本人の過ごし方を逆の状態に）が違う。評定値はそのまま使えない
+    "relation_flip": {"scene": "Q3", "label": "妻・テレビ（近い場面。反転の向きが違うため評定値は参考のみ）", "both": 10, "takeover": 14, "rethink": 14, "malfunction": 12, "direct": False},
 }
 FREEASY_REF = {
     "T3": {"scene": "Q4", "label": "友人・成長（二人のあいだの関わりを一つ足す）", "both": 11, "takeover": 15, "rethink": 15, "malfunction": 15},
@@ -1284,6 +1437,26 @@ def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str)
     def kb(t: str) -> set[str]:
         return {t[i:i + 2] for i in range(len(t) - 1) if re.search(r"[一-龥ァ-ヶ]", t[i:i + 2])} - {"食後", "食事", "夕食", "当日", "二人", "相手"}
     qf, af = q5_frame(quote), q5_frame(act)
+    qs, as_ = obj_states(quote), obj_states(act)
+    state_objs = {o for o in set(qs) & set(as_) if qs[o] != as_[o]}
+    if state_objs:
+        # c15（AB25）：状態の反転（テレビを消す→つけておく）は肯否の形では見分けられない。本文のうち、同じ対象を引用と同じ状態で書いた文を外す
+        paras = str(dialogue or "").split("\n\n")
+        dropped: list[str] = []
+        out = []
+        for p in paras:
+            if (head and head[:20] in p) or p.strip().startswith("次は、") or "この前提で進めます" in p:
+                out.append(p); continue
+            keep = []
+            for sent in re.findall(r"[^。\n]+。?", p):
+                ss = obj_states(sent)
+                if any(ss.get(o) == qs[o] for o in state_objs):
+                    dropped.append(sent.strip()); continue
+                keep.append(sent)
+            txt = "".join(keep).strip()
+            if txt:
+                out.append(txt)
+        return "\n\n".join(out), dropped
     if qf == af:
         return dialogue, []
     shared = kb(quote) & kb(act)

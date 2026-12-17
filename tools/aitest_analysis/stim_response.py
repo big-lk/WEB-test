@@ -59,6 +59,8 @@ def strong_category(q: dict, formed: bool) -> str:
         return "joint_to_cancel"
     if rev == "self_to_other":
         return "dialogue_self_to_other"   # 対話で明示し撤回していない同じ行為の担い手を変える＝ Freeasy Q5 に最も近い
+    if rev == "relation_flip":
+        return "dialogue_relation"   # c15（AB24 案B）：二人の過ごし方の反転
     if rev in ("polarity", "other_to_self"):
         return f"dialogue_{rev}"
     return "other"
