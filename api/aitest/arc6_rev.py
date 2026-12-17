@@ -1359,7 +1359,7 @@ def mark_reversed_wishes(criteria: list[dict], heads: list[str], turn: int, dial
     norm_of = {q: head_norm(h) for h in heads for q in re.findall(r"「([^」]{4,42})」", h or "")}
     stim_slots = {turn - 3}   # この回の刺激の枠。前の回の刺激のカードは見出しの「（AI が決定／判断）」で見分ける
     for i, c in enumerate(criteria):
-        if i in stim_slots or _STIM_TITLE.search(str(c.get("title", ""))):
+        if i in stim_slots or c.get("stimCard") or _STIM_TITLE.search(str(c.get("title", ""))):   # c27：q485 の刺激のカード（stimCard）は上書きしない
             continue
         m = re.sub(r"\s", "", str(c.get("meaning", "")))
         for q in quotes:

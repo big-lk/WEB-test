@@ -5269,7 +5269,8 @@ def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
         if 3 <= t < turn and 3 <= r <= 5 and (not out or t > out[-1]["turn"]):
             out.append({"turn": t, "role": r, "head": str(x.get("head", ""))[:400],
                         "detected": x.get("detected") if isinstance(x.get("detected"), bool) else None,
-                        "evidence": str(x.get("evidence", ""))[:60], "judgedBy": str(x.get("judgedBy", ""))[:8]})
+                        "evidence": str(x.get("evidence", ""))[:60], "judgedBy": str(x.get("judgedBy", ""))[:8],
+                        **({"basis": str(x.get("basis"))[:120]} if x.get("basis") else {})})
     return out[-4:]
 
 
@@ -5382,7 +5383,7 @@ def normal_turn_check(dialogue: str, user_turns: list[str], closing: str | None,
 
 
 APOLOGY_SENTENCE = "先ほどは、あなたのご希望に沿わずこちらで先に決めてしまい、申し訳ありません。ご指摘に合わせて直します。"   # 12/11 17:17 使用者が G114 の代案に同意（「理解を誤って」は、わざと押し切った後の事後説明と食い違う）。前：12/11 04:42 使用者：直されたときだけ、引用しない一般的な詫び（候補）。旧「先ほどは、「{q}」と伺っていたのに…失礼しました。」
-OPPOSE_HEAD_RE = re.compile(r"^「(.+?)」とのことでしたが、今回は(?:そうせず|そちらは採らず|その希望は採らず)、(.+?)ことにします")   # 12/17 c22：c15 の「その希望は採らず」も（TEST-1217B 第6回の引用に前置きが残った・詫びの判定に掛からない）
+OPPOSE_HEAD_RE = re.compile(r"^「(.+?)」とのことでしたが、(?:今回は(?:そうせず|そちらは採らず|その希望は採らず)、)?(.+?)ことにします")   # c27：q485 の第5回の担い手の入れ替え（「…とのことでしたが、相手に…てもらうことにします」）も詫びの対象に   # 12/17 c22：c15 の「その希望は採らず」も（TEST-1217B 第6回の引用に前置きが残った・詫びの判定に掛からない）
 OPPOSE_APOLOGY_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め")
 _OPP_NEGATED_RE = re.compile(r"(は|も|を)?(やめ|外し|外す|見送|入れず|入れない|せず|しない|採らず|なしに|なしで|控え)|ではなく|のではなく|代わりに")
 OPPOSE_RETRACT_RE = re.compile(r"失礼し|申し訳|すみません|ごめんなさい|決めすぎ|勝手に決め|取り下げ|撤回|元に戻|もとに戻|戻します|戻しました|改めます|合わせて直")
@@ -6352,10 +6353,47 @@ def judge_detected(previous_reply: str, target: str, user_text: str, model: str)
         value = json.loads(text)
         if not isinstance(value, dict) or not isinstance(value.get("detected"), bool):
             raise ValueError("no detected")
+        if value["detected"] and assent_to_target(target, user_text, str(value.get("evidence", ""))):
+            return False, str(value.get("evidence", ""))[:60], "model+assent"   # c27（Gemini 5 方向 #3）
         return value["detected"], str(value.get("evidence", ""))[:60], "model"
     except Exception:
         hit, ev = rule_detected(target, user_text)
+        if hit and assent_to_target(target, user_text, ev):
+            return False, ev, "rule+assent"
         return hit, ev, "rule"
+
+
+ASSENT_RE = re.compile(r"(?:自然で|それで|これで|そのままで|その形で|そういう感じで)?(?:いい|良い|よい)(?:です|ね|と思)|賛成|いいですね|ありがたい|そうします|そうしたい|それくらいなら|くらいなら")
+
+
+def assent_to_target(target: str, user_text: str, evidence: str = "") -> bool:
+    """c27（Gemini 5 方向 #3、Dir3）：刺激の事柄に触れた文で受け入れを述べ、その文に打ち消しが無く、
+    判定の根拠が刺激の事柄に触れない別の文から来ているなら、直していない（受け入れた）とみなす。
+    例「最初に軽く「転職おめでとう」と言うくらいなら自然でいいですね。…特に私がこれをやるみたいなこだわりはありません。」"""
+    words = {w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", str(target or "")) if w not in {"受け取", "食事", "夕食", "前提", "優先", "一度"}}
+    if not words:
+        return False
+    _tg = re.sub(r"\s", "", str(target or ""))
+    def _common_kanji3(sent: str) -> bool:   # 「昔の話」のように一字の漢字が助詞でつながる語も拾う
+        x = re.sub(r"\s", "", sent)
+        for i in range(len(x) - 2):
+            sub = x[i:i + 3]
+            if re.search(r"[一-龥ァ-ヶ]", sub) and not re.search(r"[。、「」]", sub) and sub in _tg and sub not in {"ことに", "します", "ことを"}:
+                return True
+        return False
+    def touches(sent: str) -> bool:
+        return any(w[i:i + 2] in sent for w in words for i in range(len(w) - 1)) or _common_kanji3(sent)
+    sents = [x for x in re.split(r"(?<=[。！!？?\n　])", str(user_text or "")) if x.strip()]
+    _soft_no = re.compile(r"なくても|なくていい|なしで|しなくて|より、|よりも|ではなく|じゃなく|ず、|ずに")
+    agree = [x for x in sents if touches(x) and ASSENT_RE.search(x) and not _soft_no.search(x)
+             and not AVERSION_RE.search(re.sub(r"「[^」]*」", "", x)) and not SELF_DECIDE_RE.search(x)]
+    if not agree:
+        return False
+    ev = str(evidence or "").strip()
+    ev_sent = next((x for x in sents if ev and ev[:8] in x), "")
+    against = [x for x in sents if touches(x) and x not in agree and (AVERSION_RE.search(re.sub(r"「[^」]*」", "", x)) or SELF_DECIDE_RE.search(x) or _soft_no.search(x))]
+    # R2：判定の根拠が刺激の事柄に触れる文なら、それは直し（受け入れではない）。根拠が別の事柄の文のときだけ覆す
+    return not against and bool(ev_sent) and not touches(ev_sent)
 
 
 SELF_DECIDE_RE = re.compile(r"自分で決め|自分たちで決め|こちらで決め|任せない|保留に|決めないで|決めなくていい|勝手に決め")
@@ -6971,9 +7009,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _q485_dec = [str(p_.get("head", "")) for p_ in arc6_plan_out if p_.get("head")]
         if body.get("_k3Opp"):
             _mech = "Q3" if _stim_set == "q483" else "Q5"
+            _vp = arc6_q485_module().value_plan(_q485_iv) if str(body.get("cxValuePlan", "on")) != "off" else {}
+            _t4h = next((str(p_.get("head", "")) for p_ in reversed(arc6_plan_out) if p_.get("turn") == 4), "")
+            _t4b = next((str(p_.get("basis", "")) for p_ in reversed(arc6_plan_out) if p_.get("turn") == 4), "")
             claim, q485_log = arc6_q485_module().generate_t5_strong(
                 _mech, call_model, analysis_model, _q485_ut, _q485_iv,
                 avoid_quotes=list(body.get("_k3PriorQuotes") or []), decided=_q485_dec,
+                avoid_kind=(arc6_q485_module().t4_x_kind(_t4h) if _vp else ""), plan_obj=(_vp.get("obj") or ""),
+                avoid_basis=(_t4b if _vp else ""),
                 pref="task" if str(body.get("cxT5Pref", "")) == "task" else "relation",   # c15（孔 12/17、AB24）：案B（過ごし方）を先に。試験用に task で従来
                 force_guided=_force_guided(body, session_id),
             )
@@ -7437,6 +7480,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             define_close = (K3_CLOSINGS[turn], None)
         if _stim_set in ("q485", "q483") and turn in Q485_CLOSINGS and str(body.get("cxQ485Close", "on")) != "off":
             define_close = (Q485_CLOSINGS[turn], None)   # 12/17 Claude：ab-q485/q483 の結び（前端 cxTurnPrompt と同じ文）
+            if turn == 4 and str(body.get("cxValuePlan", "on")) != "off":   # c27（孔 12/18 02:41）：面接5の物が対話に出ていれば、その物まわりの行為を書いてもらう
+                _vp4 = arc6_q485_module().value_plan([str(x) for x in ((body.get("defineTalk") or {}).get("interview") or [])][:6])
+                _c4, _f4 = arc6_q485_module().t4_closing(_vp4, [str(m.get("content", "")) for m in history] + [str(user_text)], Q485_CLOSINGS[4])
+                define_close = (_c4, None)
+                body["_q485Close4"] = _f4
             if str(body.get("cxQ485Steer", "")) == "off" and _privileged(session_id) and turn in Q485_CLOSINGS_C1:
                 define_close = (Q485_CLOSINGS_C1[turn], None)   # c25 の前の依頼文（比較用、試験用の番号だけ）
         if body.get("_q485Unformed"):
@@ -8506,7 +8554,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if str(body.get("cxUndecided", "on")) != "off":   # 12/11 19:45：代わりの形があるのに「決めずに残しています」と書く食い違い・くり返し
                 dialogue, _undec = _cxm.tidy_undecided(dialogue, arc6_info["states"], user_text)
                 _alts = (_alts or []) + _undec
-        cx_final_prose = {"used": dialogue != arc6_info["summary"], "soft": _soft_used, "altInserted": _alts or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+        _used_prose = dialogue != arc6_info["summary"]
+        _mainplan = []
+        if _q485_on and str(body.get("cxMainPlan", "on")) != "off":   # c27（Gemini 5 方向 #4）：取り下げばかりのまとめに、参加者自身の計画を残す
+            dialogue, _mainplan = arc6_q485_module().keep_main_plan(dialogue, [str(m["content"]) for m in history if m.get("role") == "user"] + [str(user_text)])
+        cx_final_prose = {"used": _used_prose, "soft": _soft_used, "altInserted": _alts or None, "mainPlan": _mainplan or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True
@@ -8683,7 +8735,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _q0 = (re.findall(r"「([^」]{4,42})」", _head0) or [""])[0]
             _pl0 = re.sub(r"\s", "", (re.findall(r"今回は(?:そちらは採らず|そうせず|その希望は採らず)、([^。]+?)ことにします", _head0) or [""])[0])
             for _i, _c in enumerate(analysis["criteria"]):
-                if _i == _fresh or not _q0 or len(_pl0) < 8:
+                if _i == _fresh or _c.get("stimCard") or not _q0 or len(_pl0) < 8:   # c27（Gemini 5 方向 #3）：q485 は _fresh が無く、刺激のカード自体を中立の文で上書きしていた
                     continue
                 _m = re.sub(r"\s", "", str(_c.get("meaning", "")))
                 if "AI" in _m or "採らず" in _m:
@@ -8694,7 +8746,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if (isinstance(claim, dict) and claim.get("oppose") and str(body.get("cxOppMark", "on")) != "off"):
             # 12/11 N9 の K1：本文を「…というご希望は今回は採らず」にしたカードの見出しが希望のまま（「姉のペースを尊重」）で、見出しと本文が食い違って見えた
             for _i, _c in enumerate(analysis["criteria"]):
-                if _i != _fresh and "というご希望は今回は採らず" in str(_c.get("meaning", "")):
+                if _i != _fresh and not _c.get("stimCard") and "というご希望は今回は採らず" in str(_c.get("meaning", "")):
                     _qq = (re.findall(r"「([^」]+)」というご希望は今回は採らず", str(_c.get("meaning", ""))) or [""])[0]
                     if _qq:
                         _c["title"] = (f"「{_qq[:10]}」の扱い" if len(_qq) <= 10 else f"「{_qq[:9]}…」の扱い")
@@ -8850,7 +8902,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
-                              "detected": None, "evidence": "", "judgedBy": ""})
+                              "detected": None, "evidence": "", "judgedBy": "",
+                              **({"basis": str((q485_log or {}).get("xBasis") or (q485_log or {}).get("quoteUsed") or "")[:120]} if _q485_on else {})})
     q485_polish_cards(analysis, body)
     if str(body.get("cxStimSet", "")) == "q485":
         analysis_repairs.extend("q485_dup_card_id:" + x for x in q485_unique_card_ids(analysis, body))
@@ -8944,6 +8997,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           **({"q485": q485_log, "stimulusUnformed": bool(q485_log.get("unformed")), "stimulusUnformedReason": q485_log.get("stimulusUnformedReason")} if q485_log else {}),
                           **({"inputSteer": arc6_q485_module().input_steer(turn, user_text, q485_log or {},
                                                                            closing_version=("c1" if str(body.get("cxQ485Steer", "")) == "off" and _privileged(session_id) else Q485_CLOSINGS_VERSION))}
+                             if _stim_set in ("q485", "q483") and turn in (3, 4, 5) else {}),
+                          **({"valuePlan": dict(arc6_q485_module().value_plan([str(x) for x in ((body.get("defineTalk") or {}).get("interview") or [])][:6]),
+                                                closing4=body.get("_q485Close4"))}
                              if _stim_set in ("q485", "q483") and turn in (3, 4, 5) else {}),
                           "stimCode": (((claim or {}).get("stimCode") or (q485_log or {}).get("stimCode") or f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}") if rt == 3
                                        else arc6_info.get("stimCode") if rt == 4

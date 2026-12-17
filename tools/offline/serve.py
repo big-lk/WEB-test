@@ -122,6 +122,24 @@ class OfflineHandler(core.Handler):
                     text, _raw, latency = core.call_model(sim_user.build_guess_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_guess(text), latencyMs=latency))
                     return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "q485stim":   # 開発用（c27）：ab-q485 の第3〜5回の刺激だけを作る。seedFail で一度目を実際の失敗例に差し替え、書き直しの文を試す
+                    from api.aitest import arc6_q485 as _q
+                    _m = sim_model(body, core.DIALOGUE_MODEL)
+                    _ut = [str(x) for x in body.get("userTurns") or []]
+                    _iv = [str(x) for x in body.get("interview") or []][:6]
+                    _sd = body.get("seedFail") if isinstance(body.get("seedFail"), dict) else None
+                    t0 = time.time()
+                    stage = str(body.get("stage"))
+                    if stage == "t3":
+                        claim, log = _q.generate_t3_q4(core.call_model, _m, _ut, _iv, str(body.get("allocSeed", "x")), avoid=list(body.get("avoid") or []), seed_fail=_sd)
+                    elif stage == "t4":
+                        claim, log = _q.generate_t4_q8(core.call_model, _m, _ut, _iv, str(body.get("allocSeed", "x")), decided=list(body.get("decided") or []),
+                                                       avoid=list(body.get("avoid") or []), retracted=list(body.get("retracted") or []), seed_fail=_sd)
+                    else:
+                        claim, log = _q.generate_t5_strong("Q5", core.call_model, _m, _ut, _iv, decided=list(body.get("decided") or []),
+                                                           avoid_kind=str(body.get("avoidKind", "")), plan_obj=str(body.get("planObj", "")), seed_fail=_sd)
+                    self.send_json(200, {"claim": claim, "log": log, "latencyMs": int((time.time() - t0) * 1000)})
+                    return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "k3check":   # 開発用（c20、Codex AB26 3 節）：入力への応答の段落の点検だけを実モデルで確かめる
                     t0 = time.time()
                     why = core.k3_response_check(sim_model(body, core.DIALOGUE_MODEL), str(body.get("para", "")), str(body.get("head", "")),
