@@ -173,7 +173,11 @@
 
     els.appShell.dataset.condition = session.condition;
     els.appShell.classList.add("practice-mode");
-    els.insightHelp.textContent = session.condition === "UI_B"
+    // 12/17 c8：ab-q485 は優先度のタグを出さないので、説明からタグの文を外す（左の青い線の説明は足していない。候補は使用者の確認待ち）
+    if (document.documentElement.dataset.ab) els.insightHelp.textContent = session.condition === "UI_B"
+      ? "本文はAIの解釈です。ボタンは考えの整理や例文づくりのためのもので、" + (window.CARD_UPDATE_NOTE || "カードはAIの読み取りとして毎回更新されます。") + "AIに伝わるのは、あなたが送信した文章です。"
+      : "本文はAIの解釈を表します。";
+    else els.insightHelp.textContent = session.condition === "UI_B"
       ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは考えの整理や例文づくりのためのもので、" + (window.CARD_UPDATE_NOTE || "カードはAIの読み取りとして毎回更新されます。") + "AIに伝わるのは、あなたが送信した文章です。"
       : "本文はAIの解釈、タグはAIが置いた優先度を表します。";
     els.turnLabel.textContent = "練習";

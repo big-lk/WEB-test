@@ -842,3 +842,10 @@ html[data-locked] #debriefScreen .prep-heading > span { display: none !important
 .custody-danger { margin-top: 10px; padding-top: 8px; border-top: 1px solid #efd2d2; }
 .custody-danger input[type=text] { width: 6em; }
 .custody-msg { color: #a73535; min-height: 1.2em; }
+
+/* 12/17 孔（c8）：ab-q485 は優先度のタグを出さない（場所は残すので、カードの高さと本文の矩形は変わらない）。
+   左の青い線は「この回でいちばん変わったカード」（.changed-most、app.js の changedMostOf）だけに付ける。両 UI 共通。 */
+html[data-ab] .criterion-card .criterion-tags { visibility: hidden; }
+html[data-ab] .criterion-card[data-priority="中心"] { border-color: #d8dee7; box-shadow: 0 3px 10px rgba(31,42,61,.045); }
+html[data-ab] .criterion-card.focus { border-color: #d8dee7; }
+html[data-ab] .criterion-card.changed-most { border-color: #9fb8df; box-shadow: inset 4px 0 0 var(--blue), 0 3px 10px rgba(31,42,61,.045); }

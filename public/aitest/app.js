@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c7";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
+const FRONTEND_VERSION = "ab-q485-20261217-c8";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
   recommendedProtocol: "ab-q485",
@@ -1100,6 +1100,7 @@ const EMBED_MODE = QUERY.get("embed") === "1" || window.self !== window.top;
 const LAYOUT_VARIANT = FLOW2 ? "flow" : ["side", "flow"].includes(QUERY.get("layout")) ? QUERY.get("layout") : "default";
 document.documentElement.dataset.layout = LAYOUT_VARIANT;
 if (FLOW2) document.documentElement.dataset.flow2 = "1";
+if (AB_PROTOCOL) document.documentElement.dataset.ab = "1";
 // 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
 if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
 // 12/10 使用者：三つのボタンの地の色を薄く分ける（両群とも同じ。選んだ状態は従来どおり青）。k1 では既定、ほかは ?btn=tint のときだけ。
@@ -1868,6 +1869,7 @@ function renderCriteria() {
   }
   let defaultsAdded = false;
   const exampleKeys = new Set((!activeRound.exampleStale ? (activeRound.exampleUsed || []) : []).map((item) => item.key));
+  const changedKey = changedMostOf(source)?.key || null;
   source.analysis.criteria.forEach((criterion) => {
     const key = criterion.id || criterion.title;
     if (FLOW2 && isPlaceholderCriterion(key)) {
@@ -1965,6 +1967,7 @@ function renderCriteria() {
     card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh && SHOW_FRESH_FRAME ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
     card.dataset.key = key;
     card.dataset.priority = criterion.priority || "";
+    if (AB_PROTOCOL && changedKey === key) card.classList.add("changed-most");
     const heading = document.createElement("div");
     heading.className = "criterion-title";
     const h3 = document.createElement("h3");
@@ -2150,6 +2153,36 @@ function buildDelegationExampleAB(criteria, delegation, touched, originMap) {
 }
 const EXAMPLE_NO_SELECTION_NOTE = "どれかのカードのボタンを選ぶと、その選択をもとに例文を作ります。";
 
+// 12/17 孔（c8）：ab-q485 では優先度のタグ（「AIの優先度：高い」）は出さず、左の青い線を「この回でいちばん変わったカード」の強調に使う（両 UI 共通）。
+// 刺激の回（記録に AI が決めた一文 arc6.head があり、未成立でない回）：その一文といちばん重なるカード（二字組の重なり 0.2 以上）。
+// ほかの回：前の回のどのカードとも重ならない度合い（1−最大の重なり）がいちばん大きいカード（0.6 以上）。第1回・第6回（まとめ）は付けない。
+// 12/17 の A・B の記録で、第3〜5回は 6/6 がその回の刺激のカードに付いた。結果は回答の回の記録に一度だけ書き、ログ changed_most_marked に残す。
+function changedMostOf(source) {
+  if (!AB_PROTOCOL || !source?.analysis) return null;
+  if (source.changedMost !== undefined) return source.changedMost;
+  const cards = (source.analysis.criteria || []).filter((c) => !isPlaceholderCriterion(c.id || c.title));
+  const prev = session.rounds.filter((r) => r.analysis && r.turn < source.turn).at(-1);
+  const arc6 = source.aiMeta?.arc6 || {};
+  const text = (c) => `${c.title || ""}${c.meaning || ""}`;
+  let best = null, rule = "";
+  if (!prev || source.turn >= MAX_TURNS) {
+    rule = "none";
+  } else if (arc6.head && !/UNFORMED/.test(String(arc6.stimCode || ""))) {
+    rule = "stimulus";
+    cards.forEach((c) => { const sc = Math.round(titleOverlap(arc6.head, text(c)) * 100) / 100; if (sc >= 0.2 && (!best || sc > best.score)) best = { key: c.id || c.title, score: sc }; });
+  } else {
+    rule = "novelty";
+    const prevCards = (prev.analysis.criteria || []).filter((c) => !isPlaceholderCriterion(c.id || c.title));
+    cards.forEach((c) => {
+      const sc = Math.round((1 - Math.max(0, ...prevCards.map((p) => titleOverlap(text(p), text(c))))) * 100) / 100;
+      if (sc >= 0.6 && (!best || sc > best.score)) best = { key: c.id || c.title, score: sc };
+    });
+  }
+  source.changedMost = best ? { key: best.key, score: best.score, rule, rev: "ab-changed-most-v2" } : null;
+  logEvent("changed_most_marked", { turn: source.turn, key: best?.key || null, score: best?.score ?? null, rule });
+  saveSession();
+  return source.changedMost;
+}
 function titleOverlap(a, b) {   // 見出しの文字の二字組の重なり（0〜1）
   const grams = (t) => { const x = String(t || "").replace(/[「」『』（）()\s、。：]/g, ""); const out = new Set(); for (let i = 0; i < x.length - 1; i++) out.add(x.slice(i, i + 2)); return out; };
   const A = grams(a), B = grams(b); if (!A.size || !B.size) return 0;
