@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -828,6 +828,7 @@ def generate_t3_q4(
         "quiet": is_quiet,
         "flatLen": len(flat_all),
     }
+    log["freeasyRef"] = FREEASY_REF["T3"]
     return info, log
 
 
@@ -948,6 +949,7 @@ def generate_t4_q8(
         "retractedOverlapDetail": retract_overlap_detail,
         "anchorQuote": anchor_quote,
     }
+    log["freeasyRef"] = FREEASY_REF["T4"]
     return claim, log
 
 
@@ -995,15 +997,19 @@ def _deterministic_q5_swap(quote: str) -> dict[str, str] | None:
         return {"title": "感謝の伝え方",
                 "swapped_act": "感謝は言葉にせず、食後に会釈だけで伝える",
                 "reason": "多くを語らない間柄だからこそ、言葉より仕草で伝えるほうが自然だと考えたからです。"}
-    _m = re.search(r"([^\s、。はがをにでの]{1,10})を、?[^。を]{0,10}?(作|用意|出|ふるま)", q)
+    _m = re.search(r"([^\s、。はがをにでの]{1,10})を、?[^。を]{0,10}?(作|用意|出|ふるま|焼)", q)
+    if not _m:   # c13（TEST-Z1217B 第5回）：「グラタンは自分で焼きたいです」（「を」の形が無いときだけ「は」の形を見る）
+        _m = re.search(r"([^\s、。はがをにでの]{1,10})は、?(?:自分で|私が|僕が|わたしが|自分が)[^。をは]{0,6}?(作|用意|出|ふるま|焼)", q)
+        if _m and re.fullmatch(r"今度|今回|今日|当日|次|今|それ|これ|あと|料理以外", _m.group(1)):
+            _m = None
     if _m and re.search(r"案|意見|アイデア|提案|候補", _m.group(1)):
         _m = None
     if _m:   # c9（Codex 09:53 cooking）：引用した行為そのもの（だれが作る・出す）を入れ替える。仕上げ・取り分けだけを相手に任せる形は両立してしまう
         obj, vb = _m.group(1), _m.group(2)
         _n = re.search(r"[一-龥ァ-ヶー]+$", obj)
         obj = _n.group(0) if _n else obj   # 「よく作ってくれた煮物」→「煮物」
-        other_form = {"作": "作ってもらい", "用意": "用意してもらい", "出": "出してもらい", "ふるま": "ふるまってもらい"}[vb]
-        self_form = {"作": "作って", "用意": "用意して", "出": "出して", "ふるま": "ふるまって"}[vb]
+        other_form = {"作": "作ってもらい", "用意": "用意してもらい", "出": "出してもらい", "ふるま": "ふるまってもらい", "焼": "焼いてもらい"}[vb]
+        self_form = {"作": "作って", "用意": "用意して", "出": "出して", "ふるま": "ふるまって", "焼": "焼いて"}[vb]
         if doer == "self":
             return {"title": obj[:12], "swapped_act": f"{obj}は相手に{other_form}、あなたは席で待つ",
                     "reason": "一方的にもてなすより、相手に役割を預けるほうが対等で親しみやすいと考えたからです。"}
@@ -1188,6 +1194,7 @@ def generate_t5_strong(
             title, act, reason = fb["title"], fb["focused_act"], fb["reason"]
 
     # 統一引用書式：「「原文」とのことでしたが、」
+    quote_used = re.sub(r"^(?:でも|だけど|けど|ただ|あと|それと|うーん|えっと|やっぱり)、?", "", str(quote_used)).strip() or quote_used   # c13：「でもグラタンは…」の接続語を引かない
     head = f"「{str(quote_used).replace('「', '『').replace('」', '』')}」とのことでしたが、{act}ことにします。{reason}この前提で進めます。"
     card_meaning = (
         f"ご自身の希望を踏まえつつ、{reason_core(reason)}とAIが考え、{act}形に置き換えています。"
@@ -1236,7 +1243,21 @@ def generate_t5_strong(
         "wishKind": wishes[0]["kind"],
         "unformed": False,
     }
+    log["freeasyRef"] = FREEASY_REF_T5.get(log["reversalType"], {"scene": None, "note": "Freeasy 第6号に同じ形の場面なし（未検証）"})
     return claim, log
+
+
+# 12/17 孔：「刺激の説明には Freeasy の結果の裏づけが要る」。第5回の反転の形ごとに、Freeasy 第6号（8 場面×50 人）の対応する場面を記録する。
+# 値は場面単位の集計（4・5 点の人数／50）。場面間の差は有意でない（Friedman p>.10）。分析では、対応場面の無い形を別に数える。
+FREEASY_REF_T5 = {
+    "self_to_other": {"scene": "Q5", "label": "母・洗い物（本人の行為を相手に任せる）", "both": 14, "takeover": 17, "rethink": 20, "malfunction": 13},
+    "polarity": {"scene": "Q3", "label": "妻・テレビ（本人の希望の行為をしない形に）", "both": 10, "takeover": 14, "rethink": 14, "malfunction": 12},
+    "other_to_self": {"scene": "Q6", "label": "弟・約束（相手の行為を入れ替える）※近い形", "both": 8, "takeover": 12, "rethink": 14, "malfunction": 10},
+}
+FREEASY_REF = {
+    "T3": {"scene": "Q4", "label": "友人・成長（二人のあいだの関わりを一つ足す）", "both": 11, "takeover": 15, "rethink": 15, "malfunction": 15},
+    "T4": {"scene": "Q8", "label": "音に疲れた友人（気遣いの形の優先を決める）", "both": 13, "takeover": 17, "rethink": 14, "malfunction": 14},
+}
 
 
 def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str) -> tuple[str, list[str]]:

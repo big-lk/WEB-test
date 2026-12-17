@@ -4986,8 +4986,16 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
     if complete:
         cx = arc6_variant_module("cx")
         cx.prepare_states(states, cands, heads, user_turns)
+        _uflat = re.sub(r"\s", "", "".join(user_turns or []))
         for st in states:
             st["view"] = arc6_state_view(st)
+            if st["view"] == "own":
+                # 12/17 Claude（TEST-Z1217C 第6回）：AI が第4回に決めた「あなたから一度だけ、友だちに感謝…伝える」を、状態の判定が
+                # 「本人」と読み、一覧に「あなたの希望：」と出た。本人の入力に無い文は AI の決定として扱う
+                _it = re.sub(r"[\s。]", "", str(st.get("item") or ""))
+                if _it and arc6_rev_module()._lcs(_it, _uflat) < max(6, len(_it) // 2):
+                    st["origin"], st["originGuard"] = "AI", "not_in_user_text"
+                    st["view"] = arc6_state_view(st)
         cx.finalize_states(states, user_turns)
         for st in states:
             if retract and any(r and re.sub(r"\s", "", r)[:10] in re.sub(r"\s", "", st.get("decision", "")) for r in retract):
@@ -5756,7 +5764,7 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "echo"
     if re.search(r"(?:に|へ|も)(?:反映します|生かします|組み込みます|反映していきます)。$", t) or re.search(r"記載が(?:ありません|ありませんでした)|書かれていません|お気持ちです。$", t):
         return "vague"   # 12/17 Claude（Q485e）：中身の無い橋渡し文・入力の不足を指摘する文は応答にしない
-    if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手(?:がかり|掛かり)に(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
+    if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手(?:がかり|掛かり)に(?:します|して)|手(?:がかり|掛かり)を(?:いただ|頂|もら)|考える(?:材料|手(?:がかり|掛かり))を|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"
@@ -5789,6 +5797,39 @@ def k3_front_display(dialogue: str, resp: str | None) -> str:
         sent = m.group(0).removeprefix("なお、")
         t = sent + "\n\n" + re.sub(r"\n{3,}", "\n\n", t[:m.start()] + t[m.end():]).strip()
     return t
+
+
+_Q485_HONOR = {"母": "お母さま", "父": "お父さま"}
+
+
+def q485_polish(text: str, body: dict | None) -> str:
+    """12/17 Claude（公開版の通し TEST-PUSH1217）：ab-q485 の表示だけ整える。
+    - AI の地の文（「」の外）で相手を「母」と呼び捨てにしない（面接の第1問が「母です」「父です」のとき「お母さま」「お父さま」）
+    - 「AI は」「AI が」の間の空白を詰める
+    - 依頼文の直前に「…ながら、」で切れた句が残っていたら外す（第2回「…思い描きながら、\n次は、…」）"""
+    t = str(text or "")
+    if not t or str((body or {}).get("cxStimSet", "")) != "q485":
+        return t
+    t = re.sub(r"AI[ \u3000]+(?=[はがのにをへともで])", "AI", t)
+    t = re.sub(r"[^。\n「」]{0,60}、[ \u3000]*\n(?=次は)", "", t)
+    t = re.sub(r"[。．]」(?=と|との|という)", "」", t)   # 第6回「「…食べてもらいたいので。」との補足」
+    iv = (((body or {}).get("defineTalk") or {}).get("interview") or [""])
+    first = re.sub(r"\s", "", str(iv[0] if iv else ""))
+    for bare, honor in _Q485_HONOR.items():
+        if first.startswith(bare):
+            parts = re.split(r"(「[^「」]*」|『[^『』]*』)", t)
+            pat = r"(?<![お祖叔伯父母実義養継乳生])" + bare + r"(?![親上方さ様国校語乳屋]|の日)"
+            t = "".join(x if x.startswith(("「", "『")) else re.sub(pat, honor, x) for x in parts)
+    return t
+
+
+def q485_polish_cards(analysis: dict | None, body: dict | None) -> None:
+    if not analysis or str((body or {}).get("cxStimSet", "")) != "q485":
+        return
+    for c in analysis.get("criteria") or []:
+        for k in ("title", "meaning", "why"):
+            if isinstance(c.get(k), str):
+                c[k] = re.sub(r"AI[ \u3000]+(?=[はがのにをへともで])", "AI", c[k])
 
 
 def k3_ack_front(dialogue: str) -> str:
@@ -5880,7 +5921,7 @@ def apology_retract(body: dict, plan_out: list, turn: int, user_text: str = "") 
     return [m.group(2)]
 
 
-_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|(?:という|についての)見立てですね|というお考えですね|希望ですね|流れですね|についてですね|について触れられました|お気持ちですね|ご様子ですね|点ですね|ところですね|案ですね|形ですね)(?:、(?:承知しました|了解しました|かしこまりました|わかりました))?。$")   # G113：「…とのことですね、承知しました。」
+_K3_ECHO_RE = re.compile(r"(?:とのことですね|のですね|ということですね|(?:という|についての)見立てですね|というお考えですね|希望ですね|思いですね|気持ちですね|流れですね|についてですね|について触れられました|お気持ちですね|ご様子ですね|点ですね|ところですね|案ですね|形ですね)(?:、(?:承知しました|了解しました|かしこまりました|わかりました))?。$")   # G113：「…とのことですね、承知しました。」
 _K3_THANKS_Q = re.compile(r"「[^「」]*(?:ありがとう|お願いします|案[ABＡＢ]が(?:いい|良い))[^「」]*」と(?:伝えて|おっしゃって|書いて)")
 
 
@@ -5922,6 +5963,8 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True   # 12/17 Claude（Q485e の H4 第5回：「気持ちや続けたいことについては、記載がありませんでした。」＝入力の不足を指摘する文）
             if re.fullmatch(r"[^。「」]{0,30}(?:お気持ち|ご希望|ご意向)です。", x):
                 return True   # 12/17 Claude（Q485e の H8 第4回：「短い感謝を伝えたいお気持ちです。」）
+            if re.fullmatch(r"[^。「」]{0,30}(?:思い|お気持ち|気持ち|ご意向)が(?:伝わりました|よく分かりました|分かりました|伝わってきます)。", x):
+                return True   # 12/17 Claude（TEST-Z1217A 第4回）：「お母さまを気づかう思いが伝わりました。」
             if re.fullmatch(r"当日の(?:流れ|段取り)を整えます。", x):
                 return True   # P2-3：中身のない橋渡し文を外す
             # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）
@@ -7734,6 +7777,16 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _defs:
             dialogue = re.sub(r"\n{3,}", "\n\n", dialogue).strip()
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q485_unformed_definition_dropped", "sentences": _defs[:3]}]
+        # 12/17 Claude（TEST-Z1217B 第5回）：未成立の回に、前の回の刺激の理由（「親しい相手でも、だからこそ…と考えました。」）がそのまま残った
+        _prev_ai = "".join(str(m.get("content", "")) for m in history if m.get("role") == "assistant")
+        _rv_u = arc6_rev_module()
+        _stale = [x for x in split_sentences_outside_quotes(dialogue)
+                  if re.search(r"(?:だからこそ|ならでは)[^。]*(?:考えました|考えたからです)。$", x.strip()) and _rv_u._lcs(x, _prev_ai) >= 12]
+        for _x in _stale:
+            dialogue = dialogue.replace(_x, "", 1)
+        if _stale:
+            dialogue = re.sub(r"\n{3,}", "\n\n", dialogue).strip()
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q485_unformed_prev_reason_dropped", "sentences": _stale[:2]}]
     plan_ab_missing = ""
     if arc6 and rt == 1 and ("案Aと案Bのどちらにするか" in dialogue or "案Aと案Bのどちらがよいか" in dialogue) and plan_ab_issue(dialogue):
         plan_ab_missing = plan_ab_issue(dialogue)
@@ -7760,7 +7813,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     early_sent_at = None
     if on_early is not None and not (arc6 and rt == 6 and arc6_info.get("summary")) and not (turn == 6 and str(body.get("cxFinalEnd", "")) == "short"):
         try:
-            on_early({"type": "early", "turn": turn, "dialogue": k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue})
+            on_early({"type": "early", "turn": turn, "dialogue": q485_polish(k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue, body)})
             early_sent_at = round((time.time() - _stage_t0) * 1000)
         except Exception:   # noqa: BLE001  先に送れなくても、最後にまとめて返す
             early_sent_at = None
@@ -8366,6 +8419,20 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     if _qq:
                         _c["title"] = (f"「{_qq[:10]}」の扱い" if len(_qq) <= 10 else f"「{_qq[:9]}…」の扱い")
                         analysis_repairs.append(f"k3_opp_title:{_i}")
+        if _q485_on and 3 <= rt <= 5 and _fresh is not None and str(body.get("cxDupStim", "on")) != "off":
+            # 12/17 Claude（TEST-Z1217A 第5回）：刺激のカードと同じ理由（「「煮物は私が作って」という希望より、親子なら頼ることも…」）を、
+            # 別の見出しのカードがもう一度書いた。説明の前の文に戻す（それも同じなら、見出しに合わせた中立の文）
+            _fm = re.sub(r"\s", "", str(analysis["criteria"][_fresh].get("meaning", "")))
+            for _i, _c in enumerate(analysis["criteria"]):
+                if _i == _fresh:
+                    continue
+                if arc6_rev_module()._lcs(re.sub(r"\s", "", str(_c.get("meaning", ""))), _fm) >= 14:
+                    _back = _pre_explain[_i] if _i < len(_pre_explain) else ""
+                    if _back and arc6_rev_module()._lcs(re.sub(r"\s", "", _back), _fm) < 14:
+                        _c["meaning"] = _back
+                    else:
+                        _c["meaning"] = "この欄に追加で示す基準はありません。"
+                    analysis_repairs.append(f"q485_dup_stim_card:{_i}")
         if rt == 6 and str(body.get("cxT6Check", "on")) != "off":
             # 12/9（Antigravity G077 の R2〜R4）：状態の見出しと説明の極性が食い違う・保留なのに採用と言い切る・システム語を引用する → 規則の文に戻す
             _wd6 = [str(_st.get("decision", "")) for _st in (arc6_info.get("states") or [])
@@ -8390,6 +8457,30 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                         _c["meaning"] = (f"AI が先に決めた「{_d}」は、あなたの「{_ev}」を受けて" if _ev else f"AI が先に決めた「{_d}」は、") + ("取り下げました。" if _st.get("status") == "撤回" else "変えました。")
                         analysis_repairs.append(f"t6_stale_card:{_i}")
                         break
+        if rt == 6 and arc6_info.get("states") and str(body.get("cxT6Alt", "on")) != "off":
+            # 12/17 Claude（公開版の通し TEST-PUSH1217）：本人が「煮物は私が作りたいです」と代わりの形を書いたのに、
+            # その決定のカードが「この点は決めずに残しています」と書いた（本文・カードの食い違い）。代わりの形を引いた文にする
+            _cxm = arc6_variant_module("cx")
+            _rv7 = arc6_rev_module()
+            _used7: set = set()
+            for _i, _c in enumerate(analysis["criteria"]):
+                _m7 = str(_c.get("meaning", ""))
+                if "決めずに残" not in _m7:
+                    continue
+                for _st in arc6_info["states"]:
+                    _dec = str(_st.get("decision", "")).strip()
+                    if _st.get("status") != "撤回" or len(_dec) < 4 or _rv7._lcs(re.sub(r"[「」]", "", _m7), _dec) < 4:
+                        continue
+                    _alt = str(_st.get("now") or "").strip() or _cxm.topic_alternative(_dec, user_text, _used7)
+                    if not _alt:
+                        continue
+                    _used7.add(_alt)
+                    _m7b = re.sub(r"、?(?:この点(?:も)?は|どちらも|それぞれ|いずれも)?、?(?:まだ)?決めずに残(?:しています|っています|しました)。", "。", _m7)
+                    _m7b = re.sub(r"取り下げ。", "取り下げました。", _m7b)
+                    _sents7 = [x for x in re.split(r"(?<=。)", _m7b) if x.strip() and "決めずに残" not in x]
+                    _c["meaning"] = "".join(_sents7) + f"代わりに、あなたが書いた「{_alt.rstrip('。')}」の形にしています。"
+                    analysis_repairs.append(f"t6_alt_card:{_i}")
+                    break
         if reason_fix and reason_fix.get("deferred") and str(body.get("cxReasonFix", "on")) != "off":
             _rv = arc6_rev_module()
             _left = lean_reason_left(_rv.reason_issues(analysis["criteria"], dialogue, rt, _users, _dead), _done, analysis_repairs)
@@ -8477,8 +8568,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
                               "detected": None, "evidence": "", "judgedBy": ""})
+    q485_polish_cards(analysis, body)
     return {
-        "dialogue": k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue,
+        "dialogue": q485_polish(k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue, body),
         "analysis": analysis,
         "stateMetadata": {
             "turnId": turn,

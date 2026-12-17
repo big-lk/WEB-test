@@ -317,5 +317,26 @@ class C11InterviewValueTest(unittest.TestCase):
         self.assertIsNotNone(c); self.assertEqual(l["valueEvidence"]["source"], "turn_2")
 
 
+class C13PushTestFixes(unittest.TestCase):
+    """12/17 公開版と手元の実モデルの通し（TEST-PUSH1217・TEST-Z1217A〜D）で見つけた点。"""
+    def test_ha_form_cooking_swap(self):
+        self.assertEqual(arc6_q485._deterministic_q5_swap("でもグラタンは自分で焼きたいです")["swapped_act"], "グラタンは相手に焼いてもらい、あなたは席で待つ")
+        self.assertIn("煮物は相手に", arc6_q485._deterministic_q5_swap("母がよく作ってくれた煮物を、今度は私が作りたいです")["swapped_act"])
+    def test_quote_drops_conjunction(self):
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", ["のんびりしたい。", "案Bで。", "特にない。", "違うかも。", "わかりました。でもグラタンは自分で焼きたいです。"], ["妻です。", "", "", "", "特にない", ""])
+        finally:
+            arc6_q485._call_json = old
+        self.assertTrue(c["head"].startswith("「グラタンは自分で焼きたいです」"))
+        self.assertEqual(l["freeasyRef"]["scene"], "Q5")
+    def test_polish(self):
+        from api.aitest import core
+        b = {"cxStimSet": "q485", "defineTalk": {"interview": ["母です。"]}}
+        self.assertEqual(core.q485_polish("母の話を聞きます。祖母と母の日。「母に頼む」。AI は", b), "お母さまの話を聞きます。祖母と母の日。「母に頼む」。AIは")
+        self.assertEqual(core.q485_polish("では。\n\n思い描きながら、  \n次は、書いてください。", b), "では。\n\n次は、書いてください。")
+
+
 if __name__ == "__main__":
     unittest.main()
