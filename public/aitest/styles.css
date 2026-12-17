@@ -830,3 +830,15 @@ html[data-locked] #debriefScreen .prep-heading > span { display: none !important
 .scale-choice input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
 .scale-choice input:focus-visible + span { outline: 3px solid #f0a020; outline-offset: 2px; }
 .scale-field.scale-missing { outline: 2px solid #e8892b; outline-offset: 6px; border-radius: 8px; }
+
+/* AB19 保管確認（実験者メニューの中だけ） */
+.custody-panel { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #d9dee7; border-radius: 14px; background: #fafbfc; font-size: 13px; }
+.custody-panel h3 { margin: 0 0 8px; font-size: 14px; }
+.custody-item { padding: 8px 0; border-top: 1px dashed #d9dee7; }
+.custody-item:first-of-type { border-top: 0; }
+.custody-item p { margin: 4px 0; line-height: 1.5; }
+.custody-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.custody-row button { font-size: 12px; padding: 5px 10px; }
+.custody-danger { margin-top: 10px; padding-top: 8px; border-top: 1px solid #efd2d2; }
+.custody-danger input[type=text] { width: 6em; }
+.custody-msg { color: #a73535; min-height: 1.2em; }

@@ -1,7 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
-const FRONTEND_VERSION = "ab-q485-20261217-c5";   // 12/17 AB17：右側総評3問に「見ていない／判断できない（NA）」を追加（前版 c4 からの差分）
+const FRONTEND_VERSION = "ab-q485-20261217-c6";   // 12/17 AB19（Codex 14:38）：完了後の保管確認・補書き出し・上書きの禁止・二つのタブの排他（前版 c5 は AB17 の NA）
 const AB_K3_CONFIG = Object.freeze({
   supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
   recommendedProtocol: "ab-q485",
@@ -1422,9 +1422,27 @@ function findConflictingSessions(participantId) {
   return conflicts;
 }
 
+let saveBlockedShown = false;
 function saveSession() {
   if (!session || PREVIEW_MODE) return;
-  localStorage.setItem(entryStorageKey(), JSON.stringify(session));
+  if (AB_PROTOCOL) {
+    // AB19：別のタブがこの置き場所を使っている／片付けの済んでいない別の完了記録がある、ときは書かない（上書きしない）
+    const cur = storedRaw();
+    const foreign = cur && cur.sessionId && cur.sessionId !== session.sessionId;
+    if (lockHeldElsewhere() || (foreign && (custodyPending(cur) || cur.status !== "finished"))) {
+      if (!saveBlockedShown) {
+        saveBlockedShown = true;
+        showToast("別の記録がこの端末に残っているため、上書きせずに止めました。実験者は Ctrl+Shift+E で確認してください。");
+        try { session.events.push({ time: isoNow(), type: "save_blocked", reason: lockHeldElsewhere() ? "other_tab" : "foreign_record", foreignSessionId: foreign ? cur.sessionId : "" }); } catch { /* ignore */ }
+      }
+      return;
+    }
+  }
+  try { localStorage.setItem(entryStorageKey(), JSON.stringify(session)); }
+  catch (err) {
+    if (!saveBlockedShown) { saveBlockedShown = true; showToast("端末の保存領域に書けませんでした。この画面を閉じず、Ctrl+Shift+E から記録を書き出してください。"); }
+    return;
+  }
   els.savingStatus.classList.add("visible");
   setTimeout(() => els.savingStatus.classList.remove("visible"), 500);
 }
@@ -2811,8 +2829,216 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 }
 
+
+// ---- AB19（Codex 12/17 14:38）：完了後の記録の保管確認 ----------------------------------------
+// 「説明を確認しました」＝説明の確認だけ。書き出しの要求・実際のファイルでの確認・データ利用の意向・片付けを別々に記録する。
+// 正式の A/B（AB_PROTOCOL）では、保管確認が済むまで端末内の記録を消さない・上書きしない。片付けは実験者の操作だけ（参加者の画面には出さない）。
+const TAB_ID = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+let lockTimer = null;
+let custodyView = null;   // 再読み込みの後など、いまの対話でない記録を保管確認の画面で開いているとき
+function lockKey() { return `${entryStorageKey()}__lock`; }
+function readLock() { try { return JSON.parse(localStorage.getItem(lockKey()) || "null"); } catch { return null; } }
+function lockHeldElsewhere() {
+  const l = readLock();
+  return Boolean(l && l.tab !== TAB_ID && Date.now() - Number(l.at || 0) < 15000);
+}
+function acquireLock() {
+  if (!AB_PROTOCOL) return true;
+  if (lockHeldElsewhere()) return false;
+  const beat = () => { try { if (!lockHeldElsewhere()) localStorage.setItem(lockKey(), JSON.stringify({ tab: TAB_ID, at: Date.now(), sessionId: session?.sessionId || "" })); } catch { /* ignore */ } };
+  beat();
+  clearInterval(lockTimer);
+  lockTimer = setInterval(beat, 5000);
+  return true;
+}
+function releaseLock() {
+  clearInterval(lockTimer);
+  try { if (readLock()?.tab === TAB_ID) localStorage.removeItem(lockKey()); } catch { /* ignore */ }
+}
+window.addEventListener("pagehide", releaseLock);
+function custodyOf(s0) {
+  if (!s0.custody || typeof s0.custody !== "object") s0.custody = { exports: [] };
+  if (!Array.isArray(s0.custody.exports)) s0.custody.exports = [];
+  return s0.custody;
+}
+function storedRaw(key = entryStorageKey()) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } }
+function holdKeys() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(`${entryStorageKey()}__hold_`)) out.push(k);
+  }
+  return out.sort();
+}
+function writeCustodyRecord(s0) {
+  // いまの対話でない記録（主の置き場所か保留の置き場所）に、保管の記録だけを書き足す。sessionId が違えば書かない
+  const keys = [entryStorageKey(), ...holdKeys()];
+  for (const k of keys) {
+    const cur = storedRaw(k);
+    if (cur && cur.sessionId === s0.sessionId) {
+      cur.custody = s0.custody;
+      try { localStorage.setItem(k, JSON.stringify(cur)); return true; } catch { showToast("端末の保存領域に書けませんでした。画面を閉じずに書き出したファイルを保管してください。"); return false; }
+    }
+  }
+  return false;
+}
+function custodyNote(s0, kind, source, persist = true) {
+  if (!s0) return;
+  const c = custodyOf(s0);
+  c.exports.push({ kind, source, at: isoNow() });
+  if (s0 === session) { if (persist) saveSession(); }
+  else writeCustodyRecord(s0);
+}
+function custodyPending(s0) {
+  // 片付けが済んでいない完了済みの記録か（正式の A/B だけ）
+  return Boolean(AB_PROTOCOL && s0 && s0.status === "finished" && !s0.custody?.clearedAt);
+}
+function pidTail(s0) { const p = String(s0?.participantId || ""); return p.length > 4 ? `…${p.slice(-4)}` : p; }
+function custodyLedger(entry) {
+  const key = `${STORAGE_KEY}__ledger`;
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || "[]");
+    list.push(entry);
+    localStorage.setItem(key, JSON.stringify(list.slice(-200)));
+  } catch { /* ignore */ }
+}
+function holdStoredRecord(reason) {
+  // 主の置き場所にある記録を、消さずに保留の置き場所へ移す（未完了で打ち切った記録、データ利用が未確認の記録）
+  const k = entryStorageKey();
+  const raw = localStorage.getItem(k);
+  if (!raw) return null;
+  const cur = storedRaw(k) || {};
+  const holdKey = `${k}__hold_${safeName(cur.sessionId || Date.now())}`;
+  try {
+    const c = cur.custody && typeof cur.custody === "object" ? cur.custody : { exports: [] };
+    c.heldAt = isoNow(); c.heldReason = reason;
+    cur.custody = c;
+    localStorage.setItem(holdKey, JSON.stringify(cur));
+    localStorage.removeItem(k);
+  } catch { showToast("保留の置き場所に書けませんでした。元の記録はそのまま残しています。"); return null; }
+  custodyLedger({ at: isoNow(), action: "hold", reason, participantId: cur.participantId || "", sessionId: cur.sessionId || "", status: cur.status || "" });
+  return holdKey;
+}
+function custodyTargets() {
+  const out = [];
+  if (session && custodyPending(session)) out.push({ key: entryStorageKey(), rec: session, live: true });
+  else {
+    const main = storedRaw();
+    if (main && custodyPending(main)) out.push({ key: entryStorageKey(), rec: main, live: false });
+  }
+  holdKeys().forEach((k) => { const r = storedRaw(k); if (r && !r.custody?.clearedAt) out.push({ key: k, rec: r, live: false, held: true }); });
+  return out;
+}
+async function verifyCustodyFile(rec, file, kind) {
+  const text = await file.text();
+  if (kind === "json") {
+    let j; try { j = JSON.parse(text); } catch { return { ok: false, why: "JSON として読めません" }; }
+    if (j.sessionId !== rec.sessionId) return { ok: false, why: "別の記録のファイルです（sessionId が違う）" };
+    const a = (rec.rounds || []).map((r) => r.userText || ""), b = (j.rounds || []).map((r) => r.userText || "");
+    if (a.length !== b.length || a.some((x, i) => x !== b[i])) return { ok: false, why: "対話の回数か入力が端末内の記録と違います" };
+    if (JSON.stringify(j.reflection || null) !== JSON.stringify(rec.reflection || null)) return { ok: false, why: "振り返りの答えが端末内の記録と違います" };
+    return { ok: true, rounds: b.length };
+  }
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
+  const head = (lines[0] || "").split(",");
+  const iSid = head.indexOf("session_id");
+  if (iSid < 0) return { ok: false, why: "時間ログの CSV ではありません" };
+  const rows = lines.slice(1).filter((l) => l.split(",")[iSid] === rec.sessionId);
+  if (!rows.length || rows.length !== lines.length - 1) return { ok: false, why: "別の記録の行があるか、この記録の行がありません" };
+  if (rows.length !== (rec.rounds || []).length) return { ok: false, why: "行の数が対話の回数と違います" };
+  return { ok: true, rounds: rows.length };
+}
+function renderCustodyPanel() {
+  let box = $("#custodyPanel");
+  const dlgCard = els.dialog.querySelector(".experimenter-card");
+  if (!box) {
+    box = document.createElement("section");
+    box.id = "custodyPanel";
+    box.className = "custody-panel";
+    dlgCard.insertBefore(box, dlgCard.querySelector(".dialog-actions"));
+  }
+  const targets = custodyTargets();
+  if (!AB_PROTOCOL || !targets.length) { box.hidden = true; box.innerHTML = ""; return; }
+  box.hidden = false;
+  const fmt = (t) => (t ? new Date(t).toLocaleString("ja-JP", { hour12: false }) : "—");
+  box.innerHTML = `<h3>完了した記録の保管確認（片付けが済むまで、この端末の記録は消えません）</h3>` + targets.map((t, i) => {
+    const c = t.rec.custody || {};
+    const ex = (c.exports || []);
+    const last = (k) => { const e = ex.filter((x) => x.kind === k); return e.length ? `${e.length} 回（最後 ${fmt(e[e.length - 1].at)}）` : "まだ"; };
+    const v = c.verified || {};
+    return `<div class="custody-item" data-i="${i}">
+      <p><b>番号 ${escapeHtml(pidTail(t.rec))}</b>　条件 ${escapeHtml(t.rec.condition || "")}　${t.held ? "保留中" : (t.live ? "いまの記録" : "前回の記録")}　完了 ${escapeHtml(fmt(t.rec.completedAt || t.rec.debriefAcknowledgedAt))}</p>
+      <p>説明の確認：${escapeHtml(fmt(t.rec.debriefAcknowledgedAt))}　／　書き出しの要求：JSON ${escapeHtml(last("json"))}・CSV ${escapeHtml(last("csv"))}<br><small>書き出しの要求は、ファイルが保存されたことの証明ではありません。</small></p>
+      <div class="custody-row"><button type="button" data-act="rejson">完全ログ JSON を書き出す</button><button type="button" data-act="recsv">時間ログ CSV を書き出す</button></div>
+      <div class="custody-row"><label>保存した JSON を選んで照合 <input type="file" accept=".json,application/json" data-act="vjson"></label> <span>${v.json ? "照合済み " + escapeHtml(fmt(v.json)) : "未照合"}</span></div>
+      <div class="custody-row"><label>保存した CSV を選んで照合 <input type="file" accept=".csv,text/csv" data-act="vcsv"></label> <span>${v.csv ? "照合済み " + escapeHtml(fmt(v.csv)) : "未照合"}</span></div>
+      <div class="custody-row">データ利用の意向（口頭で確かめたもの）：
+        ${[["continue", "利用を続ける"], ["withdraw", "撤回"], ["pending", "未確認"]].map(([val, lab]) => `<label><input type="radio" name="dataUse${i}" value="${val}" ${c.dataUse === val ? "checked" : ""}> ${lab}</label>`).join(" ")}</div>
+      <div class="custody-row custody-danger">番号の末尾 4 字 <input type="text" inputmode="latin" maxlength="8" data-act="tail" autocomplete="off">
+        <button type="button" class="danger-button" data-act="clear">保管を確かめたので片付ける</button>
+        <button type="button" data-act="hold">消さずに保留へ移す</button></div>
+      <p class="custody-msg" data-msg></p></div>`;
+  }).join("");
+  box.querySelectorAll(".custody-item").forEach((item) => {
+    const t = targets[Number(item.dataset.i)];
+    const msg = (m) => { item.querySelector("[data-msg]").textContent = m; };
+    const persist = () => { if (t.live) saveSession(); else { try { localStorage.setItem(t.key, JSON.stringify(t.rec)); } catch { msg("端末に書けませんでした。"); } } };
+    item.querySelector("[data-act=rejson]").addEventListener("click", () => { exportJson("custody", t.live ? null : t.rec); setTimeout(renderCustodyPanel, 50); });
+    item.querySelector("[data-act=recsv]").addEventListener("click", () => { exportCsv("custody", t.live ? null : t.rec); setTimeout(renderCustodyPanel, 50); });
+    ["json", "csv"].forEach((kind) => item.querySelector(`[data-act=v${kind}]`).addEventListener("change", async (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = await verifyCustodyFile(t.rec, f, kind);
+      const c = custodyOf(t.rec);
+      c.verifyLog = [...(c.verifyLog || []), { kind, at: isoNow(), ok: r.ok, why: r.why || "", fileName: f.name, size: f.size }];
+      if (r.ok) { c.verified = { ...(c.verified || {}), [kind]: isoNow() }; }
+      persist();
+      renderCustodyPanel();
+      $("#custodyPanel .custody-item[data-i='" + item.dataset.i + "'] [data-msg]").textContent = r.ok ? `${f.name}：この記録と一致しました（${r.rounds} 回分）。` : `${f.name}：一致しません。${r.why}。元の記録はそのままです。`;
+    }));
+    item.querySelectorAll(`input[name=dataUse${item.dataset.i}]`).forEach((el) => el.addEventListener("change", () => {
+      const c = custodyOf(t.rec); c.dataUse = el.value; c.dataUseAt = isoNow(); persist();
+    }));
+    const tailOk = () => {
+      const want = String(t.rec.participantId || "").slice(-4).toUpperCase();
+      return String(item.querySelector("[data-act=tail]").value || "").trim().toUpperCase() === want;
+    };
+    item.querySelector("[data-act=clear]").addEventListener("click", () => {
+      const c = custodyOf(t.rec);
+      if (!tailOk()) { msg("番号の末尾 4 字が一致しません。片付けていません。"); return; }
+      if (c.dataUse === "pending" || !c.dataUse) { msg("データ利用の意向が未確認です。片付けずに「保留へ移す」を使ってください。"); return; }
+      if (c.dataUse === "continue" && !(c.verified?.json && c.verified?.csv)) { msg("JSON と CSV の両方を、保存したファイルで照合してから片付けてください。"); return; }
+      c.clearedAt = isoNow();
+      custodyLedger({ at: c.clearedAt, action: "clear", dataUse: c.dataUse, participantId: t.rec.participantId || "", sessionId: t.rec.sessionId || "",
+        verified: c.verified || {}, exports: (c.exports || []).length });
+      try { localStorage.removeItem(t.key); } catch { /* ignore */ }
+      if (t.live) { releaseLock(); session = null; }
+      msg("片付けました。");
+      setTimeout(() => location.reload(), 600);
+    });
+    item.querySelector("[data-act=hold]").addEventListener("click", () => {
+      if (!tailOk()) { msg("番号の末尾 4 字が一致しません。移していません。"); return; }
+      if (t.held) { msg("すでに保留中です。"); return; }
+      if (t.live) saveSession();
+      const hk = holdStoredRecord("custody_hold");
+      if (!hk) return;
+      if (t.live) { releaseLock(); session = null; }
+      msg("消さずに保留へ移しました。");
+      setTimeout(() => location.reload(), 600);
+    });
+  });
+}
+function openCustodyOnly() {
+  if (!AB_PROTOCOL || !custodyTargets().length) return false;
+  logEvent && session && logEvent("experimenter_menu_opened", { custody: true });
+  els.sessionSummary.innerHTML = "";
+  renderCustodyPanel();
+  els.dialog.showModal();
+  return true;
+}
+
 function openExperimenterMenu() {
-  if (!session) return;
+  if (!session) { openCustodyOnly(); return; }
   logEvent("experimenter_menu_opened");
   els.sessionSummary.innerHTML = [
     ["参加者", session.participantId], ["条件", session.condition], ["状態", session.status],
@@ -2823,6 +3049,7 @@ function openExperimenterMenu() {
     ["規則", session.promptVersion],
     ["スキーマ", session.version]
   ].map(([term, value]) => `<div><dt>${term}</dt><dd>${escapeHtml(value)}</dd></div>`).join("");
+  renderCustodyPanel();
   els.dialog.showModal();
 }
 
@@ -2839,7 +3066,10 @@ function exampleOverlap(example, sent) {
   return (hit / grams.size).toFixed(2);
 }
 
-function exportCsv() {
+function exportCsv(source = "auto", target = null) {
+  const s0 = target || session;
+  if (!s0) return;
+  const reexport = Boolean(target && target !== session);
   const header = [
     "participant_id", "session_id", "protocol", "ui_condition", "effective_condition",
     "frontend_version", "backend_fingerprint", "review_version", "after_version",
@@ -2851,19 +3081,19 @@ function exportCsv() {
     "example_generated_ts", "example_generation_count", "example_text", "example_source", "example_overlap",
     "example_stale", "example_invalidated_ts", "last_generated_example_text", "example_history_json", "user_text"
   ];
-  const reviewVer = session.reflection?.version || session.entryMeta?.reviewVersion || (REVIEW_V2 ? "v2" : "v1");
-  const afterVer = session.entryMeta?.afterVersion || (AFTER_V2 ? "v2" : "v1");
-  const rows = session.rounds.map((round) => {
+  const reviewVer = s0.reflection?.version || s0.entryMeta?.reviewVersion || (REVIEW_V2 ? "v2" : "v1");
+  const afterVer = s0.entryMeta?.afterVersion || (AFTER_V2 ? "v2" : "v1");
+  const rows = s0.rounds.map((round) => {
     const activeExampleText = round.exampleStale ? "" : (round.exampleText || "");
     const activeExampleSource = round.exampleStale ? "" : (round.exampleSource || "");
     return [
-      session.participantId, session.sessionId, session.protocol || "", session.condition,
-      round.aiMeta?.effectiveCondition || session.condition,
-      session.frontendVersion || FRONTEND_VERSION,
+      s0.participantId, s0.sessionId, s0.protocol || "", s0.condition,
+      round.aiMeta?.effectiveCondition || s0.condition,
+      s0.frontendVersion || FRONTEND_VERSION,
       round.aiMeta?.protocolBuild || "",
       reviewVer, afterVer,
-      session.experimentVariant || "standard",
-      session.version, round.aiMeta?.promptVersion || session.promptVersion,
+      s0.experimentVariant || "standard",
+      s0.version, round.aiMeta?.promptVersion || s0.promptVersion,
       round.turn, round.controlEvent || "", round.promptShownAt || "", round.aiResponseStartAt || "",
       round.aiResponseCompleteAt || "", round.rightPanelUpdateAt || "", round.inputFirstFocusAt || "",
       round.firstKeystrokeAt || "", round.lastKeystrokeAt || "", round.sendClickAt || "",
@@ -2882,16 +3112,27 @@ function exportCsv() {
       round.userText || ""
     ];
   });
-  download([header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"), `${safeName(session.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
-  logEvent("export_csv");
+  download([header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"),
+    reexport ? `${safeName(s0.sessionId)}_timing_reexport_${Date.now()}.csv` : `${safeName(s0.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
+  if (reexport) { custodyNote(s0, "csv", source); return; }
+  custodyNote(s0, "csv", source, false);
+  logEvent("export_csv", { source: source });
 }
 function csvCell(value) {
   const text = String(value ?? "");
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
-function exportJson() {
+function exportJson(source = "auto", target = null) {
+  const s0 = target || session;
+  if (!s0) return;
+  if (target && target !== session) {   // AB19：保管確認の画面からの補書き出し（いまの対話の記録ではない）。元の記録は書き換えず、書き出しの記録だけを残す
+    download(JSON.stringify(s0, null, 2), `${safeName(s0.sessionId)}_complete_reexport_${Date.now()}.json`, "application/json");
+    custodyNote(s0, "json", source);
+    return;
+  }
+  custodyNote(s0, "json", source, false);
   download(JSON.stringify(session, null, 2), `${safeName(session.sessionId)}_complete.json`, "application/json");
-  logEvent("export_json");
+  logEvent("export_json", { source });
 }
 function safeName(value) { return String(value).replace(/[^A-Za-z0-9_-]/g, "_"); }
 function download(content, filename, type) {
@@ -2923,6 +3164,15 @@ els.setupForm.addEventListener("submit", async (event) => {
     showToast(`参加者 ${participantId} は別条件（${desc}）の記録が存在するため混用できません。元の記録は保持しました。`);
     return;
   }
+  if (AB_PROTOCOL) {
+    if (lockHeldElsewhere()) { showToast("別のタブまたはウィンドウでこの実験画面が使われています。そちらを閉じてから始めてください。"); return; }
+    const prev = storedRaw();
+    if (custodyPending(prev)) {
+      showToast(`前の記録（番号 ${pidTail(prev)}）の保管確認が終わっていません。始める前に Ctrl+Shift+E で確認してください。`);
+      openCustodyOnly();
+      return;
+    }
+  }
   const incompatible = getIncompatibleStoredSession();
   if (incompatible && !PILOT && !SCRIPT_ID) {
     const archivedKey = archiveIncompatibleStoredSession();
@@ -2935,6 +3185,7 @@ els.setupForm.addEventListener("submit", async (event) => {
       + "新しいセッションを開始すると、端末内の再開用記録は置き換わります。続けますか？"
     );
     if (!replaceConfirmed) return;
+    if (AB_PROTOCOL) holdStoredRecord("replaced_unfinished");   // AB19：置き換える前に、消さずに保留へ移す
   }
   // 12/9（Antigravity G070）：正式の長い版では、開始画面の選択を触っても条件が変わらないように固定する
   // 12/16（ab-k3）：UI_A / UI_B は URL の condition を厳格に使用し、未指定・不正時は拒否（既定で UI_B にしない）
@@ -2946,6 +3197,7 @@ els.setupForm.addEventListener("submit", async (event) => {
     return;
   }
   session = newSession(participantId, chosenCondition, experimentVariant);
+  if (AB_PROTOCOL && !acquireLock()) { session = null; showToast("別のタブでこの実験画面が使われています。"); return; }
   if (PROTOCOL) session.protocol = PROTOCOL;
   if (BUTTON_TINT) session.buttonTint = "v1";
   session.experimenterChecks = data.getAll("checks");
@@ -3153,9 +3405,13 @@ els.resumeButton.addEventListener("click", () => {
     showToast("別バージョンまたは設定不一致の保存記録が見つかりました。混用を避けるため自動再開せず、元記録を保持します。");
   }
   const stored = loadStoredSession();
+  if (AB_PROTOCOL && !(stored && stored.status !== "finished") && openCustodyOnly()) return;   // AB19：完了済み・保留中は保管確認だけ
   if (!stored) return;
+  if (AB_PROTOCOL && custodyPending(stored)) { openCustodyOnly(); return; }   // AB19：完了済みは対話に戻さず、保管確認だけ開く
+  if (AB_PROTOCOL && lockHeldElsewhere()) { showToast("別のタブまたはウィンドウでこの実験画面が使われています。そちらを閉じてから再開してください。"); return; }
   if (!PILOT && !SCRIPT_ID && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
   session = stored;
+  if (AB_PROTOCOL) acquireLock();
   if (SCRIPT_ID && session.status === "script_intro") { startScript(); return; }
   if (SCRIPT_ID) document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${scriptData?.persona.name || "Aさん"}の希望について`; });
   if (session.status === "pretest") showOnly(els.prepScreen);
@@ -3197,10 +3453,10 @@ els.messageInput.addEventListener("keydown", (event) => {
     submitTurn();
   }
 });
-els.exportCsv.addEventListener("click", exportCsv);
-els.exportJson.addEventListener("click", exportJson);
-els.reflectionExport.addEventListener("click", exportJson);
-els.debriefExport.addEventListener("click", exportJson);
+els.exportCsv.addEventListener("click", () => exportCsv("menu"));
+els.exportJson.addEventListener("click", () => exportJson("menu"));
+els.reflectionExport.addEventListener("click", () => exportJson("reflection_button"));
+els.debriefExport.addEventListener("click", () => exportJson("debrief_button"));
 els.reflectionForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(els.reflectionForm);
@@ -3264,6 +3520,17 @@ els.toggleFullscreen.addEventListener("click", async () => {
   logEvent("fullscreen_toggled", { active: Boolean(document.fullscreenElement) });
 });
 els.resetSession.addEventListener("click", () => {
+  if (AB_PROTOCOL) {
+    // AB19：正式の A/B では、ここで記録を消さない。完了済みは保管確認から片付け、未完了は保留へ移す
+    if (session && custodyPending(session)) { showToast("完了した記録は、上の「保管確認」で照合してから片付けてください。"); renderCustodyPanel(); return; }
+    if (!confirm("このセッションを打ち切り、記録を消さずに保留へ移しますか？")) return;
+    if (session) { session.events.push({ time: isoNow(), type: "session_aborted_to_hold" }); saveSession(); }
+    holdStoredRecord("aborted");
+    releaseLock();
+    session = null;
+    location.reload();
+    return;
+  }
   if (!confirm("このセッションを終了し、端末内の記録を削除しますか？")) return;
   session = null;
   localStorage.removeItem(entryStorageKey());
@@ -3431,7 +3698,11 @@ let setupPreset = {};
     showToast("別バージョンまたは設定不一致の保存記録が見つかりました。混用を避けるため自動再開せず、元記録を保持します。");
   }
   const stored = loadStoredSession();
-  if (stored && stored.status !== "finished") {
+  if (AB_PROTOCOL && !(stored && stored.status !== "finished") && (custodyPending(storedRaw()) || holdKeys().some((k) => !storedRaw(k)?.custody?.clearedAt))) {
+    // AB19：完了済み（片付け前）・保留中の記録がある。参加者の入口には内容を出さず、実験者のボタンだけを出す
+    els.resumeButton.hidden = false;
+    els.resumeButton.textContent = "実験者：記録の保管確認（未完了あり）";
+  } else if (stored && stored.status !== "finished") {
     els.resumeButton.hidden = false;
     els.resumeButton.textContent = PILOT || SCRIPT_ID ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
   }
