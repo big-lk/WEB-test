@@ -1318,7 +1318,7 @@
 - テスト：`test_q485_stimulus.py`・`test_q485_c2.py`・`test_h1_h2_h3_robustness.py`・`test_ab_k3_parity.py`（既知の壊れ：cx21/23/24）。
 - 12/17：c11 を push（d1ef319、build 70572c8d8a、公開版の通し TEST-PUSH1217 で第3〜5回とも MODEL）。
   c13（8516d37）は手元のみ・**未 push**：第5回「グラタンは自分で焼きたい」型、未成立回の前回理由、空の応答文、母→お母さま、カードの相手の入れ替え・重複、第6回の決めずに残す／案A／AI の決定を「あなたの希望」と書く誤り。
-- c15・c15b（12/17 16:50、手元 4284592・6587a17、**未 push**）：AB25＝電視などの開閉の状態と時間帯で反転を判定（`obj_states`・`time_scope`、予備も状態で反転、読めなければ未成立）。
+- c15・c15b（12/17 15:40、手元 4284592・6587a17、**未 push**）：AB25＝電視などの開閉の状態と時間帯で反転を判定（`obj_states`・`time_scope`、予備も状態で反転、読めなければ未成立）。
   AB24 方案 B＝第5回は二人の過ごし方の希望を先に（`order_for_relation`、`Q5_RELATION_INSTRUCTIONS`、頭「今回はその希望は採らず、」は候補、`cxT5Pref: "task"` で従来）。記録 `t5Track`・`stateFlip`・reversalType `relation_flip`。
   実モデル（luna、TEST-SCNA/B の第5回）7/7 が「消して→つけておく」。c15b：取りやめの一文の入れ子の「」→『』、頼みのカードが刺激のカードを置き換えない（protect）。回執は協働の CLAUDE_C15_RECEIPT_1217.md。
 - 未確認：Windows 実験機＋Tobii（12/17 午後に使用者が試し録り、12/18（金）に教授が試す）、c13 の後の実モデル、人。被動型の参加者の第6回のまとめが一覧の形に戻ることがある。
@@ -1331,6 +1331,11 @@
   第6回：「〜ことにします」「二人で…ます」も代わりの形、代わりの文は重なりのいちばん大きい決定だけに当てる（`owned_alternative`）。
   T6 の再生（TEST-SCNA/B1217 の第1〜5回＋第6回の入力 3 種×A/B、gpt-6-luna）で 6/6 本文とカードが一致。
   紙：記録用紙裏面（B の理解の問いは Q4 の後・事後説明の前）・確認表 v7・迷ったとき v6 を `aitest-collab/資料一式_20261217_ab-q485/` に（候補）。資料表 v5 は元が無く未更新。
+- 前端 c7（12/17 16:00、手元 10d5573、**未 push**。孔：「至少得是我将所有数据在后台进行下载且备份后才能清」）：保管確認で片付ける（端末から消す）には、完了・保留・撤回のどれでも
+  「保存したファイルで照合（JSON と CSV、またはまとめファイル）」＋「外付け HDD に保存した」の印が要る（`custodyBackedUp`、`c.backupAt`・`backupVia`）。
+  「すべての記録をまとめて書き出す」＝ `aitest_backup_<時刻>.json`（全記録・時間ログ CSV・台帳）を一つで書き出し、そのファイルで一括照合（`verifyCustodyBundle`）。
+  CSV の照合は引用符の中の改行を読む（`parseCsv`。前は入力に改行があると必ず失敗）。台帳に bundle_export・bundle_verify・backup_confirmed。確かめは mock の回放（/home/claude/ab19/t19c.py・t19d.py、リポジトリ外）。
+  説明書の更新：場面の文書（ef873e23）に第5回の方案 B と備選の順、実験者マニュアル（7918ff32）・確認表 v8・迷ったとき v7（事後説明の文を記録用紙の裏と同じ文に）・実験機チェックリスト。
 - 前端 c6（AB19、12/17 14:55、手元 df0f2cd、**未 push**）：正式の A/B だけ、完了後の「保管確認」（Ctrl+Shift+E、または再読み込み後の設定画面の実験者ボタン）。
   `session.custody`＝書き出しの要求・保存したファイルでの照合（JSON は sessionId・6 回の入力・振り返り、CSV は session_id と行数）・データ利用の意向（continue／withdraw／pending）・片付け。
   片付けは番号の末尾 4 字＋（continue なら両ファイル照合済み）。pending は「保留へ移す」だけ（`…__hold_<sessionId>`、消さない）。台帳 `…__ledger`。
