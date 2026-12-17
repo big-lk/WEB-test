@@ -1362,3 +1362,10 @@
   `session.custody`＝書き出しの要求・保存したファイルでの照合（JSON は sessionId・6 回の入力・振り返り、CSV は session_id と行数）・データ利用の意向（continue／withdraw／pending）・片付け。
   片付けは番号の末尾 4 字＋（continue なら両ファイル照合済み）。pending は「保留へ移す」だけ（`…__hold_<sessionId>`、消さない）。台帳 `…__ledger`。
   片付け前は新しい場を始められず、saveSession も上書きしない。打ち切り・未完了の置き換えは保留へ移す。二つのタブは `…__lock`（5 秒の心跳）で排他。検証は mock API の A/B 回放（/home/claude/ab19、リポジトリ外）。
+
+## 12/17 夜：push と公開版の通し＋予期した視線での確かめ
+- 18:36 使用者「上传一轮」→ 9445a2c（c6〜c9 の画面、c13〜c19e2）を main と aitest-v1.7-stability へ push。公開版の build 3a2f7d44aa（formalBuildMatch false＝protocol_lock は置き直していない）。
+- 公開版で TEST-GZ1217C（UI_B）を 設定→今の状態→面接→練習→6回→振り返り→事後説明 まで通した。第3〜5回の刺激はすべて出て、青い線は刺激のカードに付いた。
+- 見つけた不具合（c10、aab0027、**push していない**）：保存場所に旧版の未完了の記録があると、写しを作るだけで元の場所を空けず、AB では新しい記録が一度も保存されなかった（saveSession の上書き禁止）。押すたびに写しも増えた。c10 で写しのあと元の場所を空け、台帳に archive_incompatible。FRONTEND_VERSION を上げると前の版の未完了記録はすべて「旧版」になるので、版を上げた日は実験機の記録を先に片付けること。
+- 予期した視線（/home/claude/gz/make_expected_gaze.py、リポジトリ外）：実際のログの時刻・矩形・クリックに、設計どおりの見方の注視を置いた TSV を作り eyetools process に通した。同期 24/24・残差 7.8 ms・オフセット誤差 3.3 ms、各読解区間の往復回数・訪問回数・最初にカードを見るまで・停留割合は設計値と一致。刺激の回（読解区間 4〜6）の target_card は青い線のカードと一致。
+- 注意：Claude の窓格は 1920×1080 を縮小表示するため、logging_patch の画面座標補正が (-199,-152) ずれた（実験機の F11・窓位置 0,0 では 0）。また、刺激のない回では eyetools の target_card（focus の印）と青い線（changedMost）が違うことがある。
