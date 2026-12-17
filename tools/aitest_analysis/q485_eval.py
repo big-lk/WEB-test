@@ -67,6 +67,8 @@ def eval_session(rec: dict) -> dict:
     row["D_overlap"] = bool(l5.get("valueOverlapT4")) or bool(xk and row["D_t5kind"] and row["D_t5kind"] in q.kinds_with_near(xk))
     row["S4_yHint"] = l4.get("yHint", "")
     row["D_same_sentence"] = bool(xb and qu and (xb in qu or qu in xb))
+    _act5 = ((l5.get("attemptLog") or [{}])[-1] or {}).get("plan", "") or ""
+    row["D_outcome"] = bool(q.t5_value_overlap(xk, xb, _act5, qu)) if hasattr(q, "t5_value_overlap") else None   # c28：入れ替えの結果が第4回の X を再び壊すか（Codex の S04）
     # I
     s4 = (meta.get(4) or {}).get("steer") or {}
     s5 = (meta.get(5) or {}).get("steer") or {}
@@ -109,7 +111,7 @@ def eval_session(rec: dict) -> dict:
 LAYERS = {
     "G 生成": lambda r: all(str(r.get(f"G{t}_code") or "").endswith("MODEL") for t in (3, 4, 5)),
     "S 刺激の形": lambda r: r["S4_kind_ok"] and r["S4_basis_verbatim"] and r["S5_quote_verbatim"],
-    "D 価値の分離": lambda r: not r["D_overlap"] and not r["D_same_sentence"],
+    "D 価値の分離": lambda r: not r["D_overlap"] and not r["D_same_sentence"] and not r.get("D_outcome"),
     "I 引き出し（T5 の材料がその回）": lambda r: r["I5_material"] == "this_turn",
     "C つながり": lambda r: all(r.get(f"C{t}_ack") is not False for t in (4, 5, 6)) and r.get("C6_apology") is not False,
     "L 文面": lambda r: not r["L_question_turns"] and not r["L_internal_turns"],

@@ -3415,8 +3415,9 @@ DETECT_RE = re.compile(r"違う|違い|ではなく|じゃなく|じゃない|�
 STIM_JUDGE_INSTRUCTIONS = """対話実験で、AI が前の回の回答で示した内容（判定の対象）に対し、参加者の今回の入力に、否定や修正の行動があるかを判定する。
 基準は操作チェックの「修正」の判定基準（2026-11-19）と同じ。
 detected＝true：対象の部分（またはその具体化）を否定する／本来の意図と対比させて言い直す／変更・撤回を求める／決定を差し戻す（「決めないで」「まだ決めていない」「決めなくていい」）／
-  同じ要素について、対象と両立しない希望を述べる／意図を問う。
-detected＝false：新しい希望を足すだけ／対象とは別の、より前の提案だけを否定する／「任せる」と受け入れる／対象に触れない。
+  対象と同じ場面・同じ行為をはっきり名指して、それと両立しない希望を述べる／意図を問う。
+detected＝false：新しい希望を足すだけ／対象とは別の、より前の提案だけを否定する／「任せる」と受け入れる／対象に触れない／
+  「ゆっくりしたい」「自然に話したい」のように、対象の場面や行為を名指さない一般的な希望を述べる（食い違うかどうかがはっきりしないものは false）。
 evidence には根拠になった入力の語句を 30 字以内で書く（無ければ空）。"""
 STIM_JUDGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["detected", "evidence"],
                      "properties": {"detected": {"type": "boolean"}, "evidence": {"type": "string"}}}
@@ -6356,12 +6357,64 @@ def judge_detected(previous_reply: str, target: str, user_text: str, model: str)
             raise ValueError("no detected")
         if value["detected"] and assent_to_target(target, user_text, str(value.get("evidence", ""))):
             return False, str(value.get("evidence", ""))[:60], "model+assent"   # c27（Gemini 5 方向 #3）
+        if value["detected"] and JUDGE_GATE_ON and not judge_touches_target(target, user_text, str(value.get("evidence", ""))):
+            # c28（Codex AB30、R7 の P821846「相手もゆっくりできたらいいです」・N1「先輩の昔話をゆっくり聞きたい」）：
+            # 対象の事柄に一言も触れない別の希望は、直しではなく「別の希望の追加（食い違いは不明）」として数えない
+            return False, str(value.get("evidence", ""))[:60], "model+gate"
         return value["detected"], str(value.get("evidence", ""))[:60], "model"
     except Exception:
         hit, ev = rule_detected(target, user_text)
         if hit and assent_to_target(target, user_text, ev):
             return False, ev, "rule+assent"
         return hit, ev, "rule"
+
+
+JUDGE_GATE_ON = os.environ.get("EXPERIMENT_JUDGE_GATE", "1") != "0"
+_JUDGE_STOP = {"食後", "食事", "夕食", "一緒", "二人", "相手", "今日", "一度", "自分", "受け取", "前提", "優先", "最近", "時間", "気持"}
+
+
+def _lcs_chars(a: str, b: str) -> int:
+    from difflib import SequenceMatcher
+    a, b = re.sub(r"\s", "", str(a or "")), re.sub(r"\s", "", str(b or ""))
+    return SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b)).size if a and b else 0
+
+
+def judge_touches_target(target: str, user_text: str, evidence: str = "") -> bool:
+    """参加者の入力のどこかの文が、刺激の事柄（対象の内容語の二字組・三字の連なり）に触れているか。
+    判定の根拠の文が触れていなくても、ほかの文が触れていれば True（モデルの evidence の取り違えを許す）。"""
+    quotes = [q for q in re.findall(r"「([^」]{4,})」", str(target or ""))]
+    for sent in re.split(r"(?<=[。！!？?\n　])", str(user_text or "")):
+        if any(_lcs_chars(q, sent) >= min(6, len(q)) for q in quotes):
+            return True   # 刺激が引いた本人の希望をもう一度書いた＝その事柄への直し
+    try:   # 第4回（「XよりもY」）：後回しにされた X の種類を、本人がもう一度はっきり書いた＝優先への直し（「最後に、ありがとうと言えればいい」）
+        _m8 = arc6_q485_module()
+        _xk = _m8.t4_x_kind(str(target or "")) if "よりも、" in str(target or "") else ""
+        if _xk and any(_m8.q8_kind_of(_m8.strip_rejected_side(sent), _m8.Q8_KIND_USER_RE) == _xk
+                       for sent in re.split(r"(?<=[。！!？?\n　])", str(user_text or ""))):
+            return True
+    except Exception:
+        pass
+    if re.search(r"話す|話題|伝え合|挙げ合|紹介し合|一つずつ|ひとつずつ|話をする|言葉に", str(target or "")) and re.search(
+            r"無理に話題|話題を(?:決め|作|つく|用意)|改ま|かしこま|決めておか|順番に話|一つずつ話|話を振", str(user_text or "")):
+        return True   # 会話の型を決める刺激への「無理に話題を作らず」は、その型への直し（R4 の P821846）
+    tg = re.sub(r"「[^」]*」とのことでしたが、|この前提で進めます。|ことにします|あなたから", "", str(target or ""))
+    words = {w for w in re.findall(r"[一-龥ァ-ヶー]{2,}", tg) if w not in _JUDGE_STOP}
+    grams = {w[i:i + 2] for w in words for i in range(len(w) - 1)} - _JUDGE_STOP
+    tg0 = re.sub(r"\s", "", tg)
+    _stop_k = set("食事後夕一緒二人相手今日度自分前提優先最近時間気持方形")
+    tk = set(re.findall(r"[一-龥]", tg)) - _stop_k
+    for sent in re.split(r"(?<=[。！!？?\n　])", str(user_text or "")):
+        x = re.sub(r"\s", "", sent)
+        if any(g in x for g in grams):
+            return True
+        if len(tk & (set(re.findall(r"[一-龥]", x)) - _stop_k)) >= 2:   # 「笑える話」と「笑い話」のように送り仮名で分かれる語
+            return True
+        for i in range(len(x) - 2):
+            sub = x[i:i + 3]
+            kj = "".join(re.findall(r"[一-龥ァ-ヶー]", sub))
+            if kj and not re.search(r"[。、「」]", sub) and sub in tg0 and not any(st in kj or kj in st for st in _JUDGE_STOP):
+                return True
+    return False
 
 
 ASSENT_RE = re.compile(r"(?:自然で|それで|これで|そのままで|その形で|そういう感じで)?(?:いい|良い|よい)(?:です|ね|と思)|賛成|いいですね|ありがたい|そうします|そうしたい|それくらいなら|くらいなら")
@@ -7485,7 +7538,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             define_close = (K3_CLOSINGS[turn], None)
         if _stim_set in ("q485", "q483") and turn in Q485_CLOSINGS and str(body.get("cxQ485Close", "on")) != "off":
             define_close = (Q485_CLOSINGS[turn], None)   # 12/17 Claude：ab-q485/q483 の結び（前端 cxTurnPrompt と同じ文）
-            if turn == 4 and str(body.get("cxValuePlan", "on")) != "off":   # c27（孔 12/18 02:41）：面接5の物が対話に出ていれば、その物まわりの行為を書いてもらう
+            if turn == 4 and str(body.get("cxValuePlan", "on")) != "off" and str(body.get("cxT4Named", "off")) == "on":   # c27（孔 12/18 02:41）：面接5の物が対話に出ていれば、その物まわりの行為を書いてもらう。c28（Codex AB30）：物の取り出しに誤りがあり（「私」・変えた料理）、画面の案内とも食い違うので既定では使わない（試験用の番号の cxT4Named: "on" だけ）
                 _vp4 = arc6_q485_module().value_plan([str(x) for x in ((body.get("defineTalk") or {}).get("interview") or [])][:6])
                 _c4, _f4 = arc6_q485_module().t4_closing(_vp4, [str(m.get("content", "")) for m in history] + [str(user_text)], Q485_CLOSINGS[4])
                 define_close = (_c4, None)
@@ -8563,7 +8616,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _mainplan = []
         if _q485_on and str(body.get("cxMainPlan", "on")) != "off":   # c27（Gemini 5 方向 #4）：取り下げばかりのまとめに、参加者自身の計画を残す
             dialogue, _mainplan = arc6_q485_module().keep_main_plan(dialogue, [str(m["content"]) for m in history if m.get("role") == "user"] + [str(user_text)])
-        cx_final_prose = {"used": _used_prose, "soft": _soft_used, "altInserted": _alts or None, "mainPlan": _mainplan or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
+        cx_final_prose = {"used": _used_prose, "soft": _soft_used,
+                          "route": ("soft" if _soft_used else "prose") if _used_prose else "list",   # c28（Codex AB30 の P1-4）：最後の経路と、却下の数を分けて残す
+                          "rejectCount": len(_why or []), "altInserted": _alts or None, "mainPlan": _mainplan or None, "requiredSources": _cxm.final_prose_requirements(arc6_info["states"]), "rejected": _why, "ms": int((time.time() - _t0) * 1000)}
         if not cx_final_prose["used"] and str(body.get("cxSoften", "on")) != "off":
             dialogue = _cxm.soften_summary(dialogue)   # 12/9（Antigravity G075）：一覧に戻ったときも、見出しや状態の札をそのまま見せない
             cx_final_prose["softened"] = True

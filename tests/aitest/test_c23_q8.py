@@ -217,7 +217,8 @@ class TestC24Kind(unittest.TestCase):
         bad = dict(KIND_GOOD, x_kind="words", x_basis="それで洗い物は私", care_x="気持ちを言葉で伝えること",
                    single_act="食べ終わったところで、あなたから一度だけ、今日はありがとうと伝える")
         _, log = runk(T1217B, bad)
-        self.assertIn("act_is_x_kind", log["rejectHistory"])
+        # c28：「それで洗い物は私」は作業の分担だけの根拠なので、先に x_basis_not_care で落ちる（Codex AB30 の X_basis）
+        self.assertTrue({"act_is_x_kind", "x_basis_not_care"} & set(log["rejectHistory"]), log["rejectHistory"])
 
     def test_old_ab30_pair_is_same_kind(self):
         """c23b の実出力（ねぎらいとお礼）は同じ種類で、c24 では通らない。"""
