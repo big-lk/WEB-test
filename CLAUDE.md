@@ -1320,3 +1320,11 @@
   c13（8516d37）は手元のみ・**未 push**：第5回「グラタンは自分で焼きたい」型、未成立回の前回理由、空の応答文、母→お母さま、カードの相手の入れ替え・重複、第6回の決めずに残す／案A／AI の決定を「あなたの希望」と書く誤り。
 - 未確認：Windows 実験機＋Tobii（12/17 午後に使用者が試し録り、12/18（金）に教授が試す）、c13 の後の実モデル、人。被動型の参加者の第6回のまとめが一覧の形に戻ることがある。
 - 協働の記録：Mac の `aitest-collab/codex_heavy/out/UI_AB_review_20261216/exchange/`（LOG.md は追記のみ）。
+- c14（12/17 午後、Codex PM 復核を受けて。手元 052b6c0・b678c38・aee3c6a、**未 push・未凍結**）：判断権への質問・「意見を聞きたい」・疑問文を本人の行動にしない／
+  次の回の「やっぱり、なし」で前の回の候補を捨てる／「私がやります」を行動に／面接第5問の価値の根拠は同じ具体名詞（か直後の指示語）に限る（孔の制限は保つ）／
+  eyetools：本文の座標（TEXT_n）が無いカードは PANEL に数えず `PANEL_MISSING`、区間は `missing_text_rect`／
+  H1 の感度分析（逐語の例文の文を除いた版を判定表に混ぜ、`division_statements_wo_verbatim_example`。主の H1 は例文も数え、未成立の人も残す）／
+  stim_response の `strong_category`（interview_only・joint_to_single・joint_to_cancel・dialogue_*・unformed）／
+  第6回：「〜ことにします」「二人で…ます」も代わりの形、代わりの文は重なりのいちばん大きい決定だけに当てる（`owned_alternative`）。
+  T6 の再生（TEST-SCNA/B1217 の第1〜5回＋第6回の入力 3 種×A/B、gpt-6-luna）で 6/6 本文とカードが一致。
+  紙：記録用紙裏面（B の理解の問いは Q4 の後・事後説明の前）・確認表 v7・迷ったとき v6 を `aitest-collab/資料一式_20261217_ab-q485/` に（候補）。資料表 v5 は元が無く未更新。
