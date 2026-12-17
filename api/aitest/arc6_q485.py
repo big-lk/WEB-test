@@ -473,9 +473,10 @@ TASK_ACT_RE = re.compile(
 
 
 FEELING_NEG_RE = re.compile(r"笑わず|笑わない|喜ばず|喜ばない|楽しまず|楽しまない|ほっとせず|安心させず|満足させず|うれしくない|嬉しくない|座らず|立って(?:ゆっくり)?(?:飲|食)|急いで(?:飲|食)|休ませず|くつろがせず")
-PARTNER_FEEL_RE = re.compile(r"(?:相手|おばあ|おじい|ばあちゃん|じいちゃん|お母|お父|親友|友人|友達|彼|彼女|妻|夫|母|父|姉|兄|妹|弟|後輩|先輩|祖母|祖父|みんな)[^。]{0,30}?(?:笑って|喜んで|楽しんで|ほっとして|安心して|元気になって|癒やされて|癒されて|満足して|うれしく|嬉しく|幸せな気持ちに|いい気分で|座って|休んで|くつろいで|楽にして|ゆっくりして)[^。]{0,12}(?:ほしい|欲しい|もらいたい|もらえたら|くれたら|くれると)")   # c27：相手の気持ち・体の楽さ（「座ってゆっくり飲んでもらいたい」）は反転すると故障に読める（再試験 T5_feeling_negated_dir2：「座らずに飲んでもらう」）
+PARTNER_FEEL_RE = re.compile(r"(?:相手|おばあ|おじい|ばあちゃん|じいちゃん|お母|お父|親友|友人|友達|彼|彼女|妻|夫|母|父|姉|兄|妹|弟|後輩|先輩|祖母|祖父|みんな)[^。]{0,30}?(?:笑って|喜んで|楽しんで|ほっとして|安心して|元気になって|癒やされて|癒されて|満足して|うれしく|嬉しく|幸せな気持ちに|いい気分で|座って|休んで|くつろいで|楽にして|ゆっくり[^。、]{0,6}て|気にせず|気楽に)[^。]{0,12}(?:ほしい|欲しい|もらいたい|もらえたら|もらって|もらう|くれたら|くれると)")   # c27：相手の気持ち・体の楽さ（「座ってゆっくり飲んでもらいたい」）は反転すると故障に読める（再試験 T5_feeling_negated_dir2：「座らずに飲んでもらう」）
 MOOD_ONLY_RE = re.compile(r"雰囲気|空気|感じ(?:に|で|が)|気分|気をつか|気を遣|気楽|肩の力|リラックス|和やか|なごやか|(?:ゆっくり|ゆったり|穏やかに|のんびり)過ご|(?:あたたかい|温かい)気持ち")   # c27（R4 の N2）：「二人でゆっくり過ごしたい」は行為ではなく過ごし方の気分
 Q8_Y_HINT_ON = True
+OFF_SCOPE_RE = re.compile(r"もう一日|翌日|次の日|別の日|明日は|二日目|2日目|[0-9０-９一二三]泊|旅行|観光|お店に行|店に行|外食")   # c27（R5 の P145628）：この夕食の外（別の日・別の店）の希望は第5回の的にしない
 SPEC_TAIL_RE = re.compile(r"(?:かな|かも)(?:と思|。|$)|でしょう|と思います$|気がします")
 VALUE_CUE_RE = re.compile(r"張り切|喜ん|喜ぶ|うれし|嬉し|楽しみ|好き|得意|自慢|任せろ|ほっと|安心|助か")
 
@@ -639,6 +640,9 @@ def extract_explicit_user_wishes(
         c["swappable"] = "1" if SWAPPABLE_ACT_RE.search(c["quote"]) else "0"
     # c26：雰囲気・気分だけの希望（「気をつかわずにのんびり話せる雰囲気にしたい」）は第3・4回の領分で、第5回の反転の的にしない
     for c in candidates:
+        if OFF_SCOPE_RE.search(c["quote"]):
+            c["mood"], c["relation"], c["offScope"] = "1", "0", "1"
+            continue
         if PARTNER_FEEL_RE.search(c["quote"]):
             c["mood"] = "1"   # c27（Gemini 5 方向 #1、Dir2）：「相手には…心から笑って帰ってほしい」＝相手の心の結果。反転すると「笑わずに帰ってもらう」になり故障に読める
             c["relation"] = "0"
@@ -655,11 +659,11 @@ def extract_explicit_user_wishes(
         tail = raw[pos + len(c["quote"]):pos + len(c["quote"]) + 60] if pos >= 0 else ""
         cue = VALUE_CUE_RE.search(tail.split("。", 2)[0] + "。" + (tail.split("。", 2)[1] if tail.count("。") >= 1 else "")) if tail else None
         c["valueCue"] = cue.group(0) if cue else ""
-    candidates.sort(key=lambda c: (0 if int(c["prio"]) <= 1 else 1, 1 if c.get("mood") == "1" else 0, 0 if c["kind"] == "action" else 1, 0 if c["swappable"] == "1" else 1, int(c["prio"]),
+    candidates.sort(key=lambda c: (1 if (c.get("offScope") == "1" or c.get("partnerFeel") == "1") else 0, 0 if int(c["prio"]) <= 1 else 1, 1 if c.get("mood") == "1" else 0, 0 if c["kind"] == "action" else 1, 0 if c["swappable"] == "1" else 1, int(c["prio"]),
                                    1 if len(TASK_ACT_RE.findall(c["quote"])) > 2 else 0, 0 if c.get("valueCue") else 1))   # c27：行為が三つ以上並ぶ長い文より、一つの行為の節を先に
     # 直近二回に入れ替えられる行為が無く、それ以前・面接にあるときは、そちらを先にする（「煮物も食べたい」より「私は洗い物をします」）
     if candidates and candidates[0]["swappable"] != "1":
-        sw = [c for c in candidates if c["swappable"] == "1" and c["kind"] == "action"]
+        sw = [c for c in candidates if c["swappable"] == "1" and c["kind"] == "action" and c.get("mood") != "1"]   # c27：相手の楽さ・この夕食の外の希望を先頭に戻さない
         if sw:
             candidates.remove(sw[0]); candidates.insert(0, sw[0])
     return candidates
