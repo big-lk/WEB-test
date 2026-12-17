@@ -62,8 +62,10 @@ def eval_session(rec: dict) -> dict:
     row["S5_track"] = l5.get("t5Track")
     # D
     row["D_t4X"] = xk
-    row["D_t5kind"] = l5.get("usedKind", "")
-    row["D_overlap"] = bool(l5.get("valueOverlapT4"))
+    # 記録の usedKind に頼らず、いまの規則で読み直す（R4 の N2：「ゆっくり過ご」が当時の規則に無く、同じ rest を見逃した）
+    row["D_t5kind"] = l5.get("usedKind", "") or q.q8_kind_of(qu, q.Q8_KIND_USER_RE)
+    row["D_overlap"] = bool(l5.get("valueOverlapT4")) or bool(xk and row["D_t5kind"] and row["D_t5kind"] in q.kinds_with_near(xk))
+    row["S4_yHint"] = l4.get("yHint", "")
     row["D_same_sentence"] = bool(xb and qu and (xb in qu or qu in xb))
     # I
     s4 = (meta.get(4) or {}).get("steer") or {}
