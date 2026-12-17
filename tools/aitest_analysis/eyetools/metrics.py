@@ -16,14 +16,16 @@ from collections import defaultdict
 
 import pandas as pd
 
-from .aoi import GROUP, LayoutTimeline, hit
+from .aoi import AOI_RULE_VERSION, GROUP, LayoutTimeline, hit
 
 
-def assign_aoi(fix: pd.DataFrame, timeline: LayoutTimeline, margin: float = 0.0) -> pd.DataFrame:
+def assign_aoi(fix: pd.DataFrame, timeline: LayoutTimeline, margin: float = 0.0, rule: str = AOI_RULE_VERSION) -> pd.DataFrame:
     out = fix.copy()
-    out["aoi"] = [hit(x, y, timeline.at(s), margin) if pd.notna(x) else "NA"
+    out["aoi"] = [hit(x, y, timeline.at(s), margin, rule=rule) if pd.notna(x) else "NA"
                   for s, x, y in zip(out.start, out.x, out.y)]
     out["group"] = out.aoi.map(lambda a: GROUP.get(a, a))
+    out["aoi_rule_version"] = rule
+    out["aoi_is_dynamic"] = bool(getattr(timeline, "is_dynamic", True))
     return out
 
 
@@ -56,9 +58,13 @@ def toi_metrics(fix_aoi: pd.DataFrame, start: float, end: float, samples: pd.Dat
         "first_panel_s": (float(w[w.group == "PANEL"].start.min() - start) if (w.group == "PANEL").any() else None),
         "fix_time_s": total,
     }
-    for g in ("ANSWER", "HISTORY", "PANEL", "PANEL_BUTTONS", "INPUT", "GUIDE", "EXAMPLE_B", "OTHER"):
+    for g in ("ANSWER", "HISTORY", "PANEL", "PANEL_BLANK", "PANEL_BUTTONS", "INPUT", "GUIDE", "EXAMPLE_B", "OTHER"):
         res[f"dwell_share_{g}"] = (share[g] / total) if total else None
+    if "aoi_rule_version" in fix_aoi.columns and len(fix_aoi):
+        res["aoi_rule_version"] = str(fix_aoi["aoi_rule_version"].iloc[0])
+    if "aoi_is_dynamic" in fix_aoi.columns and len(fix_aoi):
+        res["aoi_is_dynamic"] = bool(fix_aoi["aoi_is_dynamic"].iloc[0])
     if samples is not None:
         s = samples[(samples.t >= start) & (samples.t < end)]
-        res["tracking_ratio"] = float(s.valid.mean()) if len(s) else 0.0
+        res["tracking_ratio"] = float(s.valid.mean()) if len(s) else None
     return res

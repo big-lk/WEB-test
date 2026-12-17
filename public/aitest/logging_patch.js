@@ -78,8 +78,15 @@
     // カード本文（見出し・タグ・「AIはこう受け取っています」・解釈文）だけの矩形。両 UI で同じ要素を囲む
     const texts = cardEls.map((c) => clip(union([".criterion-title", ".criterion-tags", ".criterion-label", ".criterion-interpretation"]
       .map((sel) => rect(c.querySelector(sel)))), listBox));
-    // UI B：カード内のボタン行を別の矩形として記録（小さい矩形が優先されるので、カード本文とボタンを分けて集計できる）
+    // UI B：カード内のボタン行と各ボタン単体を別矩形として記録（ボタン内隙間 BTN_GAP_n と実ボタンを分離）
     const buttons = cardEls.map((c) => clip(rect(c.querySelector(".delegation-block")), listBox));
+    const subButtons = {};
+    cardEls.forEach((c, i) => {
+      c.querySelectorAll(".delegation-control button[data-value]").forEach((btn) => {
+        const b = clip(rect(btn), listBox);
+        if (b) subButtons[`BTN_${i + 1}_${btn.dataset.value}`] = b;
+      });
+    });
     const rects = {
       AI_LATEST: latest,
       HISTORY: stage,  // AI_LATEST と重なる部分は、小さい矩形（AI_LATEST）が優先される
@@ -89,6 +96,7 @@
       CARD_1: cards[0] || null, CARD_2: cards[1] || null, CARD_3: cards[2] || null,
       TEXT_1: texts[0] || null, TEXT_2: texts[1] || null, TEXT_3: texts[2] || null,
       BTN_1: buttons[0] || null, BTN_2: buttons[1] || null, BTN_3: buttons[2] || null,
+      ...subButtons,
       EXAMPLE: session?.condition === "UI_B" ? rect(els.exampleAssist) : null,
       EXAMPLE_TEXT: session?.condition === "UI_B" ? rect(els.exampleGuide) : null,
       // flow2：送信前の確認（出ているときだけ）。入力欄の矩形と重なるので、小さい方（こちら）が優先される
@@ -99,6 +107,7 @@
     cardEls.forEach((c, i) => {
       if (!c.classList.contains("placeholder")) return;
       delete rects[`TEXT_${i + 1}`]; delete rects[`BTN_${i + 1}`];
+      ["ai", "consult", "self"].forEach((v) => delete rects[`BTN_${i + 1}_${v}`]);
       if (rects[`CARD_${i + 1}`]) { rects[`EMPTY_${i + 1}`] = rects[`CARD_${i + 1}`]; delete rects[`CARD_${i + 1}`]; }
     });
     Object.keys(rects).forEach((k) => { if (!rects[k]) delete rects[k]; });
@@ -112,10 +121,16 @@
     const json = JSON.stringify(rects);
     if (json === lastLayoutJson && (reason === "scroll" || reason === "panel_scroll")) return;
     lastLayoutJson = json;
-    pushQuiet("aoi_layout", { reason, at: isoNow(), scrollTop: Math.round(els.chatStage.scrollTop),
+    const cardMeta = [...els.criteriaList.querySelectorAll(".criterion-card")].map((c, i) => ({
+      slot: i + 1,
+      key: c.dataset.key || null,
+      focus: c.classList.contains("focus"),
+      placeholder: c.classList.contains("placeholder")
+    }));
+    pushQuiet("aoi_layout", { reason, at: isoNow(), aoiSchemaVersion: "v3.2", scrollTop: Math.round(els.chatStage.scrollTop),
       fullscreen: Boolean(document.fullscreenElement), dpr: devicePixelRatio,
       layout: document.documentElement.dataset.flow2 ? "flow2" : (document.documentElement.dataset.layout || "default"),
-      viewport: [innerWidth, innerHeight], rects });
+      viewport: [innerWidth, innerHeight], cardMeta, rects });
   }
   const afterPaint = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
 
@@ -138,8 +153,20 @@
     afterPaint(() => {
       markPatched();
       const at = isoNow();
-      session.rounds[idx].aiVisibleAt = at;
-      logEvent("ai_visible", { turn: idx + 1, at, overlayHidden: els.aiLoading.classList.contains("hidden") });
+      const r = session.rounds[idx];
+      r.aiVisibleAt = at;
+      r.panelVisibleAt = at;
+      const earlyReplyUsed = Boolean(r.aiTextShownAt && r.rightPanelUpdateAt && r.aiTextShownAt !== r.rightPanelUpdateAt);
+      logEvent("ai_visible", {
+        turn: idx + 1,
+        at,
+        panelVisibleAt: at,
+        aiTextShownAt: r.aiTextShownAt || null,
+        rightPanelUpdateAt: r.rightPanelUpdateAt || null,
+        earlyReplyUsed,
+        overlayHidden: els.aiLoading.classList.contains("hidden"),
+        panelUpdatingHidden: !document.querySelector(".insight-pane.panel-updating")
+      });
       logLayout("ai_visible");
     });
   };

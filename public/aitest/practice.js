@@ -26,7 +26,12 @@
     kicker: "練習",
     title: "画面の使い方を一度ためします（本番とは関係ありません）",
     guideA: "例題は「平日の昼ごはん」です。左のAIの回答と、右の「AIが読み取ったこと」を見比べてから、入力欄に一言書いて送信してください。",
-    guideB: "例題は「平日の昼ごはん」です。左のAIの回答と、右の「AIが読み取ったこと」を見比べてください。右のカードのどれか1枚でボタンを選び、「次に伝える短い例文を作る」を一度押してから、入力欄に一言書いて送信してください。例文はそのまま使わなくてかまいません。",
+    guideB: "例題は「平日の昼ごはん」です。左のAIの回答と、右の「AIが読み取ったこと」を見比べてから、入力欄に一言書いて送信してください。右側のボタンや例文は、使っても使わなくてもかまいません。",
+    // 12/17 Claude（Codex 04:30、候補）：AB の版では、見比べる順番を教えない共通の文
+    ...(typeof AB_PROTOCOL !== "undefined" && AB_PROTOCOL ? {
+      guideA: "例題は「平日の昼ごはん」です。左側にAIの回答、右側に「AIが読み取ったこと」が表示されます。次に伝えたいことを一言書いて送信してください。",
+      guideB: "例題は「平日の昼ごはん」です。左側にAIの回答、右側に「AIが読み取ったこと」が表示されます。次に伝えたいことを一言書いて送信してください。右側のボタンや例文は、使っても使わなくてもかまいません。"
+    } : {}),
     user: "平日の昼ごはんを、短い時間で軽く済ませたい。",
     ai: "昼休みが短いので、15分ほどで食べ終えられるよう、コンビニのおにぎりとサラダを中心にした案にします。飲み物は温かいお茶にして、午後も眠くなりにくい軽さにします。次は、食べる場所や一緒に食べる人について書いてください。",
     cards: [
@@ -117,13 +122,18 @@
         b.setAttribute("aria-pressed", value === "consult" ? "true" : "false");
         b.addEventListener("click", () => {
           const from = state.delegation[c.id] || "consult";
+          const isActualChange = from !== value;
           state.delegation[c.id] = value;
           state.touched[c.id] = true;
           control.querySelectorAll("button").forEach((x) => {
             x.classList.toggle("selected", x === b);
             x.setAttribute("aria-pressed", x === b ? "true" : "false");
           });
-          log("practice_delegation_changed", { criterion: c.id, from, to: value });
+          if (isActualChange && state.exampleMade) {
+            els.exampleGuide.classList.add("hidden");
+            els.exampleGuideText.textContent = "";
+          }
+          log("practice_delegation_changed", { criterion: c.id, from, to: value, isActualChange });
           if (typeof showToast === "function") showToast(`「${label}」を選びました。下の「例文を作る」で、次に伝える文に反映できます。`);
         });
         control.append(b);
@@ -164,7 +174,7 @@
     els.appShell.dataset.condition = session.condition;
     els.appShell.classList.add("practice-mode");
     els.insightHelp.textContent = session.condition === "UI_B"
-      ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、" + (window.CARD_UPDATE_NOTE || "カードはAIの読み取りとして毎回更新されます。") + "AIに伝わるのは、あなたが送信した文章です。"
+      ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは考えの整理や例文づくりのためのもので、" + (window.CARD_UPDATE_NOTE || "カードはAIの読み取りとして毎回更新されます。") + "AIに伝わるのは、あなたが送信した文章です。"
       : "本文はAIの解釈、タグはAIが置いた優先度を表します。";
     els.turnLabel.textContent = "練習";
     els.turnCount.textContent = "練習";
@@ -197,8 +207,9 @@
 
   function makeExample() {
     const r = buildDelegationExample(P.cards, state.delegation, state.touched);
-    const text = r.text || "（どれか1枚のボタンを選ぶと、その内容が例文に入ります）";
+    const text = r.text || (typeof EXAMPLE_NO_SELECTION_NOTE !== "undefined" ? EXAMPLE_NO_SELECTION_NOTE : "どれかのカードのボタンを選ぶと、その選択をもとに例文を作ります。");   // 12/17 Claude：本番と同じ文
     els.exampleGuideText.textContent = text;
+    if (typeof setExampleChrome === "function") setExampleChrome(text, !r.text);
     els.exampleGuide.classList.remove("hidden");
     state.exampleMade = Boolean(r.text);
     log("practice_example", { text, fromButtons: Boolean(r.text) });
@@ -207,13 +218,18 @@
   function practiceSend() {
     const text = els.messageInput.value.trim();
     if (state.sent) return;
-    if (session.condition === "UI_B" && (!Object.keys(state.touched).length || !state.exampleMade)) {
-      showToast("練習では、右のカードのボタンを1枚選び、「次に伝える短い例文を作る」を一度押してから送信してください。");
-      return;
-    }
     if (!text) { showToast("練習です。一言書いて送信してください。"); els.messageInput.focus(); return; }
     state.sent = true;
-    log("practice_sent", { textLength: text.length, usedExampleVerbatim: text === els.exampleGuideText.textContent });
+    const touchedCount = Object.keys(state.touched).length;
+    const changedCount = Object.entries(state.delegation).filter(([, v]) => v !== "consult").length;
+    log("practice_sent", {
+      textLength: text.length,
+      buttonsTouchedCount: touchedCount,
+      buttonsChangedCount: changedCount,
+      exampleMade: Boolean(state.exampleMade),
+      skippedButtonsAndExample: touchedCount === 0 && !state.exampleMade,
+      usedExampleVerbatim: Boolean(els.exampleGuideText.textContent) && text === els.exampleGuideText.textContent
+    });
     els.chatStage.append(message("user", "あなた", text), message("ai", "AI", P.reply));
     els.chatStage.scrollTop = els.chatStage.scrollHeight;
     els.messageInput.value = "";

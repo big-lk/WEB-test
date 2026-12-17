@@ -25,7 +25,7 @@ TOKEN = {"AI_LATEST": "A", "ANSWER": "A", "HISTORY": "H", "INPUT": "I", "GUIDE":
 
 
 def _token(aoi: str) -> str:
-    m = re.fullmatch(r"(CARD|TEXT|BTN)_(\d)", aoi)
+    m = re.fullmatch(r"(CARD|TEXT|BTN)_(\d)(?:_(?:ai|consult|self))?", aoi)
     if m:
         return ("B" if m.group(1) == "BTN" else "P") + m.group(2)
     return TOKEN.get(aoi, "")
@@ -56,7 +56,14 @@ def reading_extras(session, fix_aoi: pd.DataFrame, toi, to_tobii) -> dict:
     for t in tokens:
         if t and (not seq or seq[-1] != t):
             seq.append(t)
-    out = {"target_card": target, "gaze_sequence": ">".join(seq[:80]), "card_dwell_1": dwell[1], "card_dwell_2": dwell[2], "card_dwell_3": dwell[3]}
+    out = {
+        "stim_turn": k - 1,
+        "target_card": target,
+        "target_card_id": (cards[target - 1].get("id") if target is not None else None),
+        "target_card_title": (cards[target - 1].get("title") if target is not None else None),
+        "gaze_sequence": ">".join(seq[:80]),
+        "card_dwell_1": dwell[1], "card_dwell_2": dwell[2], "card_dwell_3": dwell[3],
+    }
     if target is None:
         return out
     others = [dwell[n] for n in (1, 2, 3) if n != target]

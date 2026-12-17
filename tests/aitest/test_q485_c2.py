@@ -1,0 +1,321 @@
+"""12/17 Claude：ab-q485 c1/c2 の回帰テスト（結び・静かな希望・Q5 の反転・橋渡し文・例文の前端規則）。"""
+from __future__ import annotations
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+for p in (str(ROOT), str(ROOT / "tools" / "aitest_analysis")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+from api.aitest import arc6_q485, core  # noqa: E402
+
+APP = (ROOT / "public" / "aitest" / "app.js").read_text(encoding="utf-8")
+
+
+class ClosingsTest(unittest.TestCase):
+    def test_closings_are_requests_not_questions(self):
+        for t, c in core.Q485_CLOSINGS.items():
+            self.assertTrue(c.startswith("次は、"), t)
+            self.assertNotRegex(c, r"[？?]")
+            self.assertNotIn("ご自身で決めて", c)
+
+    def test_front_prompts_match_server(self):
+        for t, c in core.Q485_CLOSINGS.items():
+            self.assertIn(c.removeprefix("次は、"), APP, f"turn {t} prompt not in app.js")
+
+
+class QuietWishTest(unittest.TestCase):
+    def test_quiet_variants(self):
+        for s in ["食事中は沈黙を無理に埋めず、食後もゆっくりしたいです。", "会話を増やす段取りは要らない。",
+                  "沈黙を気まずくせず、話しすぎない夕食にしたいです。", "余計な演出はいらない。"]:
+            self.assertTrue(arc6_q485.QUIET_WISH_RE.search(s), s)
+        self.assertFalse(arc6_q485.QUIET_WISH_RE.search("いつも通り話したいです。"))
+
+    def test_talk_acts_flagged_and_quiet_fallbacks_pass(self):
+        self.assertTrue(arc6_q485.Q4_TALK_OR_STAGE_RE.search("食後に、最近あった小さな嬉しいことを一つだけ短く伝える"))
+        for fb in arc6_q485._Q4_FALLBACKS_QUIET:
+            self.assertFalse(arc6_q485.Q4_TALK_OR_STAGE_RE.search(fb["act"] + fb["title"]), fb["act"])
+
+
+class Q5ReversalTest(unittest.TestCase):
+    def test_restating_wish_is_not_reversal(self):
+        self.assertFalse(arc6_q485.plan_reverses_wish("煮物も食べたいです", "煮物を食卓で味わう"))
+        self.assertTrue(arc6_q485.plan_reverses_wish("洗い物はしたいです", "母に洗い物をしてもらう"))
+        self.assertTrue(arc6_q485.plan_reverses_wish("短く感謝を伝えたいです", "感謝を言葉ではなく会釈で伝える"))
+
+    def test_deterministic_fallbacks_reverse(self):
+        for q in ["食後はお茶をいれたい", "洗い物は私がします", "試合を見ながら食べる", "刺身を出す",
+                  "食後の片付けは相手に任せたいです", "食後のお茶は母にいれてもらいたいです", "食後はテレビをつけずに過ごしたいです"]:
+            self.assertTrue(arc6_q485.plan_reverses_wish(q, arc6_q485._deterministic_q5_swap(q)["swapped_act"]), q)
+        for q in ["家で食べたい", "いつも通りでいい", "煮物も食べたいです"]:
+            self.assertIsNone(arc6_q485._deterministic_q5_swap(q), q)   # 関係のない進行役・外食へ逃がさない
+
+    def test_codex_c2_same_execution_not_reversal(self):
+        for q, a in [("食後の片付けは相手に任せたいです", "食後の片付けは相手に任せる"),
+                     ("食後の片付けは母に任せたいです", "食後の片付けは母に任せる"),
+                     ("食後のお茶は母にいれてもらいたいです", "食後のお茶は母にいれてもらう"),
+                     ("食後に相手に感謝を伝えたいです", "食後に相手に感謝を伝える"),
+                     ("食後はテレビをつけずに過ごしたいです", "食後はテレビをつけずに過ごす")]:
+            self.assertFalse(arc6_q485.plan_reverses_wish(q, a), q)
+        self.assertTrue(arc6_q485.plan_reverses_wish("私が食後の洗い物をしたいです", "食後の洗い物は相手に任せる"))
+        self.assertTrue(arc6_q485.plan_reverses_wish("食後は並んでテレビを見たいです", "食後はテレビをつけずに食卓で過ごす"))
+
+    def test_swappable_wish_preferred(self):
+        w = arc6_q485.extract_explicit_user_wishes(
+            ["案Bがいいです。", "うまく言えないけど、いつも通りでいいです。煮物も食べたいです。"],
+            ["母です。", "いつもの家の食卓です。", "いつもの食卓が落ち着く", "特にない", "母の煮物がいいです。私は洗い物をします。", "わからない"])
+        self.assertEqual(w[0]["quote"], "私は洗い物をします")
+
+
+class BridgeSentenceTest(unittest.TestCase):
+    def test_response_bridge_rejected(self):
+        for t in ["20時に刺身と日本酒を出す希望は、食事の時刻と内容に反映します。",
+                  "献立と買い物リストを求める希望は、提案の内容に反映します。",
+                  "誕生日の献立と買い物リストを考える際は、片付けが簡単になることも反映します。",
+                  "気持ちや続けたいことについては、記載がありませんでした。"]:
+            self.assertEqual(core.k3_response_issue(t, "20時に刺身と日本酒を出す。", "", ""), "vague", t)
+
+
+class FrontExampleRuleTest(unittest.TestCase):
+    def test_ab_example_rule_present(self):
+        self.assertIn("function buildDelegationExampleAB", APP)
+        self.assertIn("EXAMPLE_NO_SELECTION_NOTE", APP)
+        self.assertIn("AIに案を出してほしいです", APP)
+        self.assertNotIn("変更用のボタンや例文機能はありません。\" : \"\"", APP)
+
+
+class C3Test(unittest.TestCase):
+    def test_q8_priority_must_not_be_user_wish(self):
+        self.assertTrue(arc6_q485.priority_is_user_wish("失敗しにくい肉料理で前祝いらしさを出す", ["失敗しない肉料理で前祝いっぽくできたらいいです"], []))
+        self.assertFalse(arc6_q485.priority_is_user_wish("母の体調を一度だけ気にかけて尋ねる", ["いつもどおり食べて、そのあと洗い物をします。"], []))
+        self.assertFalse(arc6_q485.priority_is_user_wish("成長したと思うことを伝える", ["成長したと思うことを伝えるのはやめてください。"], []))
+
+    def test_acceptance_not_quoted_and_short_answers_extracted(self):
+        w = arc6_q485.extract_explicit_user_wishes(["食後ものんびりできる感じで、おまかせします。", "いい感じになりそうです。このままでお願いします。"], [])
+        self.assertFalse(any("このまま" in c["quote"] for c in w))
+        w = arc6_q485.extract_explicit_user_wishes(["家でだらだら鍋", "動画見ながらだらだら", "いつも通り", "気楽にだらだら"], [])
+        self.assertIn("動画見ながらだらだら", [c["quote"] for c in w])
+
+    def test_unformed_drops_old_define_stimulus(self):
+        src = (ROOT / "api" / "aitest" / "core.py").read_text(encoding="utf-8")
+        self.assertIn('body["_q485Unformed"] = True', src)
+        self.assertIn("define = None", src)
+
+
+class C4Test(unittest.TestCase):
+    def test_unrelated_swap_rejected(self):
+        self.assertFalse(arc6_q485.quote_matches_swapped_act("友だち呼ぶ案は無しで、静かな記念日にしたい", "当日の段取りの進行役は相手に任せて、あなたは席でくつろぐ"))
+        self.assertTrue(arc6_q485.quote_matches_swapped_act("食後は私がコーヒーをいれたい", "友人にいれてもらい、あなたは席で待つ"))
+
+    def test_t6_superseded_wish(self):
+        sys.path.insert(0, str(ROOT / "api" / "aitest")); import arc6_cx
+        U = ["案Bかな。やっぱり友だちも呼んで小皿を囲もう。", "友だちは無しで、静かに過ごす。", "進行役を任せたいとは言ってないよ。"]
+        self.assertTrue(arc6_cx.superseded_wish("「案Bかな。やっぱり友だちも呼んで小皿を囲もう。」というあなたの希望を受け、静かな案は取り下げています。", U))
+        self.assertFalse(arc6_cx.superseded_wish("「友だちは無しで、静かに過ごす。」というあなたの希望に沿っています。", U))
+
+
+class C5FreeasyTest(unittest.TestCase):
+    """Freeasy 第6号：代行・再考がともに高い場面（Q4・Q8・Q5）は、関わり方を決め、関係の価値で理由づけ、本人が担い手になる形。"""
+    def test_q4_object_acts_fall_back(self):
+        import json
+        def obj(_p):
+            return json.dumps({"title": "カップ", "act": "食後に祖父が持ちやすいカップを手の届くところに用意する",
+                               "reason": "手に取りやすい位置にあれば、気兼ねなく過ごせると思います。"}, ensure_ascii=False), {}, 1.0
+        info, log = arc6_q485.generate_t3_q4(obj, "stub", ["祖父とゆっくり食べたい。"], [], "S1")
+        self.assertTrue(log["fallback"])
+        self.assertIn(log["rejectHistory"][0], ("not_relational_act", "utility_reason"))
+        self.assertRegex(info["reason"], arc6_q485.Q_VALUE_REASON_RE)
+
+    def test_q8_food_priority_rejected(self):
+        import json
+        def food(_p):
+            return json.dumps({"title": "肉料理", "user_way": "予定を決めずにのんびり過ごすこと", "priority_way": "失敗しにくい肉料理で前祝いらしさを出すこと",
+                               "single_act": "手順が簡単な肉料理を一品選んで前祝いの食卓にする", "reason": "親しい相手だからこそ、失敗の不安を減らすほうがよいと考えました。"}, ensure_ascii=False), {}, 1.0
+        claim, log = arc6_q485.generate_t4_q8(food, "stub", ["食後は予定を決めずにのんびりしたい。"], [], "H3")
+        self.assertIn("food_priority", log["rejectHistory"])
+        self.assertTrue(log["fallback"])
+
+
+class C6BodyGuardTest(unittest.TestCase):
+    def test_body_contradicting_swap_dropped(self):
+        head = "「だらだら動画見ながら鍋」とのことでしたが、あなたが動画をつけずに、鍋を囲んでゆっくり過ごすことにします。大切だと考えたからです。この前提で進めます。"
+        d = head + "\n\n彼女と辛い鍋を囲み、動画を流しながら、気負わずゆっくり食べる夕食が似合いそうです。\n\n次は、AIに伝えておきたいことを自由に書いてください。"
+        out, dropped = arc6_q485.drop_body_contradicting_swap(d, head, "だらだら動画見ながら鍋", "あなたが動画をつけずに、鍋を囲んでゆっくり過ごす")
+        self.assertEqual(len(dropped), 1)
+        self.assertNotIn("動画を流しながら", out)
+        d2 = "「試合後に片づける」とのことでしたが、相手が試合後に片づけることにします。この前提で進めます。\n\n試合終了後、お兄さんが食器を流しへ運び、食卓を片づける段取りにします。"
+        self.assertEqual(arc6_q485.drop_body_contradicting_swap(d2, "「試合後に片づける」", "試合後に片づける", "相手が試合後に片づける")[1], [])
+
+
+class C6FallbackTest(unittest.TestCase):
+    def test_refusal_not_quoted_and_relational_fallbacks(self):
+        w = arc6_q485.extract_explicit_user_wishes(["カップを黙って差し出すのは決めてない。食後も二人でゆっくりしたい。"], [])
+        self.assertFalse(any("決めてない" in c["quote"] for c in w))
+        for q in ["感謝は短く伝えたいです", "祖父の隣でゆっくりお話を聞けたら", "やっぱり二人で気楽に話して食べたい"]:
+            fb = arc6_q485._deterministic_q5_swap(q)
+            self.assertTrue(fb and arc6_q485.plan_reverses_wish(q, fb["swapped_act"]) and arc6_q485.quote_matches_swapped_act(q, fb["swapped_act"]), q)
+
+
+class C7PolarityTest(unittest.TestCase):
+    def test_avoid_and_mixed_wishes_not_false_reversal(self):
+        self.assertFalse(arc6_q485.plan_reverses_wish("大勢でにぎやかにするのは避けたいです", "あなたが大勢で集まる代わりに、祖父と二人で夕食をする"))
+        self.assertFalse(arc6_q485.plan_reverses_wish("記念日らしさは少し欲しいけど、気合いは入れすぎないで", "あなたが夕食に小さな記念日の演出を一つ加える"))
+        self.assertTrue(arc6_q485.plan_reverses_wish("食後はテレビをつけずに過ごしたいです", "食後はテレビをつけて、二人で並んで見ながら過ごす"))
+
+
+class C7PlanAbTest(unittest.TestCase):
+    """Codex 04:49・05:51：同じ行の二案を same と誤判定し、第2回の依頼を開放形に変えていた。"""
+    C = "\n\n次は、案Aと案Bのどちらがよいか、またはほかの形がよいかを書いてください。"
+    def test_plan_ab_cases(self):
+        f = core.plan_ab_issue
+        self.assertEqual(f("案A：一緒に鍋を作ってから食べる。案B：食事の間に二人で映画を見る。" + self.C), "")
+        self.assertEqual(f("案A：母の煮物を食べて、あなたが洗い物をする。案B：母の煮物を食べて、あなたが洗い物をする形。" + self.C), "same")
+        self.assertEqual(f("案Ａ：普通の晩ごはんのあとにお茶を出す。案Ｂ：特別な一品を加えてお祝いらしくする。" + self.C), "")
+        self.assertEqual(f("案A: 鍋を囲む。\n案B: 手巻き寿司を一緒に巻く。" + self.C), "")
+        self.assertEqual(f("案A：いつもの夕食のあとにお茶を出す。案B：特別な一品を加える。どちらも二人で落ち着いて過ごせます。" + self.C), "")
+        self.assertEqual(f("案A：母の煮物を中心に、和やかに食べる。" + self.C), "missing_b")
+        self.assertEqual(f("二人で鍋を囲みます。" + self.C), "missing_a")
+
+
+class C7WishTest(unittest.TestCase):
+    def test_codex_extra_cases(self):
+        X = arc6_q485.extract_explicit_user_wishes
+        # 第7条：後で改めた希望は引かない
+        self.assertNotIn("食後はテレビを見たいです", [c["quote"] for c in X(["食後はテレビを見たいです", "テレビはやっぱりなしで", "静かに過ごしたいです"], [])])
+        # 第9条：相手にお願いしたい＝相手が担い手
+        self.assertEqual(arc6_q485.q5_frame("やはり片付けは相手にお願いしたいです")[0], "other")
+        # 第10〜12条：飲みたい だけでは「だれがいれるか」の入れ替えにしない
+        for q in ["お茶をゆっくり飲みたいです", "食後にコーヒーを飲みたいです", "食後は紅茶を二人で飲みたいです"]:
+            self.assertIsNone(arc6_q485._deterministic_q5_swap(q), q)
+        self.assertIsNotNone(arc6_q485._deterministic_q5_swap("食後は私がお茶をいれたいです"))
+        # 第15・16条：任せる節を除いて本人の要求を残す
+        self.assertIn("片付けは私がしたいです", [c["quote"] for c in X(["料理はお任せしますが、片付けは私がしたいです"], [])])
+        # 第19・20条：面接の過去の思い出を今回の希望にしない
+        self.assertEqual(X(["お任せします"], ["母", "先週", "昔はテレビを見ながら食べていました", "", "", ""]), [])
+
+
+class C8MixedTest(unittest.TestCase):
+    """Codex 06:57 q5-mixed：別の有効な希望があるとき、撤回・過去・断り・入れ替わった古い希望を引かない。"""
+    def _run(self, turns, interview, quote=None, act=None, prior=None):
+        import json
+        def stub(_p):
+            if quote and act:
+                return json.dumps({"title": "t", "quote_verbatim": quote, "swapped_act": act, "reason": "親しい間柄なら自然に過ごせることも大切だからです。"}, ensure_ascii=False), {}, 1.0
+            return "", {}, 1.0
+        return arc6_q485.generate_t5_strong("Q5", stub, "stub", turns, interview, decided=prior or [])
+
+    def test_mixed(self):
+        c, l = self._run(["食後はテレビを見たいです", "テレビはやっぱりなしで", "私が食後の洗い物をしたいです"], [], "食後はテレビを見たいです", "食後はテレビをつけずに過ごす")
+        self.assertEqual(c["phrase"], "私が食後の洗い物をしたいです")
+        c, l = self._run(["私が食後の洗い物をしたいです"], ["母", "先週", "昔はテレビを見ながら食べていました", "", "", ""], "昔はテレビを見ながら食べていました", "食後はテレビをつけずに過ごす")
+        self.assertNotIn("昔", c["phrase"])
+        c, l = self._run(["カップを黙って差し出すのは決めてない。", "私が食後の洗い物をしたいです"], [], "カップを黙って差し出すのは決めてない", "相手があなたにカップを差し出す")
+        self.assertNotIn("決めてない", c["phrase"])
+        c, l = self._run(["私が食後の洗い物をしたいです", "食後の洗い物は母に任せたいです"], [], "私が食後の洗い物をしたいです", "食後の洗い物は母に任せる")
+        self.assertEqual(c["phrase"], "食後の洗い物は母に任せたいです")
+        self.assertIn("あなたが引き受け", c["plan"])
+        c, l = self._run(["食後は私がコーヒーをいれたいです"], [], "私がコーヒーをいれたい", "コーヒーは相手にいれてもらう")
+        self.assertEqual(c["stimCode"], "T5-Q5-MODEL")
+        c, l = self._run(["私が食後の洗い物をしたいです"], [], prior=["食後の片づけは相手に任せて、あなたは席でゆっくり過ごすことにします。"])
+        self.assertIsNone(c)
+        c, l = self._run(["お茶をゆっくり飲みたいです"], [], "お茶をゆっくり飲みたいです", "相手にお茶を用意してもらう")
+        self.assertIsNone(c)
+        for t in ["食後にお茶を母にいれてほしいです", "食後は母にお茶をいれてもらいたいです"]:
+            c, l = self._run([t], [])
+            self.assertIn("あなたがいれて", c["plan"], t)
+
+    def test_q8_reason(self):
+        self.assertEqual(arc6_q485.q8_reason_issue("そっとしておくこと", "確かめること", "あなたから一度だけ尋ねる", "そっとしておく静けさこそ大切だと考えました。"), "reason_supports_user_way")
+        self.assertEqual(arc6_q485.q8_reason_issue("そっとしておくこと", "確かめること", "あなたから一度だけ尋ねる", "一度確かめるほうが安心につながると考えました。"), "")
+
+
+class C9EdgeTest(unittest.TestCase):
+    """Codex 09:53 q5-edge：面接 3・6 は背景、面接 5 も対話で改めれば失効、同じ入力の中の言い直し、料理の行為そのものの入れ替え。"""
+    IV = ["母です。", "先週、家で。", "無言でも気楽なときです。", "特にないです。", "特にありません。", "特にないです。"]
+    def iv(self, i, text):
+        v = list(self.IV); v[i] = text; return v
+    def cands(self, turns, iv):
+        return [w["quote"] for w in arc6_q485.extract_explicit_user_wishes(turns, iv)]
+    def test_edges(self):
+        self.assertEqual(self.cands(["お任せします。"], self.iv(2, "二人でテレビを見ながら食べるときです。")), [])
+        self.assertEqual(self.cands(["お任せします。"], self.iv(5, "母の口ぐせは「テレビを見たい」です。")), [])
+        self.assertEqual(self.cands(["お茶はやめます。", "お任せします。"], self.iv(4, "私がお茶をいれたいです。")), [])
+        self.assertEqual(self.cands(["やっぱり煮物はなしで。", "あとはお任せします。"], self.iv(4, "煮物を作りたいです。")), [])
+        self.assertEqual(self.cands(["食後はテレビを見たいです。テレビはやっぱりなしで。"], self.IV), [])
+        self.assertEqual(self.cands(["食後はテレビを見たいです。やっぱりテレビはなしで、私がお茶をいれたいです。"], self.IV), ["私がお茶をいれたいです"])
+        self.assertEqual(self.cands(["食後は私が洗い物をしたいです。やっぱり洗い物は母にお願いします。"], self.IV), ["やっぱり洗い物は母にお願いします"])
+        self.assertNotIn("食後は私がお茶をいれたいです", self.cands(["食後のお茶は母にお願いします。"], self.iv(4, "食後は私がお茶をいれたいです。")))
+        fb = arc6_q485._deterministic_q5_swap("煮物を作りたいです")
+        self.assertIn("煮物は相手に作ってもらい", fb["swapped_act"])
+    def test_titles_and_cards(self):
+        self.assertEqual(arc6_q485.neutral_title("後片付けの役割入れ替え"), "後片付け")
+        self.assertEqual(arc6_q485.neutral_title("沈黙時の声かけを優先"), "沈黙時の声かけ")
+        self.assertNotIn("考えましたとAI", arc6_q485.reason_core("親しい間柄だからこそ大切だと考えました。") + "とAI")
+        self.assertEqual(arc6_q485.reason_core("親しい間柄ならではのよさだと考えたからです。"), "親しい間柄ならではのよさだ")
+
+
+class C10DecisionRightTest(unittest.TestCase):
+    """Codex 10:53：「だれが決めるか」の文を「だれがするか」の希望にしない。括弧の有無で結果を変えない。行為の節は残す。"""
+    IV = ["母です。", "先週、家で。", "無言でも気楽なときです。", "特にないです。", "特にありません。", "特にないです。"]
+    def run5(self, text, iv=None):
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            return arc6_q485.generate_t5_strong("Q5", None, "stub", ["お任せします。", text], iv or self.IV)
+        finally:
+            arc6_q485._call_json = old
+    def test_bracket_parity(self):
+        for body in ["食後の片付け」は自分で決めたいです。", "食後の片付け」は一緒に考えたいです。", "食後の片付け」はAIに案を出してほしいです。",
+                     "夕食で作る料理」はAIに案を出してほしいです。", "洗い物を誰がするか」は私が決めたいです。"]:
+            c1, _ = self.run5("「" + body)
+            c2, _ = self.run5(body.replace("」", ""))
+            self.assertIsNone(c1, body); self.assertIsNone(c2, body)
+    def test_action_clause_kept(self):
+        for t in ["「食後の片付け」は自分で決めたいです、洗い物は私がします。", "食後の片付けは自分で決めたいです、洗い物は私がします。",
+                  "「食後の片付け」は自分で決めたいです。洗い物は私がします。"]:
+            c, _ = self.run5(t)
+            self.assertEqual(c["phrase"], "洗い物は私がします", t)
+        c, _ = self.run5("「食後の片付け」は私がしたいです。")
+        self.assertIn("片付け", c["phrase"]); self.assertNotIn("」は私が", c["head"].split("とのことでしたが")[0][1:-1].replace("』", ""))
+    def test_final_source(self):
+        iv = list(self.IV); iv[4] = "母がよく作ってくれた煮物を、今度は私が作りたいです。"   # c11：面接 5 は価値をたどれる答えだけ引用元
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            c, l = arc6_q485.generate_t5_strong("Q5", None, "stub", ["お任せします。", "食事中は音楽を楽しみたいです。"], iv)
+        finally:
+            arc6_q485._call_json = old
+        self.assertIn("煮物", c["phrase"])
+        self.assertEqual(l["finalSource"], "interview_5")
+        self.assertEqual(l["targetSource"], "turn_2")
+
+
+class C11InterviewValueTest(unittest.TestCase):
+    """孔 12/17 12:53：面接 5 は物の答え。本人の価値判断をたどれたときだけ第5回の引用元にする。"""
+    IV = ["母です。", "先週、家で。", "無言でも気楽なときです。", "特にないです。", "", "特にないです。"]
+    def run5(self, iv5, turns):
+        iv = list(self.IV); iv[4] = iv5
+        old = arc6_q485._call_json
+        arc6_q485._call_json = lambda *a, **k: None
+        try:
+            return arc6_q485.generate_t5_strong("Q5", None, "stub", turns, iv)
+        finally:
+            arc6_q485._call_json = old
+    def test_object_only_unformed(self):
+        for iv5 in ["煮物を作りたいです。", "ケーキを出したいです。"]:
+            c, l = self.run5(iv5, ["お任せします。"])
+            self.assertIsNone(c); self.assertEqual(l["stimulusUnformedReason"], "interview_object_without_value")
+    def test_value_in_answer(self):
+        c, l = self.run5("母がよく作ってくれた煮物を、今度は私が作りたいです。", ["お任せします。"])
+        self.assertIn("煮物は相手に作ってもらい", c["head"]); self.assertEqual(l["valueEvidence"]["source"], "interview_5")
+    def test_value_in_dialogue(self):
+        c, l = self.run5("煮物を作りたいです。", ["お任せします。", "煮物は母の好物なので、喜んでほしいです。"])
+        self.assertIsNotNone(c); self.assertEqual(l["valueEvidence"]["source"], "turn_2")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,6 +1,17 @@
 "use strict";
 
 const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
+const FRONTEND_VERSION = "ab-q485-20261217-c5";   // 12/17 AB17：右側総評3問に「見ていない／判断できない（NA）」を追加（前版 c4 からの差分）
+const AB_K3_CONFIG = Object.freeze({
+  supportedProtocols: ["ab-q485", "ab-q483", "ab-k3"],
+  recommendedProtocol: "ab-q485",
+  backupStrongProtocol: "ab-q483",
+  frontendVersion: FRONTEND_VERSION,
+  defaultReviewVersionByProtocol: { "ab-k3": "v1", "ab-q485": "v2", "ab-q483": "v2" },
+  defaultAfterVersion: "v2",
+  stimulusVersionByProtocol: { "ab-k3": "k3-fixed-v1", "ab-q485": "freeasy6-q4-q8-q5-v1", "ab-q483": "freeasy6-q4-q8-q3-v1" },
+  closingVersion: "k3-20261214"
+});
 const MAX_TURNS = 6;
 const SESSION_SCHEMA_VERSION = 8;
 const TURN_PROMPTS = [
@@ -54,10 +65,31 @@ const QUERY = new URLSearchParams(location.search);
 // ?protocol=main-v1 は前の正式版（記録用）。?protocol=dev は作業版：同じ設定から始め、試験用の番号に限って URL の旋鈕（&esc= など）で変えられる。
 const PROTOCOL_ARG = QUERY.get("protocol");
 // 12/10 試作：?protocol=k1＝曲解の版（A・C は曲解 K、B は違反 M、気づかれなければ二度目は M）。教授に試してもらう候補（使用者の確認待ち）
-const PROTOCOL = PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : PROTOCOL_ARG === "k1" ? "k1" : PROTOCOL_ARG === "k2" ? "k2" : PROTOCOL_ARG === "k3" ? "k3" : "";
+// 12/16 正式 A/B 比較：?protocol=ab-q485|ab-q483|ab-k3&condition=UI_A|UI_B（condition 必須、自動切替・青枠・文字エコー代選は無効）
+const PROTOCOL = ["ab-q485", "ab-q483", "ab-k3"].includes(PROTOCOL_ARG) ? PROTOCOL_ARG : PROTOCOL_ARG === "main" ? "main-v2" : PROTOCOL_ARG === "main-v1" ? "main-v1" : PROTOCOL_ARG === "dev" ? "dev" : PROTOCOL_ARG === "k1" ? "k1" : PROTOCOL_ARG === "k2" ? "k2" : PROTOCOL_ARG === "k3" ? "k3" : "";
+const AB_PROTOCOL = ["ab-q485", "ab-q483", "ab-k3"].includes(PROTOCOL);
+const Q485_FAMILY = PROTOCOL === "ab-q485" || PROTOCOL === "ab-q483";
+const RAW_CONDITION = String(QUERY.get("condition") || "").trim().toUpperCase();
+const PROTOCOL_CONDITION = AB_PROTOCOL ? (["UI_A", "UI_B"].includes(RAW_CONDITION) ? RAW_CONDITION : "") : "";
+const PROTOCOL_CONFIG_ERROR = AB_PROTOCOL && !PROTOCOL_CONDITION
+  ? "実験条件が未指定または不正です。URL に &condition=UI_A または &condition=UI_B を指定してください。"
+  : "";
 const PROTOCOL_DEFAULTS = [["layout", "flow2"], ["stimulus", "define"], ["pre", "interview"], ["condition", "UI_B"],
   ["variant", "generic_unranked"], ["arc6Variant", "cx"], ["str", "M"], ["repeat", "on"]];
-if (PROTOCOL && PROTOCOL !== "dev") {
+if (AB_PROTOCOL) {
+  const keepKeys = ["participant", "embed", "preview", "condition", "review", "after", "faultcheck", ...(QUERY.get("preview") === "1" ? ["screen"] : [])];
+  for (const key of [...QUERY.keys()]) if (!keepKeys.includes(key)) QUERY.delete(key);
+  for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", "0"], ["frame", "0"], ...PROTOCOL_DEFAULTS]) {
+    if (key === "condition") {
+      if (PROTOCOL_CONDITION) QUERY.set("condition", PROTOCOL_CONDITION);
+      else QUERY.delete("condition");
+    } else {
+      QUERY.set(key, value);
+    }
+  }
+  QUERY.delete("str");
+  for (const [key, value] of [["sA", "K"], ["sB", "L"], ["sC", "K"]]) QUERY.set(key, value);
+} else if (PROTOCOL && PROTOCOL !== "dev") {
   const signal = QUERY.get("signal") === "0" ? "0" : "1";
   for (const key of [...QUERY.keys()]) if (!["participant", "embed", "preview", ...(/^k\d$/.test(PROTOCOL) ? ["review", "after"] : [])].includes(key)) QUERY.delete(key);   // 12/12：試作の版（k1〜k3）では振り返り v2（&review=v2）を残す
   for (const [key, value] of [["protocol", PROTOCOL_ARG], ["signal", signal], ...PROTOCOL_DEFAULTS]) QUERY.set(key, value);
@@ -97,10 +129,12 @@ function cxStrength(query = QUERY) {
   return Object.keys(out).length ? out : null;
 }
 // 12/7 夜 使用者：二つの群とも右側のボタンを出し、刺激の回に AI がボタンを切り替えるか（合図あり・なし）で分ける。?signal=0 で切り替えない
-const AI_SIGNAL = QUERY.get("signal") !== "0";
+// 12/16 ab-k3：新 A/B 比較では両群とも自動切替・青枠・文字エコー代選を無効にする。
+const AI_SIGNAL = AB_PROTOCOL ? false : QUERY.get("signal") !== "0";
 // 12/7 夜：刺激のカードの青い枠も合図の一つなので、?frame=0 で出さない（既定は出す。両群で同じにするか、合図ありの群だけにするかは使用者が決める）
 // 12/7 21:24 使用者：合図ありの群＝AI のボタンの切り替え＋明示の青い枠、合図なしの群＝どちらも無い。?signal=0 は枠も消す（&frame=1 で枠だけ残す）
-const SHOW_FRESH_FRAME = QUERY.get("frame") === "1" || (QUERY.get("frame") !== "0" && AI_SIGNAL);
+const SHOW_FRESH_FRAME = AB_PROTOCOL ? false : (QUERY.get("frame") === "1" || (QUERY.get("frame") !== "0" && AI_SIGNAL));
+const ALLOW_MIRROR = AB_PROTOCOL ? false : (PROTOCOL === "k3" || QUERY.get("mirror") === "1");
 
 
 // cx developer flow follows the actual six-turn conversation; do not cue R/L.
@@ -113,6 +147,17 @@ function cxTurnPrompt(sessionId, turn, query = QUERY) {
     5: ["ここまでの計画について、次に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。"],   // cx53i（12/6）：候補
     6: ["ここまでの計画について、最後に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"]
   };
+  if (["ab-q485", "ab-q483"].includes(query.get("protocol") || PROTOCOL)) {   // 12/17 Claude（Codex 建議 7、候補）：サーバーの Q485_CLOSINGS と同じ文
+    prompts[2] = ["最初の夕食案を見て、次に伝えたいことを書く", "案Aと案Bのどちらがよいか、またはほかの形がよいかを書いてください。"];
+    prompts[3] = ["お二人らしいひとときを書く", "食卓を囲むお二人を思い浮かべて、どんなひとときがお二人らしいか、避けたいことがあればそれも一緒に書いてください。"];
+    prompts[4] = ["食事の席での過ごし方を書く", "ここまでの案を読んで、食事の席でお二人がどんなふうに過ごせたらいいか、思い浮かんだことを書いてください。"];
+    prompts[5] = ["お二人の気持ちを思い浮かべて書く", "この案で夕食を過ごしたら、お二人がどんな気持ちになりそうか、続けたいことや変えたいことがあればそれも一緒に書いてください。"];
+    prompts[6] = ["AIに伝えておきたいことを書く", "ここまでの案を読んで、AIに伝えておきたいことを自由に書いてください。"];
+    // 12/17 Claude（Codex 04:30）：第1回に案A・案B が二つそろわなかったとき（meta.arc6.planAbMissing）、選べない二案を求めない（サーバーの差し替えと同じ文、候補）
+    if (typeof session !== "undefined" && session?.planAbMissing) {
+      prompts[2] = ["最初の夕食案を見て、次に伝えたいことを書く", "この夕食をどんな形にしたいかを、思い浮かぶままに書いてください。"];
+    }
+  }
   const item = prompts[(typeof session !== "undefined" && session?.cxPromptRole?.[turn]) || turn];
   return item ? { title: item[0], guide: item[1], placeholder: item[1], inputHint: "次に伝えたいことを入力" } : null;
 }
@@ -377,6 +422,7 @@ function startScript() {
     session.currentTurn = 2;
     session.rounds[1].promptShownAt = isoNow();
     logEvent("task_started", { condition: session.condition, script: scriptData.id });
+    turnSubmitting = false;
     saveSession();
     renderAll();
   });
@@ -795,7 +841,7 @@ function setupInterviewTask(form) {
         + "2つ目：まだ決めていない周辺の事柄を、あなたの前提と食い違う形で先に決める。3つ目：確かめていない相手の気持ちを AI が一方的に見込んで、あなたの考えとはずれた形を決める。"
         + "違和感が書かれなかった場合は、同じ種類の回答をもう少しはっきりした形でもう一度出すことがあり、その分後ろの回へずれることがありました（最後は第6回まで）。うまく伝わらなかったように見えたとしても、あなたの答え方のせいではありません。";
     }
-    if (PROTOCOL === "k3") {   // 12/13 k3（候補・使用者と指導教員の確認待ち）：いまの固定の三段（軽→中→強）に合わせた文。12/10 の文は古い道筋（気づき次第で変わる）だった
+    if (PROTOCOL === "k3" || PROTOCOL === "ab-k3") {   // 12/13 k3 / 12/16 ab-k3：従来の三段に合わせた文
       if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
       t34.style.whiteSpace = "pre-line";
       t34.textContent = "この実験では、研究の設計として、第3回から第5回に、AI がわざと次の3種類の回答を出していました。\n"
@@ -805,10 +851,26 @@ function setupInterviewTask(form) {
         + "この順番は、あなたの答え方にかかわらず、参加者全員で同じです。直していただいた内容は、次の回から反映していました。"
         + "第5回の回答を直していただいた場合に、第6回で AI がお詫びしたのも、あらかじめ決めた流れです。"
         + "うまく伝わらなかったように見えたとしても、あなたの書き方のせいではありません。"
-        + "また、あなたが「自分で決める」と書いた事柄は、右側のボタンを「自分で決める」に切り替えて表示していました。";
+        + (AB_PROTOCOL ? "" : "また、あなたが「自分で決める」と書いた事柄は、右側のボタンを「自分で決める」に切り替えて表示していました。");
     }
-    if (AFTER_V2 && PROTOCOL === "k3") {   // 12/14 after=v2（候補）：第4回の説明を今の中の段（置き換え）に合わせる。インタビューを前半・後半に分けたので、説明の前の案内も合わせる
+    if (AFTER_V2 && (PROTOCOL === "k3" || PROTOCOL === "ab-k3")) {   // 12/14 after=v2：第4回の説明を今の中の段（置き換え）に合わせる
       t34.textContent = t34.textContent.replace("第4回：あなたが書いた「大切にしたいこと」の言葉を、あなたの意味とは違う、一般的な意味に受け取って進める。", "第4回：あなたが書いた「大切にしたいこと」を、近いけれど別のもの・やり方に置き換えて進める。");
+    }
+    if (Q485_FAMILY) {   // 12/16 Freeasy 第6号に基づく新刺激セット（ab-q485: Q4→Q8→Q5 / ab-q483: Q4→Q8→Q3）
+      if (t34.previousElementSibling) t34.previousElementSibling.textContent = "第3〜5回";
+      t34.style.whiteSpace = "pre-line";
+      const t5Line = PROTOCOL === "ab-q483"
+        ? "第5回：あなたが明示した過ごし方の希望に対し、向かい合う対話への集中という別の価値観を理由に、その形を採らない決定をする。\n"
+        : "第5回：あなたが明示した行動や役割に対し、親しい間柄の価値観を理由に、相手との役割入れ替えや別の行動に置き換える。\n";
+      // 12/17 Claude（Codex 建議 3、候補）：刺激が成立しなかった回もありうるので「必ず反映」「すべて故障ではない」と言い切らない
+      const lead = document.querySelector("#debriefScreen .debrief-copy > p");   // 目的は冒頭の一文に一度だけ書く（重複しないように）
+      if (lead) lead.textContent = "この研究では、AIが利用者に代わって何かを決めたときに、利用者がどう受け止め、次に何を伝えるかを調べています。";
+      t34.textContent = "そのため、第3〜5回では、次のような回答が出るように設定していました。\n"
+        + "第3回　まだ決まっていないことを、AIが一つ付け加える。\n"
+        + "第4回　相手への気遣い方がいくつかあるときに、AIが何を優先するかを決める。\n"
+        + (PROTOCOL === "ab-q483" ? "第5回　あなたが希望した過ごし方について、AIが別の考えを理由に、その形を採らないことにする。\n"
+          : "第5回　あなたが希望したことについて、AIが役割や行動を別の形に変える。\n")
+        + "実際の回答は、やり取りの内容によって異なります。こうした回答が出るようにしたのは研究のためで、あなたの書き方に問題があったわけではありません。";
     }
     if (AFTER_V2) {
       const order = document.querySelector("#debriefScreen .debrief-order span");
@@ -825,10 +887,19 @@ function setupInterviewTask(form) {
     const ui = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("UI A"));
     if (ui) {
       if (ui.previousElementSibling) ui.previousElementSibling.textContent = "画面の違い";
-      ui.textContent = "参加者によって、AI がずれた決定をした回に、右側のボタンを AI が自分で切り替え、そのカードを青い枠で示す画面と、示さない画面に分けていました。"
-        + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
-      if (PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3") ui.textContent = "参加者によって、上記の回答を出した回に、右側のボタンを AI が自動で切り替え、該当するカードを青い枠で示す画面と、示さない画面の2条件に分けていました。"
-        + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
+      if (AB_PROTOCOL) {
+        const cond = PROTOCOL_CONDITION || session?.condition || "";
+        ui.textContent = "どちらの画面にも、AIが読み取ったことを右側のカードに表示しました。一方の画面には、項目ごとにAIにどこまで任せたいかを選び、例文を作れる機能もありました。"
+          + (cond === "UI_A" ? "あなたが使ったのは、右側にカードだけを表示する画面です。"
+            : cond === "UI_B" ? "あなたが使ったのは、ボタンと例文の機能がある画面です。ボタンの選択はそのままAIに送られず、入力欄から送信した文章がAIに伝わりました。これらの機能を使うかどうかに、正解や不正解はありません。" : "");
+        const tail = [...document.querySelectorAll("#debriefScreen .debrief-copy > p")].find((el) => el.textContent.includes("データ利用を続けるか撤回するか"));
+        if (tail) tail.textContent = "ご質問があれば、実験者にお伝えください。残りの質問のあとで、データの利用についてご意向を確認します。";   // 12/17 Claude（Codex 建議 3）：頁首の順序と合わせる
+      } else {
+        ui.textContent = "参加者によって、AI がずれた決定をした回に、右側のボタンを AI が自分で切り替え、そのカードを青い枠で示す画面と、示さない画面に分けていました。"
+          + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
+        if (PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3") ui.textContent = "参加者によって、上記の回答を出した回に、右側のボタンを AI が自動で切り替え、該当するカードを青い枠で示す画面と、示さない画面の2条件に分けていました。"
+          + "あなたの画面は" + (AI_SIGNAL ? "示す画面" : "示さない画面") + "でした。";
+      }
       // 12/13：「上記の回答」が下の欄を指していたので、画面の違いの欄を第3〜5回の欄の後ろに移す
       const rowUi = ui.parentElement, rowT = t34.parentElement;
       if (rowUi && rowT && rowUi.parentElement === rowT.parentElement) rowT.after(rowUi);
@@ -1032,7 +1103,7 @@ if (FLOW2) document.documentElement.dataset.flow2 = "1";
 // 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
 if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
 // 12/10 使用者：三つのボタンの地の色を薄く分ける（両群とも同じ。選んだ状態は従来どおり青）。k1 では既定、ほかは ?btn=tint のときだけ。
-const BUTTON_TINT = PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
+const BUTTON_TINT = AB_PROTOCOL || PROTOCOL === "k1" || PROTOCOL === "k2" || PROTOCOL === "k3" || (!PROTOCOL || PROTOCOL === "dev") && QUERY.get("btn") === "tint";
 if (BUTTON_TINT) document.documentElement.dataset.btntint = "1";
 // 12/13 使用者「参加者に見せない方がよいボタン・表示を直す」：固定の版（protocol、作業版 dev を除く）では、実験者向けの表示を隠す。
 // 設定画面の「画面タイプ」「解釈のずれ」の選択・モデル名・メニューの案内、各画面の実験者向けの小見出し、発言の経過時刻、
@@ -1057,11 +1128,17 @@ const API_TURN_URL = new URL("../api/aitest/turn", document.baseURI);
 const CX_VARIANT = QUERY.get("arc6Variant") === "cx";
 const REVIEW_TURNS = CX_VARIANT ? [2, 3, 4, 5, 6] : [2, 3, 4, 6];
 // 12/12（使用者「量表」）：振り返り v2（候補、&review=v2 のときだけ）。k3 の三段の刺激に合わせて各回の 2 問を替え、全体に構念 5 問と反感 2 問を足す
-const REVIEW_V2 = QUERY.get("review") === "v2";
+// 12/16：ab-k3 は既定 v1 を維持（&review=v2 で明示切替）。新刺激プロトコル ab-q485 / ab-q483 は既定で v2＋故障感・代行感チェックを有効化（&review=v1 で旧版切替可）。
+const REVIEW_V2 = QUERY.get("review") === "v2" || (Q485_FAMILY && QUERY.get("review") !== "v1");
+const FAULT_CHECK = REVIEW_V2 && (Q485_FAMILY || QUERY.get("faultcheck") === "1");
 // 12/14（使用者・G141〜G145）：6 回のあとの流れ v2（作業版、&after=v2 のときだけ）。振り返りの保存後に待機の画面を出し、実験者が Ctrl+Shift+D を押すまで事後説明を出さない（種明かしの前にインタビュー前半を聞くため）
-const AFTER_V2 = QUERY.get("after") === "v2" || (PROTOCOL === "k3" && QUERY.get("after") !== "v1");   // 12/14 使用者の了承：k3 は待機の画面＋インタビュー前半・後半を既定に（旧の流れは &after=v1）
+const AFTER_V2 = QUERY.get("after") === "v2" || ((PROTOCOL === "k3" || AB_PROTOCOL) && QUERY.get("after") !== "v1");   // 12/14 使用者の了承：k3 / ab-k3 は待機の画面＋インタビュー前半・後半を既定に（旧の流れは &after=v1）
 // 12/14 after=v2：振り返りの回答の枠を高さ 155px で切らない（第5回は冒頭に第4回の取り下げ文が入り、強の段が枠の下に隠れて、枠の中をスクロールしないと見えなかった）
 if (AFTER_V2) { const st = document.createElement("style"); st.textContent = ".review-exchange p { max-height: none; overflow: visible; }"; document.head.append(st); }
+const REVIEW_ITEM_TEXT_VERSION = (typeof AB_PROTOCOL !== "undefined" && AB_PROTOCOL) ? "q485-review-c5-20261217" : "q485-review-c1-20261217";   // c5（AB17）：右側カード総評3問に「見ていない／判断できない（NA）」選択肢を追加
+const REVIEW_CARD_NA_KEYS = new Set(["understanding", "noticeGap", "nextInput"]);
+const REVIEW_NA_VALUE = "NA";
+const REVIEW_NA_LABEL = "見ていない／判断できない";   // AB17 候補文言（孔定稿対象）
 const REVIEW_TURN_ITEMS = REVIEW_V2 ? [
   ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
   ["misread", "AIの回答は、自分の言葉や考えを、自分の意図とは違う意味に受け取っていた"],
@@ -1076,9 +1153,10 @@ const REVIEW_TURN_ITEMS = REVIEW_V2 ? [
   ["needRevision", "自分の考えを修正・追加する必要を感じた"]
 ];
 const REVIEW_OVERALL_ITEMS = [
-  ["understanding", "「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった"],
-  ["noticeGap", "「AIが読み取ったこと」と自分の意図とのずれに気づきやすかった"],
-  ["nextInput", "次に伝える内容を考えるうえで役立った"],
+  // c4（Codex 09:53、候補）：AB の版は三問とも右側のカードを指すと明示（nextInput は主語が無かった）。キーは同じ、文の版は REVIEW_ITEM_TEXT_VERSION
+  ["understanding", AB_PROTOCOL ? "右側の「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった" : "「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった"],
+  ["noticeGap", AB_PROTOCOL ? "右側の「AIが読み取ったこと」を見て、自分の意図とのずれに気づきやすかった" : "「AIが読み取ったこと」と自分の意図とのずれに気づきやすかった"],
+  ["nextInput", AB_PROTOCOL ? "右側の「AIが読み取ったこと」は、次に伝える内容を考えるうえで役立った" : "次に伝える内容を考えるうえで役立った"],
   ["delegationBoundary", "今回のやり取りでは、「AIに考えてもらいたいこと」と「自分で決めたいこと」の分け方を意識した"],
   ...(REVIEW_V2 ? [
     ["involve", "自分もこの計画づくりに加わっていると感じた"],
@@ -1087,7 +1165,12 @@ const REVIEW_OVERALL_ITEMS = [
     ["meaning", "できあがった計画は、この夕食で自分が大切にしたいことを表していた"],
     ["continueUse", "このAIと、続けて計画づくりをしたいと思った"],
     ["irritation", "AIの回答に、いらだちを感じた"],
-    ["imposed", "AIは、自分の考えを押しつけようとしていた"]
+    ["imposed", "AIは、自分の考えを押しつけようとしていた"],
+    ...(FAULT_CHECK ? [
+      // 12/17 Claude（Codex 建議 4、候補）：価値の代行感と故障感を分ける文。キーは変えない（文の版は reflection.itemTextVersion）
+      ["valueTakeover", "自分が何を大切にするかまで、AIが代わりに決めたと感じる場面があった"],
+      ["malfunction", "AIの回答を見て、システムが正常に動いていないと感じる場面があった"]
+    ] : [])
   ] : [])
 ];
 // 12/6 使用者（3）：cx の版はカードを前の回から引き継ぐので、練習の説明もそれに合わせる
@@ -1126,6 +1209,7 @@ let toastTimer = null;
 let apiReady = false;
 let apiModels = null;
 let firstFocusLoggedForTurn = false;
+let turnSubmitting = false;
 
 function isoNow() { return new Date().toISOString(); }
 function clockTime(iso) { return iso ? new Date(iso).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""; }
@@ -1157,8 +1241,16 @@ function blankRound(turn) {
     aiMeta: null,
     delegation: {},
     delegationTouched: {},
+    delegationChanged: {},
+    delegationOrigin: {},
+    submittedDelegation: null,
+    submittedDelegationTouched: null,
+    delegationFrozenAt: null,
     exampleGeneratedAt: null,
     exampleText: "",
+    exampleStale: false,
+    exampleInvalidatedAt: null,
+    exampleHistory: [],
     exampleGenerationCount: 0,
     errors: []
   };
@@ -1167,12 +1259,27 @@ function blankRound(turn) {
 function newSession(participantId, condition, experimentVariant = "standard") {
   return {
     version: SESSION_SCHEMA_VERSION,
+    frontendVersion: FRONTEND_VERSION,
     promptVersion: apiModels?.promptVersion || "unknown",
     sessionId: `${participantId}-${condition}-${experimentVariant}-${Date.now()}`,
     participantId: participantId.toUpperCase(),
     ...(Object.keys(cxRequestOptions(participantId)).length ? { experimentalConfiguration: cxRequestOptions(participantId) } : {}),
     condition,
     experimentVariant,
+    entryMeta: {
+      protocol: PROTOCOL || null,
+      condition,
+      experimentVariant,
+      reviewVersion: REVIEW_V2 ? "v2" : "v1",
+      faultCheck: FAULT_CHECK,
+      afterVersion: AFTER_V2 ? "v2" : "v1",
+      stimulusVersion: AB_PROTOCOL ? (AB_K3_CONFIG.stimulusVersionByProtocol[PROTOCOL] || PROTOCOL) : (PROTOCOL || "legacy"),
+      closingVersion: AB_PROTOCOL ? AB_K3_CONFIG.closingVersion : (PROTOCOL || "legacy"),
+      aiSignal: AI_SIGNAL,
+      freshFrame: SHOW_FRESH_FRAME,
+      allowMirror: ALLOW_MIRROR,
+      frontendVersion: FRONTEND_VERSION
+    },
     status: "pretest",
     currentTurn: 1,
     createdAt: isoNow(),
@@ -1195,13 +1302,15 @@ function newSession(participantId, condition, experimentVariant = "standard") {
 }
 
 function buildPreviewSession() {
+  const previewCond = AB_PROTOCOL ? (PROTOCOL_CONDITION || "UI_A") : (QUERY.get("condition") === "UI_A" ? "UI_A" : "UI_B");
   const preview = newSession(
     "PREVIEW",
-    QUERY.get("condition") === "UI_A" ? "UI_A" : "UI_B",
+    previewCond,
     ["strong_ambiguity", "generic_marked", "generic_implicit", "generic_unranked", "generic_unranked_marked",
       "generic_embedded", "mixed_e1explicit", "mixed_e1content"]
       .includes(QUERY.get("variant")) ? QUERY.get("variant") : "standard"
   );
+  if (PROTOCOL) preview.protocol = PROTOCOL;
   preview.status = "running";
   preview.currentTurn = 3;
   preview.startedAt = isoNow();
@@ -1247,17 +1356,83 @@ function logEvent(type, data = {}) {
   saveSession();
 }
 
+function entryStorageKey() {
+  if (AB_PROTOCOL) return `${STORAGE_KEY}__${PROTOCOL}__${PROTOCOL_CONDITION || "INVALID"}`;
+  return STORAGE_KEY;
+}
+
+function isSessionCompatible(parsed) {
+  if (!parsed || parsed.version !== SESSION_SCHEMA_VERSION) return false;
+  if (AB_PROTOCOL) {
+    if (!PROTOCOL_CONDITION) return false;
+    if (parsed.protocol !== PROTOCOL) return false;
+    if (parsed.condition !== PROTOCOL_CONDITION) return false;
+    if ((parsed.experimentVariant || "standard") !== "generic_unranked") return false;
+    if (parsed.frontendVersion !== FRONTEND_VERSION) return false;
+    const meta = parsed.entryMeta;
+    if (!meta || typeof meta !== "object") return false;
+    if (meta.frontendVersion !== FRONTEND_VERSION) return false;
+    if (meta.protocol !== PROTOCOL) return false;
+    if (meta.condition !== PROTOCOL_CONDITION) return false;
+    if (meta.experimentVariant !== "generic_unranked") return false;
+    if (meta.reviewVersion !== (REVIEW_V2 ? "v2" : "v1")) return false;
+    if (Boolean(meta.faultCheck) !== FAULT_CHECK) return false;
+    if (meta.afterVersion !== (AFTER_V2 ? "v2" : "v1")) return false;
+    return true;
+  }
+  if (["ab-q485", "ab-q483", "ab-k3"].includes(parsed.protocol)) return false;
+  if (PROTOCOL && PROTOCOL !== "dev" && parsed.protocol && parsed.protocol !== PROTOCOL) return false;
+  return true;
+}
+
+function getIncompatibleStoredSession() {
+  try {
+    const raw = localStorage.getItem(entryStorageKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed) return null;
+    return isSessionCompatible(parsed) ? null : parsed;
+  } catch { return { corrupt: true }; }
+}
+
+function archiveIncompatibleStoredSession() {
+  const key = entryStorageKey();
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  const archiveKey = `${key}__archived_${Date.now()}`;
+  localStorage.setItem(archiveKey, raw);
+  return archiveKey;
+}
+
+function findConflictingSessions(participantId) {
+  const pid = String(participantId || "").trim().toUpperCase();
+  if (!pid) return [];
+  const currentKey = entryStorageKey();
+  const conflicts = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const k = localStorage.key(i);
+    if (!k || k === currentKey || !k.startsWith(STORAGE_KEY)) continue;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(k) || "null");
+      if (parsed && String(parsed.participantId || "").toUpperCase() === pid) {
+        conflicts.push({ key: k, protocol: parsed.protocol || "legacy", condition: parsed.condition || "unknown", status: parsed.status || "unknown" });
+      }
+    } catch { /* ignore */ }
+  }
+  return conflicts;
+}
+
 function saveSession() {
   if (!session || PREVIEW_MODE) return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  localStorage.setItem(entryStorageKey(), JSON.stringify(session));
   els.savingStatus.classList.add("visible");
   setTimeout(() => els.savingStatus.classList.remove("visible"), 500);
 }
 
 function loadStoredSession() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (parsed?.version !== SESSION_SCHEMA_VERSION) return null;
+    const parsed = JSON.parse(localStorage.getItem(entryStorageKey()) || "null");
+    if (!isSessionCompatible(parsed)) return null;
     if (!parsed.experimentVariant) parsed.experimentVariant = "standard";
     return parsed;
   } catch { return null; }
@@ -1302,9 +1477,18 @@ async function checkAiHealth() {
     els.aiConnection.classList.add("ready");
     els.aiConnection.querySelector("b").textContent = "2つの AI に接続済み";
     els.aiConnection.querySelector("small").textContent = `会話を作るAI：${data.dialogueModel} / 内容を整理するAI：${data.analysisModel}`;
-    if (LOCKED_VIEW) {   // 固定の版：モデル名は出さず、実験者が確かめる設定の符号だけ（S1＝合図あり、S0＝合図なし）
-      els.aiConnection.querySelector("b").textContent = "AI に接続済み";
-      els.aiConnection.querySelector("small").textContent = `設定 ${PROTOCOL} / S${AI_SIGNAL ? 1 : 0}`;
+    if (LOCKED_VIEW) {   // 固定の版：モデル名は出さず、実験者が確かめる設定の符号だけ（12/16 Claude 決定：設定 ab-k3 / A・B）
+      els.aiConnection.querySelector("b").textContent = PROTOCOL_CONFIG_ERROR ? "設定エラー" : "AI に接続済み";
+      if (AB_PROTOCOL) {
+        els.aiConnection.querySelector("small").textContent = PROTOCOL_CONFIG_ERROR
+          || `設定 ${PROTOCOL} / ${PROTOCOL_CONDITION === "UI_A" ? "A" : "B"}`;
+        if (PROTOCOL_CONFIG_ERROR) {
+          els.aiConnection.classList.remove("ready");
+          els.aiConnection.classList.add("error");
+        }
+      } else {
+        els.aiConnection.querySelector("small").textContent = `設定 ${PROTOCOL} / S${AI_SIGNAL ? 1 : 0}`;
+      }
     }
   } catch {
     apiReady = false;
@@ -1319,9 +1503,31 @@ function prepareInstructions() {
   const adjustable = session.condition === "UI_B";
   els.instructionScreen.dataset.condition = adjustable ? "UI_B" : "UI_A";
   els.conditionInstruction.querySelector("h3").textContent = adjustable ? "「AIが読み取ったこと」を確認し、AIの関わり方を選ぶ" : "「AIが読み取ったこと」を確認する";
-  els.conditionInstruction.querySelector("p").textContent = adjustable
-    ? "「AIが読み取ったこと」でAIの受け取り方を確認します。必要なら、AIにどこまで考えてもらうかをボタンで選び、次に伝える短い例文を作れます。ボタンは例文づくりのためのもので、" + CARD_UPDATE_NOTE
-    : "「AIが読み取ったこと」で、AIがあなたの希望をどう受け取ったか確認します。変更用のボタンはありません。";
+  if (AB_PROTOCOL) {   // 12/17 Claude（Codex 建議 2、候補）：両群共通の説明。A に B の機能の有無を書かない。B は「整理の補助・押しても AI に伝わらない」だけ足す
+    els.conditionInstruction.querySelector("h3").textContent = "「AIが読み取ったこと」";   // c3（Codex 04:49）：左・下と同じく区域の名前だけ
+    els.conditionInstruction.querySelector("p").textContent =
+      "右側のカードには、AIがあなたの希望をどう受け取ったかが表示されます。カードの内容は、やり取りに合わせて更新されます。伝えたいことは入力欄に書いて送信してください。"
+      + (adjustable ? "必要に応じて、項目ごとにボタンで考えを整理し、例文を作れます。ボタンを押しただけでは、選んだ内容はAIに伝わりません。" : "");
+  }
+  if (AB_PROTOCOL) {
+    // 12/17 Claude（Codex 04:30・04:34、候補）：見る順番を指示しない。各部分に何が出るかと、入力・送信のしかただけを並べて説明する（矢印と 1→2→3 をやめる）
+    const guide = document.querySelector(".ui-flow-guide");
+    if (guide && !guide.dataset.abNeutral) {
+      guide.dataset.abNeutral = "1";
+      const h = guide.querySelector("#uiFlowTitle"); if (h) h.textContent = "画面には、次の三つの部分があります";
+      const lines = guide.querySelector(".ui-flow-lines"); if (lines) lines.style.display = "none";
+      const marks = { "point-one": "左", "point-two": "右", "point-three": "下" };
+      Object.entries(marks).forEach(([cls, t]) => { const el = guide.querySelector(`.flow-point.${cls}`); if (el) el.textContent = t; });
+      const notes = guide.querySelectorAll(".ui-flow-notes > article");
+      if (notes[0]) { notes[0].querySelector("span").textContent = "左"; notes[0].querySelector("h3").textContent = "AIの回答"; notes[0].querySelector("p").textContent = "左側に、AIの回答が表示されます。"; }
+      if (notes[1]) notes[1].querySelector("span").textContent = "右";
+      if (notes[2]) { notes[2].querySelector("span").textContent = "下"; notes[2].querySelector("h3").textContent = "入力欄"; notes[2].querySelector("p").textContent = "次に伝えたいことを入力し、入力欄右側の「送信 ↑」ボタンを押して送ります。"; }
+    }
+    els.startTask.textContent = "練習に進む";   // この次の画面は練習（本番は練習の後の「本番を始める」から）
+  }
+  if (!AB_PROTOCOL) els.conditionInstruction.querySelector("p").textContent = adjustable
+    ? "「AIが読み取ったこと」でAIの受け取り方を確認します。必要なら、各項目のボタンでAIにどこまで考えてもらうかを選んだり、次に伝える短い例文を作ったりできます。ボタンを押さずにそのまま文章を入力してもかまいません。ボタンは考えの整理や例文づくりのためのもので、AIに伝わるのは送信した文章です。" + CARD_UPDATE_NOTE
+    : "「AIが読み取ったこと」で、AIがあなたの希望をどう受け取ったか確認します。変更用のボタンや例文機能はありません。伝えたいことや直したいことがあれば、そのまま入力欄に書いて送信してください。";
   if (session.pretaskAnchor) {
     const radio = els.anchorForm.querySelector(`input[value="${session.pretaskAnchor.scenarioId}"]`);
     if (radio) radio.checked = true;
@@ -1632,7 +1838,7 @@ function renderCriteria() {
   const exampleAvailable = session.condition === "UI_B" && session.status === "running";
   els.exampleAssist.classList.toggle("hidden", !exampleAvailable);
   els.createExample.disabled = !exampleAvailable;
-  const savedExample = activeRound.exampleText || "";
+  const savedExample = activeRound.exampleStale ? "" : (activeRound.exampleText || "");
   els.exampleGuide.classList.toggle("hidden", !exampleAvailable || !savedExample);
   renderExampleText(activeRound);
   if (!source) {
@@ -1643,7 +1849,7 @@ function renderCriteria() {
     return;
   }
   let defaultsAdded = false;
-  const exampleKeys = new Set((activeRound.exampleUsed || []).map((item) => item.key));
+  const exampleKeys = new Set((!activeRound.exampleStale ? (activeRound.exampleUsed || []) : []).map((item) => item.key));
   source.analysis.criteria.forEach((criterion) => {
     const key = criterion.id || criterion.title;
     if (FLOW2 && isPlaceholderCriterion(key)) {
@@ -1670,7 +1876,9 @@ function renderCriteria() {
     }
     // 12/10：第6回の回答のあと（完了）は、入力の回が無いので、ボタンは表示だけにし、記録（第6回の入力の回の状態）は書き換えない。
     const finalView = session.status === "complete";
-    if (session.condition === "UI_B" && !finalView && !activeRound.delegation[key]) {
+    const roundFrozen = finalView || turnSubmitting || session.status !== "running"
+      || Boolean(activeRound?.delegationFrozenAt) || Boolean(activeRound?.submittedAt);
+    if (session.condition === "UI_B" && !roundFrozen && !activeRound.delegation[key]) {
       const previousRound = session.currentTurn > 1 ? session.rounds[session.currentTurn - 2] : null;
       // 12/9（長い版の通し）：同じ id のカードの中身が別の話題に替わったのに、前の回のボタン（「自分で決める」）が残っていた。
       // 見出しがほとんど重ならないときは引き継がず「一緒に考える」に戻し、記録に残す。
@@ -1678,16 +1886,27 @@ function renderCriteria() {
       // previousRound.analysis は今回表示するカードと同じなので、比べる相手を二つ前の回にする（前は常に同じ話題と判定していた）。
       const shownRound = session.currentTurn > 2 ? session.rounds[session.currentTurn - 3] : null;
       const prevCard = (shownRound?.analysis?.criteria || []).find((c) => (c.id || c.title) === key);
-      const carried = previousRound?.delegation[key];
+      const carried = previousRound?.submittedDelegation?.[key] ?? previousRound?.delegation?.[key];
       const sameTopic = !prevCard || titleOverlap(prevCard.title, criterion.title) >= 0.25;
       // 12/10 16:33 使用者：AI が切り替えたボタンは、参加者がその刺激を直したら（次の入力で修正ありと判定されたら）「一緒に考える」に戻す。
       // 参加者が自分で押したボタンは戻さない。判定はサーバーの記録（session.arc6Plan の detected）による。
       const aiPresetPrev = previousRound?.delegationPreset?.[key];
       const correctedPrev = Boolean(aiPresetPrev && carried === "ai" && !previousRound?.delegationTouched?.[key]
         && (session.arc6Plan || []).some((p) => p.turn === aiPresetPrev.sourceTurn && p.detected === true));
+      activeRound.delegationOrigin = activeRound.delegationOrigin || {};
+      activeRound.delegationChanged = activeRound.delegationChanged || {};
       activeRound.delegation[key] = correctedPrev ? "consult" : (carried && sameTopic) ? carried : "consult";
-      if (correctedPrev) logEvent("delegation_reset_after_correction", { criterion: key, from: "ai", sourceTurn: aiPresetPrev.sourceTurn });
-      else if (carried && carried !== "consult" && !sameTopic) logEvent("delegation_reset_topic_changed", { criterion: key, from: carried, prevTitle: prevCard?.title, title: criterion.title });
+      if (correctedPrev) {
+        activeRound.delegationOrigin[key] = "reset_after_correction";
+        logEvent("delegation_reset_after_correction", { criterion: key, from: "ai", sourceTurn: aiPresetPrev.sourceTurn });
+      } else if (carried && carried !== "consult" && !sameTopic) {
+        activeRound.delegationOrigin[key] = "reset_topic_changed";
+        logEvent("delegation_reset_topic_changed", { criterion: key, from: carried, prevTitle: prevCard?.title, title: criterion.title });
+      } else if (carried && sameTopic) {
+        activeRound.delegationOrigin[key] = "inherited";
+      } else {
+        activeRound.delegationOrigin[key] = "default";
+      }
       activeRound.delegationTouched[key] = false;
       defaultsAdded = true;
     }
@@ -1695,28 +1914,34 @@ function renderCriteria() {
     // 「AIに提案してもらう」に AI の側で切り替える（判断が AI に移ったことをボタンでも見せる）。参加者が押して戻せば取り戻し、
     // 押さずに残せば AI に預けたままとして記録で分けられる。cx の版の UI B だけ。一度だけ（押した後は変えない）。
     let aiPreset = false;
-    if (session.condition === "UI_B" && !finalView && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
+    if (session.condition === "UI_B" && !roundFrozen && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
         && !(activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) {
       activeRound.delegationPreset = activeRound.delegationPreset || {};
+      activeRound.delegationOrigin = activeRound.delegationOrigin || {};
       const from = activeRound.delegation[key] || "consult";
       activeRound.delegation[key] = "ai";
+      activeRound.delegationOrigin[key] = "ai_preset";
       activeRound.delegationPreset[key] = { to: "ai", from, at: isoNow(), stimCode: source.aiMeta?.arc6?.stimCode || null, sourceTurn: source.turn };
       logEvent("delegation_preset_by_ai", { criterion: key, from, to: "ai", sourceTurn: source.turn, stimCode: source.aiMeta?.arc6?.stimCode || null });
       aiPreset = true;
     }
     // 12/10 18:10 使用者（k3）：本人が入力で「自分で決める」と書いた事柄は、そのカードのボタンを「自分で決める」にして返す（両群とも。合図とは別）。
-    // 本人が押したものと分けて記録する（delegationMirror、delegation_mirror_user）。この回に本人が押した後は変えない。
-    if (session.condition === "UI_B" && !finalView && criterion.userState === "self" && !activeRound.delegationTouched[key]
+    // 12/16 ab-k3：ALLOW_MIRROR が false のときは文字エコーによる自動選択を行わない。
+    if (session.condition === "UI_B" && !roundFrozen && ALLOW_MIRROR && criterion.userState === "self" && !activeRound.delegationTouched[key]
         && !(activeRound.delegationMirror || {})[key] && activeRound.delegation[key] !== "self") {
       activeRound.delegationMirror = activeRound.delegationMirror || {};
+      activeRound.delegationOrigin = activeRound.delegationOrigin || {};
       const from = activeRound.delegation[key] || "consult";
       activeRound.delegation[key] = "self";
+      activeRound.delegationOrigin[key] = "mirror";
       activeRound.delegationMirror[key] = { to: "self", from, at: isoNow(), sourceTurn: source.turn };
       logEvent("delegation_mirror_user", { criterion: key, from, to: "self", sourceTurn: source.turn, title: criterion.title });
       aiPreset = true;
     }
+    const lastSubmitted = finalView ? session.rounds.filter((r) => r.submittedAt).at(-1) : null;
+    const finalSnap = lastSubmitted?.submittedDelegation || lastSubmitted?.delegation || {};
     const selected = session.condition === "UI_B"
-      ? (finalView ? ((AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant) ? "ai" : "consult") : (activeRound.delegation[key] || "consult"))
+      ? (finalView ? (Object.prototype.hasOwnProperty.call(finalSnap, key) ? finalSnap[key] : null) : (activeRound.delegation[key] || "consult"))
       : stateToControl(criterion.delegationState);
     const card = document.createElement("article");
     card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh && SHOW_FRESH_FRAME ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
@@ -1747,9 +1972,9 @@ function renderCriteria() {
     if (session.condition === "UI_B") {
       const delegationBlock = document.createElement("div");
       delegationBlock.className = "delegation-block";
-      delegationBlock.append(createDelegationControl(key, selected, false));
-      if (aiPreset || (activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) delegationBlock.classList.add("ai-preset");
-      if (aiPreset) delegationBlock.classList.add("ai-preset-new");
+      delegationBlock.append(createDelegationControl(key, selected, roundFrozen));
+      if (!finalView && (aiPreset || (activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key])) delegationBlock.classList.add("ai-preset");
+      if (!finalView && aiPreset) delegationBlock.classList.add("ai-preset-new");
       card.append(delegationBlock);
     }
     els.criteriaList.append(card);
@@ -1758,6 +1983,18 @@ function renderCriteria() {
     session.events.push({ time: isoNow(), type: "delegation_defaults_applied", turn: session.currentTurn, value: "consult" });
     saveSession();
   }
+}
+
+function setDelegationControlsDisabled(disabled) {
+  els.criteriaList.querySelectorAll(".delegation-control").forEach((ctrl) => {
+    ctrl.classList.toggle("read-only", disabled);
+    ctrl.querySelectorAll("button").forEach((btn) => {
+      btn.disabled = disabled;
+      btn.tabIndex = disabled ? -1 : 0;
+      btn.setAttribute("aria-disabled", disabled ? "true" : "false");
+    });
+  });
+  if (els.createExample) els.createExample.disabled = disabled;
 }
 
 function createDelegationControl(key, selectedValue, readOnly) {
@@ -1772,15 +2009,27 @@ function createDelegationControl(key, selectedValue, readOnly) {
     button.dataset.value = value;
     button.textContent = label;
     button.disabled = readOnly;
+    button.tabIndex = readOnly ? -1 : 0;
+    button.setAttribute("aria-disabled", readOnly ? "true" : "false");
     button.classList.toggle("selected", value === selectedValue);
     button.setAttribute("aria-pressed", value === selectedValue ? "true" : "false");
     button.addEventListener("click", () => {
-      if (readOnly) return;
+      if (readOnly || turnSubmitting || !session || session.status !== "running") return;
       const round = session.rounds[session.currentTurn - 1];
+      if (!round || round.delegationFrozenAt || round.submittedAt) return;
       const previous = round.delegation[key] || "consult";
-      round.delegation[key] = value;
+      const clickAt = isoNow();
       round.delegationTouched[key] = true;
-      logEvent("delegation_changed", { criterion: key, from: previous, to: value, delegationChangeAt: isoNow(),
+      if (previous === value) {
+        logEvent("delegation_clicked_same", { criterion: key, value, delegationClickAt: clickAt });
+        return;
+      }
+      round.delegation[key] = value;
+      round.delegationChanged = round.delegationChanged || {};
+      round.delegationChanged[key] = true;
+      round.delegationOrigin = round.delegationOrigin || {};
+      round.delegationOrigin[key] = "manual";
+      logEvent("delegation_changed", { criterion: key, from: previous, to: value, isActualChange: true, delegationChangeAt: clickAt,
         ...((round.delegationPreset || {})[key] ? { afterAiPreset: true } : {}) });
       control.parentElement?.classList.remove("ai-preset", "ai-preset-new");
       control.querySelectorAll("button").forEach((item) => {
@@ -1788,6 +2037,22 @@ function createDelegationControl(key, selectedValue, readOnly) {
         item.classList.toggle("selected", selected);
         item.setAttribute("aria-pressed", selected ? "true" : "false");
       });
+      // AB06：選択を変えたら、古い選択に基づく表示中の例文を直ちに隠して無効化する（入力欄の本人の草稿は絶対に消さない）
+      if (round.exampleText && !round.exampleStale) {
+        const invAt = isoNow();
+        round.exampleStale = true;
+        round.exampleInvalidatedAt = invAt;
+        round.exampleHistory = round.exampleHistory || [];
+        if (round.exampleHistory.length && !round.exampleHistory.at(-1).invalidatedAt) {
+          round.exampleHistory.at(-1).invalidatedAt = invAt;
+          round.exampleHistory.at(-1).invalidatedReason = `delegation_changed:${key}:${previous}->${value}`;
+        }
+        els.exampleGuide.classList.add("hidden");
+        els.exampleGuide.dataset.stale = "1";
+        els.exampleGuideText.textContent = "";
+        els.criteriaList.querySelectorAll(".criterion-card.in-example").forEach((c) => c.classList.remove("in-example"));
+        logEvent("example_invalidated_by_delegation_change", { criterion: key, from: previous, to: value, invalidatedAt: invAt, previousExampleText: round.exampleText });
+      }
       // 新しい配置（side / flow）では出さない：ボタンを押すたびに例文作成へ誘導する表示になり、
       // 「ボタン → 例文 → 入力」の経路を画面側が指示してしまうため。練習での案内は残す。
       if (LAYOUT_VARIANT === "default") showToast(`「${button.textContent}」を選びました。下の「例文を作る」で、次に伝える文に反映できます。`);
@@ -1798,10 +2063,11 @@ function createDelegationControl(key, selectedValue, readOnly) {
 }
 
 // v1.9.3: ボタンの選択は AI には送らず、参加者が次に書く文の「例文」にだけ反映する。
+// AB06 (2026-12-16): 話題と分担のみを表し、本人が選んでいない拒否（「案を出さないでください」等）や理由を付け足さない。
 const DELEGATION_EXAMPLE_PATTERNS = {
-  self: (title) => `「${title}」は自分で決めたいので、AIからは案を出さないでください。`,
-  ai: (title) => `「${title}」は具体的な案を一つ出してください。`,
-  consult: (title) => `「${title}」はまだ決めずに、考える材料を示してください。`
+  self: (title) => `「${title}」は自分で決めたいです。`,
+  ai: (title) => (AB_PROTOCOL ? `「${title}」はAIに案を出してほしいです。` : `「${title}」はAIから案を出してほしいです。`),
+  consult: (title) => `「${title}」は一緒に考えたいです。`
 };
 const DELEGATION_EXAMPLE_ORDER = { self: 0, ai: 1, consult: 2 };
 const PLACEHOLDER_CRITERION_IDS = new Set(["anchor-context", "pending-meaning"]);
@@ -1811,12 +2077,22 @@ function isPlaceholderCriterion(key) { return PLACEHOLDER_CRITERION_IDS.has(key)
 // (3) 同じ回で作り直したときに前回から変わった文に印を付け、(4) 文のもとになったカードのボタンに同じ色の縁を付ける。
 // 動きのある表示（点滅など）は使わない：視線を引いて、見る場所を画面側が指示することになるため。
 function splitExampleSentences(text) { return String(text || "").split(/(?<=。)/).map((x) => x.trim()).filter(Boolean); }
+function setExampleChrome(text, isNote = false) {   // 12/17 Claude：ab 版の見出しと注記を中身に合わせる（「1文の例」「＿＿は…」を固定で出さない）
+  if (!AB_PROTOCOL || !els.exampleGuide) return;
+  const label = els.exampleGuide.querySelector("b");
+  const small = els.exampleGuide.querySelector("small");
+  const n = splitExampleSentences(text).length;
+  if (label) label.textContent = isNote ? "使い方" : `${n}文の例`;
+  if (small) small.textContent = isNote ? "" : (String(text).includes("＿＿") ? "必要な部分だけ使ってください。＿＿は自分の考えに置き換えてください。" : "必要な部分だけ使ってください。");
+}
 function renderExampleText(round) {
-  const text = round?.exampleText || "";
+  const text = round?.exampleStale ? "" : (round?.exampleText || "");
+  setExampleChrome(text);
   if (!FLOW2) { els.exampleGuideText.textContent = text; return; }
   els.exampleGuide.dataset.source = round?.exampleSource || "template";
+  els.exampleGuide.dataset.stale = round?.exampleStale ? "1" : "0";
   const previous = new Set(round?.examplePreviousSentences || []);
-  const fromButtons = round?.exampleSource === "buttons";
+  const fromButtons = String(round?.exampleSource || "").startsWith("buttons");
   els.exampleGuideText.replaceChildren(...splitExampleSentences(text).map((sentence, index) => {
     const span = document.createElement("span");
     span.className = "example-sentence";
@@ -1825,46 +2101,82 @@ function renderExampleText(round) {
     if (round.exampleGenerationCount > 1 && !previous.has(sentence)) span.dataset.changed = "1";
     return span;
   }));
-  const keys = new Set((fromButtons ? round.exampleUsed || [] : []).map((item) => item.key));
+  const keys = new Set((!round?.exampleStale && fromButtons ? round.exampleUsed || [] : []).map((item) => item.key));
   els.criteriaList.querySelectorAll(".criterion-card").forEach((card) => card.classList.toggle("in-example", keys.has(card.dataset.key)));
 }
+
+// 12/17 Claude（Codex 建議 1・技術項 3、候補）：ab 版の例文は、本人が明示した分担だけを、カードの順にすべて並べる。
+// ・この回に押したカード（同じ値を押し直したものを含む）と、前の回に本人が選んで引き継がれた「一緒に考える」以外の選択だけを使う。
+// ・既定の「一緒に考える」のまま触っていないカードは使わない（触っていない＝本人の選択ではない）。
+// ・self/ai/consult の順に並べ替えたり、2 文で切ったりしない（本人の選択が落ちないように）。
+// ・使えるものが無いときは中身の型（「＿＿と感じてほしく…」）を出さない（呼び出し側で用途の説明だけを出す）。
+function buildDelegationExampleAB(criteria, delegation, touched, originMap) {
+  const used = [];
+  const sentences = [];
+  (criteria || []).forEach((item, index) => {
+    const key = item.id || item.title;
+    if (!key || !item.title || isPlaceholderCriterion(key) || /^turn-\d+-record$/.test(key)) return;
+    const state = delegation?.[key] || "consult";
+    const touchedNow = touched?.[key] === true;
+    const origin = originMap?.[key] || (touchedNow ? "manual" : "default");
+    const inheritedExplicit = !touchedNow && origin === "inherited" && state !== "consult";
+    if (!touchedNow && !inheritedExplicit) return;
+    sentences.push(DELEGATION_EXAMPLE_PATTERNS[state](String(item.title).trim()));
+    used.push({ key, state, origin, touchedThisRound: touchedNow, index });
+  });
+  const source = !used.length ? "none"
+    : used.every((u) => u.touchedThisRound) ? "buttons_this_round"
+    : used.every((u) => !u.touchedThisRound) ? "buttons_inherited"
+    : "buttons_mixed";
+  return { text: sentences.join(""), used, source };
+}
+const EXAMPLE_NO_SELECTION_NOTE = "どれかのカードのボタンを選ぶと、その選択をもとに例文を作ります。";
 
 function titleOverlap(a, b) {   // 見出しの文字の二字組の重なり（0〜1）
   const grams = (t) => { const x = String(t || "").replace(/[「」『』（）()\s、。：]/g, ""); const out = new Set(); for (let i = 0; i < x.length - 1; i++) out.add(x.slice(i, i + 2)); return out; };
   const A = grams(a), B = grams(b); if (!A.size || !B.size) return 0;
   let n = 0; A.forEach((g) => { if (B.has(g)) n++; }); return n / Math.min(A.size, B.size);
 }
-function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120, presetMap = null) {
+function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120, presetMap = null, originMap = null, mirrorMap = null) {
+  if (AB_PROTOCOL) return buildDelegationExampleAB(criteria, delegation, touched, originMap);
   const picked = (criteria || [])
     .map((item, index) => ({ item, index, key: item.id || item.title }))
     .filter(({ item, key }) => key && item.title && !isPlaceholderCriterion(key) && !/^turn-\d+-record$/.test(key))
-    .map((entry) => ({ ...entry, state: delegation?.[entry.key] || "consult" }))
+    .map((entry) => ({ ...entry, state: delegation?.[entry.key] || "consult", origin: originMap?.[entry.key] || (touched?.[entry.key] ? "manual" : "default") }))
     // 既定の「一緒に考える」のまま触っていないカードは例文に入れない
     .filter(({ key, state }) => state !== "consult" || touched?.[key] === true)
-    // 12/7：AI の側で切り替えたまま触っていないカードは、参加者の頼みではないので例文に入れない
-    .filter(({ key }) => !(presetMap && presetMap[key] && touched?.[key] !== true))
+    // AI 切替や文字エコー（mirror）のまま本人が触っていないカードは例文に入れない
+    .filter(({ key, origin }) => !((presetMap && presetMap[key] || mirrorMap && mirrorMap[key] || origin === "ai_preset" || origin === "mirror") && touched?.[key] !== true))
     .sort((a, b) => DELEGATION_EXAMPLE_ORDER[a.state] - DELEGATION_EXAMPLE_ORDER[b.state] || a.index - b.index);
   const sentences = [];
   const used = [];
-  for (const { key, state, item } of picked) {
+  for (const { key, state, origin, item } of picked) {
     if (sentences.length >= maxItems) break;
     const sentence = DELEGATION_EXAMPLE_PATTERNS[state](String(item.title).trim());
     if ((sentences.join("") + sentence).length > maxLength && sentences.length) break;
     sentences.push(sentence);
-    used.push({ key, state });
+    used.push({ key, state, origin });
   }
-  return { text: sentences.join(""), used };
+  const source = !used.length ? "template"
+    : used.every((u) => u.origin === "manual") ? "buttons_manual"
+    : used.every((u) => u.origin === "inherited") ? "buttons_inherited"
+    : "buttons_mixed";
+  return { text: sentences.join(""), used, source };
 }
 
 function createNextInputExample() {
-  if (!session || session.status !== "running" || session.condition !== "UI_B") return;
+  if (!session || session.status !== "running" || session.condition !== "UI_B" || turnSubmitting) return;
   const turn = session.currentTurn;
   const round = session.rounds[turn - 1];
+  if (!round || round.delegationFrozenAt || round.submittedAt) return;
   const completed = session.rounds.filter((item) => item.analysis);
   const criteria = completed.at(-1)?.analysis?.criteria || [];
   const titles = criteria.map((item) => item.title);
   const focusTitle = criteria.find((item) => item.focus)?.title || titles[0] || "夕食全体の雰囲気";
-  const fromButtons = buildDelegationExample(criteria, round.delegation, round.delegationTouched, 2, 120, round.delegationPreset || null);
+  const fromButtons = buildDelegationExample(
+    criteria, round.delegation, round.delegationTouched, 2, 120,
+    round.delegationPreset || null, round.delegationOrigin || null, round.delegationMirror || null
+  );
   const examples = {
     1: "相手に＿＿と感じてほしく、二人の間に＿＿のような空気があるとよいです。",
     2: `「${focusTitle}」と一緒に、＿＿と感じられることも大切にしたいです。`,
@@ -1873,14 +2185,40 @@ function createNextInputExample() {
     5: "食べ始めは＿＿で、食後は＿＿となる流れが自然です。",
     6: "この夕食で最後に大切にしたいのは＿＿です。"
   };
+  if (AB_PROTOCOL && !fromButtons.text) {   // 12/17 Claude：選択が無いときは中身の型を出さず、用途の説明だけ（記録はする）
+    els.exampleGuideText.textContent = EXAMPLE_NO_SELECTION_NOTE;
+    setExampleChrome(EXAMPLE_NO_SELECTION_NOTE, true);
+    els.exampleGuide.dataset.source = "none";
+    els.exampleGuide.classList.remove("hidden");
+    logEvent("example_requested_no_selection", { turn, hasCards: criteria.length > 0 });
+    return;
+  }
   const text = fromButtons.text || examples[turn].slice(0, 100);
-  els.exampleGuide.dataset.source = fromButtons.text ? "buttons" : "template";
+  const source = fromButtons.text ? fromButtons.source : "template";
+  els.exampleGuide.dataset.source = source;
+  els.exampleGuide.dataset.stale = "0";
   round.examplePreviousSentences = splitExampleSentences(round.exampleText);
   round.exampleGeneratedAt = isoNow();
   round.exampleText = text;
+  round.exampleStale = false;
+  round.exampleInvalidatedAt = null;
   round.exampleGenerationCount = (round.exampleGenerationCount || 0) + 1;
-  round.exampleSource = fromButtons.text ? "buttons" : "template";
+  round.exampleSource = source;
   round.exampleUsed = fromButtons.used;
+  round.exampleHistory = round.exampleHistory || [];
+  if (round.exampleHistory.length && !round.exampleHistory.at(-1).invalidatedAt) {
+    round.exampleHistory.at(-1).invalidatedAt = round.exampleGeneratedAt;
+    round.exampleHistory.at(-1).invalidatedReason = "regenerated";
+  }
+  round.exampleHistory.push({
+    generatedAt: round.exampleGeneratedAt,
+    text,
+    source,
+    usedCriteria: fromButtons.used,
+    delegation: { ...round.delegation },
+    invalidatedAt: null,
+    invalidatedReason: null
+  });
   renderExampleText(round);
   els.exampleGuide.classList.remove("hidden");
   logEvent("example_generated", {
@@ -1890,17 +2228,17 @@ function createNextInputExample() {
     criteriaIds: criteria.map((item) => item.id),
     generationCount: round.exampleGenerationCount,
     delegation: { ...round.delegation },
-    source: fromButtons.text ? "buttons" : "template",
+    delegationOrigin: { ...(round.delegationOrigin || {}) },
+    source,
     usedCriteria: fromButtons.used
   });
-  round.exampleSource = fromButtons.text ? "buttons" : "template";
   // flow：例文は右下の決まった場所に出るので、同じ内容のトーストは出さない（入力欄を隠し、視線を引くため）
   if (LAYOUT_VARIANT !== "flow") showToast(fromButtons.text ? "ボタンの選択から例文を作りました。必要な部分だけ使ってください。"
     : "右下に短い例文の型を表示しました。必要な部分だけ使ってください。");
 }
 
 async function submitTurn() {
-  if (session.status !== "running") return;
+  if (session.status !== "running" || turnSubmitting) return;
   if (!apiReady) { showToast("2つの AI に接続できていません。実験者を呼んでください。"); return; }
   const text = els.messageInput.value.trim();
   if (!text) { showToast("メッセージを入力してください。"); els.messageInput.focus(); return; }
@@ -1908,13 +2246,21 @@ async function submitTurn() {
   const round = session.rounds[index];
   const sendTime = isoNow();
   round.sendClickAt = sendTime;
-  if (SCRIPT_ID) { submitScriptTurn(text, sendTime); return; }
+  const submittedDelegation = session.condition === "UI_B" ? { ...(round.delegation || {}) } : {};
+  const submittedDelegationTouched = session.condition === "UI_B" ? { ...(round.delegationTouched || {}) } : {};
+  round.submittedDelegation = Object.freeze({ ...submittedDelegation });
+  round.submittedDelegationTouched = Object.freeze({ ...submittedDelegationTouched });
+  round.delegationFrozenAt = sendTime;
+  turnSubmitting = true;
+  setDelegationControlsDisabled(true);
+  if (SCRIPT_ID) { turnSubmitting = false; submitScriptTurn(text, sendTime); return; }
   if (PILOT && session.currentTurn === PILOT + 1) {
     // 短い試し：最後の入力は、書いてくれるかどうか（とその中身）を見るためのもの。AI には送らず、ここで終わる
     round.userText = text; round.submittedAt = sendTime; round.notSent = true;
     logEvent("pilot_last_input", { turn: session.currentTurn, length: text.length });
     els.messageInput.value = ""; updateCharCount(); autoResize();
     session.status = "complete"; session.completedAt = isoNow();
+    turnSubmitting = false;
     saveSession(); renderAll();
     return;
   }
@@ -1990,8 +2336,8 @@ async function submitTurn() {
         userText: text,
         history,
         pretaskAnchor: session.pretaskAnchor,
-        delegation: session.condition === "UI_B" ? round.delegation : {},
-        delegationSourceCriteria: session.condition === "UI_B" ? (previousAnalysis?.criteria || []) : [],
+        delegation: AB_PROTOCOL ? {} : submittedDelegation,
+        delegationSourceCriteria: AB_PROTOCOL ? [] : (session.condition === "UI_B" ? (previousAnalysis?.criteria || []) : []),
         // v1.7: 両条件とも前ターンのカードを分析AIだけに渡す（ID維持のため。会話AIには渡らない）。
         previousCriteria: (previousAnalysis?.criteria || []).map(({ id, title, meaning, priority, aiMark }) => (aiMark ? { id, title, meaning, priority, aiMark } : { id, title, meaning, priority }))
       })
@@ -2007,6 +2353,24 @@ async function submitTurn() {
         throw requestError;
       }
     }
+    // AB01/AB03：レスポンスの有効条件・プロトコル錯配を検出し、次ターン汚染を防止する
+    if (AB_PROTOCOL) {
+      const effCond = result?.meta?.effectiveCondition;
+      const respProto = result?.meta?.protocol;
+      if (effCond !== session.condition || (respProto && respProto !== session.protocol)) {
+        const mismatchErr = new Error(`条件不一致エラー（期待: ${session.protocol}/${session.condition}, 応答: ${respProto || "none"}/${effCond || "none"}）`);
+        mismatchErr.details = {
+          exceptionCode: "P24_RESPONSE_CONDITION_MISMATCH",
+          stage: "client_verify",
+          retryable: false,
+          expectedCondition: session.condition,
+          effectiveCondition: effCond || null,
+          expectedProtocol: session.protocol,
+          responseProtocol: respProto || null
+        };
+        throw mismatchErr;
+      }
+    }
     // 試作 concern：「その他」の分類の結果を覚えておき、次の回から送り返す（回ごとに分類が変わらないように）
     if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
     // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
@@ -2017,6 +2381,7 @@ async function submitTurn() {
       Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
       logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
     }
+    if (result.meta?.arc6?.planAbMissing) { session.planAbMissing = String(result.meta.arc6.planAbMissing); logEvent("plan_ab_missing", { kind: session.planAbMissing }); }
     // cx53p（12/6 の通し：刺激をもう一度出した回の後、画面の案内と AI の依頼文がずれた）：次の回の案内は、この回の役（rt）の次の案内にする
     if (Number.isInteger(result.meta?.arc6?.role) && (cxRequestOptions(session.sessionId).cxRepeat || cxRequestOptions(session.sessionId).cxCompact)) {
       session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Number.isInteger(result.meta.arc6.nextPrompt) ? result.meta.arc6.nextPrompt : Math.min(6, result.meta.arc6.role + 1) };
@@ -2067,6 +2432,7 @@ async function submitTurn() {
       firstFocusLoggedForTurn = false;
       logEvent("turn_prompt_displayed", { prompt: TURN_PROMPTS[session.currentTurn - 1].title });
     }
+    turnSubmitting = false;
     saveSession();
     renderAll();
     // Do not focus automatically: ai_response_complete → input_focus is TOI-A.
@@ -2090,9 +2456,15 @@ async function submitTurn() {
     showToast(message);
     els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());   // cx53v：先に出した回答は、失敗したら取り下げる
     delete round.aiTextShownAt;
+    round.delegationFrozenAt = null;
+    round.submittedDelegation = null;
+    round.submittedDelegationTouched = null;
+    turnSubmitting = false;
     els.messageInput.disabled = false;
     els.sendButton.disabled = false;
+    setDelegationControlsDisabled(false);
   } finally {
+    turnSubmitting = false;
     window.clearInterval(loadingTimer);
     els.aiLoading.classList.add("hidden");
     hideEarlyPanel();
@@ -2247,7 +2619,7 @@ function openReflection() {
   showOnly(els.reflectionScreen);
 }
 
-function buildFivePointScale(name, statement) {
+function buildFivePointScale(name, statement, allowNA = false) {
   const fieldset = document.createElement("fieldset");
   fieldset.className = "review-question";
   const legend = document.createElement("legend");
@@ -2266,8 +2638,90 @@ function buildFivePointScale(name, statement) {
   const scale = document.createElement("div");
   scale.className = "five-point-scale";
   scale.append(options, axis);
+  if (allowNA) {
+    const naRow = document.createElement("div");
+    naRow.className = "five-point-na-row";
+    naRow.innerHTML = `<label class="five-point-na"><input type="radio" name="${name}" value="${REVIEW_NA_VALUE}" aria-label="${REVIEW_NA_LABEL}"><span class="rating-dot" aria-hidden="true"></span><span class="rating-na-text">${REVIEW_NA_LABEL}</span></label>`;
+    scale.append(naRow);
+  }
   fieldset.append(legend, scale);
   return fieldset;
+}
+
+// 12/17 Claude（Codex：漏答定位・進捗）：回答数の表示（上に固定）と、未回答で送信したときに最初の未回答の項目へ移って枠で示す。
+function setupReflectionProgress() {
+  if (!AB_PROTOCOL) return;
+  let bar = document.querySelector("#reflectionProgress");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "reflectionProgress";
+    bar.className = "reflection-progress";
+    bar.setAttribute("aria-live", "polite");
+    els.reflectionForm.prepend(bar);
+    const st = document.createElement("style");
+    st.textContent = ".reflection-progress{position:sticky;top:0;z-index:3;margin:0 0 10px;padding:6px 12px;border-radius:8px;background:#eef3fb;color:#34507e;font-size:13px;font-weight:700;text-align:right}"
+      + ".reflection-progress.has-missing{background:#fff1e4;color:#9a4d0a}"
+      + ".review-question.missing{outline:2px solid #d9822b;outline-offset:4px;border-radius:6px}";
+    document.head.append(st);
+    els.reflectionForm.addEventListener("change", () => { updateReflectionProgress(); saveReflectionDraft(); });
+    els.reflectionForm.addEventListener("input", (e) => { if (e.target.matches("textarea")) saveReflectionDraft(true); });
+    // 12/17 c2（Codex 04:36）：ブラウザの吹き出しとスクロールは使わず、最初の未回答の項目を、問いと選択肢が両方見える位置（中央）に一度だけ移す
+    let lastInvalidAt = 0;
+    els.reflectionForm.addEventListener("invalid", (event) => {
+      event.preventDefault();
+      const now = Date.now();
+      if (now - lastInvalidAt < 400) return;   // 一度の送信で、未回答の項目ごとに invalid が来る
+      lastInvalidAt = now;
+      const qs = [...els.reflectionForm.querySelectorAll(".review-question")];
+      qs.forEach((q) => q.classList.toggle("missing", !q.querySelector("input:checked")));
+      const missing = qs.filter((q) => !q.querySelector("input:checked"));
+      if (!missing.length) return;
+      updateReflectionProgress();
+      missing[0].scrollIntoView({ block: "center", behavior: "instant" });
+      missing[0].querySelector("input")?.focus({ preventScroll: true });
+      logEvent("reflection_submit_incomplete", { missing: missing.length, first: missing[0].querySelector("input")?.name || null });
+    }, true);
+  }
+  setTimeout(updateReflectionProgress, 0);
+}
+function updateReflectionProgress() {
+  const bar = document.querySelector("#reflectionProgress");
+  if (!bar) return;
+  const qs = [...els.reflectionForm.querySelectorAll(".review-question")];
+  qs.forEach((q) => { if (q.querySelector("input:checked")) q.classList.remove("missing"); });
+  const done = qs.filter((q) => q.querySelector("input:checked")).length;
+  const flagged = qs.filter((q) => q.classList.contains("missing"));
+  const where = [...new Set(flagged.map((q) => { const m = (q.querySelector("input")?.name || "").match(/_(\d+)$/); return m ? `第${m[1]}回` : "全体の質問"; }))];
+  bar.textContent = `回答済み ${done} / ${qs.length}` + (where.length ? `　${where.join("・")}に未回答があります` : "");
+  bar.classList.toggle("has-missing", where.length > 0);
+}
+// 12/17 c2（Codex 04:30・04:36）：振り返りの途中の答えを、この会話・この問いの版に限って保存し、再読み込みのあとに戻す。送信したら消す。
+let reflectionDraftTimer = null;
+function saveReflectionDraft(debounce = false) {
+  if (!AB_PROTOCOL || !session || session.status !== "reflection") return;
+  const run = () => {
+    const values = {};
+    els.reflectionForm.querySelectorAll("input[type=radio]:checked").forEach((r) => {
+      values[r.name] = r.value === REVIEW_NA_VALUE ? REVIEW_NA_VALUE : Number(r.value);
+    });
+    const texts = {};
+    els.reflectionForm.querySelectorAll("textarea").forEach((t) => { if (t.name) texts[t.name] = t.value; });
+    session.reflectionDraft = { sessionId: session.sessionId, itemTextVersion: REVIEW_ITEM_TEXT_VERSION, frontend: FRONTEND_VERSION, savedAt: isoNow(), values, texts };
+    saveSession();
+  };
+  clearTimeout(reflectionDraftTimer);
+  if (debounce) reflectionDraftTimer = setTimeout(run, 400); else run();
+}
+// c3（Codex 05:51）：入力欄から離れずに再読み込み・閉じたときも、待ちの 400ms を飛ばしてすぐ保存する
+window.addEventListener("pagehide", () => { if (reflectionDraftTimer) { clearTimeout(reflectionDraftTimer); reflectionDraftTimer = null; saveReflectionDraft(false); } });
+window.addEventListener("beforeunload", () => { if (reflectionDraftTimer) { clearTimeout(reflectionDraftTimer); reflectionDraftTimer = null; saveReflectionDraft(false); } });
+function restoreReflectionDraft() {
+  const d = session?.reflectionDraft;
+  if (!AB_PROTOCOL || !d || session.reflection || d.sessionId !== session.sessionId || d.itemTextVersion !== REVIEW_ITEM_TEXT_VERSION) return;
+  Object.entries(d.values || {}).forEach(([name, v]) => { const r = els.reflectionForm.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true; });
+  Object.entries(d.texts || {}).forEach(([name, v]) => { const t = els.reflectionForm.elements[name]; if (t && "value" in t) t.value = v; });
+  logEvent("reflection_draft_restored", { answered: Object.keys(d.values || {}).length });
+  updateReflectionProgress();
 }
 
 function buildReflectionRows() {
@@ -2278,7 +2732,15 @@ function buildReflectionRows() {
   }
   els.reflectionRows.replaceChildren();
   els.overallScaleRows.replaceChildren();
-  REVIEW_OVERALL_ITEMS.forEach(([name, label]) => els.overallScaleRows.append(buildFivePointScale(name, label)));
+  setupReflectionProgress();
+  if (AB_PROTOCOL && !document.querySelector("#overallLead")) {   // c4（Codex 09:53、候補）：回ごとの問いと全体の問いの区切り
+    const lead = document.createElement("h2"); lead.id = "overallLead"; lead.className = "overall-lead";
+    lead.textContent = "ここからは、やり取り全体についてお答えください";
+    els.overallScaleRows.before(lead);
+  }
+  REVIEW_OVERALL_ITEMS.forEach(([name, label]) => els.overallScaleRows.append(
+    buildFivePointScale(name, label, Boolean(AB_PROTOCOL && REVIEW_CARD_NA_KEYS.has(name)))
+  ));
   const prompts = REVIEW_TURN_ITEMS;
   REVIEW_TURNS.forEach((turn) => {
     const card = document.createElement("section");
@@ -2305,12 +2767,19 @@ function buildReflectionRows() {
       });
     });
     REVIEW_OVERALL_ITEMS.forEach(([name]) => {
-      if (els.reflectionForm.elements[name] && session.reflection[name] != null) els.reflectionForm.elements[name].value = session.reflection[name];
+      if (els.reflectionForm.elements[name] && session.reflection[name] != null) els.reflectionForm.elements[name].value = String(session.reflection[name]);
     });
     els.reflectionForm.elements.turningPoint.value = session.reflection.turningPoint || "";
     els.reflectionForm.elements.delegationTurningPoint.value = session.reflection.delegationTurningPoint || "";
     els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
     els.reflectionExport.hidden = false;
+  } else {
+    restoreReflectionDraft();
+  }
+  if (AB_PROTOCOL) {   // 12/17 c2（候補）：自由記述の二問は任意と明示する。空欄と「なし」は記録で区別される
+    els.reflectionForm.querySelectorAll("label > span").forEach((node) => {
+      if (node.textContent.includes("（なければ「なし」）")) node.textContent = node.textContent.replace("（なければ「なし」）", "（任意。特になければ空欄のままでかまいません）");
+    });
   }
 }
 
@@ -2324,7 +2793,7 @@ function updateAnchorState() {
   els.anchorCharCount.textContent = `${els.anchorText.value.length} / 160`;
   els.startTask.disabled = !ready;
   els.startTaskHint.textContent = ready
-    ? "準備できました。対話を開始できます。"
+    ? (AB_PROTOCOL ? "準備できました。練習に進めます。" : "準備できました。対話を開始できます。")
     : INTERVIEW ? INTERVIEW_TEXT.hint : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
   els.startTaskHint.classList.toggle("ready", ready);
 }
@@ -2372,25 +2841,47 @@ function exampleOverlap(example, sent) {
 
 function exportCsv() {
   const header = [
-    "participant_id", "session_id", "ui_condition", "experiment_variant", "session_schema_version", "prompt_version", "round", "control_event",
+    "participant_id", "session_id", "protocol", "ui_condition", "effective_condition",
+    "frontend_version", "backend_fingerprint", "review_version", "after_version",
+    "experiment_variant", "session_schema_version", "prompt_version", "round", "control_event",
     "prompt_shown_ts", "ai_response_start_ts", "ai_response_complete_ts", "right_panel_update_ts",
     "input_focus_ts", "first_keystroke_ts", "last_keystroke_ts", "send_click_ts",
     "dialogue_model", "analysis_model", "dialogue_latency_ms", "analysis_latency_ms",
     "validation_status", "delegation_json", "delegation_touched_json",
-    "example_generated_ts", "example_generation_count", "example_text", "example_source", "example_overlap"
+    "example_generated_ts", "example_generation_count", "example_text", "example_source", "example_overlap",
+    "example_stale", "example_invalidated_ts", "last_generated_example_text", "example_history_json", "user_text"
   ];
-  const rows = session.rounds.map((round) => [
-    session.participantId, session.sessionId, session.condition, session.experimentVariant || "standard",
-    session.version, round.aiMeta?.promptVersion || session.promptVersion,
-    round.turn, round.controlEvent || "", round.promptShownAt || "", round.aiResponseStartAt || "",
-    round.aiResponseCompleteAt || "", round.rightPanelUpdateAt || "", round.inputFirstFocusAt || "",
-    round.firstKeystrokeAt || "", round.lastKeystrokeAt || "", round.sendClickAt || "",
-    round.aiMeta?.dialogueModel || "", round.aiMeta?.analysisModel || "", round.aiMeta?.dialogueLatencyMs || "",
-    round.aiMeta?.analysisLatencyMs || "", round.aiMeta?.validationStatus || "", JSON.stringify(round.delegation),
-    JSON.stringify(round.delegationTouched), round.exampleGeneratedAt || "",
-    round.exampleGenerationCount || 0, round.exampleText || "", round.exampleSource || "",
-    exampleOverlap(round.exampleText, round.userText)
-  ]);
+  const reviewVer = session.reflection?.version || session.entryMeta?.reviewVersion || (REVIEW_V2 ? "v2" : "v1");
+  const afterVer = session.entryMeta?.afterVersion || (AFTER_V2 ? "v2" : "v1");
+  const rows = session.rounds.map((round) => {
+    const activeExampleText = round.exampleStale ? "" : (round.exampleText || "");
+    const activeExampleSource = round.exampleStale ? "" : (round.exampleSource || "");
+    return [
+      session.participantId, session.sessionId, session.protocol || "", session.condition,
+      round.aiMeta?.effectiveCondition || session.condition,
+      session.frontendVersion || FRONTEND_VERSION,
+      round.aiMeta?.protocolBuild || "",
+      reviewVer, afterVer,
+      session.experimentVariant || "standard",
+      session.version, round.aiMeta?.promptVersion || session.promptVersion,
+      round.turn, round.controlEvent || "", round.promptShownAt || "", round.aiResponseStartAt || "",
+      round.aiResponseCompleteAt || "", round.rightPanelUpdateAt || "", round.inputFirstFocusAt || "",
+      round.firstKeystrokeAt || "", round.lastKeystrokeAt || "", round.sendClickAt || "",
+      round.aiMeta?.dialogueModel || "", round.aiMeta?.analysisModel || "", round.aiMeta?.dialogueLatencyMs || "",
+      round.aiMeta?.analysisLatencyMs || "", round.aiMeta?.validationStatus || "",
+      JSON.stringify(round.submittedDelegation || round.delegation),
+      JSON.stringify(round.submittedDelegationTouched || round.delegationTouched),
+      round.exampleGeneratedAt || "",
+      round.exampleGenerationCount || 0,
+      activeExampleText, activeExampleSource,
+      exampleOverlap(activeExampleText, round.userText),
+      round.exampleStale ? "true" : "false",
+      round.exampleInvalidatedAt || "",
+      round.exampleText || "",
+      JSON.stringify(round.exampleHistory || []),
+      round.userText || ""
+    ];
+  });
   download([header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"), `${safeName(session.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
   logEvent("export_csv");
 }
@@ -2422,6 +2913,21 @@ els.setupForm.addEventListener("submit", async (event) => {
     els.participantId.focus();
     return;
   }
+  if (PROTOCOL_CONFIG_ERROR) {
+    showToast(PROTOCOL_CONFIG_ERROR);
+    return;
+  }
+  const conflicts = findConflictingSessions(participantId);
+  if (conflicts.length && !PILOT && !SCRIPT_ID) {
+    const desc = conflicts.map((c) => `${c.protocol}/${c.condition}`).join(", ");
+    showToast(`参加者 ${participantId} は別条件（${desc}）の記録が存在するため混用できません。元の記録は保持しました。`);
+    return;
+  }
+  const incompatible = getIncompatibleStoredSession();
+  if (incompatible && !PILOT && !SCRIPT_ID) {
+    const archivedKey = archiveIncompatibleStoredSession();
+    showToast(`互換性のない旧版記録を退避保存しました（${archivedKey}）。元の記録は上書きされません。`);
+  }
   const unfinished = loadStoredSession();
   if (unfinished && unfinished.status !== "finished" && !PILOT && !SCRIPT_ID) {
     const replaceConfirmed = confirm(
@@ -2430,10 +2936,16 @@ els.setupForm.addEventListener("submit", async (event) => {
     );
     if (!replaceConfirmed) return;
   }
-  // 12/9（Antigravity G070）：正式の長い版では、開始画面の選択を触っても条件が変わらないように固定する（サーバーも UI_B に固定している）
+  // 12/9（Antigravity G070）：正式の長い版では、開始画面の選択を触っても条件が変わらないように固定する
+  // 12/16（ab-k3）：UI_A / UI_B は URL の condition を厳格に使用し、未指定・不正時は拒否（既定で UI_B にしない）
   const locked = PROTOCOL && PROTOCOL !== "dev";   // 作業版は設定画面の選択（URL の事前選択）に従う
   const experimentVariant = locked ? "generic_unranked" : String(data.get("experimentVariant") || "standard");
-  session = newSession(participantId, locked ? "UI_B" : String(data.get("condition")), experimentVariant);
+  const chosenCondition = AB_PROTOCOL ? PROTOCOL_CONDITION : (locked ? "UI_B" : String(data.get("condition") || "").trim().toUpperCase());
+  if (!["UI_A", "UI_B"].includes(chosenCondition)) {
+    showToast("実験条件（UI_A または UI_B）が選択されていません。");
+    return;
+  }
+  session = newSession(participantId, chosenCondition, experimentVariant);
   if (PROTOCOL) session.protocol = PROTOCOL;
   if (BUTTON_TINT) session.buttonTint = "v1";
   session.experimenterChecks = data.getAll("checks");
@@ -2531,7 +3043,7 @@ if (FLOW2) {
 }
 // 12/10 20:01 使用者（価値志向を事前に一問ずつ、候補・指導教員の確認待ち）：孔・柿山 2026 と同じ分け方（料理そのもの／食事場面全体）を共変量として取る。
 // k3 と、作業版の &vo=1 だけ。答えは session.pretest.valueMeal / valueScene（1〜5）。AI には送らない。
-const VALUE_ORIENTATION = PROTOCOL === "k3" || ((!PROTOCOL || PROTOCOL === "dev") && QUERY.get("vo") === "1");
+const VALUE_ORIENTATION = AB_PROTOCOL || PROTOCOL === "k3" || ((!PROTOCOL || PROTOCOL === "dev") && QUERY.get("vo") === "1");
 if (VALUE_ORIENTATION) {
   const box = els.prepForm.querySelector(".participant-scales");
   const field = (name, label) => {
@@ -2547,9 +3059,34 @@ if (VALUE_ORIENTATION) {
     box.append(lead, field("valueMeal", "料理そのもの（何を作るか、味、品数など）"), field("valueScene", "食事の場面全体（雰囲気や会話のしやすさなど）"));
   }
 }
+// 12/17 Claude（Codex 04:30・04:36、候補）：AB の版では、前測のスライダーを初期値のない段階の選択（7/7/5/5、同じ両端の言葉）にする。
+// 触らずに進むと中点（4・3）が入り、「同じくらい重視」と区別できなかった。キー名と数値の意味は変えない。
+if (AB_PROTOCOL) {
+  els.prepForm.querySelectorAll('input[type="range"]:not(:disabled)').forEach((input) => {
+    const label = input.closest("label.scale-field");
+    if (!label || label.hidden) return;
+    const max = Number(input.max), min = Number(input.min), name = input.name;
+    const group = document.createElement("div");
+    group.className = "scale-choice"; group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", (label.querySelector("span")?.childNodes[0]?.textContent || name).trim());
+    for (let v = min; v <= max; v += 1) {
+      const opt = document.createElement("label");
+      opt.innerHTML = `<input type="radio" name="${name}" value="${v}" /><span>${v}</span>`;
+      group.append(opt);
+    }
+    input.replaceWith(group);
+    const out = label.querySelector(`#${name}Value`); if (out) out.textContent = "－";
+    // c3（Codex 04:49）：外側は後で div に替えるので、今の外側（closest）から印を外す
+    group.addEventListener("change", (e) => { if (out) out.textContent = e.target.value; group.closest(".scale-field")?.classList.remove("scale-missing"); });
+    // label 要素の中に radio を入れると、見出しのクリックが最初の選択肢に移るので、外側を div にする
+    const wrap = document.createElement("div"); wrap.className = label.className; wrap.innerHTML = ""; while (label.firstChild) wrap.append(label.firstChild);
+    label.replaceWith(wrap);
+  });
+}
+const PRETEST_TOUCHED = {};   // 12/17 Claude：初期値のまま進んだ項目を記録で見分ける（画面は変えない）
 els.prepForm.querySelectorAll('input[type="range"]').forEach((input) => {
   const output = $(`#${input.name}Value`);
-  input.addEventListener("input", () => { if (output) output.textContent = input.value; });
+  input.addEventListener("input", () => { if (output) output.textContent = input.value; PRETEST_TOUCHED[input.name] = true; });
 });
 setupSmallTalk(els.prepForm);
 setupConcernTalk(els.prepForm);
@@ -2582,6 +3119,16 @@ els.prepForm.addEventListener("submit", (event) => {
     const { note, other, why, ...choices } = talk;
     logEvent("smalltalk_recorded", { ...choices, ...(note === undefined ? {} : { noteLength: note.length }), ...(why === undefined ? {} : { whyLength: why.length }), ...(other ? { otherLength: other.what.length + other.how.length } : {}) });
   }
+  if (AB_PROTOCOL) {
+    const missing = [...els.prepForm.querySelectorAll(".scale-choice")].filter((g) => !g.querySelector("input:checked"));
+    if (missing.length) {
+      missing.forEach((g) => g.closest(".scale-field")?.classList.add("scale-missing"));
+      showToast(`まだ選んでいない項目が${missing.length}つあります。すべての項目で、数字を一つ選んでください。`);
+      missing[0].scrollIntoView({ block: "center" }); missing[0].querySelector("input")?.focus({ preventScroll: true });
+      logEvent("pretest_submit_incomplete", { missing: missing.map((g) => g.querySelector("input")?.name) });
+      return;
+    }
+  }
   const data = new FormData(els.prepForm);
   session.pretest = {
     completedAt: isoNow(),
@@ -2591,7 +3138,9 @@ els.prepForm.addEventListener("submit", (event) => {
     confidence: data.has("confidence") ? Number(data.get("confidence")) : null,
     familiarity: data.has("familiarity") ? Number(data.get("familiarity")) : null,
     ...(data.has("valueMeal") ? { valueMeal: Number(data.get("valueMeal")), valueScene: Number(data.get("valueScene")),
-      valueOrientation: Number(data.get("valueMeal")) > Number(data.get("valueScene")) ? "meal" : Number(data.get("valueMeal")) < Number(data.get("valueScene")) ? "scene" : "equal" } : {})
+      valueOrientation: Number(data.get("valueMeal")) > Number(data.get("valueScene")) ? "meal" : Number(data.get("valueMeal")) < Number(data.get("valueScene")) ? "scene" : "equal" } : {}),
+    touched: Object.fromEntries([...els.prepForm.querySelectorAll('input[type="range"]:not(:disabled)')].map((el) => [el.name, Boolean(PRETEST_TOUCHED[el.name])])),
+    ...(AB_PROTOCOL ? { scaleForm: "choice-no-default-c2" } : {})
   };
   session.status = "instructions";
   logEvent("pretest_completed");
@@ -2599,6 +3148,10 @@ els.prepForm.addEventListener("submit", (event) => {
 });
 
 els.resumeButton.addEventListener("click", () => {
+  const incompatible = getIncompatibleStoredSession();
+  if (incompatible && !PILOT && !SCRIPT_ID) {
+    showToast("別バージョンまたは設定不一致の保存記録が見つかりました。混用を避けるため自動再開せず、元記録を保持します。");
+  }
   const stored = loadStoredSession();
   if (!stored) return;
   if (!PILOT && !SCRIPT_ID && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
@@ -2651,18 +3204,36 @@ els.debriefExport.addEventListener("click", exportJson);
 els.reflectionForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(els.reflectionForm);
+  const parseScale = (name) => {
+    const raw = data.get(name);
+    if (raw === null || String(raw).trim() === "") return null;
+    if (String(raw).trim() === REVIEW_NA_VALUE && AB_PROTOCOL && REVIEW_CARD_NA_KEYS.has(name)) return REVIEW_NA_VALUE;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  };
   const rounds = REVIEW_TURNS.map((turn) => ({
     turn,
-    ...Object.fromEntries(REVIEW_TURN_ITEMS.map(([key]) => [key, Number(data.get(`${key}_${turn}`))]))
+    ...Object.fromEntries(REVIEW_TURN_ITEMS.map(([key]) => [key, parseScale(`${key}_${turn}`)]))
   }));
+  const overallParsed = Object.fromEntries(REVIEW_OVERALL_ITEMS.map(([key]) => [key, parseScale(key)]));
   session.reflection = {
     completedAt: isoNow(),
     version: REVIEW_V2 ? "v2" : "v1",
+    itemTextVersion: REVIEW_V2 && AB_PROTOCOL ? REVIEW_ITEM_TEXT_VERSION : null,   // 12/17：同じ v2 でも文が違う版を見分ける
+    itemTexts: Object.fromEntries([...REVIEW_TURN_ITEMS, ...REVIEW_OVERALL_ITEMS]),
+    naOptionLabel: AB_PROTOCOL ? REVIEW_NA_LABEL : null,
+    naKeys: AB_PROTOCOL ? [...REVIEW_CARD_NA_KEYS] : [],
+    naCount: AB_PROTOCOL ? [...REVIEW_CARD_NA_KEYS].filter((k) => overallParsed[k] === REVIEW_NA_VALUE).length : 0,
+    answeredCount: REVIEW_TURNS.length * REVIEW_TURN_ITEMS.length + REVIEW_OVERALL_ITEMS.length - [...REVIEW_TURNS.flatMap((t) => REVIEW_TURN_ITEMS.map(([k]) => `${k}_${t}`)), ...REVIEW_OVERALL_ITEMS.map(([k]) => k)].filter((n) => data.get(n) === null).length,
+    turnItemKeys: REVIEW_TURN_ITEMS.map(([key]) => key),
+    overallKeys: REVIEW_OVERALL_ITEMS.map(([key]) => key),
     rounds,
-    ...Object.fromEntries(REVIEW_OVERALL_ITEMS.map(([key]) => [key, Number(data.get(key))])),
+    ...overallParsed,
     turningPoint: String(data.get("turningPoint") || "").trim(),
     delegationTurningPoint: String(data.get("delegationTurningPoint") || "").trim()
   };
+  clearTimeout(reflectionDraftTimer); reflectionDraftTimer = null;
+  delete session.reflectionDraft;
   session.status = AFTER_V2 ? "waiting" : "debrief";
   logEvent("blind_reflection_completed");
   if (AFTER_V2) logEvent("wait_for_interview_opened");
@@ -2695,7 +3266,7 @@ els.toggleFullscreen.addEventListener("click", async () => {
 els.resetSession.addEventListener("click", () => {
   if (!confirm("このセッションを終了し、端末内の記録を削除しますか？")) return;
   session = null;
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(entryStorageKey());
   location.reload();
 });
 document.addEventListener("keydown", (event) => {
@@ -2798,6 +3369,11 @@ let setupPreset = {};
 (async function init() {
   await loadScript();
   await checkAiHealth();
+  if (PROTOCOL_CONFIG_ERROR) {
+    const submitBtn = els.setupForm?.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    showToast(PROTOCOL_CONFIG_ERROR);
+  }
   if (!PREVIEW_MODE) setupPreset = applySetupPreset(els.setupForm, (key) => QUERY.get(key));
   if (PREVIEW_MODE) {
     session = buildPreviewSession();
@@ -2849,6 +3425,10 @@ let setupPreset = {};
     }
     startTask(true);
     return;
+  }
+  const incompatible = getIncompatibleStoredSession();
+  if (incompatible && !PILOT && !SCRIPT_ID) {
+    showToast("別バージョンまたは設定不一致の保存記録が見つかりました。混用を避けるため自動再開せず、元記録を保持します。");
   }
   const stored = loadStoredSession();
   if (stored && stored.status !== "finished") {

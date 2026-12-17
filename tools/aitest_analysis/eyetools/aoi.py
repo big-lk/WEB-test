@@ -15,17 +15,23 @@ from bisect import bisect_right
 from dataclasses import dataclass
 
 Rect = tuple[float, float, float, float]  # x, y, w, h
+AOI_RULE_VERSION = "v2_strict_blank"
 
 # AOI → 分析上のまとまり（両 UI に共通するものだけを群間比較に使う）
 GROUP = {
     "AI_LATEST": "ANSWER", "LEFT_CHAT": "ANSWER", "HISTORY": "HISTORY",
     "CARD_1": "PANEL", "CARD_2": "PANEL", "CARD_3": "PANEL",
+    "CARD_BLANK_1": "PANEL_BLANK", "CARD_BLANK_2": "PANEL_BLANK", "CARD_BLANK_3": "PANEL_BLANK",
     "INPUT": "INPUT", "GUIDE": "GUIDE", "EXAMPLE": "EXAMPLE_B", "HELP": "PANEL_HELP",
     # v0.2（2026-11-22）：UI B のボタン行。カードより小さい矩形なので、ボタン上の注視はこちらに入り、
     # PANEL はカード本文だけになる（UI B のカードが広い分の混同を避ける。分析計画 H3）
     "BTN_1": "PANEL_BUTTONS", "BTN_2": "PANEL_BUTTONS", "BTN_3": "PANEL_BUTTONS",
-    # logging-patch-v3（2026-11-26）：カード本文だけの矩形。カード内の余白に落ちた点は hit() が
-    # 本文かボタンの近い方に割り当てるので、v3 のログでは PANEL＝本文（TEXT_n）になる。
+    "BTN_1_ai": "PANEL_BUTTONS", "BTN_1_consult": "PANEL_BUTTONS", "BTN_1_self": "PANEL_BUTTONS",
+    "BTN_2_ai": "PANEL_BUTTONS", "BTN_2_consult": "PANEL_BUTTONS", "BTN_2_self": "PANEL_BUTTONS",
+    "BTN_3_ai": "PANEL_BUTTONS", "BTN_3_consult": "PANEL_BUTTONS", "BTN_3_self": "PANEL_BUTTONS",
+    "BTN_GAP_1": "PANEL_BTN_GAP", "BTN_GAP_2": "PANEL_BTN_GAP", "BTN_GAP_3": "PANEL_BTN_GAP",
+    # logging-patch-v3（2026-11-26）＋ AB08（2026-12-16）：
+    # TEXT_n のみを PANEL（本文）とし、カード内余白は CARD_BLANK_n（PANEL_BLANK）として分離する。
     "TEXT_1": "PANEL", "TEXT_2": "PANEL", "TEXT_3": "PANEL",
     "EXAMPLE_TEXT": "EXAMPLE_B",
     # ?layout=flow2（2026-11-28）：中身のない枠（短い帯）と、送信前の確認。
@@ -62,12 +68,15 @@ def _distance(x: float, y: float, r: Rect) -> float:
     return (dx * dx + dy * dy) ** 0.5
 
 
-def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0) -> str:
+def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0, rule: str = AOI_RULE_VERSION) -> str:
     """最も小さい（＝内側の）矩形を優先して返す。どこにもなければ 'OTHER'。
 
-    logging-patch-v3 のログ（TEXT_n がある）では、カード内の余白（本文でもボタンでもない所）に落ちた点を、
-    同じカードの本文 TEXT_n とボタン BTN_n のうち近い方に割り当てる。視線の誤差で余白に落ちた注視を、
-    本文とボタンのどちらにも偏らせないため。TEXT_n のない古いログでは従来どおり CARD_n を返す。
+    rule='v2_strict_blank'（既定、AB08 修正）：
+      TEXT_n がある動的ログでは、カード内余白（CARD_n の中だが TEXT_n にも BTN_n にも入らない点）を
+      'CARD_BLANK_n'（グループ 'PANEL_BLANK'）として分離する。これにより A/B 間で同一座標の本文判定が
+      完全に一致し、余白がボタン（BTN_n）や本文（TEXT_n）に誤分類される偏りを防ぐ。
+    rule='legacy_nearest'：
+      旧版再現用。カード内余白を TEXT_n と BTN_n のうち近い方に割り当てる。
     """
     best, area = "OTHER", float("inf")
     for name, r in rects.items():
@@ -75,9 +84,16 @@ def hit(x: float, y: float, rects: dict[str, Rect], margin: float = 0.0) -> str:
             best, area = name, r[2] * r[3]
     if best.startswith("CARD_"):
         n = best[5:]
-        parts = {k: rects[k] for k in (f"TEXT_{n}", f"BTN_{n}") if k in rects}
-        if f"TEXT_{n}" in parts:
-            best = min(parts, key=lambda k: _distance(x, y, parts[k]))
+        if f"TEXT_{n}" in rects:
+            if rule == "legacy_nearest":
+                parts = {k: rects[k] for k in (f"TEXT_{n}", f"BTN_{n}") if k in rects}
+                best = min(parts, key=lambda k: _distance(x, y, parts[k]))
+            else:
+                best = f"CARD_BLANK_{n}"
+    elif best in ("BTN_1", "BTN_2", "BTN_3") and rule != "legacy_nearest":
+        n = best[4:]
+        if any(f"BTN_{n}_{v}" in rects for v in ("ai", "consult", "self")):
+            best = f"BTN_GAP_{n}"
     return best
 
 
@@ -86,10 +102,27 @@ class LayoutTimeline:
     """時刻 → その時点の AOI 矩形。"""
     times: list[float]
     layouts: list[dict[str, Rect]]
+    is_dynamic: bool = True
+
+    def has_layout_before(self, t: float) -> bool:
+        if not self.is_dynamic or not self.times:
+            return False
+        return bisect_right(self.times, t) > 0
 
     def at(self, t: float) -> dict[str, Rect]:
         i = bisect_right(self.times, t) - 1
         return self.layouts[max(i, 0)]
+
+    def has_valid_panel_rects(self, t: float) -> bool:
+        if not self.has_layout_before(t):
+            return False
+        rects = self.at(t)
+        if not rects:
+            return False
+        return any(
+            (k.startswith("TEXT_") or k.startswith("CARD_")) and len(r) == 4 and r[2] > 0 and r[3] > 0
+            for k, r in rects.items()
+        )
 
 
 def layout_from_session(session, to_tobii) -> LayoutTimeline:
@@ -98,7 +131,7 @@ def layout_from_session(session, to_tobii) -> LayoutTimeline:
     ev = sorted(session.events_of("aoi_layout"), key=lambda e: e["time"])
     if not ev:
         static = STATIC[session.condition]
-        return LayoutTimeline([float("-inf")], [static])
+        return LayoutTimeline([float("-inf")], [static], is_dynamic=False)
     times = [to_tobii(parse_ts(e.get("at") or e["time"])) for e in ev]
     layouts = [{k: tuple(v) for k, v in e["rects"].items()} for e in ev]
-    return LayoutTimeline(times, layouts)
+    return LayoutTimeline(times, layouts, is_dynamic=True)

@@ -42,16 +42,54 @@ def process(session: Session, gaze: GazeExport, margin: float = 0.0,
         sync = estimate_offset(web, tob)
     to_tobii = lambda wall: wall - sync.offset
     timeline = layout_from_session(session, to_tobii)
-    fix = assign_aoi(gaze.fixations, timeline, margin)
+    fix = assign_aoi(gaze.fixations, timeline, margin) if sync.ok else gaze.fixations.iloc[0:0].copy()
+    if not sync.ok:
+        fix["aoi"] = []
+        fix["group"] = []
+        fix["aoi_rule_version"] = timeline.is_dynamic
+        fix["aoi_is_dynamic"] = bool(timeline.is_dynamic)
     rows = []
+    from .aoi import AOI_RULE_VERSION
     for toi in build_tois(session):
-        m = toi_metrics(fix, to_tobii(toi.start), to_tobii(toi.end), gaze.samples)
-        if toi.kind == "reading":  # 追加の指標（記述・探索用）
-            m.update(reading_extras(session, fix, toi, to_tobii))
-        rows.append({"participant": session.participant, "condition": session.condition, "turn": toi.turn,
-                     "toi": toi.kind, "duration_s": toi.duration, "start_source": toi.start_source,
-                     "phase": "after_deviation" if toi.turn in (4, 5) else ("baseline" if toi.turn in (2, 3) else "other"),
-                     **m})
+        t_start = to_tobii(toi.start) if sync.ok else float("nan")
+        t_end = to_tobii(toi.end) if sync.ok else float("nan")
+        has_before = timeline.has_layout_before(t_start) if sync.ok else False
+        has_rects = timeline.has_valid_panel_rects(t_start) if (sync.ok and has_before) else False
+        invalid_reason = ""
+        if not sync.ok:
+            invalid_reason = "sync_failed"
+        elif not timeline.is_dynamic:
+            invalid_reason = "missing_dynamic_layout"
+        elif not has_before:
+            invalid_reason = "no_layout_before_toi"
+        elif not has_rects:
+            invalid_reason = "empty_rects"
+
+        if invalid_reason:
+            m = {
+                "n_fix": None, "ans_panel_transitions": None, "panel_visits": None,
+                "button_visits": None, "first_panel_s": None, "fix_time_s": None,
+                "tracking_ratio": None,
+                "aoi_rule_version": AOI_RULE_VERSION,
+                "aoi_is_dynamic": bool(timeline.is_dynamic),
+            }
+        else:
+            m = toi_metrics(fix, t_start, t_end, gaze.samples)
+            if toi.kind == "reading":  # 追加の指標（記述・探索用）
+                m.update(reading_extras(session, fix, toi, to_tobii))
+            if m.get("tracking_ratio") is None:
+                invalid_reason = "no_gaze_samples"
+
+        rows.append({
+            "participant": session.participant, "condition": session.condition, "turn": toi.turn,
+            "toi": toi.kind, "duration_s": toi.duration, "start_source": toi.start_source,
+            "phase": "after_deviation" if toi.turn in (4, 5) else ("baseline" if toi.turn in (2, 3) else "other"),
+            "sync_ok": bool(sync.ok), "sync_offset_s": sync.offset, "sync_matches": sync.n_matched,
+            "sync_residual_sd_ms": sync.residual_sd_ms, "sync_note": sync.note,
+            "has_layout_before_toi": bool(has_before), "has_valid_rects": bool(has_rects),
+            "toi_valid": not bool(invalid_reason), "toi_invalid_reason": invalid_reason,
+            **m,
+        })
     table = pd.DataFrame(rows)
     qa = {"participant": session.participant, "condition": session.condition,
           "variant": session.raw.get("experimentVariant"), "layout": session_layout(session),

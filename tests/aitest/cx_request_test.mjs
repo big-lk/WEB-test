@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const app = fs.readFileSync(new URL('../../public/aitest/app.js', import.meta.url), 'utf8');
 const source = (app.match(/function cxRequestOptions\([^]*?\n\}/)?.[0] || '') + '\n' + (app.match(/function cxStrength\([^]*?\n\}/)?.[0] || '');
 assert.ok(source, 'actual request helper must exist');
-const context = { URLSearchParams, QUERY: new URLSearchParams('arc6Variant=cx') };
+const context = { URLSearchParams, QUERY: new URLSearchParams('arc6Variant=cx'), PROTOCOL: '', AB_PROTOCOL: false };   // 12/16 以降の app.js は PROTOCOL/AB_PROTOCOL を参照する（ここは AB でない経路）
 vm.createContext(context); vm.runInContext(source, context);
 const call = (id, query) => JSON.parse(JSON.stringify(context.cxRequestOptions(id, new URLSearchParams(query))));
 for (const id of ['TEST-cx', 'PREVIEW-cx', 'SIMTEST-cx']) {

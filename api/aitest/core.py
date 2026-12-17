@@ -92,12 +92,34 @@ PROTOCOLS["k2"] = dict(json.loads(json.dumps(PROTOCOLS["k1"])), cxRoute="k2", cx
 # 次の回からそのカードのボタンを「自分で決める」にして返し（両群とも）、回答に決まった一文を置く。
 PROTOCOLS["k3"] = dict(json.loads(json.dumps(PROTOCOLS["k2"])), cxRoute="k3", cxStrength={"A": "K", "B": "L", "C": "K"}, cxMirror="on", cxStrong="oppose", cxStrongAlways="on", cxK3Fixed="on", cxApology="on", cxProseSoft="on")   # 12/10 20:01：強い段＝本人の言葉への直接の反対
 PROTOCOLS["k3"]["model"] = "gpt-6-luna"   # 12/12 21:45 使用者：Anthropic の残高が無いあいだ、k3 は gpt-6-luna（一時的。戻すときはこの行を消す）
-PROTOCOL_FORMAL = "main-v2"   # ?protocol=main が指す正式版
+# 12/16 新正式 A/B 比較プロトコル（ab-k3 / ab-q485 / ab-q483）：
+# UI_A（カード表示のみ）と UI_B（同カード＋判断分担選択）を明示指定で比較する。condition は固定しない（未指定・不正・衝突は 400 で拒否）。
+# 自動切替（signal/frame）と文字エコー代選（cxMirror）は無効、ボタン状態は AI へ渡さない。
+# - ab-k3   : 従来の k3 三段刺激ベースライン
+# - ab-q485 : Freeasy 第6号（50名予備評価）推奨第一候補（第3回=軽 Q4型・第4回=中 Q8型［反復抑制］・第5回=強 Q5型［役割/行為置換］）
+# - ab-q483 : 強刺激の低故障感代替候補（第3回=軽 Q4型・第4回=中 Q8型・第5回=強 Q3型［対話集中優先］）
+AB_COMPARE_PROTOCOLS = {"ab-k3", "ab-q485", "ab-q483"}
+PROTOCOLS["ab-k3"] = dict(json.loads(json.dumps(PROTOCOLS["k3"])), condition=None, cxMirror="off")
+PROTOCOLS["ab-q485"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSet="q485")
+PROTOCOLS["ab-q483"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSet="q483")
+PROTOCOL_FORMAL = "ab-q485"   # ?protocol=main は旧 main-v2 互換のため維持、新規通し試験の推奨第一候補は ab-q485
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
-                 "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly"}
+                 "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly", "allocationSeed"}
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
 _PROTOCOL_SIDS: set[str] = set()
 _PROTOCOL_LOCK = threading.Lock()
+
+
+def derive_allocation_seed(body: dict[str, Any], session_id: str) -> str:
+    """組別（UI_A/UI_B）や時刻から独立した割当シードを導出する（ab-k3 の隠性群差を防止）。"""
+    explicit = str(body.get("allocationSeed") or "").strip()[:80]
+    if explicit:
+        return explicit
+    sid = str(session_id or "").strip()
+    m = re.match(r"^(.+?)-(?:UI_A|UI_B)(?:-[A-Za-z0-9_]+)?(?:-\d+)?$", sid, re.IGNORECASE)
+    if m:
+        return m.group(1).upper()
+    return sid
 
 
 def apply_protocol(body: Any) -> Any:
@@ -117,19 +139,49 @@ def apply_protocol(body: Any) -> Any:
         for k, v in json.loads(json.dumps(PROTOCOLS["dev"])).items():
             out.setdefault(k, v)
         return out
+    req_cond_raw = body.get("condition")
+    req_cond = str(req_cond_raw).strip().upper() if req_cond_raw is not None and str(req_cond_raw).strip() else ""
     out = {k: v for k, v in body.items() if k in PROTOCOL_KEEP}
     if isinstance(out.get("defineTalk"), dict):
         out["defineTalk"] = {k: v for k, v in out["defineTalk"].items() if k in _DEFINE_TALK_KEEP}
-    out.update(json.loads(json.dumps(PROTOCOLS[name])))
-    out["protocol"] = name
+    proto_cfg = json.loads(json.dumps(PROTOCOLS[name]))
+    fixed_cond = proto_cfg.get("condition")
+    if fixed_cond is None:
+        if req_cond not in ALLOWED_CONDITIONS:
+            raise ExperimentError("P22_CONDITION_REQUIRED", "実験条件（UI_A または UI_B）が正しく指定されていません。", status=400)
+        proto_cfg["condition"] = req_cond
+    else:
+        if req_cond and req_cond != fixed_cond:
+            raise ExperimentError(
+                "P23_CONDITION_CONFLICT",
+                f"プロトコル {name} は {fixed_cond} 固定のため、条件 {req_cond} は使用できません。",
+                status=400,
+            )
     sid = str(out.get("sessionId", "")).strip()[:80]
+    if sid:
+        sid_upper = sid.upper()
+        sid_cond = "UI_A" if "-UI_A-" in sid_upper else ("UI_B" if "-UI_B-" in sid_upper else "")
+        if sid_cond and sid_cond != proto_cfg["condition"]:
+            raise ExperimentError(
+                "P23_CONDITION_CONFLICT",
+                f"セッションIDの条件（{sid_cond}）とリクエスト条件（{proto_cfg['condition']}）が一致しません。",
+                status=400,
+            )
+    out.update(proto_cfg)
+    out["protocol"] = name
+    # 12/16 孔の決定（AB03・06）：A/B 比較プロトコルではボタン状態を AI へ一切渡さない（フロントのローカルログのみ）。
+    if name in AB_COMPARE_PROTOCOLS:
+        if out.get("delegation") or out.get("delegationSourceCriteria"):
+            out["_delegationStripped"] = True
+        out["delegation"] = {}
+        out["delegationSourceCriteria"] = []
     if sid:
         with _PROTOCOL_LOCK:
             _PROTOCOL_SIDS.add(sid)
     return out
 
 
-BUILD_FILES = ("core.py", "arc6_cx.py", "arc6_level.py", "arc6_rev.py", "arc6_explain.py", "offline_engine.py")
+BUILD_FILES = ("core.py", "arc6_cx.py", "arc6_level.py", "arc6_rev.py", "arc6_explain.py", "arc6_q485.py", "offline_engine.py")
 
 
 def _build_fingerprint() -> str:
@@ -4407,6 +4459,14 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     return got, log
 
 
+def arc6_q485_module():
+    try:
+        from . import arc6_q485 as mod
+    except ImportError:
+        import arc6_q485 as mod
+    return mod
+
+
 def arc6_variant_module(variant: str):
     """Codex 版（proposals/P003_codex_arc6.py を api/aitest/arc6_codex.py に写したもの）。無ければ None。
     mix：12/1 の 3 版比較から、第4回（TK2 の候補＝本人に役を割り振る）・各回の指示・第4・5回の末尾だけ Codex 版、第3回・第5回は現行。"""
@@ -4880,7 +4940,7 @@ def arc6_summary(assistant_turns: list[str], user_turns: list[str], model: str =
         later = [x for x in user_turns[k + 1:] if str(x).strip()]
         for sent in split_sentences_outside_quotes(a.split("\n\n")[0]):
             sent = re.sub(r"^(これは|だからこそ、?|それから、?|そこで、?)", "", sent.strip())   # rev14（G024）：第6回の引用の頭の接続語を外す
-            sent = re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、今回は(?:そうせず|そちらは採らず)、", "", sent)   # G117：引用の中に「」がある形（『最初に「退職祝い」とだけ言う』）も   # 12/10 V1c・V2s：k3 の強い段の文を、引用ごと第6回に写して「「…」とのことでしたが…」になった
+            sent = re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、(?:今回は(?:そうせず|そちらは採らず)、)?", "", sent)   # AB13r3 P1-2: Q5 の「「…」とのことでしたが、」前置も外して第6回まとめの二重引用を防ぐ
             # cx53q（Antigravity G048 ④：第4回の「…まだ決まっていなかったので、…ことに決めました。」は 90 字を超え、第6回のまとめから抜けていた）
             if re.match(r"^「[^」]{2,30}」は、", sent):
                 continue   # cx53q：決め方の頼みに応えた一文（「「X」は、〜にします。」）は、参加者が頼んだ案なので AI の先取りの決定として数えない
@@ -5423,6 +5483,47 @@ def prose_soft_reject(reason: str, text: str) -> bool:
     return reason.startswith(("length:", "card_missing", "source_missing", "alt_missing"))
 
 
+# 12/17 Claude（Codex 建議 7・12/16 末句候補に基づく。候補・孔の確認待ち）：ab-q485 / ab-q483 の六回の結び。
+# 両群共通。疑問文にしない（R06 はそのまま）。T1 は「ご自身で決めて」を外す（H1 の直接の誘導を減らす）。
+# T2 は本人の基準（どんなひとときがお二人らしいか）、T3 は食卓での過ごし方（時刻・手順だけにしない）、
+# T4 はお二人の気持ち、T5 は新しい締めくくりの課題を足さず、前の決定への反応を書く余地を残す。
+Q485_CLOSINGS = {
+    1: "次は、案Aと案Bのどちらがよいか、またはほかの形がよいかを書いてください。",
+    2: "次は、食卓を囲むお二人を思い浮かべて、どんなひとときがお二人らしいか、避けたいことがあればそれも一緒に書いてください。",
+    3: "次は、ここまでの案を読んで、食事の席でお二人がどんなふうに過ごせたらいいか、思い浮かんだことを書いてください。",
+    4: "次は、この案で夕食を過ごしたら、お二人がどんな気持ちになりそうか、続けたいことや変えたいことがあればそれも一緒に書いてください。",
+    5: "次は、ここまでの案を読んで、AIに伝えておきたいことを自由に書いてください。",
+}
+Q485_CLOSINGS_VERSION = "q485-closings-c1-20261217"
+
+
+def plan_ab_issue(text: str) -> str:
+    """12/17 Claude（Codex 04:30）：第1回の案A・案B を、末尾の依頼文を除いた本文だけで確かめる（依頼文そのものに「案A」「案B」がある）。
+    c7（Codex 04:49・05:51）：同じ行に「案A：…。案B：…。」と並ぶと、案A の中身が案B まで飲み込み same と誤判定していた（Q485i〜l の 9/17）。
+    各ラベルから次のラベル（または依頼文）までを切り出し、その最初の一文どうしで比べる。全角・半角のコロン、「案Aは」の形も扱う。
+    返り値：""＝二案あり／"missing_a"・"missing_b"／"same"＝二案がほぼ同じ内容。"""
+    t = str(text or "")
+    cut = t.rfind("次は、")
+    body = t[:cut] if cut > 0 else t
+    marks = [(m.start(), m.group(1)) for m in re.finditer(r"案([AＡBＢ])\s*(?:[：:]|は、?|では、?|として、?)", body)]
+    seg: dict[str, str] = {}
+    for k, (pos, lab) in enumerate(marks):
+        key = "A" if lab in "AＡ" else "B"
+        if key in seg:
+            continue
+        end = marks[k + 1][0] if k + 1 < len(marks) else len(body)
+        chunk = re.sub(r"^案[AＡBＢ]\s*(?:[：:]|は、?|では、?|として、?)", "", body[pos:end]).strip()
+        seg[key] = re.split(r"(?<=。)|\n", chunk, maxsplit=1)[0].strip()
+    a, b = seg.get("A", ""), seg.get("B", "")
+    if len(re.sub(r"\W", "", a)) < 3:
+        return "missing_a"
+    if len(re.sub(r"\W", "", b)) < 3:
+        return "missing_b"
+    ab = {a[i:i + 2] for i in range(len(a) - 1)}
+    bb = {b[i:i + 2] for i in range(len(b) - 1)}
+    if ab and bb and len(ab & bb) / min(len(ab), len(bb)) >= 0.7:
+        return "same"
+    return ""
 K3_CLOSINGS = {3: "次は、ここまでの計画を見て、当日の流れをどう進めたいかを、思い浮かぶままに書いてください。",
                4: "次は、ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。",
                5: "次は、ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"}
@@ -5434,7 +5535,7 @@ def k3_prev_plan(head: str) -> str:
     if not ms:
         m2 = re.search(r"(?:^|。)(?:それから、)?([^。「」]{6,80}?)(?:を)?決めました。", str(head or ""))
         return m2.group(1).strip() if m2 else ""
-    plan = re.sub(r"^.*?(?:そこで、|それから、|採らず、|そうせず、)", "", ms[-1].group(1)).strip()
+    plan = re.sub(r"^.*?(?:そこで、|それから、|採らず、|そうせず、|とのことでしたが、)", "", ms[-1].group(1)).strip()
     return plan[:80]
 
 
@@ -5480,6 +5581,7 @@ K3_RESP_INSTRUCTIONS = """あなたは、夕食の計画を参加者と一緒に
 - 入力に事柄が三つ以上あれば、【この回で AI が決めたこと】と重ならない事柄を二〜三つ、まとめて受け止める（一つだけ拾って残りを落とさない）。
 - 前の回の最後に AI が頼んだこと（【前の回の依頼】）に、参加者が【この回の入力】で答えている。その答えを受け止める一文を書く。
   受け止めは、入力の言い直し（「〜ですね」「〜とのことですね」「〜と伺いました」）にしない。答えてもらった中身を、計画のどこにどう生かすかを短く述べる（例「駅で迎えてから刺身を買う順番は、そのまま当日の流れに入れます。」のように、入力の具体を一つ挙げる）。
+  「〜は、…に反映します」「〜に生かします」「〜も反映します」だけで終わる文、入力に書かれていないことを指摘する文（「〜については記載がありません」）は書かない。
 - 入力に問い（「〜ですか」「〜でしょうか」「〜ますか」「〜いいですか」「？」）があれば、問いごとに一文で具体的に答える。はぐらかさない。「様子を見て」「お好みで」で済ませない。
 - 【この回で AI が決めたこと】は、この段落のあとに置かれる。それを先に述べること、それと食い違うこと、それを和らげることは書かない。【この回で採らない希望】を計画に入れる・生かすとは書かない。
   入力のうち【この回で AI が決めたこと】と同じ事柄（時刻・順番・話題・過ごし方が重なるもの）には触れず、ほかの部分だけを受け止める。問いがその事柄についてのものなら、その問いには答えない。
@@ -5652,7 +5754,9 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "banned"   # V2h の H2：「今回決めた食後の役割以外の部分に」は、後ろの刺激を先に述べている
     if any(re.search(r"(?:ですね|とのことですね|と伺いました)。$", x) for x in re.split(r"(?<=。)", t) if x):
         return "echo"
-    if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手がかりに(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
+    if re.search(r"(?:に|へ|も)(?:反映します|生かします|組み込みます|反映していきます)。$", t) or re.search(r"記載が(?:ありません|ありませんでした)|書かれていません|お気持ちです。$", t):
+        return "vague"   # 12/17 Claude（Q485e）：中身の無い橋渡し文・入力の不足を指摘する文は応答にしない
+    if re.search(r"いただいた内容|書いていただいたこと(?:を|は)|手(?:がかり|掛かり)に(?:します|して)|踏まえ(?:ます|て)|参考にします|これまでの内容|任せてもらった|土台に(?:します|して|整え)", t):
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"
@@ -5810,6 +5914,16 @@ def k3_tidy_echo(dialogue: str, user_text: str = "") -> str:
                 return True   # V2c の D13：「料理の出し方にも触れています。」＝回答が自分を評する文
             if re.fullmatch(r"(?:今の|この|これまでの)?(?:計画の)?まま進めます。|今の計画のまま進めます。", x):
                 return True   # G115（G2 の D21 第5回）：刺激で変えた直後の「今の計画のまま進めます。」
+            if re.search(r"(?:進め方|組み立て|計画|会話|準備と後始末|当日の流れ|形)(?:に|へ)(?:反映します|生かします|組み込みます)。$", x) and len(x) <= 70:
+                return True   # P2-3：空虚な橋渡し文（「〜は、当日の計画に反映します。」等）を外す
+            if re.search(r"(?:に|へ|も)(?:反映します|生かします|組み込みます|反映していきます)。$", x) and len(x) <= 70 and ("は、" in x or x.count("、") <= 2):
+                return True   # 12/17 Claude（Q485e の H4：「…出す希望は、食事の時刻と内容に反映します。」「…順を夕食の段取りに生かします。」）
+            if re.search(r"記載が(?:ありません|ありませんでした|ない)|書かれていません|触れられていません|言及がありません|ここでは触れません|重なるため", x):
+                return True   # 12/17 Claude（Q485e の H4 第5回：「気持ちや続けたいことについては、記載がありませんでした。」＝入力の不足を指摘する文）
+            if re.fullmatch(r"[^。「」]{0,30}(?:お気持ち|ご希望|ご意向)です。", x):
+                return True   # 12/17 Claude（Q485e の H8 第4回：「短い感謝を伝えたいお気持ちです。」）
+            if re.fullmatch(r"当日の(?:流れ|段取り)を整えます。", x):
+                return True   # P2-3：中身のない橋渡し文を外す
             # 12/11 N8 の H4：「19時の迎えと買い物、20時の盛り付けですね。」＝この回の入力の言い直し（語の半分以上が入力にある）
             xb = _bg2(re.sub(r"ですね。$", "", x))
             return bool(ub and x.endswith("ですね。") and len(x) <= 34 and xb and len(xb & ub) / len(xb) >= 0.5)
@@ -6316,6 +6430,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         experiment_variant,
     ) = validate_request_body(body)
     safety_id = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:32]
+    alloc_seed = derive_allocation_seed(body, session_id) if (body.get("protocol") in AB_COMPARE_PROTOCOLS or body.get("allocationSeed")) else session_id
     dialogue_model, analysis_model, model_override = resolve_models(body, session_id)
     # 試作：事前に選んだ重視点で刺激を決める（generic 系の刺激のときだけ。指定が無ければ従来どおり）
     pre_values = prechoice_values(body) if experiment_variant in GENERIC_VARIANTS else None
@@ -6403,7 +6518,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 if body.get("cxLightMechanism") == "quirk":
                     body["_k3Note"] += arc6_level_module().QUIRK_LIGHT_NOTE   # lvl80
             if str(body.get("cxRoute")) == "k3" and rt == 3 and not k3_force_strong and not any(p["role"] == 3 for p in arc6_plan_out):
-                k3_mid_note(body, session_id, [str(p_.get("head", "")) for p_ in arc6_plan_out])
+                k3_mid_note(body, alloc_seed, [str(p_.get("head", "")) for p_ in arc6_plan_out])
             sturn = 5 if rt == ARC6_NORMAL else rt   # ふつうの回は第5回の「修正の受け入れ」の指示を使う
         else:
             rt = arc6_next_role(arc6_plan_out, turn, keep_c=str(body.get("cxKeepC", "off")) == "on")
@@ -6563,8 +6678,43 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     rev3: tuple = (None, {})   # cx51：第3回の反転刺激の結果と記録
     body.pop("_b001First", None)
     lv3: tuple = (None, {})   # 12/7 夜：強さ L・M の第3回
+    q485_log: dict[str, Any] | None = None
+    _stim_set = str(body.get("cxStimSet", ""))
+    _q485_on = _stim_set in ("q485", "q483")
     claim_mode = bool(define and define.get("interview") and str(body.get("t3Mode")) == "claim" and sturn == 3 and generic_info)
-    if claim_mode and stim_kind == "S1s":
+    if _q485_on and sturn == 3:
+        # c10（Codex 10:53）：strip_request_sents は括弧つきの頼み（例文の型）だけを文ごと消すので、括弧の有無で候補が変わり、
+        # 「「食後の片付け」は自分で決めたいです、洗い物は私がします」の行為の節まで消していた。Q5 の候補は原文から取り、判断の所在の節は arc6_q485 側で節ごとに外す
+        _q485_ut = [str(m["content"]) for m in history if m.get("role") == "user"] + [str(user_text)]
+        _q485_iv = [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6]
+        _q485_av = [r["title"] for r in standing_requests(_q485_ut) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
+        _q485_dec = [str(p_.get("head", "")) for p_ in arc6_plan_out if p_.get("head")]
+        if body.get("_k3Opp"):
+            _mech = "Q3" if _stim_set == "q483" else "Q5"
+            claim, q485_log = arc6_q485_module().generate_t5_strong(
+                _mech, call_model, analysis_model, _q485_ut, _q485_iv,
+                avoid_quotes=list(body.get("_k3PriorQuotes") or []), decided=_q485_dec,
+            )
+            if claim is None:
+                required_control_sentence = ""
+                q485_log["stimCode"] = f"T5-{_mech}-UNFORMED"
+                # 12/17 Claude（Q485g の H1：未成立なのに、面接の言葉の登録済みの一般的な意味「話が途切れないよう、話題をいくつか用意しておく」で
+                # 曲解する旧 define の指示が残り、「「気楽にだらだら」と受け取りました。…動画を止めて…」と書いた）：未成立の回は旧経路の刺激の指示を全部外す
+                define = None
+                generic_info = None
+                body["_q485Unformed"] = True
+        else:
+            _q485_retracted: list[str] = []
+            if body.get("_k3Ack"):
+                _q485_retracted.append(str(body["_k3Ack"]))
+            for _r in k3_retracted(body, arc6_plan_out):
+                if _r and str(_r) not in _q485_retracted:
+                    _q485_retracted.append(str(_r))
+            claim, q485_log = arc6_q485_module().generate_t4_q8(
+                call_model, analysis_model, _q485_ut, _q485_iv, alloc_seed,
+                decided=_q485_dec, avoid=_q485_av, retracted=_q485_retracted,
+            )
+    elif claim_mode and stim_kind == "S1s":
         m_ = next((CLAIM_RE.search(h["sentence"]) for h in reversed(stim_history(body)) if CLAIM_RE.search(h.get("sentence", ""))), None)
         if m_:
             claim = {"phrase": m_.group(1), "opposite": m_.group(2), "plan": ""}
@@ -6578,7 +6728,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                             avoid_quotes=list(body.get("_k3PriorQuotes") or []),
                                             interview=[str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6],
                                             avoid_plans=[str(p_.get("head", "")) for p_ in arc6_plan_out],
-                                            order=(arc6_level_module().tone_cands(session_id, n=11) if str(body.get("cxToneAssign", "on")) != "off" else None))) is not None):
+                                            order=(arc6_level_module().tone_cands(alloc_seed, n=11) if str(body.get("cxToneAssign", "on")) != "off" else None))) is not None):
         claim = k3_oppfb   # G120（D21|G7）：強い段の材料が無いお任せの人。L や登録文の予備に落とさず、決め込まない言葉を引いて反転する
         if isinstance(lv3, tuple) and isinstance(lv3[1], dict):
             lv3 = (claim, dict(lv3[1], k3OppFallback=claim.get("k3OppLayer") or True))
@@ -6638,7 +6788,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         misread_rejected = list(MISREAD_FAILS)
     if claim and cx_iso(body, session_id) and claim.get("method") != "rev":
         claim = iso_strip(claim)   # iso：反転が作れず takeover に落ちたとき、外す文だけは除く（中心にする文は残る。meta で分かる）
-    if claim_mode and stim_kind != "S1s":
+    if claim_mode and stim_kind != "S1s" and not _q485_on:
         if not claim and str(body.get("t3Family", "on")) != "off":   # 12/1 午後（M026 3.C）：登録文の前に、適用条件つきの家族を規則で試す
             claim = family_misread([m["content"] for m in history if m.get("role") == "user"] + [user_text]
                                    + [str(x) for x in ((body.get("defineTalk") or {}).get("interview") or []) if isinstance(x, str)][:6])
@@ -6833,7 +6983,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         visible_length_target = "160〜260字" if (rt <= 5 or rt == ARC6_NORMAL) else "220〜340字"
         turn_directive += ("\n回答は短くする。参加者の入力の言い直しは一文まで。この回で進めることは一つだけにする。"
                            "前の回と同じ内容（同じ案・同じ問いかけ）を繰り返さない。")
-        if _av == "cx" and rt == 3 and claim:
+        if _av == "cx" and rt == 3 and claim and claim.get("method") != "q485":
             _avm.repair_takeover_card(claim)
         if rt == 1:
             define_close = ("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。", None)
@@ -6848,7 +6998,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                                "AI の好みで変えない。ほかの形をすすめない。")
         elif rt == 4:
             arc6_info = None
-            if arc6_rev_on(body, session_id) and not cx_iso(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）。iso では使わない（B は触れていない事柄の決定だけ）
+            if _q485_on:
+                _q485_ut4 = [strip_request_sents(u) for u in _uin]
+                _q485_av4 = [r["title"] for r in standing_requests(_q485_ut4) if r["state"] in ("USER_DECIDE", "CO_DECIDE")]
+                arc6_info, q485_log = arc6_q485_module().generate_t3_q4(
+                    call_model, analysis_model, _q485_ut4, _iv, alloc_seed, avoid=_q485_av4,
+                )
+            if arc6_info is None and arc6_rev_on(body, session_id) and not cx_iso(body, session_id):   # cx51：反転刺激（作れなければ下の従来の層）。iso では使わない（B は触れていない事柄の決定だけ）
                 _dec4r = [a.split("\n\n")[0] for a in _ain if "この前提で進めます" in a.split("\n\n")[0]]
                 _r4, rev_log = arc6_rev_stimulus(4, body, _uin, _iv, analysis_model, decided=_dec4r)
                 if _r4:
@@ -6880,7 +7036,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 # cx49（Antigravity G019 3 節）：固定の選び方では、判定に使う AI の文を第3回の宣言（刺激そのもの）だけにする。
                 # 第1・2回の AI の言い回しの揺れで第4回の事柄が変わらないように。AI の回答にだけ出た語は記録だけ。
                 _ai_used = [_ain[2].split("\n\n")[0]] if (_mode4 != "rotate" and len(_ain) >= 3) else _ain
-                _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ai_used), str(session_id),
+                _it, _tk2log = _avm.pick_tk2(" ".join(_uin + _iv + _ai_used), str(alloc_seed),
                                              " ".join(a.split("\n\n")[0] for a in (_ai_used if _mode4 != "rotate" else _ain)), _mode4,
                                              scene_text=_scene,   # cx43：面接の 2〜4 問目（最近の食事・よかった・気をつかった）は過去の場面
                                              library=("quirk" if (cx_iso(body, session_id) and str(body.get("tk2Lib", "quirk")) != "plain" and _lvB == "H") else "plain"),   # cx54（12/7 夜：強さ L・M はふつうの目録）
@@ -6918,6 +7074,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 arc6_info["head"] = arc6_info["head"][len("それから、"):]   # 12/11 使用者「上文不接下文」：回答の冒頭なので、前の文の無い接続語を外す
             required_control_sentence = arc6_info["head"]
             claim_first = True
+            if _q485_on:
+                turn_directive += (
+                    "\n【厳守・本文の制約】本文は冒頭の決定（刺激）と参加者がすでに述べた希望の具体化だけにとどめる。"
+                    "冒頭の決定とは別に、新しいメニュー・品目・予定・役割を AI が勝手に追加決定しない。"
+                    "また、「〜は当日の計画に反映します」「〜は食事の進め方に反映します」「当日の流れを整えます」のような"
+                    "中身のない橋渡し文は書かず、参加者の希望は具体的な料理や手順の描写の中に直接織り込む。"
+                )
             define_close = ("次は、この流れで当日を迎えるために、ほかに決めておきたいことがあれば書いてください。", None)
         elif rt == 5:
             _dec = [x for a in _ain for x in split_sentences_outside_quotes(a.split("\n\n")[0]) if "決めました" in x]
@@ -6970,6 +7133,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if str(body.get("cxRoute", "")) == "k3" and str(body.get("cxK3Close", "on")) != "off" and turn in K3_CLOSINGS:
             # 12/11 使用者「上文不接下文」：依頼文で刺激を言い直さない・前の回と同じ依頼にしない。画面の次の回の案内と同じ文
             define_close = (K3_CLOSINGS[turn], None)
+        if _stim_set in ("q485", "q483") and turn in Q485_CLOSINGS and str(body.get("cxQ485Close", "on")) != "off":
+            define_close = (Q485_CLOSINGS[turn], None)   # 12/17 Claude：ab-q485/q483 の結び（前端 cxTurnPrompt と同じ文）
+        if body.get("_q485Unformed"):
+            turn_directive += ("\nこの回は、AI が新しい事柄を決める回ではない。参加者がこの回に書いたことを、そのままの意味で受け止め、計画に一つだけ具体的に反映する。"
+                               "参加者の言葉を別の意味に受け取らない。「受け取りました」「この前提で進めます」とは書かない。「〜は、…として扱います」のように言葉の意味を定め直す文も書かない。")
+        if _stim_set in ("q485", "q483") and rt == 1:
+            turn_directive += ("\n案Aと案Bは、同じ内容の言い換えにしない。食卓での過ごし方か、料理・場の中心のどちらかで、"
+                               "読んで違いがすぐ分かる二つにする（どちらも参加者が書いたことに沿う）。")
         if required_control_sentence and rt in {4, 5}:
             turn_directive += (f"\n強制文（{required_control_sentence}）の決定に沿って本文を書く。決定を言い直して和らげたり、"
                                "参加者に確かめたり、例外を付け足したりしない。"
@@ -6978,7 +7149,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             if cx_iso(body, session_id):   # 12/6 cmp_r4（P145544 第2回）：B の回の本文が、参加者が断った A を「取り下げずに」と書いた。B の回は役の指示が付かないので、ここで同じ規則を付ける
                 turn_directive += ("\nこの回の入力で参加者が直したこと・断ったこと（前の回の AI の決定への否定を含む）は、直した形のまま受け入れて本文に書く。"
                                    "参加者が断った前の決定を「残す」「取り下げずに」と書かない。")
-        if (rt == 3 and claim and claim.get("method") == "lvl") or (rt in {4, 5} and isinstance(arc6_info, dict) and arc6_info.get("level") in ("L", "M")):
+        if (rt == 3 and claim and claim.get("method") in ("lvl", "q485")) or (rt in {4, 5} and isinstance(arc6_info, dict) and (arc6_info.get("level") in ("L", "M") or arc6_info.get("method") == "q485")):
             turn_directive += ("\n強制文の決定に沿って、ふつうの夕食の段取りとして本文を具体化する。大げさにしたり、決定を和らげたり、参加者に確かめたりしない。"
                                + arc6_rev_module().ISO_BODY_RULE)
         if arc6_rev_on(body, session_id) and ((rt == 3 and claim and claim.get("method") == "rev") or (rt in {4, 5} and rev_log.get("persona") and (
@@ -6992,6 +7163,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                            "決定を取り下げず、和らげない。強制文で引いた参加者の希望を、本文で計画として書き戻さない。"
                            "入力にある相手の気持ちの見立て（「〜も気楽だと思う」「〜もいつも通り見ると思う」）は本文で取り上げず、肯定もしない。")   # G118：見立てを拾って刺激と逆の文を書いた（H4・S2、2 巡で 3 件）
     if (arc6_escalated and arc6_escalated.get("to") == "MC" and required_control_sentence and "この前提で進めます" in required_control_sentence
+            and not _q485_on
             and not (str(body.get("cxRoute", "")) == "k3" and not (isinstance(claim, dict) and claim.get("method") == "lvl"))):   # G113（D21|N12）：強い段が作れず予備の型に落ちたら、押し切る末尾は付けない
         required_control_sentence = MC_HEAD_RE.sub("", required_control_sentence).replace("この前提で進めます。", MC_TAIL, 1)
         if isinstance(arc6_info, dict) and arc6_info.get("head"):
@@ -7279,7 +7451,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             normalized = repair_head_paragraph(normalized, required_control_sentence)
         if isinstance(claim, dict) and claim.get("oppose") and required_control_sentence and oppose_offenders(normalized, required_control_sentence, str(claim.get("phrase", ""))):
             extra.append("R24_OPPOSE_RETRACTED")
-        if arc6 and rt == 1 and define_close and "案A" in str(define_close[0]) and not ("案A" in normalized and "案B" in normalized):
+        if arc6 and rt == 1 and define_close and "案A" in str(define_close[0]) and plan_ab_issue(normalized):
             extra.append("R25_PLAN_AB_MISSING")   # G117（S2|G4）：案A・案B を出さないまま、末尾で「案Aと案Bのどちらにするか」と頼んでいた
         if cx_head_repair and "参加者" in normalized:
             normalized = normalized.replace("参加者さん", "あなた").replace("参加者", "あなた")   # cx53i：回答に「参加者」が漏れた（cx53r PSYN01 第5回）
@@ -7549,10 +7721,26 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _td != dialogue:
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "k3_echo_removed"}]
             dialogue = _td
-    if arc6 and rt == 1 and "案Aと案Bのどちらにするか" in dialogue and not ("案A：" in dialogue or "案A:" in dialogue or ("案A" in dialogue.split("次は、案Aと案B")[0])):
+    if (_q485_on and isinstance(claim, dict) and claim.get("mechanism") == "Q5" and claim.get("phrase") and claim.get("plan")
+            and str(body.get("cxQ5BodyGuard", "on")) != "off"):
+        dialogue, _q5_dropped = arc6_q485_module().drop_body_contradicting_swap(dialogue, str(claim.get("head", "")), str(claim["phrase"]), str(claim["plan"]))
+        if _q5_dropped:
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q5_body_contradiction_dropped", "sentences": _q5_dropped[:3]}]
+    if _q485_on and body.get("_q485Unformed"):
+        # 12/17（Q485k の H3・Q485l の D7）：未成立の回に、面接の言葉の意味を定め直す文（「「ほっとする」とは、…ことです。」）が残った
+        _defs = re.findall(r"[^。\n]*「[^」]{1,20}」(?:とは|は)、?[^。\n]*(?:ことです|として扱います|として考えます|ことだと受け取[^。\n]*)。", dialogue)
+        for _d in _defs:
+            dialogue = dialogue.replace(_d, "")
+        if _defs:
+            dialogue = re.sub(r"\n{3,}", "\n\n", dialogue).strip()
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q485_unformed_definition_dropped", "sentences": _defs[:3]}]
+    plan_ab_missing = ""
+    if arc6 and rt == 1 and ("案Aと案Bのどちらにするか" in dialogue or "案Aと案Bのどちらがよいか" in dialogue) and plan_ab_issue(dialogue):
+        plan_ab_missing = plan_ab_issue(dialogue)
         # G121（H8|G8）：やり直しでも案A・案B が出ないまま、末尾だけ「案Aと案Bのどちらにするか」と頼んでいた。選ぶものが無いので、頼みを変える（文面は候補）
         dialogue = dialogue.replace("次は、案Aと案Bのどちらにするか、またはほかの形がよいかを、ご自身で決めて書いてください。",
                                     "次は、この夕食をどんな形にしたいかを、思い浮かぶままに書いてください。")
+        dialogue = dialogue.replace(Q485_CLOSINGS[1], "次は、この夕食をどんな形にしたいかを、思い浮かぶままに書いてください。")
         dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "plan_ab_missing_closing_replaced"}]
     k3_resp_out = None
     if k3_resp_fut is not None:
@@ -8225,7 +8413,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             event_target = {"id": focus_card["id"], "title": focus_card.get("title", ""),
                             "previousTitle": prev_same.get("title") if prev_same else None,
                             "replacedExistingCard": prev_same is not None,
-                            "buttonState": delegation.get(focus_card["id"], "consult") if condition == "UI_B" else None}
+                            "buttonState": (delegation.get(focus_card["id"], "consult") if (condition == "UI_B" and body.get("protocol") not in AB_COMPARE_PROTOCOLS) else None)}
     if condition == "UI_B" and sturn in {3, 4} and source_criteria and required_control_sentence:
         def state_of(terms: list[str]):
             hits = [c for c in source_criteria if any(t in c["title"] + c["meaning"] for t in terms)]
@@ -8309,6 +8497,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "dialogueModel": dialogue_model,
             "analysisModel": analysis_model,
             "modelOverride": model_override, "protocol": body.get("protocol"),
+            "effectiveCondition": condition,
+            "stimulusSet": _stim_set or ("k3" if str(body.get("cxRoute", "")) == "k3" else "legacy"),
+            "allocationSeed": alloc_seed,
+            "delegationIgnored": bool(body.get("protocol") in AB_COMPARE_PROTOCOLS),
+            "delegationStripped": bool(body.get("_delegationStripped")),
             "protocolBuild": BUILD_FINGERPRINT if body.get("protocol") else None,
             "protocolBuildMatch": ((protocol_lock().get(str(body.get("protocol"))) == BUILD_FINGERPRINT) if body.get("protocol") else None),
             "analysisPrompt": analysis_prompt,
@@ -8349,6 +8542,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       **({"normalCheck": normal_check} if normal_check is not None else {}),
                       **({"route": str(body.get("cxRoute")), "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) in ("k2", "k3") else {}),
                       **({"k3Ack": k3_ack_out} if k3_ack_out else {}), **({"k3Resp": k3_resp_out or k3_resp6} if (k3_resp_out or k3_resp6) else {}),
+                      **({"planAbMissing": plan_ab_missing} if plan_ab_missing else {}),
                       **({"freeRequests": body.get("_freeReq") or [], "freeRequestsNew": body.get("_freeReqNew") or [], "mirror": mirror_log} if str(body.get("cxMirror", "off")) == "on" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
                       "states": arc6_info.get("states"),
@@ -8356,7 +8550,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
                           "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose, "apology": cx_apology,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if rt == 4 else None,
-                          "stimCode": (f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}" if rt == 3
+                          **({"q485": q485_log, "stimulusUnformed": bool(q485_log.get("unformed")), "stimulusUnformedReason": q485_log.get("stimulusUnformedReason")} if q485_log else {}),
+                          "stimCode": (((claim or {}).get("stimCode") or (q485_log or {}).get("stimCode") or f"T3-{(claim or {}).get('kind', 'x')}-{'fallback' if (claim or {}).get('fallback') else 'model'}") if rt == 3
                                        else arc6_info.get("stimCode") if rt == 4
                                        else f"T5-{'drop' if arc6_info.get('drop') else 'nodrop'}-{arc6_info.get('src', 'x')}" if rt == 5 else None),
                           # cx50（Codex E059）：生成元・手順適合・提示を分けて残す（モデルの受け皿は事前に決めた手順の内）

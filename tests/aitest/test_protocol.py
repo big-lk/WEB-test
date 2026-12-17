@@ -13,7 +13,7 @@ from api.aitest import core as c   # noqa: E402
 
 body = {"sessionId": "P20261209A", "protocol": "main-v1", "turn": 3, "userText": "x", "history": [],
         "model": "gpt-5.4-nano", "tk2Force": "topic_host", "cxStrength": {"A": "H", "B": "H", "C": "H"}, "cxCompact": "on",
-        "condition": "UI_A", "analysisPrompt": "v1", "defineTalk": {"x": "a", "frame": "F2", "interview": ["1"]}, "streamEarly": True}
+        "condition": "UI_B", "analysisPrompt": "v1", "defineTalk": {"x": "a", "frame": "F2", "interview": ["1"]}, "streamEarly": True}
 out = c.apply_protocol(body)
 assert out["model"] == "claude-haiku-5-5" and "tk2Force" not in out and "cxCompact" not in out, out
 assert out["cxStrength"] == {"A": "M", "B": "M", "C": "M"} and out["cxRepeat"] == "on" and out["cxIso"] == "on"
@@ -28,6 +28,10 @@ assert c.apply_protocol({"sessionId": "x"}) == {"sessionId": "x"}
 c.apply_protocol({"sessionId": "P20261209A", "turn": 1})   # protocol なしで来たら外れる
 assert not c._privileged("P20261209A")
 c.apply_protocol(dict(body))
+try:   # 12/16：固定の条件と違う条件を送ったら、上書きせずに止める（P23）
+    c.apply_protocol(dict(body, condition="UI_A")); raise SystemExit("condition conflict must fail")
+except c.ExperimentError:
+    pass
 try:
     c.apply_protocol({"sessionId": "x", "protocol": "nope"}); raise SystemExit("unknown protocol must fail")
 except c.ExperimentError:
@@ -68,7 +72,7 @@ try:
     c.apply_protocol({"sessionId": "P2026", "protocol": "dev"}); raise SystemExit("dev must need a test id")
 except c.ExperimentError:
     pass
-assert c.PROTOCOL_FORMAL == "main-v2" and len(c.BUILD_FINGERPRINT) == 10
+assert c.PROTOCOL_FORMAL == "ab-q485" and len(c.BUILD_FINGERPRINT) == 10   # 12/16：推奨の第一候補は ab-q485（?protocol=main は main-v2 のまま）
 print("OK protocol")
 
 # run_two_ais を偽の応答で通す（正式の番号＋protocol）。内容は見ず、名前・型の誤りが無いことと、cx の経路に入ったことだけを見る。

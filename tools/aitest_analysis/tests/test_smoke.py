@@ -9,8 +9,9 @@ def run(cond, **kw):
     return info, table, qa
 
 def test_transitions_recovered_both_ui():
+    # 12/16（Codex）：aoi_layout の無い記録の読解区間は無効（missing_dynamic_layout）。指標の復元はパッチ版で見る
     for cond in ("UI_A", "UI_B"):
-        info, table, qa = run(cond)
+        info, table, qa = run(cond, patched=True)
         assert qa["sync"]["ok"], qa["sync"]
         r = table[table.toi == "reading"].set_index("turn")
         for k, v in info["truth_transitions"].items():
@@ -26,7 +27,7 @@ def test_validation_flags_static_layout_and_no_errors():
     assert not codes, codes
 
 def test_summary():
-    info, table, qa = run("UI_B")
+    info, table, qa = run("UI_B", patched=True)
     s = participant_summary(table)
     assert s["n_base"] == 2 and s["n_post"] == 2 and s["delta_log_transitions"] > 0
 
@@ -38,6 +39,13 @@ def test_patched_dynamic_layout():
         for k, v in info["truth_transitions"].items():
             assert r.loc[k, "ans_panel_transitions"] == v
         assert not [i for i in qa["issues"] if i["level"] == "error"], qa["issues"]
+
+def test_static_layout_marks_toi_invalid():
+    """12/16：aoi_layout の無い古い記録は、固定の矩形で数えず、読解区間を無効として残す。"""
+    info, table, qa = run("UI_A")
+    r = table[table.toi == "reading"]
+    assert len(r) and (~r.toi_valid).all() and set(r.toi_invalid_reason) == {"missing_dynamic_layout"}
+
 
 def test_buttons_are_not_panel_text():
     # v0.2：UI B のボタン行への注視は PANEL（カード本文）ではなく PANEL_BUTTONS に入る
@@ -88,7 +96,7 @@ def test_prolab_raw_convert_roundtrip():
 
 def test_reading_extras_present():
     """追加の指標：読解区間の行に、焦点のカードへの注視と注視の並びが入る。"""
-    info, table, qa = run("UI_B")
+    info, table, qa = run("UI_B", patched=True)
     r = table[table.toi == "reading"]
     assert {"target_card", "gaze_sequence", "card_dwell_1"} <= set(r.columns), list(r.columns)
     assert r.gaze_sequence.astype(str).str.len().gt(0).all()

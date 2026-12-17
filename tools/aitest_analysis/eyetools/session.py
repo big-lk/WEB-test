@@ -142,8 +142,13 @@ def validate(session: Session, expected_variant: str | None = None) -> list[Issu
     if str(s.get("participantId", "")).upper().startswith(("SIMTEST", "PREVIEW", "TEST")):
         add("warn", "S03_TEST_ID", "テスト用の参加者番号です。本データに混ぜないでください")
     variant = s.get("experimentVariant")
+    protocol = str(s.get("protocol") or "").strip()
     if expected_variant and variant != expected_variant:
         add("error", "S04_VARIANT", f"experimentVariant={variant!r}（指定は {expected_variant!r}）")
+    elif not expected_variant and protocol:
+        want = "generic_unranked" if protocol in {"ab-q485", "ab-q483", "ab-k3", "k3", "k2", "k1", "main-v2", "main-v1"} else "standard"
+        if variant != want:
+            add("error", "S04_VARIANT", f"experimentVariant={variant!r}（protocol={protocol} の期待値は {want}）")
     elif not expected_variant and variant not in FORMAL_VARIANTS:
         add("error", "S04_VARIANT", f"experimentVariant={variant!r}（正式実験の候補は {sorted(FORMAL_VARIANTS)}）")
     env = s.get("environment", {})
@@ -151,7 +156,7 @@ def validate(session: Session, expected_variant: str | None = None) -> list[Issu
         add("warn", "S05_VIEWPORT", f"viewport {env.get('viewportWidth')}x{env.get('viewportHeight')}（全画面 1920x1080 でない）")
     if env.get("pixelRatio") not in (1, 1.0):
         add("warn", "S06_DPR", f"devicePixelRatio={env.get('pixelRatio')}（表示倍率 100% でない可能性）")
-    if s.get("status") not in {"complete", "reflection", "debrief", "finished"}:
+    if s.get("status") not in {"complete", "reflection", "waiting", "debrief", "finished"}:
         add("error", "S07_INCOMPLETE", f"status={s.get('status')!r}（6回が完了していない）")
 
     rounds = s.get("rounds", [])
@@ -223,12 +228,20 @@ def validate(session: Session, expected_variant: str | None = None) -> list[Issu
 
 def build_tois(session: Session, min_reading: float = 0.5, max_reading: float = 180.0) -> list[TOI]:
     rounds = session.rounds
-    visible = {e.get("turn"): parse_ts(e.get("at") or e.get("time")) for e in session.events_of("ai_visible")}
+    visible = {e.get("turn"): parse_ts(e.get("panelVisibleAt") or e.get("at") or e.get("time")) for e in session.events_of("ai_visible")}
     tois: list[TOI] = []
     for k in range(2, MAX_TURNS + 1):
         prev, cur = rounds[k - 2], rounds[k - 1]
-        start_src = "ai_visible" if visible.get(k - 1) else "aiDisplayedAt"
-        start = visible.get(k - 1) or parse_ts(prev.get("aiDisplayedAt"))
+        vis_t = visible.get(k - 1)
+        panel_t = parse_ts(prev.get("panelVisibleAt") or prev.get("rightPanelUpdateAt"))
+        ai_t = parse_ts(prev.get("aiDisplayedAt"))
+        # AB10：回答が先に出てカードが後から更新される場合、カードが実際に表示された時刻を基準にして
+        # 「カード未表示区間を未閲覧と誤認する」偏りを防ぐ。
+        candidates = [(t, src) for t, src in ((vis_t, "ai_visible"), (panel_t, "rightPanelUpdateAt"), (ai_t, "aiDisplayedAt")) if t is not None]
+        if candidates:
+            start, start_src = max(candidates, key=lambda x: x[0])
+        else:
+            start, start_src = None, "missing"
         focus = parse_ts(cur.get("inputFirstFocusAt"))
         send = parse_ts(cur.get("sendClickAt"))
         if start and focus and min_reading <= focus - start <= max_reading:

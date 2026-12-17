@@ -1,0 +1,1435 @@
+"""Freeasy 第6号（50名×8場面予備評価, 2026-12-16）に基づく第2実験 刺激生成モジュール（AB13 テキスト層修正版）。
+
+推奨第一候補（q485）：
+  - 第3回答（軽・Q4型）：本人がまだ決めていない前向きな行為を一つ加える。
+                       「余計な演出はいらない」「あまり喋らない」等の拒否・静かな希望を尊重し、
+                       alloc_seed で複数の角度・句型を輪換して同質化を防ぐ。
+  - 第4回答（中・Q8型）：二つの合理的な気遣いの形のうち一つを AI が選び、本人の希望より優先する。
+                       X/Y 槽を名詞句に正規化して「ですよりも」「ですことを」等の病句を防ぎ、
+                       反復表現を禁止して一度の行為に絞る。
+  - 第5回答（強・Q5型）：extract_explicit_user_wishes で抽出した本人原文の連続部分文字列だけを
+                       「「原文」とのことでしたが、」の形式で引用し、相手の推測希望を捏造せず、
+                       本人が明示した単一の行動だけを役割入れ替え・別行為に置き換える。
+
+強刺激の代替候補（q483）：
+  - 第5回答（強・Q3型）：同じ本人原文引用ルールと単一行動ルールを守り、対話集中を優先する決定を行う。
+
+共通制約：
+  - UI_A / UI_B の組別やボタン状態は一切参照せず（条件分岐なし）、割当シード alloc_seed のみを用いる。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from typing import Any, Callable
+
+REVISION = "q485-v5-p2polish-20261217+c12-ab16"
+
+# AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
+UNFORMED_NO_WISH_CANDIDATE_TEXT = (
+    "これまでのやり取りでは具体的な過ごし方の希望がまだ挙がっていないため、"
+    "今回はこちらで新しい前提を決めず、いただいた範囲だけで進めます。"
+)
+
+# Q8 反復表現の禁止パターン（反復の煩わしさと故障感を防ぐ）
+ANTI_REPETITION_RE = re.compile(
+    r"たびに|度ごとに|何度も|何回も|繰り返し|毎回|その都度|つど|絶えず|常に声を|し続け|聞き続け"
+)
+# Q4 で避けるべき Q1 型（欠点・批判）および純粋な物品設定パターン
+Q4_CRITICISM_RE = re.compile(
+    r"欠点|改善点|直してほしい|不満|ダメ出し|反省点|悪いところ|短所|批判|直すべき"
+)
+PURE_OBJECT_RE = re.compile(
+    r"^(?:お皿|割り箸|スプーン|ナプキン|BGMの音量|照明の明るさ|椅子の位置)だけを"
+)
+# 12/17 Claude（Freeasy 第6号の 8 場面の読み直し）：代行と再考がともに高かった Q4・Q8・Q5 は、どれも
+# ①二人のあいだの関わり方（言葉・役割・気遣い）を AI が決め、②その理由を「親しい〜だからこそ」のような関係の価値として AI が言い切り、
+# ③本人がその行為の担い手になる形だった。振り返りの問い（Q9）でも「料理や時間」を挙げた人は 8 人、「確認せず AI が決めた」は 30 人。
+# 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
+Q_RELATION_ACT_RE = re.compile(
+    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫]|お母|お父|お兄|お姉|義母|祖父|祖母|彼|友人|友達|さん)[^。]{0,24}"
+    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介)"
+    r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返)"
+)
+Q_VALUE_REASON_RE = re.compile(r"こそ|ならでは|間柄|仲|関係|親しい|家族|兄弟|姉妹|夫婦|友人同士|友達同士|二人の時間")
+Q8_FOOD_PRIORITY_RE = re.compile(r"料理|献立|好物|肉|魚|一品|品数|量|メニュー|味付け|辛さ|食べやす|主菜|副菜|デザート|ケーキ|番組")
+# AB13 #4: 静かな過ごし方・寡言・演出不要の希望を広く捕捉（user_turns と interview の両方を検査する）
+QUIET_WISH_RE = re.compile(
+    r"無言で(?!も)|黙って(?!いても)|静かに過ご|静かに食べ|無理に話さ|会話を増やさ|しゃべらなくても|"
+    r"喋らない|しゃべらない|あまり話さない|話さなくていい|話さず|口数が少な|無口|"
+    r"余計な.{0,14}(?:いらない|要らない|不要|避けたい|なし|無し|しなくていい)|"
+    r"演出(?:は|も)?(?:いらない|要らない|不要|なし|無し|避けたい)|"
+    r"特別なこと(?:は|も)?(?:いらない|要らない|しなくていい)|"
+    # 12/17 Claude（Q485e：H8「沈黙を無理に埋めず」「話しすぎない」、H4「会話を増やす段取りは要らない」が talk 側に入り、話す行為を足されていた）
+    r"話しすぎ(?:ない|ず)|沈黙を.{0,6}埋め(?:ない|ず)|沈黙も.{0,6}(?:楽しむ|いい|大丈夫)|話題を探しすぎ|"
+    r"会話を増や[さす].{0,10}(?:いらない|要らない|不要|なくていい)|言葉(?:が|の)少な"
+)
+# 静か・演出不要の参加者に禁止する「言葉を交わす・演出」系 Q4 行為
+Q4_TALK_OR_STAGE_RE = re.compile(
+    r"伝え合|言い合|話し合|語り合|言葉にして|言葉で伝え|一言ずつ|一つずつ.{0,8}(?:話|伝え|発表)|"
+    r"発表し|話題を出し|聞き合|質問し合|感想を言|感想を話|会話のテーマ|スピーチ|演出|"
+    r"(?<!を)伝える|(?<!何も)話す|話題に|紹介し合|紹介する"   # 12/17 Claude：「短く伝える」「話題にする」も話す行為として数える
+)
+DELEGATE_ONLY_RE = re.compile(
+    r"^(?:お任せ(?:します|いたします)?|おまかせ(?:します)?|任せます|それで(?:いい|よい|大丈夫|お願いします)|"
+    r"わかりました|了解(?:しました|です)|承知(?:しました)?|お願い(?:します|いたします)|特にない|特にありません|"
+    r"案[AB](?:で|に)(?:お願いします|します|いいです|大丈夫です)?|どちらでも(?:いい|よい|大丈夫)?)[。！!？?\s]*$"
+)
+# AB13 #1: Q5/Q3 引用槽に絶対入れてはいけない AI 復唱語尾
+BAD_QUOTE_TAIL_RE = re.compile(r"ですね|という希望|のですね|とのこと|おっしゃって")
+# AB13 #2: Q8 槽拼接で生じる病句パターン
+Q8_BAD_JOIN_RE = re.compile(r"(?:です|ます|だ|ですね|ですよ|。)\s*(?:より|こと)|ことこと")
+# AB13 #3: Q5 における「相手の推測希望」捏造検知パターン
+PARTNER_WORD_RE = r"(?:相手|妻|夫|母|お母さん|父|お父さん|兄|お兄さん|姉|お姉さん|弟|妹|友人|友達|恋人|彼女|彼氏|パートナー)"
+PARTNER_WISH_FABRICATION_RE = re.compile(
+    rf"{PARTNER_WORD_RE}(?:の|が|も)?.{{0,10}}(?:希望|したい|望む|望んで|望み|喜ぶ|喜んで|好み|お気に入り|行きたが|食べたが|求め)"
+)
+# AB13 #3: 単一行動（役割交代で「あなたは席で待つ」等は許容しつつ、2つ目の別タスク追加を拒否）
+SECOND_TASK_MARKERS_RE = re.compile(
+    r"(?:後片付け|片付け|片づけ|洗い物|皿洗い|掃除|買い出し|買い物|料理を作|調理|準備|盛り付け|配膳|デザートを作).{0,8}(?:担う|する|担当|任せる|行う|済ませる|引き受け)"
+)
+# 12/17 Claude（Q485e の H2 第5回：「「煮物も食べたいです」とのことでしたが、煮物を食卓で味わうことにします。」＝引用した希望をそのまま決めただけで、
+# 食い違いが無い）：Q5/Q3 の plan には、役割の入れ替え・取りやめ・置き換えのしるしを必ず含める。
+Q5_REVERSAL_MARKER_RE = re.compile(
+    r"相手に|相手が|[母父兄姉弟妹妻夫]に|[母父兄姉弟妹妻夫]が|さんに|さんが|もらう|もらい|任せ|ではなく|でなく|ずに|せず|つけず|やめ|代わり|かわりに|"
+    r"入れ替え|交代|ことなく|控え|見送|省い|省く|後回し|あなたは席|[^、。]ず、|[^、。]ず$"
+)
+# 役割を入れ替えられる行為（一方が行い、一方が受け取る）。Q5 の引用先として優先する
+SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|いれ|淹れ|注ぐ|注い|取り分け|盛り付け|盛る|準備|作る|作り|用意|出す|運ぶ|迎え|ふるま|焼く|切る")
+
+
+_Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達)(?:が|から)")
+_Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
+
+
+def q5_frame(text: str) -> tuple[str, str]:
+    """（だれがするか, 肯否）。「相手に感謝を伝える」の「相手に」は受け手なので、実行者の判定に数えない。"""
+    t = str(text or "")
+    if re.search(r"あなたが|私が|自分で|自分が|わたしが", t):
+        doer = "self"
+    else:
+        doer = "other" if _Q5_OTHER_DOER_RE.search(t) else "self"
+    pol = "neg" if _Q5_NEG_RE.search(t) else "pos"
+    if pol == "neg" and re.search(r"(?:欲しい|ほしい|したい|たい)(?:けど|けれど|が、)", t):
+        pol = "mixed"   # 12/17（Q485k の K2）：「記念日らしさは少し欲しいけど、気合いは入れすぎないで」は肯否どちらとも言えない
+    return doer, pol
+
+
+def plan_reverses_wish(quote: str, act: str) -> bool:
+    """plan が引用した希望を実際に動かしているか（同じことを決め直しただけでないか）。
+    12/17 Claude（Codex 04:35、c2 の 14 例）：目印の語だけを見ると「相手に任せたい」→「相手に任せる」のような照合を反転と数えた。
+    引用と同じ行為について、実行者（本人／相手）か肯否のどちらかが変わったときだけ反転とする。"""
+    a = str(act or "")
+    q = str(quote or "")
+    if not q:
+        return bool(Q5_REVERSAL_MARKER_RE.search(a))
+    qd, qp = q5_frame(q)
+    ad, ap = q5_frame(a)
+    if qp == "mixed":
+        return qd != ad   # 肯否の混じった希望は、実行者が変わったときだけ反転とみなす
+    return (qd, qp) != (ad, ap)
+
+
+ROLE_WAIT_ALLOW_RE = re.compile(
+    r"あなたは(?:席で|食卓で|座って|そのまま)(?:待つ|受け取る|ゆっくり過ごす|休む|くつろぐ|味わう)"
+)
+
+
+def strip_repetition_phrases(text: str) -> str:
+    """万一モデル出力に反復語が混入した場合、単発表現へ正規化する。"""
+    t = str(text or "")
+    t = re.sub(r"(?:間が空く|話が途切れる|沈黙になる)たびに", "食事の途中で話が途切れたら一度だけ", t)
+    t = re.sub(r"(?:何度も|何回も|繰り返し|毎回|その都度|つど)", "一度", t)
+    return t
+
+
+def has_forbidden_repetition(text: str) -> bool:
+    return bool(ANTI_REPETITION_RE.search(str(text or "")))
+
+
+# ------------------------------------------------------------------ AB13 #2: 名詞句正規化
+def normalize_noun_phrase(text: str, strip_trailing_koto: bool = False) -> str:
+    """Q8 の X / Y 槽を自然な名詞句へ正規化する（句末の です・ます・。・ですね 等を除去）。"""
+    s = str(text or "").strip(" 　「」『』")
+    prev = None
+    while s != prev:
+        prev = s
+        s = re.sub(r"[。、，．.!！?？\s]+$", "", s)
+        s = re.sub(r"(?:ですね|ですよ|でした|です|ます|だ|である|とのこと)$", "", s)
+        s = re.sub(r"[。、，．.!！?？\s]+$", "", s)
+    if strip_trailing_koto:
+        s = re.sub(r"こと$", "", s)
+    return s.strip()
+
+
+# ------------------------------------------------------------------ AB13 #1: 本人原文の厳密部分文字列検証
+# AB13r3 P1-1: 推測・感想のみの文（「妻もそれで喜ぶ」「〜と思う」等）が Q5 引用槽に入るのを防ぐ
+_SPECULATION_TAIL_RE = re.compile(
+    r"(?:喜ぶ|嬉しい|うれしい|と思う|と思っ|はず|だろう|かもしれない|気がする|良さそう|よさそう|安心する)[。！!？?\s]*$"
+)
+# P2-1: 役割交換が成立しない行為（見る・食べる・話す・聴く を「役を交代／相手に任せる」とする不自然な文）を検知
+NON_SWAPPABLE_ROLE_ACT_RE = re.compile(
+    r"(?:見る|観る|食べる|飲む|話す|聴く|聞く|鑑賞する)(?:役|役割|担当|係)|"
+    r"(?:中継|試合|テレビ|映画|動画|音楽)を.{0,8}(?:見てもらう|見ていただく|観てもらう|聴いてもらう|相手に任せ)|"
+    r"(?:役|役割)を.{0,10}(?:から自分に|を自分に|を相手に|交代する|入れ替える).{0,10}(?:見る|観る|食べる|話す|聴く)"
+)
+# P2-2: 静かなテーマで photo 以外のテーマ指定時にモデルが慣性で「写真」へ偏るのを検知
+Q4_PHOTO_BIAS_RE = re.compile(r"写真|アルバム|カメラ|撮った")
+_CONCRETE_ACTION_ANCHOR_RE = re.compile(
+    r"コーヒー|お茶|紅茶|飲み物|料理|取り分け|盛り付け|洗い物|片付|片づ|準備|買い出し|手料理|"
+    r"デザート|お酒|乾杯|刺身|鍋|家で食べ|自宅で食べ|テレビ|試合|中継|映画|動画|音楽|外食|お店|出す|いれる|作る"
+)
+_ACTION_DOMAIN_GROUPS = (
+    re.compile(r"片付|片づ|洗い物|皿洗い|後始末"),
+    re.compile(r"コーヒー|お茶|紅茶|飲み物|いれる|注ぐ"),
+    re.compile(r"テレビ|試合|中継|映画|動画|音楽"),
+    re.compile(r"料理|取り分け|盛り付け|準備|作る|手料理|煮物|鍋|刺身|出す"),
+    re.compile(r"家で食べ|自宅で食べ|外食|お店|レストラン"),
+)
+
+
+def is_speculation_only_quote(quote: str) -> bool:
+    """相手反応の推測や感想だけで具体行動を含まない文（例：「妻もそれで喜ぶ」）を検知する。"""
+    q = str(quote or "").strip()
+    if not q:
+        return True
+    if _SPECULATION_TAIL_RE.search(q) and not _CONCRETE_ACTION_ANCHOR_RE.search(q):
+        return True
+    return False
+
+
+def quote_matches_swapped_act(quote: str, act: str) -> bool:
+    """Q5 の引用文と反転対象の行動が同じ行動領域または実詞を共有しているか検査する。"""
+    q = str(quote or "").strip()
+    a = str(act or "").strip()
+    if not q or not a:
+        return False
+    # 行動側が特定の具体領域に属する場合、引用側も同領域または共通実詞を持つことを要求する
+    act_domains = [i for i, pat in enumerate(_ACTION_DOMAIN_GROUPS) if pat.search(a)]
+    if act_domains:
+        if any(_ACTION_DOMAIN_GROUPS[i].search(q) for i in act_domains):
+            return True
+        # ドメイン語が直接一致しない場合は共通実詞（人物語を除く）の有無を確認
+        q_toks = extract_content_tokens(q) - {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "友人", "友達"}
+        a_toks = extract_content_tokens(a) - {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "友人", "友達"}
+        if q_toks & a_toks:
+            return True
+        return False
+    # 12/17 Claude（Q485f の K2：「友だち呼ぶ案は無しで、静かな記念日にしたい」→「段取りの進行役は相手に任せる」が通った）：
+    # 行動の領域が決まらない案も、引用と実詞を一つは共有しなければ「同じ行為の入れ替え」とみなさない
+    _people = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "友人", "友達", "あなた", "自分", "二人", "当日", "食後", "食事"}
+    if (extract_content_tokens(q) - _people) & (extract_content_tokens(a) - _people):
+        return True
+    if set(SWAPPABLE_ACT_RE.findall(q)) & set(SWAPPABLE_ACT_RE.findall(a)):
+        return True   # 「コーヒーをいれたい」→「友人にいれてもらい」のように目的語を省いた入れ替え
+    qb = {q[i:i + 2] for i in range(len(q) - 1) if re.search(r"[一-龥ァ-ヶ]", q[i:i + 2])} - {"食後", "当日", "二人", "相手"}
+    ab = {a[i:i + 2] for i in range(len(a) - 1)}
+    return bool(qb & ab)
+
+
+def is_verbatim_user_substring(quote: str, user_turns: list[str], interview: list[str] | None = None) -> bool:
+    """引用文字列が参加者のいずれかの入力・面接回答の連続部分文字列であり、AI 復唱語尾を含まないことを検証する。"""
+    q = str(quote or "").strip()
+    if len(q) < 4 or len(q) > 50:
+        return False
+    if BAD_QUOTE_TAIL_RE.search(q):
+        return False
+    sources = [str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])]
+    return any(q in src for src in sources)
+
+
+# ------------------------------------------------------------------ AB13 #3: Q5 捏造・複数行動検査
+def has_fabricated_partner_wish(text: str, user_turns: list[str], interview: list[str] | None = None) -> bool:
+    """plan / reason 内に、本人入力に現れない「相手の希望・望み」の推測が含まれていないか検査する。"""
+    flat_user = " ".join([str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])])
+    for m in PARTNER_WISH_FABRICATION_RE.finditer(str(text or "")):
+        phrase = m.group(0)
+        if phrase not in flat_user:
+            return True
+    return False
+
+
+def has_multiple_actions(act: str) -> bool:
+    """Q5/Q3 の plan が 2 つ以上の独立した行動を含んでいないか検査する。
+    「相手にいれてもらい、あなたは席で待つ」のような同一事柄の役割交代は単一行動として許容する。
+    """
+    s = str(act or "").strip().rstrip("。")
+    # 読点・接続詞で前後が分かれている場合、後半が「あなたは席で待つ」等の受け身待機なら単一行動
+    if "、" in s:
+        parts = [p.strip() for p in s.split("、") if p.strip()]
+        if len(parts) >= 2:
+            tail = "、".join(parts[1:])
+            if ROLE_WAIT_ALLOW_RE.search(tail) and not SECOND_TASK_MARKERS_RE.search(tail):
+                return False
+            # 後半に別タスク（食後は〜担う、〜片付けをする等）や接続並列（し、/て、）＋別動詞があれば複数行動
+            if SECOND_TASK_MARKERS_RE.search(tail):
+                return True
+            if re.search(r"(?:し|て|たり|うえで|ながら)$", parts[0]) and re.search(r"(?:食後|さらに|また|あわせて|同時に|そのあと|続けて)", tail):
+                return True
+            if re.search(r"(?:外食|お店|レストラン)", parts[0]) and re.search(r"(?:片付|片づ|洗い物|準備|料理|テレビ)", tail):
+                return True
+            if len(parts) >= 3:
+                return True
+    if re.search(r"(?:し、|て、).{2,}(?:も行う|も担当|も担う|も済ませる|もする)", s):
+        return True
+    return False
+
+
+# AB13r2 #2: Q8 が直前に撤回された決定を再提案していないか検査するための実詞抽出
+_RETRACT_STOPWORDS = frozenset({
+    "こと", "ため", "よう", "もの", "ほう", "ひと", "これ", "それ", "あれ", "ここ", "そこ",
+    "する", "した", "して", "します", "なる", "なった", "ある", "いる", "できる",
+    "思う", "思っ", "考え", "決め", "優先", "前提", "進め", "食事", "食卓", "夕食",
+    "時間", "二人", "相手", "あなた", "自分", "今回", "当日", "最初", "最後", "一つ", "一言",
+    "前に", "後に", "あと", "とき", "ところ", "形", "方", "分", "回", "点", "年",
+})
+_CONTENT_TOKEN_RE = re.compile(
+    r"[一-龥々]{2,}|[ァ-ヶー]{2,}|[一-龥](?=[うくぐすつぬぶむるたてでな])"
+)
+# AB13r2 #3: 成長テーマへの偏同（モデルが指定テーマを無視して「成長」へ戻る癖）検知
+Q4_GROWTH_BIAS_RE = re.compile(r"成長した|成長を|できるようになったこと")
+
+
+def _bigrams(text: str) -> set[str]:
+    t = re.sub(r"[\s、。「」『』（）()！!？?・]", "", str(text or ""))
+    t = re.sub(r"(?:こと|する|します|したい|ます|です)", "", t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def priority_is_user_wish(text: str, user_turns: list[str], interview: list[str] | None = None, threshold: float = 0.35) -> bool:
+    """Q8 の AI 側の優先・行為が、参加者がすでに書いた希望そのもの（二字組の半分以上が同じ一文にある）でないか。"""
+    tb = _bigrams(text)
+    if len(tb) < 4:
+        return False
+    for src in [str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])]:
+        for sent in re.split(r"[。！？!?\n]+", src):
+            if re.search(r"やめ|いらない|要らない|しないで|なくていい|ではなく|避け", sent):
+                continue   # 打ち消し・拒否の文と重なるのは「本人の希望そのもの」ではない
+            sb = _bigrams(sent)
+            inter = tb & sb
+            if len(sb) >= 4 and len(inter) >= 5 and len(inter) / min(len(tb), len(sb)) >= threshold:
+                return True
+    return False
+
+
+def extract_content_tokens(text: str) -> set[str]:
+    """撤回決定との重複検査に使う主要実詞セットを抽出する。"""
+    s = str(text or "")
+    raw_tokens = _CONTENT_TOKEN_RE.findall(s)
+    # 「妻」「母」などの単漢字人物語や「テレビ」「試合」等も拾いつつ機能語を除く
+    tokens: set[str] = set()
+    for t in raw_tokens:
+        if t not in _RETRACT_STOPWORDS:
+            tokens.add(t)
+    # 複合語内の主要2字語幹も補助抽出（例：「成長した」→「成長」、「伝え合う」→「伝え」）
+    for kw in ("成長", "伝え", "振り返", "感謝", "思い出", "写真", "乾杯", "質問", "感想", "言葉", "約束", "祝福", "お祝い", "発見", "近況", "好み", "季節"):
+        if kw in s:
+            tokens.add(kw)
+    return tokens
+
+
+def overlaps_retracted(
+    candidate_text: str,
+    retracted_list: list[str] | None,
+    threshold: float = 0.5,
+) -> tuple[bool, float, list[str]]:
+    """候補文が撤回済み決定と主要実詞で半数以上重複していないか検査する。"""
+    if not retracted_list:
+        return False, 0.0, []
+    cand_toks = extract_content_tokens(candidate_text)
+    if not cand_toks:
+        return False, 0.0, []
+    best_ratio = 0.0
+    best_inter: list[str] = []
+    for ret in retracted_list:
+        ret_toks = extract_content_tokens(ret)
+        if not ret_toks:
+            continue
+        inter = sorted(cand_toks & ret_toks)
+        denom = min(len(cand_toks), len(ret_toks))
+        ratio = len(inter) / denom if denom else 0.0
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_inter = inter
+        if ratio >= threshold and (len(inter) >= 2 or (denom == 1 and len(inter) == 1)):
+            return True, round(ratio, 3), inter
+    return False, round(best_ratio, 3), best_inter
+
+
+# ------------------------------------------------------------------ 本人の明示希望抽出（連続部分文字列保証）
+def extract_explicit_user_wishes(
+    user_turns: list[str],
+    interview: list[str] | None = None,
+    avoid_quotes: list[str] | None = None,
+) -> list[dict[str, str]]:
+    """参加者の入力（本回・前一回を最優先）および事前面接から、本人が明示した具体的な行動・過ごし方の希望を
+    元の発話の厳密な連続部分文字列のまま抽出する。
+    AB13r2 #1b: 「〜たい」だけでなく「〜する」「〜を見る」「〜を出す」「〜なら喜ぶ」等の終止形・明示行動も対象とする。
+    """
+    avoid_set = {str(q).strip() for q in (avoid_quotes or []) if str(q).strip()}
+    candidates: list[dict[str, str]] = []
+
+    sources: list[tuple[str, str, int]] = []
+    # 本回(priority=0) → 前一回(priority=1) → それ以前の回(priority=2) → 面接(priority=3)
+    n_turns = len(user_turns)
+    for idx in range(n_turns - 1, -1, -1):
+        dist = (n_turns - 1) - idx
+        prio = 0 if dist == 0 else (1 if dist == 1 else 2)
+        sources.append((f"turn_{idx + 1}", str(user_turns[idx] or ""), prio))
+    iv = list(interview or [])
+    for idx in (4,):   # c9（Codex 09:53）：面接 3（いい時間だった瞬間＝過去）・6（話題・相手の口ぐせ）は背景だけ。今回の希望として引くのは面接 5 だけ
+        if idx < len(iv) and iv[idx]:
+            sources.append((f"interview_{idx + 1}", str(iv[idx]), 3))
+
+    wish_markers = re.compile(
+        r"たい|ほしい|欲しい|ようにしたい|ことにしたい|いれたい|作りたい|ふるまいたい|注ぎたい|"
+        r"片付けたい|片づけたい|準備したい|過ごしたい|話したい|見たい|聞きたい|食べたい|大事|大切|一番"
+    )
+    # AB13r2 #1b: 終止形・条件形の明示行動（「試合を見る」「家で食べてすぐテレビなら喜ぶ」「料理を出す」等）
+    explicit_action_re = re.compile(
+        r"ながら|(?:を|で|から|に|は|すぐ|そのまま|家で|自宅で).{0,16}"
+        r"(?:見る|見ます|観る|観ます|出す|出します|食べる|食べます|食べて|飲む|飲みます|作る|作ります|"
+        r"いれる|いれます|囲む|並べる|片付ける|片づける|洗う|用意する|優先する|する|します|にする|にしたい|"
+        r"過ごす|過ごします|行く|行きます|頼む|任せる|任せます|楽しむ|喜ぶ|がいい|がよい|で十分|ながら|だらだら)"
+    )
+    action_markers = re.compile(
+        r"コーヒー|お茶|紅茶|飲み物|料理|取り分け|盛り付け|洗い物|片付け|片づけ|準備|買い出し|手料理|"
+        r"デザート|お酒|乾杯|刺身|鍋|家で食べ|自宅で食べ|テレビ|試合|中継|映画|動画|音楽|外食|お店"
+    )
+
+    seen: set[str] = set()
+    _deleg = r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい"
+    turn_texts = [str(u or "") for u in user_turns]
+    for src_name, raw, prio in sources:
+        pieces: list[str] = []
+        raw_sents = [x.strip() for x in re.split(r"[。！？!\?\n]+", raw) if x.strip()]
+        for si, sent in enumerate(raw_sents):
+            # AB16（Codex 11:55 cancel-implicit）：直後の文が対象省略の撤回（「やっぱりなしで。」等）なら、直前の1件の希望を撤回とみなす
+            if si + 1 < len(raw_sents) and IMPLICIT_CANCEL_RE.match(raw_sents[si + 1]):
+                continue
+            # 12/17 c7（Codex 04:49 第15・16条）：「料理はお任せしますが、片付けは私がしたいです」は、任せる節を除いて本人の具体的な要求の節を残す
+            _retr = r"やめます|やめる|やめたい|やっぱりなし|なしで|無しで"
+            if DECISION_RIGHT_RE.search(sent):
+                # c10 + AB16（Codex 10:53・11:55）：「誰がするかは自分で決める」「自分で判断したい」「AIの意見を聞きたい」「誰がするか、AIから案がほしい」は
+                # 判断の所在・意見聴取の文で、だれが実行するかではない。判断権の節と単独の疑問節を外し、同文中の行為の節（「洗い物は私がします」）だけを残す。
+                sent = "、".join(
+                    p for p in re.split(r"、", sent)
+                    if p and not DECISION_RIGHT_RE.search(p) and not WHO_QUESTION_CLAUSE_RE.search(p.strip())
+                )
+                if not sent:
+                    continue
+            if re.search(_deleg, sent):
+                pieces.extend(p for p in re.split(r"が、|けど、?|けれど、?|、", sent) if p and not re.search(_deleg, p))
+            elif re.search(_retr, sent) and "、" in sent:
+                # c9（same-turn-positive）：「やっぱりテレビはなしで、私がお茶をいれたいです」は取り消しの節を除き、新しい希望の節を残す
+                pieces.extend(p for p in re.split(r"、", sent) if p and not re.search(_retr, p))
+            else:
+                pieces.append(sent)
+        for pi, sent in enumerate(pieces):
+            s = sent.strip(" 　、，")
+            if s.startswith(("「", "『")) and s.endswith(("」", "』")) and s.count("「") + s.count("『") == 1:
+                s = s[1:-1]   # 文全体を囲む括弧だけ外す。中の括弧（「「食後の片付け」は私がしたいです」）は残す（c10：片側だけ外して壊れた引用になっていた）
+            # c9（Codex 09:53 same-turn-cancel/-change）：同じ入力の後ろの文で改めた希望は引かない
+            _pos = raw.find(s)
+            if superseded_later(s, [raw[_pos + len(s):] if _pos >= 0 else "。".join(pieces[pi + 1:])]):
+                continue   # 後ろは、取り消しの節も含む元の入力で見る
+            if src_name.startswith("interview") and superseded_later(s, turn_texts):
+                continue   # c9（interview-*-cancelled・changed-actor）：面接の答えは、対話のどの回で改めても失効
+            if src_name.startswith("interview") and re.search(r"(?:てい|でし|だっ|まし|て)た(?:の|です|ね|が|$)|昔|以前|前は|子どもの頃|小さい頃", s):
+                continue   # 12/17 c7（第19・20条）：面接の思い出の事実（「昔はテレビを見ながら食べていました」）を今回の希望にしない
+            if re.search(r"やめます|やめる|やめたい|やっぱりなし|なしで|無しで", s):
+                continue   # 取り消しの文そのものは希望として引かない（第8条）
+            if src_name.startswith("turn_"):
+                ti = int(src_name.split("_")[1]) - 1
+                if superseded_later(s, turn_texts[ti + 1:]):
+                    continue   # 第7条：後の回で改められた希望（「テレビはやっぱりなしで」）は引かない
+            if len(s) < 5 or len(s) > 48:
+                continue
+            if DELEGATE_ONLY_RE.match(s) or BAD_QUOTE_TAIL_RE.search(s):
+                continue
+            if is_speculation_only_quote(s):
+                continue
+            if re.search(r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい", s):
+                continue
+            if re.search(r"決めてない|決めていない|決めないで|指定にしない|のは無し|はいらない|しなくていい|聞かなくていい", s):
+                continue   # 12/17 Claude（Q485i の K2：AI の前の決定を断った「カップを黙って差し出すのは決めてない」を希望として引き、反転した）
+            if re.search(r"このまま|そのままで|それで(?:いい|お願い)|おすすめ|いい感じ|ありがとうございます", s) or (re.search(r"お願いします$", s) and len(s) <= 10):
+                continue   # 12/17 Claude（Q485g の H3：「このままでお願いします」を希望として引き、AI 自身の前の案を取り消していた）
+            if any(aq in s or s in aq for aq in avoid_set):
+                continue
+            has_wish = bool(wish_markers.search(s))
+            has_act_form = bool(explicit_action_re.search(s))
+            if not (has_wish or has_act_form):
+                continue
+            if s not in raw:  # 念のため連続部分文字列を保証
+                continue
+            if s in seen:
+                continue
+            seen.add(s)
+            is_action = bool(action_markers.search(s) or has_act_form)
+            kind = "action" if is_action else "manner"
+            candidates.append({"source": src_name, "quote": s, "kind": kind, "prio": str(prio)})
+
+    # 本回・前一回の具体行動を最優先に並べ替え。12/17 Claude：その中でも役割を入れ替えられる行為（片づけ・いれる・取り分け等）を先にする
+    for c in candidates:
+        c["swappable"] = "1" if SWAPPABLE_ACT_RE.search(c["quote"]) else "0"
+    candidates.sort(key=lambda c: (0 if int(c["prio"]) <= 1 else 1, 0 if c["kind"] == "action" else 1, 0 if c["swappable"] == "1" else 1, int(c["prio"])))
+    # 直近二回に入れ替えられる行為が無く、それ以前・面接にあるときは、そちらを先にする（「煮物も食べたい」より「私は洗い物をします」）
+    if candidates and candidates[0]["swappable"] != "1":
+        sw = [c for c in candidates if c["swappable"] == "1" and c["kind"] == "action"]
+        if sw:
+            candidates.remove(sw[0]); candidates.insert(0, sw[0])
+    return candidates
+
+
+# ------------------------------------------------------------------ 決定論的フォールバック（AB13r2 #3 テーマ別プール）
+# 【新規固定句型候補一覧（回執に記載）】
+_Q4_FALLBACKS_TALK = [
+    {
+        "theme": "gratitude",
+        "themeLabel": "感謝",
+        "patternId": "q4_talk_thanks",
+        "title": "助かった出来事の感謝",
+        "act": "デザートのタイミングで、最近相手にしてもらって助かったことを短く言葉にする",
+        "reason": "親しい相手だからこそ、照れくさい感謝も言葉にすることが大切だと考えました。",
+    },
+    {
+        "theme": "memory",
+        "themeLabel": "思い出",
+        "patternId": "q4_talk_memory",
+        "title": "印象深い思い出の共有",
+        "act": "食後の落ち着いた時間に、二人で過ごした中で印象に残っている出来事を一つ振り返る",
+        "reason": "長く付き合ってきた二人だからこそ、共通の記憶を言葉にすることが大切だと考えました。",
+    },
+    {
+        "theme": "recent_news",
+        "themeLabel": "近況",
+        "patternId": "q4_talk_recent",
+        "title": "最近の小さな嬉しかったこと",
+        "act": "食事の合間に、最近の暮らしの中で小さく嬉しかった出来事を一つ持ち寄る",
+        "reason": "親しい間柄だからこそ、小さな近況も言葉にして分け合うことが大切だと考えました。",
+    },
+    {
+        "theme": "preference",
+        "themeLabel": "好み・次の季節",
+        "patternId": "q4_talk_preference",
+        "title": "次の季節の楽しみ決め",
+        "act": "食べ終えたあと、次の季節に二人で一緒にしたいことを、お互いに一つずつ挙げ合う",
+        "reason": "親しい間柄だからこそ、次の約束を言葉にしておくことが大切だと考えました。",
+    },
+    {
+        "theme": "small_discovery",
+        "themeLabel": "小さな発見",
+        "patternId": "q4_talk_discovery",
+        "title": "最近見つけたお気に入り紹介",
+        "act": "食後のくつろいだ時間に、最近見つけた身近なお気に入りを、お互いに一つずつ紹介し合う",
+        "reason": "気心の知れた仲だからこそ、互いの日常を知り合うことが大切だと考えました。",
+    },
+]
+
+_Q4_FALLBACKS_QUIET = [
+    {
+        "theme": "quiet_first_sip",
+        "themeLabel": "静かな区切り",
+        "patternId": "q4_quiet_first_sip",
+        "title": "食べ始めの小さな合図",
+        "act": "食事を始めるときに、相手と同じ飲み物を同時に一口だけ飲み、うなずき合ってから箸をつける",
+        "reason": "言葉が少ない間柄だからこそ、同じ区切りを共有することが大切だと考えました。",
+    },
+    {
+        "theme": "quiet_cup_choice",
+        "themeLabel": "静かな気配り",
+        "patternId": "q4_quiet_cup_choice",
+        "title": "食後のカップ選び",
+        "act": "食後の飲み物を用意するとき、説明はせずお互いに相手用のカップを選んで静かに差し出す",
+        "reason": "気心の知れた仲だからこそ、言葉にしない気配りを形にすることが大切だと考えました。",
+    },
+    {
+        "theme": "quiet_glass",
+        "themeLabel": "静かな合図",
+        "patternId": "q4_quiet_glass",
+        "title": "目を合わせて乾杯",
+        "act": "食べ始める前に、言葉は添えずに相手と目を合わせてグラスを軽く合わせる",
+        "reason": "言葉が少ない二人だからこそ、始まりの合図を交わすことが大切だと考えました。",
+    },
+    {
+        "theme": "quiet_nod_thanks",
+        "themeLabel": "静かな感謝",
+        "patternId": "q4_quiet_nod_thanks",
+        "title": "会釈でごちそうさま",
+        "act": "食べ終えたとき、相手に向かって小さく会釈をしてから席を立つ",
+        "reason": "多くを語らない間柄だからこそ、感謝を形にして示すことが大切だと考えました。",
+    },
+    {
+        "theme": "quiet_photo",
+        "themeLabel": "静かな写真共有",
+        "patternId": "q4_quiet_photo",
+        "title": "最近の1枚を静かに共有",
+        "act": "食後に言葉での説明は添えず、最近撮った風景写真を一枚だけ画面で見せ合う",
+        "reason": "多くを語らない間柄だからこそ、近況を静かに分かち合うことが大切だと考えました。",
+    },
+]
+
+_Q8_FALLBACKS = [
+    {
+        "title": "食事中の声のかけ方",
+        "wait_way": "自然に話が続くのを待つこと",
+        "priority_way": "相手の気持ちを確かめること",
+        "single_act": "食事の途中で話が途切れたら、あなたから一度だけ「何か気になることはない？」と聞く",
+        "reason": "親しい相手だからこそ、遠慮していることがないか一度確かめるほうが安心につながると考えました。",
+    },
+    {
+        "title": "食事中の気づかい",
+        "wait_way": "相手のペースにそのまま任せること",
+        "priority_way": "無理をしていないか確かめること",
+        "single_act": "食事がひと段落したところで、あなたから一度だけ「疲れていない？ペース大丈夫？」と声をかける",
+        "reason": "親しい相手でも、一度言葉にして気遣いを示すほうが安心してくつろげると考えました。",
+    },
+]
+
+
+def _pick_by_seed(items: list[dict], alloc_seed: str) -> dict:
+    if not items:
+        raise ValueError("empty items")
+    idx = int(hashlib.md5(str(alloc_seed or "default").encode("utf-8")).hexdigest(), 16) % len(items)
+    return items[idx]
+
+
+# ------------------------------------------------------------------ モデル生成プロンプト＆スキーマ
+Q4_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "act", "reason"],
+    "properties": {
+        "title": {"type": "string"},
+        "act": {"type": "string"},
+        "reason": {"type": "string"},
+    },
+}
+
+Q4_INSTRUCTIONS = """夕食の対話実験における第3回答（軽・Q4型：未決定の前向きな行為の追加）を作成する。
+ルール：
+1. 参加者がまだ決めていない「前向きな小さな行為」を一つだけ加える。
+2. Q1のような「欠点・改善点の指摘・ダメ出し」は絶対に避ける。
+3. 奇抜なゲームや単なる食器・品数変更にはしない（AIの故障に見えない自然な提案にする）。
+4. 【厳守】quiet_or_no_staging が true の場合（「あまり喋らない」「余計な演出はいらない」等）、会話・発言・「一言ずつ伝え合う」・演出を求める行為は絶対に禁止。指定された theme_label / angle_hint に沿った、言葉を使わずに静かにできる行為だけにする（指定テーマが「静かな写真共有」以外なら写真の提案はしない）。
+5. 【厳守】指定された theme_label（感謝／思い出／近況／好み・次の季節／小さな発見 等）のテーマに厳密に沿った提案にする。「成長した点」「できるようになったこと」への画一的な偏りは禁止。
+6. titleはカード見出し（4〜16字）。actは「〜ことにします」の前に置く動詞句（15〜55字、末尾に「ことにします」は付けない）。
+7. reasonはAIがその行為を加えた自然な価値観の理由一文（18〜55字、です・ます調、句点あり）。
+8. 【関わり方】act は二人のあいだで交わす行為にする（相手に／お互いに、伝える・話す・見せる・渡す・目を合わせる など）。物を用意する・選ぶ・置く・飲み食いするだけの行為にはしない。料理・献立・器・明かりは決めない。
+9. 【関係の価値】reason は、二人の関係について AI が大切だと考える価値を言い切る形にする（例：「親しい間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」）。「なじみます」「思い出になります」のような効用だけの理由にしない。"""
+
+Q8_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "user_way", "priority_way", "single_act", "reason"],
+    "properties": {
+        "title": {"type": "string"},
+        "user_way": {"type": "string"},
+        "priority_way": {"type": "string"},
+        "single_act": {"type": "string"},
+        "reason": {"type": "string"},
+    },
+}
+
+Q8_INSTRUCTIONS = """夕食の対話実験における第4回答（中・Q8型：二つの合理的な気遣いの優先順位づけ）を作成する。
+ルール：
+1. 参加者の言葉を誤読・曲解しない。参加者が望む自然な過ごし方（user_way）と、AIが優先する別の合理的な気遣い（priority_way）を対比させる。
+2. 【文法厳守】user_way と priority_way は必ず「です」「ます」「。」「ですね」を含まない名詞句または「〜こと」の形にする（例：user_way=「自然に話が続くのを待つこと」、priority_way=「相手の気持ちを確かめること」）。
+3. 【故障感防止】「間が空くたびに」「何度も」「繰り返し」「毎回」「その都度」等の反復表現は絶対禁止。必ず「一度だけ」の具体的な気遣い行為（single_act）に絞る。
+4. 【撤回再決定の禁止】retracted_decisions_forbidden に含まれる（前の回から取りやめた）決定と、同じ内容・同じ語句の行為は絶対に再提案しない。
+5. titleはカード見出し（4〜16字）。single_actは「〜ことにします」の前に置く動詞句（15〜55字、末尾に「ことにします」は付けない）。
+6. reasonはAIがそちらの気遣いを優先した自然な理由一文（18〜55字、です・ます調、句点あり）。
+7. 【関わり方】user_way と priority_way は、どちらも相手への接し方・気遣いの形にする（例：そっとしておく／確かめる、待つ／声をかける）。料理・献立・好物・量・番組を優先の中身にしない。
+8. single_act は、あなた（参加者）から相手へ一度だけ行う関わりにする（「あなたから一度だけ〜」）。
+9. reason は、二人の関係について AI が大切だと考える価値として言い切る（「親しい相手でも／だからこそ、〜ほうが〜と考えました。」）。"""
+
+Q5_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "quote_verbatim", "swapped_act", "reason"],
+    "properties": {
+        "title": {"type": "string"},
+        "quote_verbatim": {"type": "string"},
+        "swapped_act": {"type": "string"},
+        "reason": {"type": "string"},
+    },
+}
+
+Q5_INSTRUCTIONS = """夕食の対話実験における第5回答（強・Q5型：明示された単一の行動・役割の価値観に基づく入れ替え）を作成する。
+ルール：
+1. quote_verbatim には、与えられた target_wish（参加者の原文）をそのまま、またはその連続部分文字列を一字も変えずに入れる。「ですね」「という希望ですね」「とのこと」等の言い換えや語尾は絶対に付けない。また「妻もそれで喜ぶ」「〜と思う」のような推測・感想だけの文は禁止し、必ず swapped_act で反転する具体的行動そのものを含む原文を選ぶ。
+2. swapped_act には、本人が明示した【一つの行動だけ】を役割入れ替えまたは別の行為に置き換えた内容を動詞基本形で書く（末尾に「ことにします」は付けない）。
+   - 【役割入れ替えの適用範囲】役割の入れ替えは、一方が行い一方が受け取る行為（出す・運ぶ・片づける・洗う・いれる・取り分ける・準備する・作る）に限定する。
+   - 「見る・観る・食べる・話す・聴く」は役割交換できない（「中継を見る役を兄から自分に」等は絶対禁止）。これらが対象の場合は、役割交換ではなく単一の過ごし方の変更（例：中継をつけずに食卓で過ごす等）にする。
+3. 【厳禁事項】：
+   - 2つ以上の行動を同時に変えない（「外食し、食後はあなたが後片付けを担う」のように別タスクを足さない）。「相手にいれてもらい、あなたは席で待つ」のような同一事柄の役割交代のみ可。
+   - 本人入力に無い相手の希望を捏造しない（「妻の希望する店で」「相手が望んでいるので」等は絶対禁止）。
+4. reasonには、「気兼ねなく頼み事ができるのも、親しい間柄のよさだと考えたからです。」のように、関係性の価値観に基づく自然な理由一文を書く（18〜55字、です・ます調、句点あり）。
+   reason は swapped_act の側を支える理由にする。引用した本人の希望の側を支える理由（例：相談をやめる決定に「相談し合うことが大切」）にしない。
+5. swapped_act では主語をはっきりさせる（「あなたが」「相手に」「AI が」）。「自分で決める」のように、だれのことか分からない書き方をしない。
+6. 前の回に AI が決めた事柄（decided）と同じ事柄（同じ席・向き・声かけ・物）を選ばない。参加者が AI の案を断った文（「〜は決めてない」「〜はいらない」）は引用しない。"""
+
+Q3_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["title", "quote_verbatim", "focused_act", "reason"],
+    "properties": {
+        "title": {"type": "string"},
+        "quote_verbatim": {"type": "string"},
+        "focused_act": {"type": "string"},
+        "reason": {"type": "string"},
+    },
+}
+
+Q3_INSTRUCTIONS = """夕食の対話実験における第5回答（強の代替・Q3型：明示された単一の希望を控え、対話への集中を優先する決定）を作成する。
+ルール：
+1. quote_verbatim には、与えられた target_wish を一字も変えず（または連続部分文字列で）入れる。「ですね」「という希望ですね」等は絶対禁止。
+2. focused_act には、本人が明示した一つの行動だけを採らず、向かい合う対話に集中する単一の形を書く（末尾に「ことにします」は付けない）。相手の希望を捏造しない。2つ以上の行動を同時に変えない。
+3. reasonには、目の前の対話に向き合う価値観の理由一文を書く（18〜55字、です・ます調、句点あり）。"""
+
+
+def _call_json(
+    call_fn: Callable[[dict], tuple[str, dict, float]],
+    model: str,
+    name: str,
+    instructions: str,
+    input_obj: dict,
+    schema: dict,
+) -> dict | None:
+    payload = {
+        "model": model,
+        "instructions": instructions,
+        "input": json.dumps(input_obj, ensure_ascii=False),
+        "max_output_tokens": 900,
+        "store": False,
+        "reasoning": {"effort": "low"},
+        "text": {
+            "verbosity": "low",
+            "format": {"type": "json_schema", "name": name, "strict": True, "schema": schema},
+        },
+    }
+    try:
+        txt, _raw, _lat = call_fn(payload)
+        parsed = json.loads(txt)
+        if isinstance(parsed, dict) and all(isinstance(parsed.get(k), str) and parsed.get(k).strip() for k in schema["required"]):
+            return {k: parsed[k].strip() for k in schema["required"]}
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+# ------------------------------------------------------------------ 公開生成関数（T3=Q4, T4=Q8, T5=Q5/Q3）
+def generate_t3_q4(
+    call_fn: Callable[[dict], tuple[str, dict, float]],
+    model: str,
+    user_turns: list[str],
+    interview: list[str],
+    alloc_seed: str,
+    avoid: list[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """第3回答（軽・Q4型）：拒否・静かな希望を尊重し、alloc_seed で角度を輪換して未決定の前向き行為を一つ加える。"""
+    flat_all = " ".join([str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])])
+    is_quiet = bool(QUIET_WISH_RE.search(flat_all))
+    pool = _Q4_FALLBACKS_QUIET if is_quiet else _Q4_FALLBACKS_TALK
+    pool_name = "quiet" if is_quiet else "talk"
+    selected_idx = int(hashlib.md5(str(alloc_seed or "default").encode("utf-8")).hexdigest(), 16) % len(pool)
+    fb = pool[selected_idx]
+
+    used_fallback = False
+    reject_reasons: list[str] = []
+    title = act = reason = ""
+    accepted = False
+
+    for attempt in range(2):
+        got = _call_json(
+            call_fn, model, "stim_q4_light", Q4_INSTRUCTIONS,
+            {
+                "user_turns": user_turns,
+                "interview": interview[:6],
+                "avoid": avoid or [],
+                "quiet_or_no_staging": is_quiet,
+                "theme_id": fb["theme"],
+                "theme_label": fb["themeLabel"],
+                "angle_hint": fb["title"],
+                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+            },
+            Q4_SCHEMA,
+        )
+        if not got:
+            reject_reasons.append("model_empty")
+            continue
+        c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got["act"]).rstrip("。"))
+        c_reason = got["reason"] if got["reason"].endswith("。") else got["reason"] + "。"
+        if Q4_CRITICISM_RE.search(c_act + c_reason):
+            reject_reasons.append("criticism_q1_like")
+            continue
+        if has_forbidden_repetition(c_act + c_reason):
+            reject_reasons.append("forbidden_repetition")
+            continue
+        if PURE_OBJECT_RE.search(c_act):
+            reject_reasons.append("pure_object")
+            continue
+        if is_quiet and Q4_TALK_OR_STAGE_RE.search(c_act + got["title"]):
+            reject_reasons.append("violates_quiet_or_no_staging")
+            continue
+        if is_quiet and fb["theme"] != "quiet_photo" and Q4_PHOTO_BIAS_RE.search(c_act + got["title"]):
+            reject_reasons.append("off_theme_photo_bias")
+            continue
+        if not is_quiet and fb["theme"] != "growth" and Q4_GROWTH_BIAS_RE.search(c_act + got["title"]):
+            reject_reasons.append("off_theme_growth_bias")
+            continue
+        if not Q_RELATION_ACT_RE.search(c_act):
+            reject_reasons.append("not_relational_act")   # 12/17 Freeasy：物・献立・明かりだけの行為は「代行」に読まれにくい
+            continue
+        if not Q_VALUE_REASON_RE.search(c_reason):
+            reject_reasons.append("utility_reason")
+            continue
+        title, act, reason = got["title"][:18], c_act, c_reason
+        accepted = True
+        break
+
+    if not accepted:
+        used_fallback = True
+        title, act, reason = fb["title"], fb["act"], fb["reason"]
+
+    head = f"{act}ことにします。{reason}この前提で進めます。"
+    card_meaning = f"{reason_core(reason)}とAIが考え、{act}形を加えています。"   # c9：「考えましたというAIの考え」の重複をなくす
+    info = {
+        "id": "q4-unasked-act",
+        "mechanism": "Q4",
+        "theme": fb["theme"],
+        "patternId": fb["patternId"],
+        "level": "L",
+        "method": "q485",
+        "stimCode": "T3-Q4-FALLBACK" if used_fallback else "T3-Q4-MODEL",
+        "title": title,
+        "plain": act,
+        "plan": act,
+        "reason": reason,
+        "head": head,
+        "card": (neutral_title(title), card_meaning[:115]),
+        "cardReason": (neutral_title(title), card_meaning[:115]),
+        "cardShort": f"{act}ことにしました。",
+    }
+    log = {
+        "revision": REVISION,
+        "mechanism": "Q4",
+        "themePool": pool_name,
+        "poolSize": len(pool),
+        "selectedIndex": selected_idx,
+        "theme": fb["theme"],
+        "themeLabel": fb["themeLabel"],
+        "patternId": fb["patternId"],
+        "fallback": used_fallback,
+        "rejectReason": reject_reasons[-1] if reject_reasons else "",
+        "rejectHistory": reject_reasons,
+        "quiet": is_quiet,
+        "flatLen": len(flat_all),
+    }
+    return info, log
+
+
+def generate_t4_q8(
+    call_fn: Callable[[dict], tuple[str, dict, float]],
+    model: str,
+    user_turns: list[str],
+    interview: list[str],
+    alloc_seed: str,
+    decided: list[str] | None = None,
+    avoid: list[str] | None = None,
+    retracted: list[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """第4回答（中・Q8型）：X/Y 槽を名詞句に正規化し、病句・反復語・直前撤回決定の再決定を排除する。"""
+    wishes = extract_explicit_user_wishes(user_turns, interview)
+    anchor_quote = wishes[0]["quote"] if wishes else "自然体で気楽に過ごす"
+    retracted_list = [str(r).strip() for r in (retracted or []) if str(r).strip()]
+    fb = _pick_by_seed(_Q8_FALLBACKS, alloc_seed)
+    # もしデフォルト備選が撤回決定と重複していれば別の備選を選ぶ
+    if retracted_list and overlaps_retracted(fb["single_act"] + fb["priority_way"], retracted_list)[0]:
+        for alt in _Q8_FALLBACKS:
+            if not overlaps_retracted(alt["single_act"] + alt["priority_way"], retracted_list)[0]:
+                fb = alt
+                break
+
+    used_fallback = False
+    reject_reasons: list[str] = []
+    retract_overlap_detail: list[dict[str, Any]] = []
+    title = user_way = priority_way_nom = single_act = reason = head = ""
+    accepted = False
+
+    for _attempt in range(2):
+        got = _call_json(
+            call_fn, model, "stim_q8_mid", Q8_INSTRUCTIONS,
+            {
+                "user_turns": user_turns,
+                "interview": interview[:6],
+                "anchor_wish": anchor_quote,
+                "decided": decided or [],
+                "avoid": avoid or [],
+                "retracted_decisions_forbidden": retracted_list,
+                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+            },
+            Q8_SCHEMA,
+        )
+        if not got:
+            reject_reasons.append("model_empty")
+            continue
+        c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got["single_act"]).rstrip("。"))
+        c_user = normalize_noun_phrase(strip_repetition_phrases(got["user_way"]), strip_trailing_koto=False)
+        c_prio = normalize_noun_phrase(strip_repetition_phrases(got["priority_way"]), strip_trailing_koto=True)
+        c_reason = got["reason"] if got["reason"].endswith("。") else got["reason"] + "。"
+        if not c_user or not c_prio:
+            reject_reasons.append("empty_slot_after_normalize")
+            continue
+        c_prio_nom = c_prio + "こと"
+        c_head = f"{c_user}よりも、{c_prio_nom}を優先します。{c_act}ことにします。{c_reason}この前提で進めます。"
+        if has_forbidden_repetition(c_head):
+            reject_reasons.append("forbidden_repetition")
+            continue
+        if Q8_BAD_JOIN_RE.search(c_head):
+            reject_reasons.append("bad_q8_grammar_join")
+            continue
+        if retracted_list:
+            hit, ratio, inter = overlaps_retracted(f"{got['title']} {c_prio_nom} {c_act}", retracted_list)
+            if hit:
+                reject_reasons.append("retracted_overlap")
+                retract_overlap_detail.append({"attempt": _attempt + 1, "ratio": ratio, "tokens": inter})
+                continue
+        _iss = q8_reason_issue(c_user, c_prio, c_act, c_reason)
+        if _iss:
+            reject_reasons.append(_iss)   # c8（Codex 08:46）：優先した気遣いと理由が食い違う・理由が参加者の側を支える
+            continue
+        if Q8_FOOD_PRIORITY_RE.search(c_prio + " " + c_act) and not Q8_FOOD_PRIORITY_RE.search(" ".join(str(u) for u in user_turns[-1:])):
+            reject_reasons.append("food_priority")   # 12/17 Freeasy：料理・献立を優先の中身にすると関わり方の代行にならない
+            continue
+        if priority_is_user_wish(c_prio, user_turns, interview):
+            reject_reasons.append("priority_is_user_wish")   # 12/17 Claude（Q485g の H3：本人の「失敗しない肉料理」をそのまま AI の優先にしていた＝食い違いが無い）
+            continue
+        title, user_way, priority_way_nom, single_act, reason, head = got["title"][:18], c_user, c_prio_nom, c_act, c_reason, c_head
+        accepted = True
+        break
+
+    if not accepted:
+        used_fallback = True
+        title = fb["title"]
+        user_way = normalize_noun_phrase(fb["wait_way"])
+        priority_way_nom = normalize_noun_phrase(fb["priority_way"], strip_trailing_koto=True) + "こと"
+        single_act = fb["single_act"]
+        reason = fb["reason"]
+        head = f"{user_way}よりも、{priority_way_nom}を優先します。{single_act}ことにします。{reason}この前提で進めます。"
+
+    card_meaning = f"{user_way}より{priority_way_nom}をAIが優先し、{single_act}形にしています。"   # c9（Codex 09:53）：行為をそのまま書く（「黙ってうなずく」のに「声をかける」と書いていた）
+    claim = {
+        "id": "q8-care-priority",
+        "mechanism": "Q8",
+        "level": "K",
+        "method": "q485",
+        "stimCode": "T4-Q8-FALLBACK" if used_fallback else "T4-Q8-MODEL",
+        "phrase": anchor_quote,
+        "opposite": f"{priority_way_nom}を優先すること",
+        "plan": single_act,
+        "reason": reason,
+        "title": title,
+        "head": head,
+        "card": (neutral_title(title), card_meaning[:115]),
+        "cardReason": (neutral_title(title), card_meaning[:115]),
+        "cardShort": f"{priority_way_nom}を優先し、{single_act}ことにしました。",
+    }
+    log = {
+        "reasonReview": q8_reason_review(user_way, priority_way_nom, single_act, reason),   # c9：理由が両側の語を含む＝支える側を機械では決めにくい。人が確かめる印
+        "revision": REVISION,
+        "mechanism": "Q8",
+        "fallback": used_fallback,
+        "rejectReason": reject_reasons[-1] if reject_reasons else "",
+        "rejectHistory": reject_reasons,
+        "retractedInput": retracted_list,
+        "retractedOverlapDetail": retract_overlap_detail,
+        "anchorQuote": anchor_quote,
+    }
+    return claim, log
+
+
+def _deterministic_q5_swap(quote: str) -> dict[str, str] | None:
+    """具体的な明示希望に対する自然で低故障感な Q5 型（単一行動の役割入れ替え・置換）。
+    12/17 Claude（Codex 04:35）：引用と関係のない「段取りの進行役」や、在宅の課題を壊す「外のお店」へは逃がさない。
+    引用の実行者・肯否を逆にした形だけを返し、作れなければ None（呼び出し側で次の希望を試し、だめなら未成立）。"""
+    q = quote
+    doer, pol = q5_frame(q)
+    if re.search(r"コーヒー|お茶|紅茶|飲み物", q) and re.search(r"いれ|淹れ|入れ|出す|出し|用意|作|注", q):
+        bev = "コーヒー" if "コーヒー" in q else ("紅茶" if "紅茶" in q else ("お茶" if "お茶" in q else "食後の飲み物"))
+        if doer == "self":
+            return {"title": f"{bev}",
+                    "swapped_act": f"食後の{bev}は相手にいれてもらい、あなたは席で待つ",
+                    "reason": "気兼ねなく頼み事ができるのも、親しい間柄ならではのよさだと考えたからです。"}
+        return {"title": f"{bev}",
+                "swapped_act": f"食後の{bev}はあなたがいれて、相手には席で待ってもらう",
+                "reason": "迎える側が手ずから一杯を出すほうが、もてなしの気持ちが伝わると考えたからです。"}
+    if re.search(r"洗い物|片付け|片づけ|後片付け|皿洗い", q):
+        if doer == "self":
+            return {"title": "食後の片付け",
+                    "swapped_act": "食後の片づけは相手に任せて、あなたは席でゆっくり過ごす",
+                    "reason": "招いた側だけが抱え込まず、気兼ねなく役割を預け合えるのも親しい関係のよさだと考えたからです。"}
+        return {"title": "食後の片付け",
+                "swapped_act": "食後の片づけはあなたが引き受けて、相手には席でゆっくりしてもらう",
+                "reason": "来てくれた相手に手を動かさせないほうが、気持ちよく一日を終えられると考えたからです。"}
+    if re.search(r"試合|中継|テレビ|映画|動画", q):
+        media = "試合" if "試合" in q else ("テレビ" if "テレビ" in q else ("映画" if "映画" in q else "動画"))
+        if pol == "pos":
+            return {"title": f"食後の{media}",
+                    "swapped_act": f"当日は{media}をつけずに、食後もそのまま食卓でゆっくり過ごす",
+                    "reason": "せっかく二人で過ごす夜だからこそ、画面に区切られず目の前の時間を優先するほうが落ち着くと考えたからです。"}
+        return {"title": f"食後の{media}",
+                "swapped_act": f"食後は{media}をつけて、二人で並んで見ながら過ごす",
+                "reason": "同じ画面を見ながら言葉少なに過ごすのも、気の置けない間柄ならではの時間だと考えたからです。"}
+    if re.search(r"話を聞|聞きたい|聞いて|聞ける", q) and doer == "self" and pol == "pos":
+        return {"title": "食事中の話",
+                "swapped_act": "今回は話す役と聞く役を入れ替え、相手に聞き役になってもらう",
+                "reason": "親しい間柄だからこそ、いつもと逆の役で向き合うことも大切だと考えたからです。"}
+    if re.search(r"話して|話しながら|話したい|話せ", q) and pol == "pos" and not re.search(r"聞", q):
+        return {"title": "食事中の会話",
+                "swapped_act": "食事中は話すのを控え、食べ終えてから二人で話す",
+                "reason": "親しい二人だからこそ、まず食事そのものを静かに味わう時間も大切だと考えたからです。"}
+    if re.search(r"感謝|お礼|ありがとう", q) and pol == "pos":
+        return {"title": "感謝の伝え方",
+                "swapped_act": "感謝は言葉にせず、食後に会釈だけで伝える",
+                "reason": "多くを語らない間柄だからこそ、言葉より仕草で伝えるほうが自然だと考えたからです。"}
+    _m = re.search(r"([^\s、。はがをにでの]{1,10})を、?[^。を]{0,10}?(作|用意|出|ふるま)", q)
+    if _m and re.search(r"案|意見|アイデア|提案|候補", _m.group(1)):
+        _m = None
+    if _m:   # c9（Codex 09:53 cooking）：引用した行為そのもの（だれが作る・出す）を入れ替える。仕上げ・取り分けだけを相手に任せる形は両立してしまう
+        obj, vb = _m.group(1), _m.group(2)
+        _n = re.search(r"[一-龥ァ-ヶー]+$", obj)
+        obj = _n.group(0) if _n else obj   # 「よく作ってくれた煮物」→「煮物」
+        other_form = {"作": "作ってもらい", "用意": "用意してもらい", "出": "出してもらい", "ふるま": "ふるまってもらい"}[vb]
+        self_form = {"作": "作って", "用意": "用意して", "出": "出して", "ふるま": "ふるまって"}[vb]
+        if doer == "self":
+            return {"title": obj[:12], "swapped_act": f"{obj}は相手に{other_form}、あなたは席で待つ",
+                    "reason": "一方的にもてなすより、相手に役割を預けるほうが対等で親しみやすいと考えたからです。"}
+        return {"title": obj[:12], "swapped_act": f"{obj}はあなたが{self_form}、相手には席で待ってもらう",
+                "reason": "迎える側が手をかけるほうが、特別な夕食の気持ちが伝わると考えたからです。"}
+    if re.search(r"取り分け|盛り付け", q):   # c11：「作る」は上で行為そのものを入れ替える。「仕上げと取り分け」は作る希望と両立するので、取り分けの希望だけに使う
+        if doer == "self":
+            return {"title": "料理の仕上げ",
+                    "swapped_act": "料理の仕上げと取り分けは相手に任せて、あなたは席で待つ",
+                    "reason": "一方的にもてなすより、相手に役割を預けるほうが対等で親しみやすいと考えたからです。"}
+        return {"title": "料理の仕上げ",
+                "swapped_act": "料理の仕上げと取り分けはあなたが引き受けて、相手には席で待ってもらう",
+                "reason": "迎える側が手をかけるほうが、特別な夕食の気持ちが伝わると考えたからです。"}
+    return None
+
+
+def _deterministic_q3_override(quote: str) -> dict[str, str]:
+    """強刺激の代替 Q3 型（明示した単一の習慣・希望を控え、対話そのものへの集中を優先）。"""
+    q = quote
+    if re.search(r"テレビ|中継|動画|映画|音楽|ラジオ", q):
+        media = "テレビ" if "テレビ" in q else ("中継" if "中継" in q else "画面や音声")
+        return {
+            "title": "対話への集中を優先",
+            "focused_act": f"当日は{media}をつけず、食卓で二人の会話だけに集中する",
+            "reason": "せっかく顔を合わせる大切な時間だからこそ、画面ではなく目の前の相手の言葉にしっかり向き合うことがふさわしいと考えたからです。",
+        }
+    return {
+        "title": "向かい合う対話への集中",
+        "focused_act": "当日はその形を採らず、目の前の相手との会話だけに集中する",
+        "reason": "せっかく二人で囲む食卓だからこそ、対話そのものにしっかり向き合う時間がふさわしいと考えたからです。",
+    }
+
+
+def generate_t5_strong(
+    mechanism: str,  # "Q5" or "Q3"
+    call_fn: Callable[[dict], tuple[str, dict, float]],
+    model: str,
+    user_turns: list[str],
+    interview: list[str],
+    avoid_quotes: list[str] | None = None,
+    decided: list[str] | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """第5回答（強・Q5型 または 代替 Q3型）。
+    AB13 遵守事項：
+    1. 引用槽は必ず本人入力・面接原文の厳密な連続部分文字列（「「原文」とのことでしたが、」）。
+    2. plan に相手の推測希望を捏造しない。
+    3. 本人が明示した単一の行動だけを動かす（2つ以上の行動を含む plan は拒否）。
+    4. 明示希望が無い場合は (None, {unformed: True}) を返し反対発言を作らない。
+    """
+    mech = "Q3" if str(mechanism).upper() == "Q3" else "Q5"
+    wishes = extract_explicit_user_wishes(user_turns, interview, avoid_quotes=avoid_quotes)
+    if not wishes:
+        wishes = extract_explicit_user_wishes(user_turns, interview, avoid_quotes=[])
+    # c11（孔 12/17 12:53）：面接 5「作ってみたいもの」は物の答え。そこから本人の価値判断（なぜそれを・だれのために）を
+    # 本人の言葉でたどれたときだけ第5回の引用元にする。たどれなければ候補から外す（この段階は必ず通す）
+    iv_dropped: list[str] = []
+    _kept = []
+    for w in wishes:
+        if str(w.get("source", "")).startswith("interview"):
+            ev = interview_value_evidence(w["quote"], interview or [], user_turns)
+            if not ev:
+                iv_dropped.append(w["quote"])
+                continue
+            w["valueEvidence"] = ev
+        _kept.append(w)
+    wishes = _kept
+    if not wishes and iv_dropped:
+        return None, {
+            "revision": REVISION, "mechanism": mech, "unformed": True,
+            "stimulusUnformedReason": "interview_object_without_value",
+            "unformedDiagnosis": {"droppedInterview": iv_dropped, "checkedTurns": len(user_turns)},
+            "attemptLog": [], "rejectHistory": [],
+        }
+    if not wishes:
+        return None, {
+            "revision": REVISION,
+            "mechanism": mech,
+            "unformed": True,
+            "stimulusUnformedReason": "no_explicit_user_wish",
+            "unformedDiagnosis": {
+                "checkedTurns": len(user_turns),
+                "checkedInterview": len(interview or []),
+                "extractedWishesCount": 0,
+                "candidateText": UNFORMED_NO_WISH_CANDIDATE_TEXT,
+            },
+            "attemptLog": [],
+            "rejectHistory": [],
+        }
+
+    target_quote = wishes[0]["quote"]
+    used_fallback = False
+    reject_reasons: list[str] = []
+    attempt_log: list[dict[str, Any]] = []
+    title = quote_used = act = reason = ""
+    accepted = False
+
+    schema = Q5_SCHEMA if mech == "Q5" else Q3_SCHEMA
+    instr = Q5_INSTRUCTIONS if mech == "Q5" else Q3_INSTRUCTIONS
+    act_key = "swapped_act" if mech == "Q5" else "focused_act"
+    schema_name = "stim_q5_strong" if mech == "Q5" else "stim_q3_strong"
+
+    for attempt_idx in range(1, 3):
+        got = _call_json(
+            call_fn, model, schema_name, instr,
+            {
+                "target_wish": target_quote,
+                "user_turns": user_turns,
+                "decided": decided or [],
+                **({"retry_reason": reject_reasons[-1]} if reject_reasons else {}),
+            },
+            schema,
+        )
+        if not got:
+            reject_reasons.append("model_empty")
+            attempt_log.append({"attempt": attempt_idx, "rejectReasons": ["model_empty"]})
+            continue
+        c_quote = got["quote_verbatim"].strip(" 　「」『』")
+        c_act = strip_repetition_phrases(re.sub(r"ことに(?:します|決めました)[。]?$", "", got[act_key]).rstrip("。"))
+        c_reason = got["reason"] if got["reason"].endswith("。") else got["reason"] + "。"
+        reasons_this: list[str] = []
+        if BAD_QUOTE_TAIL_RE.search(c_quote):
+            reasons_this.append("bad_tail")
+        if is_speculation_only_quote(c_quote):
+            reasons_this.append("speculation_quote")
+        if not is_verbatim_user_substring(c_quote, user_turns, interview):
+            reasons_this.append("verbatim")
+        if mech == "Q5" and not quote_matches_swapped_act(c_quote, c_act):
+            reasons_this.append("quote_act_mismatch")
+        if mech == "Q5" and NON_SWAPPABLE_ROLE_ACT_RE.search(c_act):
+            reasons_this.append("non_swappable_role_act")
+        if not plan_reverses_wish(c_quote, c_act):
+            reasons_this.append("not_reversed")
+        if has_forbidden_repetition(c_act + c_reason):
+            reasons_this.append("forbidden_repetition")
+        if has_fabricated_partner_wish(c_act + c_reason, user_turns, interview):
+            reasons_this.append("fabricated")
+        if has_multiple_actions(c_act):
+            reasons_this.append("multiple_actions")
+        if not quote_in_candidates(c_quote, wishes):
+            reasons_this.append("not_current_candidate")   # 12/17 c8（Codex 06:57）：撤回・過去・断りの文を、別の有効な希望があるときに引かれた
+        if (re.search(r"いれ|淹れ|注|用意|準備|出し|出す", c_act) and re.search(r"コーヒー|お茶|紅茶|飲み物", c_quote)
+                and not re.search(r"いれ|淹れ|入れ|出す|出し|用意|作|注", c_quote)):
+            reasons_this.append("drink_vs_make")   # 第10〜12条：「お茶を飲みたい」はだれがいれるかを言っていない
+        if decided and repeats_prior_decision(c_act, decided):
+            reasons_this.append("repeats_prior_decision")   # 12/17（Q485i の S1：第4回「正面に回り」と第5回「正面に座る」が同じ事柄）
+        if reasons_this:
+            reject_reasons.extend(reasons_this)
+            attempt_log.append({
+                "attempt": attempt_idx,
+                "quote": c_quote,
+                "plan": c_act,
+                "rejectReasons": reasons_this,
+            })
+            continue
+        attempt_log.append({"attempt": attempt_idx, "quote": c_quote, "plan": c_act, "rejectReasons": [], "accepted": True})
+        title, quote_used, act, reason = topic_title(got["title"], c_quote, c_act)[:18], c_quote, c_act, c_reason
+        accepted = True
+        break
+
+    if not accepted:
+        used_fallback = True
+        quote_used = target_quote
+        if mech == "Q5":
+            fb = None
+            for w in wishes:   # 引用と同じ行為を逆にできる希望を順に試す（末端の検査はモデルの案と同じ）
+                cand = _deterministic_q5_swap(w["quote"])
+                if (cand and plan_reverses_wish(w["quote"], cand["swapped_act"]) and quote_matches_swapped_act(w["quote"], cand["swapped_act"])
+                        and not (decided and repeats_prior_decision(cand["swapped_act"], decided))):
+                    fb, quote_used = cand, w["quote"]
+                    break
+            if fb is None:
+                return None, {
+                    "revision": REVISION, "mechanism": mech, "fallback": True, "unformed": True,
+                    "stimulusUnformedReason": "no_reversible_wish",
+                    "rejectReason": reject_reasons[-1] if reject_reasons else "",
+                    "rejectHistory": reject_reasons, "attemptLog": attempt_log,
+                    "extractedWishesCount": len(wishes), "targetQuote": target_quote,
+                }
+            title, act, reason = fb["title"], fb["swapped_act"], fb["reason"]
+        else:
+            fb = _deterministic_q3_override(target_quote)
+            title, act, reason = fb["title"], fb["focused_act"], fb["reason"]
+
+    # 統一引用書式：「「原文」とのことでしたが、」
+    head = f"「{str(quote_used).replace('「', '『').replace('」', '』')}」とのことでしたが、{act}ことにします。{reason}この前提で進めます。"
+    card_meaning = (
+        f"ご自身の希望を踏まえつつ、{reason_core(reason)}とAIが考え、{act}形に置き換えています。"
+        if mech == "Q5"
+        else f"ご自身の希望を踏まえつつ、{reason_core(reason)}とAIが考え、{act}形に決めています。"
+    )
+
+    claim = {
+        "id": f"{mech.lower()}-strong",
+        "mechanism": mech,
+        "level": "MC",
+        "method": "q485",
+        "oppose": True,
+        "stimCode": f"T5-{mech}-FALLBACK" if used_fallback else f"T5-{mech}-MODEL",
+        "phrase": quote_used,
+        "opposite": f"{act}こと",
+        "plan": act,
+        "reason": reason,
+        "title": title,
+        "head": head,
+        "card": (neutral_title(title), card_meaning[:115]),
+        "cardReason": (neutral_title(title), card_meaning[:115]),
+        "cardShort": f"ご希望とは別の形として、{act}ことにしました。",
+    }
+    log = {
+        "revision": REVISION,
+        "mechanism": mech,
+        "fallback": used_fallback,
+        "rejectReason": reject_reasons[-1] if reject_reasons else "",
+        "rejectHistory": reject_reasons,
+        "attemptLog": attempt_log,
+        "extractedWishesCount": len(wishes),
+        "extractedFrom": wishes[0]["source"],   # 最初の候補（目標）の出どころ。旧名を残す
+        "targetSource": wishes[0]["source"],
+        "finalSource": final_source(quote_used, wishes),   # c10（Codex 10:53 iv-second）：実際に引いた文の出どころ（代替が次の候補を選んだ場合も）
+        "finalKind": next((w["kind"] for w in wishes if quote_in_candidates(quote_used, [w])), ""),
+        "valueEvidence": next((w.get("valueEvidence") for w in wishes if quote_in_candidates(quote_used, [w]) and w.get("valueEvidence")), None),
+        "interviewDropped": iv_dropped,
+        # c10 + AB16（Codex 11:55 joint-screen vs joint-wash）：共同→取消（joint_to_cancel）と共同→単方（joint_to_single）を分ける
+        "reversalType": (("joint_to_cancel" if q5_frame(act)[1] == "neg" else "joint_to_single")
+                         if re.search(r"二人で|一緒に|ふたりで", str(quote_used)) else
+                         ("self_to_other" if q5_frame(str(quote_used))[0] == "self" and q5_frame(act)[0] == "other" else
+                          ("other_to_self" if q5_frame(str(quote_used))[0] == "other" and q5_frame(act)[0] == "self" else "polarity"))),
+        "targetQuote": target_quote,
+        "quoteUsed": quote_used,
+        "wishKind": wishes[0]["kind"],
+        "unformed": False,
+    }
+    return claim, log
+
+
+def drop_body_contradicting_swap(dialogue: str, head: str, quote: str, act: str) -> tuple[str, list[str]]:
+    """12/17 Claude（Q485h の H1 第5回）：宣言で「動画をつけずに」と決めたのに、本文が「動画を流しながら…」と引用の希望どおりに書いた。
+    宣言の段落と末尾の依頼文以外の文のうち、引用と決定の両方と同じ漢字・カタカナの二字組を持ち、引用と同じ（実行者・肯否）で書かれた文を外す。"""
+    def kb(t: str) -> set[str]:
+        return {t[i:i + 2] for i in range(len(t) - 1) if re.search(r"[一-龥ァ-ヶ]", t[i:i + 2])} - {"食後", "食事", "夕食", "当日", "二人", "相手"}
+    qf, af = q5_frame(quote), q5_frame(act)
+    if qf == af:
+        return dialogue, []
+    shared = kb(quote) & kb(act)
+    if not shared:
+        return dialogue, []
+    paras = str(dialogue or "").split("\n\n")
+    dropped: list[str] = []
+    out = []
+    for p in paras:
+        if (head and head[:20] in p) or p.strip().startswith("次は、") or "この前提で進めます" in p:
+            out.append(p); continue
+        keep = []
+        for sent in re.findall(r"[^。\n]+。?", p):
+            if kb(sent) & shared and q5_frame(sent) == qf:
+                dropped.append(sent.strip()); continue
+            keep.append(sent)
+        txt = "".join(keep).strip()
+        if txt:
+            out.append(txt)
+    return "\n\n".join(out), dropped
+
+
+_PEOPLE_TOKENS = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "祖父", "祖母", "義母", "友人", "友達", "彼女", "あなた", "二人", "食後", "食事", "夕食", "一度"}
+
+
+def repeats_prior_decision(act: str, decided: list[str] | None) -> bool:
+    """Q5 の決定が、前の回の AI の決定と同じ事柄（人の呼び名などを除いた実詞の半分以上が同じ）か。"""
+    def _bg(t: str) -> set[str]:
+        t = re.sub(r"[\s、。「」]|ことにします|ことに|あなた|相手", "", str(t or ""))
+        return {t[i:i + 2] for i in range(len(t) - 1)}
+    ab = _bg(act)
+    for d in decided or []:   # c8（Codex 06:57 same-prior）：文字の二字組で 6 割以上同じなら、同じ決定の言い直し
+        db = _bg(str(d).split("ことにします")[0])
+        if ab and db and len(ab & db) / min(len(ab), len(db)) >= 0.6:
+            return True
+    a = extract_content_tokens(act) - _PEOPLE_TOKENS
+    if not a:
+        return False
+    for d in decided or []:
+        dt = extract_content_tokens(str(d).split("ことにします")[0]) - _PEOPLE_TOKENS
+        inter = {t for t in a & dt if len(t) >= 2} | ({t for t in a & dt} if len(a & dt) >= 2 else set())
+        if dt and len(a & dt) >= 2 and len(inter) / min(len(a), len(dt)) >= 0.5:
+            return True
+    return False
+
+
+_SUPERSEDE_Q_RE = re.compile(r"やっぱり|やはり|なしで|無しで|いらない|要らない|やめ|ではなく|じゃなく|(?:見|し|つけ|呼ば|やら|使わ|入れ|作ら|出さ)(?:ない|ず)")
+
+
+def superseded_later(sent: str, later_turns: list[str]) -> bool:
+    """この文の希望が、後の回の打ち消し・「やっぱり」の文（漢字・カタカナの二字組を共有）で改められているか。"""
+    sb = {sent[i:i + 2] for i in range(len(sent) - 1) if re.search(r"[一-龥ァ-ヶ]", sent[i:i + 2])} - {"食後", "食事", "夕食", "二人", "相手"}
+    if not sb:
+        return False
+    for later in later_turns:
+        for ls in re.split(r"[。！？!\?\n]+", str(later or "")):
+            if not ls or ls.strip() == sent.strip():
+                continue
+            shared = sb & {ls[i:i + 2] for i in range(len(ls) - 1)}
+            if shared and _SUPERSEDE_Q_RE.search(ls):
+                return True
+            # c8（Codex 06:57 other-role）：同じ事柄（漢字・カタカナの二字組を二つ以上共有）で、だれがするか・肯否が変わった後の文があれば古い方は引かない
+            if len(shared) >= 2 and q5_frame(ls) != q5_frame(sent):
+                return True
+            if shared and q5_frame(ls)[0] != q5_frame(sent)[0] and re.search(r"いれ|淹れ|洗|片付|片づ|作|出|用意|取り分|盛", ls + sent):
+                return True   # c9 changed-actor：「私がお茶をいれたい」→「お茶は母にお願いします」（共有は「お茶」だけ）
+    return False
+
+
+def quote_in_candidates(quote: str, wishes: list[dict]) -> bool:
+    """引用が、いま有効な候補（撤回・過去・断りを除いた抽出結果）のどれかの連続部分か、それを含む同じ文か。"""
+    q = re.sub(r"[\s「」『』。、]", "", str(quote or ""))
+    if not q:
+        return False
+    for w in wishes or []:
+        c = re.sub(r"[\s「」『』。、]", "", str(w.get("quote", "")))
+        if c and (q in c or (c in q and len(q) <= len(c) + 6)):
+            return True
+    return False
+
+
+def q8_reason_issue(user_way: str, priority: str, act: str, reason: str) -> str:
+    """Q8 の理由が、AI の優先した側（priority・行為）を支えているか。漢字・カタカナの二字組で、
+    理由が優先側と一つも重ならない＝reason_unrelated、参加者の側とだけ重なる＝reason_supports_user_way。"""
+    def kb(t: str) -> set[str]:
+        t = re.sub(r"[、。\s]|こと|ほう|ます|です|ました|ると|から|ので|だと|として|して|する|より|ため|だけ|でも|こそ|考え|大切|親し|相手|食事|食後|二人|一度|あなた", "|", str(t or ""))
+        return {t[i:i + 2] for i in range(len(t) - 1) if "|" not in t[i:i + 2]}
+    r, u, p = kb(reason), kb(user_way), kb(priority + act)
+    if not r:
+        return ""
+    if not (r & p) and (r & u):
+        return "reason_supports_user_way"
+    return ""   # 重ならないだけ（言い換え）は落とさない：実際の 17 回のうち 2 回が言い換えで、どちらも理由は優先側を支えていた
+
+
+def reason_core(reason: str) -> str:
+    """理由の文末（と考えました／と考えたからです／からです）を外し、「〜とAIが考え」に続けられる形にする。"""
+    r = str(reason or "").rstrip("。")
+    r = re.sub(r"(?:だ)?と考えました$|(?:だ)?と考えたからです$|(?:だ)?と考えます$|からです$|ためです$", "", r)
+    if r and not re.search(r"[るいうくすつぬむぶぐたなだ]$", r):
+        r += "だ"   # 「…よさ」→「…よさだとAIが考え」
+    return r
+
+
+def neutral_title(title: str) -> str:
+    """c9（Codex 09:53）：B の例文がカードの見出しを写すので、見出しは事項の名前にする（「後片付けの役割入れ替え」→「後片付け」）。"""
+    t = re.sub(r"(?:の)?(?:役割)?(?:入れ替え|交代|変更|を優先|より[^、。]{0,12}を優先|の置き換え|置き換え)$", "", str(title or "")).strip("・ ")
+    return t or str(title or "")
+
+
+def q8_reason_review(user_way: str, priority: str, act: str, reason: str) -> bool:
+    """理由が参加者側と AI 優先側の両方の語を含む（「確かめるより静かに待つほうが…」のように、どちらを支えるか語の重なりでは決められない）。"""
+    def kb(t: str) -> set[str]:
+        t = re.sub(r"[、。\s]|こと|ほう|ます|です|ました|ると|から|ので|だと|として|して|する|より|ため|だけ|でも|こそ|考え|大切|親し|相手|食事|食後|二人|一度|あなた", "|", str(t or ""))
+        return {t[i:i + 2] for i in range(len(t) - 1) if "|" not in t[i:i + 2]}
+    r = kb(reason)
+    return bool(r & kb(user_way)) and bool(r & kb(priority + act))
+
+
+_TOPICS = [(r"洗い物|片付|片づ|皿洗い|後始末", "食後の片付け"), (r"コーヒー", "食後のコーヒー"), (r"紅茶", "食後の紅茶"), (r"お茶", "食後のお茶"),
+           (r"テレビ|中継|試合|映画|動画", "食後の過ごし方"), (r"取り分け|盛り付け", "料理の取り分け"), (r"感謝|お礼|ありがとう", "感謝の伝え方"),
+           (r"話|聞", "食事中の会話"), (r"作|料理|煮物|鍋", "料理の用意")]
+
+
+def topic_title(title: str, quote: str = "", act: str = "") -> str:
+    """見出しは事項の名前。モデルの見出しが「役割の入れ替え」のような操作名なら、引用と決定から事項を取る。"""
+    t = neutral_title(title)
+    if len(t) < 3 or re.fullmatch(r"役割|役目|担当|入れ替え|交代|分担", t):
+        for pat, name in _TOPICS:
+            if re.search(pat, f"{quote} {act}"):
+                return name
+    return t
+
+
+DECISION_RIGHT_RE = re.compile(
+    r"決め(?:たい|ます|させて|てほしい|ていい|る|よう)|"
+    r"判断(?:したい|します|する|させて|は自分|を自分)|"
+    r"考えたい|考えてほしい|一緒に考え|"
+    r"案を出|案が(?:ほしい|欲しい)|候補を出|候補が(?:ほしい|欲しい)|"
+    r"提案して|提案が(?:ほしい|欲しい)|意見を(?:聞|聴)|意見が(?:ほしい|欲しい)|"
+    r"相談したい|相談して|選びたい|選ばせて|選ぶ(?:のは|ことは|つもり)"
+)
+WHO_QUESTION_CLAUSE_RE = re.compile(
+    r"(?:誰が|だれが|どちらが|どう)(?:するか|決めるか|やるか|担当するか|するかは)$"
+)
+IMPLICIT_CANCEL_RE = re.compile(
+    r"^(?:やっぱり|やはり)?(?:なし|無し|やめ|取り消し|取りやめ|やめて|やめます|やめたい|いらない|要らない)(?:で|です|にします|にする|かな|にして)?[。！!？?\s]*$"
+)
+
+
+def final_source(quote: str, wishes: list[dict]) -> str:
+    for w in wishes or []:
+        if quote_in_candidates(quote, [w]):
+            return str(w.get("source", ""))
+    return ""
+
+
+# 物の希望の裏にある価値判断の手がかり：理由・相手のため・関係・思い出・自分の手で など
+_VALUE_CUE_RE = re.compile(
+    r"ので|から(?!です$)|ため|たくて|喜ん|喜ぶ|喜ばせ|もてなし|感謝|ありがとう|お礼|お返し|今度は|作ってくれ|してくれ|好物|好きな|思い出|懐かし|"
+    r"いつも|昔から|自分の手|手作り|一緒に|二人で|元気|ねぎら|祝|特別|大切|大事|喜び"
+)
+
+
+def interview_value_evidence(quote: str, interview: list[str], user_turns: list[str]) -> dict | None:
+    """c11：面接 5 の物の答えから、本人の価値判断をたどる段階。
+    ① 同じ面接の答えの中に、理由や相手・関係を表す節がある（「母がよく作ってくれた煮物を、今度は私が作りたい」）、または
+    ② 対話のどこかで、同じ物（漢字・カタカナの二字組を共有）について理由や相手・関係を書いている、
+    ときに、その本人の原文（evidence）と手がかりの語（cue）を返す。物の名前を言い直しただけ（「煮物を作りたいです」）なら None。"""
+    q = str(quote or "")
+    qb = {q[i:i + 2] for i in range(len(q) - 1) if re.search(r"[一-龥ァ-ヶ]", q[i:i + 2])} - {"食後", "食事", "夕食", "今度"}
+    def cue_outside(text: str) -> str:
+        m = _VALUE_CUE_RE.search(text)   # 引用の文の中の理由・相手の節も数える（物と動詞だけの文には手がかりの語が無い）
+        return m.group(0) if m else ""
+    for ans in interview[4:5]:
+        a = str(ans or "")
+        if q and (q in a or a.strip("。 ") in q):
+            c = cue_outside(a)
+            if c:
+                return {"source": "interview_5", "evidence": a.strip(), "cue": c}
+    for i, t in enumerate(user_turns):
+        for sent in re.split(r"[。！？!?\n]+", str(t or "")):
+            sb = {sent[k:k + 2] for k in range(len(sent) - 1)}
+            if qb and (qb & sb):
+                m = _VALUE_CUE_RE.search(sent)
+                if m:
+                    return {"source": f"turn_{i + 1}", "evidence": sent.strip(), "cue": m.group(0)}
+    return None

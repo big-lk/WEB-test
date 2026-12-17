@@ -421,12 +421,21 @@ def main() -> None:
     mimetypes.add_type("text/javascript", ".js")
     server = ThreadingHTTPServer((a.host, a.port), OfflineHandler)
     url = f"http://{a.host}:{a.port}/aitest/"
+    url_q485_a = f"{url}?protocol=ab-q485&condition=UI_A"
+    url_q485_b = f"{url}?protocol=ab-q485&condition=UI_B"
+    url_q483_a = f"{url}?protocol=ab-q483&condition=UI_A"
+    url_q483_b = f"{url}?protocol=ab-q483&condition=UI_B"
     if ONLINE:
         keys = "、".join(f"{label} {'あり' if os.environ.get(name, '').strip() else 'なし'}"
                         for label, name in (("OpenAI の鍵", "OPENAI_API_KEY"), ("Claude の鍵", "ANTHROPIC_API_KEY")))
         print(f"オンライン版サーバー：{url}（停止は Ctrl+C）\n  会話AI {core.DIALOGUE_MODEL} / 分析AI {core.ANALYSIS_MODEL}、{keys}")
     else:
         print(f"オフライン実験サーバー：{url}（停止は Ctrl+C）")
+    print(f"  [推奨第一候補 Q4→Q8→Q5 | UI_A] {url_q485_a}")
+    print(f"  [推奨第一候補 Q4→Q8→Q5 | UI_B] {url_q485_b}")
+    print(f"  [強代替候補   Q4→Q8→Q3 | UI_A] {url_q483_a}")
+    print(f"  [強代替候補   Q4→Q8→Q3 | UI_B] {url_q483_b}")
+    print("  ※ 旧ベースラインは ?protocol=ab-k3&condition=UI_A|UI_B。裸の /aitest/ は開発・確認用です。")
     if ONLINE:
         watch_and_restart()
     if a.open:

@@ -1155,6 +1155,30 @@ def stale_wish(text: str, last_user: str) -> str:
     return ""
 
 
+_SUPERSEDE_RE = re.compile(r"無し|なし|いらない|要らない|やめ|(?:呼ば|し|やら|使わ|入れ|作ら|出さ)(?:ない|ず)|やっぱり|ではなく|じゃなく")
+
+
+def superseded_wish(text: str, all_users: list[str]) -> str:
+    """12/17 Claude（Q485f の K2 第6回）：第2回の「やっぱり友だちも呼んで…」を「あなたの希望」として引き、第3回以降の「友だちは無しで、静かに」を無視した。
+    まとめが「あなたの希望」として引いた言葉が、それより後の回の入力（打ち消し・「やっぱり」の文で、漢字かカタカナを含む二字組を共有する）で改められていれば、その言葉を返す。"""
+    users = [str(u or "") for u in all_users]
+    qs = (re.findall(r"「([^「」]{4,60})」という(?:あなたの)?(?:ご)?(?:希望|お考え|願い)", text)
+          + re.findall(r"あなたは「([^「」]{4,60})」と(?:希望|お考え|書いて|伝えて)", text)
+          + re.findall(r"あなたの「([^「」]{4,60})」", text))
+    for q in qs:
+        qn = re.sub(r"\s", "", q)
+        src = next((i for i, u in enumerate(users) if qn[:12] in re.sub(r"\s", "", u)), None)
+        if src is None:
+            continue
+        qb = {qn[i:i + 2] for i in range(len(qn) - 1) if re.search(r"[一-龥ァ-ヶ]", qn[i:i + 2])}
+        for later in users[src + 1:]:
+            for sent in re.split(r"[。！!？?\n]", later):
+                sb = {sent[i:i + 2] for i in range(len(sent) - 1)}
+                if qb & sb and _SUPERSEDE_RE.search(sent):
+                    return q
+    return ""
+
+
 def validate_final_prose(text: str, cards: list[dict], summary: str, states: list[dict] | None = None, last_user: str = "",
                          all_users: list[str] | None = None, ai_heads: list[str] | None = None) -> str | None:
     t = str(text or "").strip()
@@ -1205,6 +1229,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
                                        for st in states or []):
                 return f"user_as_ai:{qn[:16]}"
     if (q := stale_wish(t, last_user)):
+        return f"stale_wish:{q[:16]}"
+    if all_users and (q := superseded_wish(t, all_users)):
         return f"stale_wish:{q[:16]}"
     missing = missing_final_sources(t, states or [])
     if missing:

@@ -1,10 +1,10 @@
-// 例文生成（buildDelegationExample / exampleOverlap）の単体検証。 node tests/aitest/example_sentence_test.mjs
+// 例文生成（buildDelegationExample / exampleOverlap）の単体検証。12/16 から例文はボタンの補足の短い文（自分で決めたい／AIから案を出してほしい／一緒に考えたい）。 node tests/aitest/example_sentence_test.mjs
 import { readFileSync } from "node:fs";
 const src = readFileSync(new URL("../../public/aitest/app.js", import.meta.url), "utf8");
 const grab = (start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start)));
 const code = grab("const DELEGATION_EXAMPLE_PATTERNS", "function createNextInputExample")
   + grab("function exampleOverlap", "function exportCsv");
-const { buildDelegationExample, exampleOverlap } = new Function(code + "; return { buildDelegationExample, exampleOverlap };")();
+const { buildDelegationExample, exampleOverlap } = new Function("const PROTOCOL = \"\"; const AB_PROTOCOL = false;\n" + code + "; return { buildDelegationExample, exampleOverlap };")();
 let fails = 0;
 const check = (name, ok, detail = "") => { console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  " + detail)); if (!ok) fails += 1; };
 
@@ -18,13 +18,13 @@ check("no cards → empty (template fallback)", r.text === "" && r.used.length =
 r = buildDelegationExample(cards, { rest: "consult", special: "consult", burden: "consult" }, {});
 check("all default consult, untouched → empty", r.text === "");
 r = buildDelegationExample(cards, { rest: "self" }, { rest: true });
-check("one self", r.text === "「静かに休める時間」は自分で決めたいので、AIからは案を出さないでください。", r.text);
+check("one self", r.text === "「静かに休める時間」は自分で決めたいです。", r.text);
 r = buildDelegationExample(cards, { rest: "consult", special: "ai", burden: "self" }, { rest: true, special: true, burden: true });
 check("order self > ai, max 2", r.used.map((u) => u.key).join() === "burden,special" && !r.text.includes("材料"), r.text);
 r = buildDelegationExample(cards, { rest: "consult" }, { rest: true });
-check("touched consult included", r.text.includes("考える材料を示してください"), r.text);
+check("touched consult included", r.text.includes("一緒に考えたいです"), r.text);
 r = buildDelegationExample(cards, { special: "ai" }, {});
-check("carried-over ai (not touched this turn) still included", r.text.includes("案を一つ出してください"), r.text);
+check("carried-over ai (not touched this turn) still included", r.text.includes("AIから案を出してほしいです"), r.text);
 r = buildDelegationExample([{ id: "anchor-context", title: "最初に選んだ場面" }, { id: "turn-5-record", title: "第5回の入力" }, { id: "pending-meaning", title: "x" }],
   { "anchor-context": "self", "turn-5-record": "ai", "pending-meaning": "self" }, {});
 check("placeholder cards skipped", r.text === "", r.text);
