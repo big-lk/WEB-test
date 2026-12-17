@@ -24,7 +24,7 @@ import json
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -146,8 +146,10 @@ _STATE_OBJECTS = (
 )
 _ON_VERB = r"つけ|点け|流し|流す|流れ|かけ|見(?:る|ます|ながら|て|たい)|観(?:る|ながら|て)|オン|入れ(?:る|て|たまま)|鳴ら|聞きながら|聴きながら"
 _OFF_VERB = r"消し|消す|消え|切(?:る|って|った)|止め|オフ|しまう|しまって|閉じ"
-_STATE_NEG_ON = r"(?:つけ|点け|流さ|かけ|見|観|入れ|鳴らさ)(?:ない|ず|ません|ないで|なくて)"
-_STATE_NEG_OFF = r"(?:消さ|切ら|止め|しまわ)(?:ない|ず|ません|ないで|なくて)"
+_STATE_NEG_ON = (r"(?:つけ|点け|流さ|かけ|見|観|入れ|鳴らさ)(?:ない|ず|ません|ないで|なくて)|"
+                 r"(?:つけ|点け|流し|かけ|見|観|入れ|鳴らし|聞き|聴き)(?:たくない|たくありません|たくなく|たいとは思わ|なくていい|なくても)")   # c28e：「テレビもつけたくない」は消す側
+_STATE_NEG_OFF = (r"(?:消さ|切ら|止め|しまわ)(?:ない|ず|ません|ないで|なくて)|"
+                  r"(?:消し|切り|止め)(?:たくない|たくありません|たくなく|なくていい|なくても)")
 
 
 def obj_states(text: str) -> dict[str, str]:
@@ -189,20 +191,38 @@ def time_scope(text: str) -> set[str]:
 # 二人の過ごし方の向きが逆になる組（c15、AB24 案B）。片方に A、もう片方に B があり、両方にまたがらないときだけ反転とみなす
 _MANNER_PAIRS = (
     (r"向かい合", r"並んで|隣(?:で|に|同士)|横並び"),
-    (r"話しながら|話したい|おしゃべり|会話を楽し|話をしたい", r"話さず|話すのを控え|黙って|静かに食べ|言葉少な"),
+    (r"話しながら|話した(?:い|く)|話して(?:食べ|過ご|笑)|おしゃべり|会話を楽し|話をした(?:い|く)", r"話さず|話すのを控え|黙って|静かに食べ|言葉少な"),
     (r"静かに|落ち着いて|しっとり", r"にぎやか|盛り上げ|はしゃ"),
     (r"ゆっくり|のんびり|だらだら|時間をかけ", r"手短|早めに切り上げ|早めにお開き|さっと済ませ|短く切り上げ"),
     (r"一緒に|二人で|ふたりで", r"別々に|各自|それぞれで|ひとりで"),
 )
 
 
+_MANNER_NEG_RE = re.compile(r"^.{0,10}?(?:避け|やめ(?:たい|て|ておき)|控え(?:たい|め)|嫌|苦手|たくない|たくありません|たくなく|(?<!し)ない(?!と)|なくていい|なくても|ないで|ず(?:に|、|。|$)|ません|は(?:いらない|要らない|なし))")
+
+
+def _manner_hit(pat: str, text: str) -> int:
+    """0＝無い、1＝肯定で現れる、-1＝打ち消しで現れる（c28e：「おしゃべりはしたくない」は話さない側）。"""
+    m = re.search(pat, text)
+    if not m:
+        return 0
+    return -1 if _MANNER_NEG_RE.match(text[m.end():m.end() + 12]) else 1
+
+
 def manner_reversed(quote: str, act: str) -> bool | None:
     q, a = str(quote or ""), str(act or "")
+    same = False
     for pa, pb in _MANNER_PAIRS:
-        qa, qb, aa, ab_ = re.search(pa, q), re.search(pb, q), re.search(pa, a), re.search(pb, a)
-        if (qa and not qb and ab_ and not aa) or (qb and not qa and aa and not ab_):
-            return True
-    return None
+        qa, qb, aa, ab_ = _manner_hit(pa, q), _manner_hit(pb, q), _manner_hit(pa, a), _manner_hit(pb, a)
+        # 打ち消しで現れた側は、反対の側に数える
+        q_side = {1 if qa == 1 or qb == -1 else 0, -1 if qb == 1 or qa == -1 else 0} - {0}
+        a_side = {1 if aa == 1 or ab_ == -1 else 0, -1 if ab_ == 1 or aa == -1 else 0} - {0}
+        if len(q_side) == 1 and len(a_side) == 1:
+            if q_side != a_side:
+                return True
+            same = True
+    # c28e：どの組でも反転が無く、同じ向きの組があれば False（「向かい合いたくない」→「並んで」）
+    return False if same else None
 
 
 def plan_reverses_wish(quote: str, act: str) -> bool:
@@ -221,7 +241,10 @@ def plan_reverses_wish(quote: str, act: str) -> bool:
         if tq and ta and not (tq & ta):
             return False
         return any(qs[o] != as_[o] for o in common)
-    if manner_reversed(q, a):
+    _mr = manner_reversed(q, a)
+    if _mr is False:
+        return False   # c28e：「向かい合いたくない」→「並んで」は同じ向き（肯否の枠だけで反転と数えない）
+    if _mr:
         tq, ta = time_scope(q), time_scope(a)
         return not (tq and ta and not (tq & ta))
     if re.search(r"一緒に|二人で|ふたりで|みんなで", q) and not re.search(r"一緒に|二人で|ふたりで|みんなで", a) and (
