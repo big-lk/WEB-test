@@ -5270,7 +5270,8 @@ def arc6_plan_in(raw: Any, turn: int) -> list[dict]:
             out.append({"turn": t, "role": r, "head": str(x.get("head", ""))[:400],
                         "detected": x.get("detected") if isinstance(x.get("detected"), bool) else None,
                         "evidence": str(x.get("evidence", ""))[:60], "judgedBy": str(x.get("judgedBy", ""))[:8],
-                        **({"basis": str(x.get("basis"))[:120]} if x.get("basis") else {})})
+                        **({"basis": str(x.get("basis"))[:120]} if x.get("basis") else {}),
+                        **({"xKind": str(x.get("xKind"))[:8]} if x.get("xKind") else {})})
     return out[-4:]
 
 
@@ -7015,7 +7016,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             claim, q485_log = arc6_q485_module().generate_t5_strong(
                 _mech, call_model, analysis_model, _q485_ut, _q485_iv,
                 avoid_quotes=list(body.get("_k3PriorQuotes") or []), decided=_q485_dec,
-                avoid_kind=(arc6_q485_module().t4_x_kind(_t4h) if _vp else ""), plan_obj=(_vp.get("obj") or ""),
+                avoid_kind=((next((str(p_.get("xKind", "")) for p_ in reversed(arc6_plan_out) if p_.get("turn") == 4), "")
+                             or arc6_q485_module().t4_x_kind(_t4h)) if _vp else ""), plan_obj=(_vp.get("obj") or ""),   # c27（R6 の P149330）：宣言の文からの読み取りは「楽しい時間」を拾えなかった。第4回の x_kind そのものを持ち越す
                 avoid_basis=(_t4b if _vp else ""),
                 pref="task" if str(body.get("cxT5Pref", "")) == "task" else "relation",   # c15（孔 12/17、AB24）：案B（過ごし方）を先に。試験用に task で従来
                 force_guided=_force_guided(body, session_id),
@@ -8906,7 +8908,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
     if arc6_repeat and 3 <= rt <= 5:
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
                               "detected": None, "evidence": "", "judgedBy": "",
-                              **({"basis": str((q485_log or {}).get("xBasis") or (q485_log or {}).get("quoteUsed") or "")[:120]} if _q485_on else {})})
+                              **({"basis": str((q485_log or {}).get("xBasis") or (q485_log or {}).get("quoteUsed") or "")[:120]} if _q485_on else {}),
+                              **({"xKind": str((q485_log or {}).get("xKind") or "")[:8]} if (_q485_on and (q485_log or {}).get("xKind")) else {})})
     q485_polish_cards(analysis, body)
     if str(body.get("cxStimSet", "")) == "q485":
         analysis_repairs.extend("q485_dup_card_id:" + x for x in q485_unique_card_ids(analysis, body))
