@@ -643,7 +643,7 @@ def extract_explicit_user_wishes(
                 continue
             if is_speculation_only_quote(s):
                 continue
-            if re.search(r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい", s):
+            if re.search(r"特にない|特にありません|思い当たらない|お任せ|おまかせ|何でもいい|特に(?:何|なに)か?[^。]{0,8}(?:わけでは|わけじゃ)|特に(?:何も|なにも)|特には", s):   # c28e：「特に何かしたいわけではないです」
                 continue
             if re.search(r"(?:の|こと)が好き(?:です|だ|なんです)?$", s) and not wish_markers.search(s):
                 continue   # c14（Codex 14:07 #17）：「昔から甘い物を食べるのが好きです」は好みの説明で、今回の行為の希望ではない
@@ -657,7 +657,7 @@ def extract_explicit_user_wishes(
                 continue   # 12/17 Claude（Q485g の H3：「このままでお願いします」を希望として引き、AI 自身の前の案を取り消していた）
             if any(aq in s or s in aq for aq in avoid_set):
                 continue
-            has_wish = bool(wish_markers.search(s))
+            has_wish = bool(wish_markers.search(s)) or bool(obj_states(s) and re.search(r"たくない|たくありません|なくていい", s))   # c28e：「食事中はテレビもつけたくないです」（物の状態の打ち消しの希望）も引く
             has_act_form = bool(explicit_action_re.search(s))
             if not (has_wish or has_act_form):
                 continue

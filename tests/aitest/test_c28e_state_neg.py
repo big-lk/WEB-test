@@ -27,3 +27,8 @@ for qt, act, want in MANNER:
     if want is False:
         assert not q.plan_reverses_wish(qt, act), (qt, act)
 print("ok manner")
+
+_ut = ["家で恋人とハンバーグを食べたいです。", "案Aでお願いします。", "特に何かしたいわけではないです。", "相手が楽ならそれでいいです。", "食事中はテレビもつけたくないです。"]
+_qs = [w["quote"] for w in q.extract_explicit_user_wishes(_ut, [])]
+assert "食事中はテレビもつけたくないです" in _qs and not any("特に何か" in x for x in _qs), _qs
+print("ok extract")
