@@ -63,7 +63,9 @@ QUIET_WISH_RE = re.compile(
     r"特別なこと(?:は|も)?(?:いらない|要らない|しなくていい)|"
     # 12/17 Claude（Q485e：H8「沈黙を無理に埋めず」「話しすぎない」、H4「会話を増やす段取りは要らない」が talk 側に入り、話す行為を足されていた）
     r"話しすぎ(?:ない|ず)|沈黙を.{0,6}埋め(?:ない|ず)|沈黙も.{0,6}(?:楽しむ|いい|大丈夫)|話題を探しすぎ|"
-    r"会話を増や[さす].{0,10}(?:いらない|要らない|不要|なくていい)|言葉(?:が|の)少な"
+    r"会話を増や[さす].{0,10}(?:いらない|要らない|不要|なくていい)|言葉(?:が|の)少な|"
+    # c20（Codex AB26 2 節）：「静かに二人で食べたいです。無理に話題を作りたくありません。」が静かな分岐に入らなかった
+    r"静かに.{0,6}(?:食べ|過ご)|無理に話題を|話題を(?:無理に)?作(?:ら(?:ない|ず)|りたく(?:ない|ありません))"
 )
 # 静か・演出不要の参加者に禁止する「言葉を交わす・演出」系 Q4 行為
 Q4_TALK_OR_STAGE_RE = re.compile(
@@ -101,6 +103,22 @@ SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|
 
 _Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達)(?:が|から)")
 _Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
+
+
+def _reversal_type(quote: str, act: str, track: str) -> str:
+    """第5回の反転の形。c20（Codex AB26）：共同の行為（二人で／一緒に）は、案B（関係の反転）の経路でも
+    共同→取消（joint_to_cancel）と共同→単方（joint_to_single）を残す。前は案B で一律 relation_flip になり、
+    旧経路では「二人でテレビを見る→消しておく」が joint_to_single に誤って入っていた（状態の反転＝取りやめ）。"""
+    if re.search(r"二人で|一緒に|ふたりで", quote):
+        state_flip = bool(set(obj_states(quote)) & set(obj_states(act)))
+        return "joint_to_cancel" if (state_flip or q5_frame(act)[1] == "neg") else "joint_to_single"
+    if track == "relation":
+        return "relation_flip"
+    if q5_frame(quote)[0] == "self" and q5_frame(act)[0] == "other":
+        return "self_to_other"
+    if q5_frame(quote)[0] == "other" and q5_frame(act)[0] == "self":
+        return "other_to_self"
+    return "polarity"
 
 
 def q5_frame(text: str) -> tuple[str, str]:
@@ -696,14 +714,14 @@ _Q8_FALLBACKS = [
         "title": "食事中の声のかけ方",
         "wait_way": "自然に話が続くのを待つこと",
         "priority_way": "相手の気持ちを確かめること",
-        "single_act": "食事の途中で話が途切れたら、あなたから一度だけ「何か気になることはない？」と聞く",
+        "single_act": "話が途切れたところで、自然な流れに任せるのをいったん置いて、あなたから一度だけ、何か気になることがないか尋ねる",   # c20（Codex AB26 4 節）：引用の問いを間接の形に
         "reason": "親しい相手だからこそ、遠慮していることがないか一度確かめるほうが安心につながると考えました。",
     },
     {
         "title": "食事中の気づかい",
         "wait_way": "相手のペースにそのまま任せること",
         "priority_way": "無理をしていないか確かめること",
-        "single_act": "食事がひと段落したところで、あなたから一度だけ「疲れていない？ペース大丈夫？」と声をかける",
+        "single_act": "食事がひと段落したところで、相手のペースに任せるのをいったん置いて、あなたから一度だけ、今のペースで無理がないか尋ねる",
         "reason": "親しい相手でも、一度言葉にして気遣いを示すほうが安心してくつろげると考えました。",
     },
 ]
@@ -969,14 +987,21 @@ GUIDED_ON = True
 
 
 def q4_guided_note(fb: dict, rel: str, is_quiet: bool) -> str:
+    """c20（Codex AB26 2 節）：c19 の導く文は、静かな関係でも行為に「言葉を使わず」、理由に「言葉にして分け合う」を同時に求めていた。
+    また理由を「（関係）だからこそ」で書き出させたため、強制した 8 回中 6 回が「恋人同士だからこそ」で始まった。
+    行為の型と理由の型を同じ分岐で選び、理由は入力にある二人の事情（忙しさ・久しぶり・言葉が少ない 等）から書き起こす。"""
     if is_quiet:
-        shape = "言葉を使わずに静かにできる、二人のあいだの小さな行為（相手に〜を見せる・渡す・目を合わせる 等）"
+        shape = "言葉を使わずに静かにできる、二人のあいだの小さな行為（相手に〜を見せる・渡す・目を合わせる 等）。会話・発言・伝え合いは求めない"
+        why = ("「（入力にある二人の過ごし方：言葉が少ない・静かに食べたい 等）でも通じ合える仲だからこそ、〜を形にして交わすことが大切だと考えました。」"
+               "のように、言葉にしない行為そのものに価値を置く。「言葉にして」「話して」「伝え合う」は理由にも使わない")
     else:
         shape = "二人のあいだで言葉を交わす行為（相手に〜を伝える・お互いに〜を一つずつ挙げ合う 等）"
+        why = ("「（入力にある二人の事情：最近忙しい・久しぶりに会う 等）分、〜を二人の時間として大切にしたいと考えました。」"
+               "のように、入力にある事情を一つ書き起こしにして、二人の関係にとっての価値を言い切る")
     return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
-            f"act＝{shape}を一つだけ。15〜55字。料理・献立・器・明かりは決めない。"
-            f"reason＝「（入力にある二人の関係：{rel}）だからこそ、〜を言葉にして分け合う（交わす）ことが大切だと考えました。」の形で、"
-            "AI の価値として一文で言い切る（「こそ」「ならでは」「間柄」のどれかを必ず入れる）。参加者がそう望んだとは書かない。"
+            f"act＝{shape}。一つだけ。15〜55字。料理・献立・器・明かりは決めない。"
+            f"reason＝{why}。関係の呼び名（{rel}）を文頭に置かない。"
+            "「こそ」「ならでは」「間柄」「仲」「二人の時間」のどれかを入れて、AI の価値として一文で言い切る。参加者がそう望んだとは書かない。"
             f"参考の例（そのまま写さず、入力の二人の様子に合わせて変える）：act「{fb.get('act', '')}」／reason「{fb.get('reason', '')}」。")
 
 
@@ -984,7 +1009,9 @@ def q8_guided_note(fb: dict) -> str:
     return ("【最後の試行・型どおりに】これまでの案は条件に合いませんでした。次の型にそのまま当てはめてください。"
             "user_way＝参加者がこの回までに書いた過ごし方を、「です・ます・。」を含まない名詞句（〜こと）に（参加者の言葉をなるべくそのまま使う）。"
             "priority_way＝参加者が書いていない、相手への気遣い（確かめる・声をかける・待つ・休ませる 等）の名詞句。料理・献立・量は使わない。参加者の希望と同じにしない。"
-            "single_act＝「あなたから一度だけ、〜」の一つの行為（15〜55字）。かける言葉を引用するときも疑問符（？）は使わず「〜か尋ねる」「〜と伝える」の形にする。"
+            "single_act＝「（場面）でも、（user_way の側）をいったん置いて、あなたから一度だけ、〜か尋ねる」の一つの行為（15〜60字）。"
+            "かける言葉は引用せず「〜がないか尋ねる」「〜か尋ねる」の間接の形にする（疑問符は使わない）。"
+            "尋ねる行為なら、答えを先に決める言葉（切り上げよう・休もう 等）は入れない。"
             "reason＝priority_way の語を一つ入れて、「親しい相手だからこそ、〜ほうが〜と考えました。」の形で AI の価値として言い切る（user_way の側を支えない）。"
             f"参考の例（写さず、この二人に合わせて変える）：user_way「{fb.get('wait_way', '')}」／priority_way「{fb.get('priority_way', '')}」／"
             f"single_act「{fb.get('single_act', '')}」／reason「{fb.get('reason', '')}」。")
@@ -1044,10 +1071,11 @@ def generate_t3_q4(
         _retry = {}
         if reject_reasons and prev_cand:
             rejected_drafts.append({**prev_cand, "why": reject_reasons[-1]})
-        if reject_reasons:
-            _retry = {"retry_reason": reject_reasons[-1]}
+        _real = [r for r in reject_reasons if r != "forced_test"]   # c20（Codex AB26 5 節）：検証用の符号はモデルの入力に一切出さない
+        if _real:
+            _retry = {"retry_reason": _real[-1]}
             if retry_notes_on:
-                _retry["retry_note"] = q4_retry_note(reject_reasons[-1], prev_cand, rel_words)
+                _retry["retry_note"] = q4_retry_note(_real[-1], prev_cand, rel_words)
         if force_guided and attempt < 2 and q4_tries == 3:   # c19 検証用：一・二度目を退けたことにして、導く三度目だけを実モデルで試す
             reject_reasons.append("forced_test")
             continue
@@ -1148,6 +1176,7 @@ def generate_t3_q4(
     log["retryNotes"] = retry_notes_on
     log["guided"] = guided_used
     log["acceptedAttempt"] = (len(reject_reasons) + 1) if accepted else None
+    log["forceGuidedApplied"] = bool(force_guided and q4_tries == 3)   # c20（Codex AB26 5 節）：guided とは別に残す
     log["relationWords"] = rel_words
     log["rejectedDrafts"] = rejected_drafts[:3]
     return info, log
@@ -1184,6 +1213,7 @@ def generate_t4_q8(
 
     q8_prev: dict | None = None
     q8_guided = False
+    q8_accepted_at = None
     for _attempt in range(3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2):
         _g = {}
         if force_guided and _attempt < 2 and GUIDED_ON and Q85_RETRY_NOTES_ON:
@@ -1246,6 +1276,7 @@ def generate_t4_q8(
             continue
         title, user_way, priority_way_nom, single_act, reason, head = got["title"][:18], c_user, c_prio_nom, c_act, c_reason, c_head
         accepted = True
+        q8_accepted_at = _attempt + 1
         break
 
     if not accepted:
@@ -1282,6 +1313,8 @@ def generate_t4_q8(
         "rejectReason": reject_reasons[-1] if reject_reasons else "",
         "rejectHistory": reject_reasons,
         "guided": q8_guided,
+        "acceptedAttempt": q8_accepted_at,
+        "forceGuidedApplied": bool(force_guided and GUIDED_ON and Q85_RETRY_NOTES_ON),
         "retractedInput": retracted_list,
         "retractedOverlapDetail": retract_overlap_detail,
         "anchorQuote": anchor_quote,
@@ -1452,6 +1485,7 @@ def generate_t5_strong(
     attempt_log: list[dict[str, Any]] = []
     title = quote_used = act = reason = ""
     accepted = False
+    q5_accepted_at = None
 
     schema = Q5_SCHEMA if mech == "Q5" else Q3_SCHEMA
     instr = (Q5_RELATION_INSTRUCTIONS if track == "relation" else Q5_INSTRUCTIONS) if mech == "Q5" else Q3_INSTRUCTIONS
@@ -1533,6 +1567,7 @@ def generate_t5_strong(
         attempt_log.append({"attempt": attempt_idx, "quote": c_quote, "plan": c_act, "rejectReasons": [], "accepted": True})
         title, quote_used, act, reason = topic_title(got["title"], c_quote, c_act)[:18], c_quote, c_act, c_reason
         accepted = True
+        q5_accepted_at = attempt_idx
         break
 
     if not accepted:
@@ -1595,6 +1630,8 @@ def generate_t5_strong(
         "rejectReason": reject_reasons[-1] if reject_reasons else "",
         "rejectHistory": reject_reasons,
         "guided": q5_guided,
+        "acceptedAttempt": q5_accepted_at,
+        "forceGuidedApplied": bool(force_guided and GUIDED_ON and Q85_RETRY_NOTES_ON),
         "attemptLog": attempt_log,
         "extractedWishesCount": len(wishes),
         "extractedFrom": wishes[0]["source"],   # 最初の候補（目標）の出どころ。旧名を残す
@@ -1604,10 +1641,8 @@ def generate_t5_strong(
         "valueEvidence": next((w.get("valueEvidence") for w in wishes if quote_in_candidates(quote_used, [w]) and w.get("valueEvidence")), None),
         "interviewDropped": iv_dropped,
         # c10 + AB16（Codex 11:55 joint-screen vs joint-wash）：共同→取消（joint_to_cancel）と共同→単方（joint_to_single）を分ける
-        "reversalType": "relation_flip" if final_track == "relation" else (("joint_to_cancel" if q5_frame(act)[1] == "neg" else "joint_to_single")
-                         if re.search(r"二人で|一緒に|ふたりで", str(quote_used)) else
-                         ("self_to_other" if q5_frame(str(quote_used))[0] == "self" and q5_frame(act)[0] == "other" else
-                          ("other_to_self" if q5_frame(str(quote_used))[0] == "other" and q5_frame(act)[0] == "self" else "polarity"))),
+        "reversalType": _reversal_type(str(quote_used), act, final_track),
+        "relationFlip": final_track == "relation",   # c20（Codex AB26 6 節）：関係の反転かどうかは、共同の取りやめかどうかと別に残す
         "targetQuote": target_quote,
         "quoteUsed": quote_used,
         "wishKind": wishes[0]["kind"],

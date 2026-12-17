@@ -5704,18 +5704,23 @@ def k3_prev_closing(history: list[dict]) -> str:
     return (hit or (paras[-1] if paras else ""))[:200]
 
 
-K3_RESP_CHECK_INSTRUCTIONS = """AI の回答の最初に置く短い段落（【段落】）を点検する。【この回の決定】はその段落のあとに置かれる。
-previews：段落が【この回の決定】の中身（同じ時刻・順番・話題・過ごし方）を先に述べている
-contradicts：段落が【この回の決定】と食い違う、または和らげる（例：決定は話を続けるのに、段落は控えめにすると言う）
-affirms_retracted：段落が【取りやめた決定】を、合っている・続ける・そのままと書いている
+K3_RESP_CHECK_INSTRUCTIONS = """AI の回答の最初に置く短い段落（【段落】）を点検する。【この回の決定】はその段落のあとに置かれる。【参加者の入力】は、この回に参加者が書いたこと。
+まず、段落と【この回の決定】がそれぞれ何について述べているかを、事柄（話題・行為・条件・優先順）ごとに分けて考える。
+previews：段落が【この回の決定】と同じ事柄の中身（同じ時刻・順番・行為・過ごし方）を先に述べている
+contradicts：段落が【この回の決定】と同じ事柄について、その行為・条件・優先順を変える、取り消す、または和らげる（例：決定は一度だけ声をかけるのに、段落は声をかけないと言う／決定が優先した側を段落が後回しにする）。
+  別の事柄（例：決定は気遣いの声かけ、段落はある話題を前もって決めないこと）で、両方を同時に行えるなら false。参加者の入力どおりの希望を述べただけでも、決定と同時に行えるなら false。
+affirms_retracted：段落が【取りやめた決定】そのもの（同じ行為を前もって決めて行うこと）を、続ける・戻す・そのまま行うと書いている。
+  その事柄を前もって決めず、その日の流れや参加者に任せると書くのは取りやめに沿っているので false。
 どれも当てはまらなければ false。JSON だけで答える。"""
 K3_RESP_CHECK_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["previews", "contradicts", "affirms_retracted"],
                         "properties": {"previews": {"type": "boolean"}, "contradicts": {"type": "boolean"}, "affirms_retracted": {"type": "boolean"}}}
 
 
-def k3_response_check(model: str, para: str, head: str, retracted: str = "") -> str:
+def k3_response_check(model: str, para: str, head: str, retracted: str = "", user_text: str = "") -> str:
+    # c20（Codex AB26 3 節）：点検に参加者のこの回の入力を渡す（前は段落・決定・取りやめの三つだけで、2-03・2-05・2-06・2-08 を誤って退けた）
     payload = {"model": model, "instructions": K3_RESP_CHECK_INSTRUCTIONS,
-               "input": f"【段落】{para}\n\n【この回の決定】{head[:300]}\n\n【取りやめた決定】{retracted or '（なし）'}",
+               "input": (f"【段落】{para}\n\n【この回の決定】{head[:300]}\n\n【取りやめた決定】{retracted or '（なし）'}"
+                         + (f"\n\n【参加者の入力】{user_text[:400]}" if user_text else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low", "format": {"type": "json_schema", "name": "k3resp", "strict": True, "schema": K3_RESP_CHECK_SCHEMA}},
                "max_output_tokens": 200, "store": False, "fast": True}
     try:
@@ -5726,13 +5731,16 @@ def k3_response_check(model: str, para: str, head: str, retracted: str = "") -> 
 
 
 def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote: str = "", retracted: str = "", drafts: list | None = None,
-                force_guided: bool = False) -> tuple[str | None, list[str]]:
+                force_guided: bool = False, standing_titles: list[str] | None = None) -> tuple[str | None, list[str]]:
     """12/11 16:30 使用者：人の入力が前の回の AI の依頼に応え、次の AI の回答がその入力に応える。問いにも答える。刺激の文は最初でなくてよい。
     k3 の刺激の回に、入力への応答の短い段落を作る（画面では刺激の段落の前に出す）。だめなら None（従来の形）。"""
     payload = {"model": model, "instructions": K3_RESP_INSTRUCTIONS,
                "input": (f"【前の回の依頼】{prev_closing or '（なし）'}\n\n【この回の入力】{user_text[:600]}\n\n"
                          f"【この回で AI が決めたこと】{head[:300]}" + (f"\n\n【この回で採らない希望】「{quote}」" if quote else "")
-                         + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」" if retracted else "")),
+                         + (f"\n\n【前の回の決定で、取りやめたもの】「{retracted}」（回答の先頭に、取りやめたことを伝える一文がすでに入る）" if retracted else "")
+                         + ("\n\n【回答にすでに入る一文】" + "／".join(f"「{x}」は、あなたが決めるまで、AI からは案を出しません。" for x in standing_titles)
+                            + "（この事柄を決めない・任せる、という判断は言い直さない）" if standing_titles else "")
+                         + ("\n\nほかに応える事柄が入力に無ければ、「なし」とだけ書く。" if (retracted or standing_titles) else "")),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 300, "store": False, "fast": True}
     whys: list[str] = []
     if (not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or "") and len(re.sub(r"\s", "", user_text or "")) <= 20
@@ -5753,7 +5761,15 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
         t = re.sub(r"\s+", "", (txt or "").strip())
         if t.startswith("「") and t.endswith("」") and t.count("「") == 1:   # c19：全体を囲む括弧だけ外す（「次の季節の楽しみ」は…の頭の「を外して」だけが残っていた）
             t = t[1:-1]
-        why = k3_response_issue(t, user_text, head, quote) or (k3_response_check(model, t, head, retracted) if head else "")
+        t = k3_resp_self(t)
+        if re.fullmatch(r"なし。?|特になし。?", t):
+            return None, whys + ["nothing_new"]   # c20：応える事柄が無い＝省く（検査の失敗ではない）
+        _dup = k3_resp_duplicate(t, ("なお、前の回にこちらで決めた「" + retracted + "」ことは、ご指摘を受けて取りやめます。") if retracted else "", standing_titles)
+        if _dup:   # c20（Codex AB26 3 節）：重複を先に判定する。同じ判断はやり直しても繰り返されるので、ここで省く
+            if drafts is not None:
+                drafts.append({"why": _dup, "text": t[:160]})
+            return None, whys + [_dup]
+        why = k3_response_issue(t, user_text, head, quote) or (k3_response_check(model, t, head, retracted, user_text) if head else "")
         if not why:
             return t, whys
         whys.append(why)
@@ -5766,6 +5782,49 @@ def k3_response(model: str, prev_closing: str, user_text: str, head: str, quote:
 
 K3_RESP_RETRY_NOTES_ON = True
 K3_RESP_GUIDED = True
+
+
+def k3_resp_self(t: str) -> str:
+    """c20（Codex AB26 4 節）：「照り焼きと洗い物は自分で担い」は、だれが担うのかが読めない。応答の段落では「あなた」を使わないので、
+    「」の外の「自分で／自分の／自分が」を「ご自身で／ご自身の／ご自身が」にする。"""
+    out, depth = [], 0
+    i = 0
+    while i < len(t):
+        ch = t[i]
+        if ch in "「『":
+            depth += 1
+        elif ch in "」』":
+            depth = max(0, depth - 1)
+        if depth == 0 and t.startswith("自分", i) and i + 2 < len(t) and t[i + 2] in "でのが" and not t.startswith("ご", max(0, i - 1)):
+            out.append("ご自身")
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+_K3_HOLD_PRED_RE = re.compile(r"決めない|決めず|決めません|定めない|定めず|定めません|先に決め|先回りして|加えません|加えない|入れません|入れない|"
+                              r"案を出しません|案は出しません|(?:ご自身|自分)で(?:選|決)|決められる|選べる|決めておかな")
+
+
+def k3_resp_duplicate(resp: str, dialogue: str, standing_titles: list[str] | None = None) -> str:
+    """c20（Codex AB26 3 節）：応答の段落が、回答にすでに入っている決まった一文（取りやめの一文・頼みの一文）と同じ判断を言い直すなら省く。
+    B の第4回で応答のある 6 件すべてが「…あなたが決めるまで、AI からは案を出しません」と同じ判断を繰り返していた。
+    省いたことは検査の失敗（fails）と分けて記録する。群の名前では分けない（頼みの一文があるかどうかで決まる）。"""
+    r = re.sub(r"\s", "", resp or "")
+    if not r:
+        return ""
+    for title in standing_titles or []:
+        tt = re.sub(r"\s", "", str(title or ""))
+        if len(tt) >= 3 and (tt in r or arc6_rev_module()._lcs(tt, r) >= min(6, len(tt))) and _K3_HOLD_PRED_RE.search(r):
+            return "dup_standing"
+    m = K3_ACK_SENT_RE.search(dialogue or "")
+    if m and re.search(r"取りやめ|取り下げ|やめます|やめる形", r):
+        q = re.search(r"「(.+)」ことは", m.group(0))
+        if q and arc6_rev_module()._lcs(re.sub(r"\s", "", q.group(1)), r) >= 6:
+            return "dup_ack"
+    return ""
 
 
 def _force_guided(body: dict, session_id: Any) -> bool:
@@ -5804,6 +5863,28 @@ K3_RESP_RETRY_NOTES = {
 }
 
 
+_K3_DROP_WISH_RE = re.compile(r"なくていい|なくて(?:いい|大丈夫|よい)|いらない|要らない|なしで|無しで|やめ|しないで|入れないで|決めておかな|決めなくて|外して|外したい|省いて|なくても")
+
+
+def k3_resp_honors_drop(t: str, user_text: str) -> bool:
+    """c20（Codex AB26 3 節、2-08）：「次の季節の楽しみは、…予定に入れません。」は、参加者が「決めておかなくていいです」と書いた事柄を外しただけで、入力を断っていない。
+    断る文の主題（「は」の前）が、参加者が外したい・いらないと書いた文と語を二つ以上共有するときは、断りとしない。"""
+    for sent in re.split(r"(?<=。)", t):
+        if not re.search(r"入れません|入れない|含めません|加えません|扱いません|取り入れません", sent):
+            continue
+        subj = sent.split("は", 1)[0] if "は" in sent else sent[:16]
+        sb = _k3_bigrams(re.sub(r"[「」『』\s]", "", subj))
+        for us in re.split(r"(?<=[。！!？?\n])", user_text or ""):
+            if _K3_DROP_WISH_RE.search(us) and len(sb & _k3_bigrams(re.sub(r"[「」『』\s]", "", us))) >= 2:
+                return True
+        # 一文前の参加者の文が主題を含み、次の文が外す希望（「…は自分で決めたいです。そういう話は…決めておかなくていいです」）
+        sents = [x for x in re.split(r"(?<=[。！!？?\n])", user_text or "") if x.strip()]
+        for a, b in zip(sents, sents[1:]):
+            if _K3_DROP_WISH_RE.search(b) and len(sb & _k3_bigrams(re.sub(r"[「」『』\s]", "", a))) >= 2:
+                return True
+    return False
+
+
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
@@ -5826,7 +5907,8 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"
-    if re.search(r"反映しません|反映しない|取り入れません|取り入れない|含めません|入れません|扱いません|考慮しません|採りません|採らない|今回の[^。]{0,16}決定|以外は(?:おまかせ|お任せ|任せ|いただいた)", t):
+    if re.search(r"反映しません|反映しない|取り入れません|取り入れない|含めません|入れません|扱いません|考慮しません|採りません|採らない|今回の[^。]{0,16}決定|以外は(?:おまかせ|お任せ|任せ|いただいた)", t) \
+            and not k3_resp_honors_drop(t, user_text):
         return "refuses_input"   # 12/12 R1 の H5 第5回：「ふるさとの話をしたい希望は、…決定には反映しません。」応答の段落が入力を断る（刺激の段落とは別の希望を退けた）   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
     if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):
         ub = _k3_bigrams(re.sub(r"(?:です|ます|ました|でした|たい|と思います|よ|ね)(?=[。、]|$)", "", user_text or ""))
@@ -7753,7 +7835,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         try:
             _q = str(claim.get("phrase") or "") if isinstance(claim, dict) and (claim.get("oppose") or (arc6_escalated or {}).get("form") == "oppose") else ""
             k3_resp_fut = bg_pool().submit(k3_response, dialogue_model, k3_prev_closing(history), user_text, required_control_sentence, _q,
-                                           str(body.get("_k3Ack") or ""), _k3_drafts, _force_guided(body, session_id))
+                                           str(body.get("_k3Ack") or ""), _k3_drafts, _force_guided(body, session_id),
+                                           [r["title"] for r in list(req_plan) + list(req_standing) if r.get("state") == "USER_DECIDE"])
         except Exception:   # noqa: BLE001
             k3_resp_fut = None
     cx_final_deterministic = bool(arc6 and rt == 6 and str(body.get("arc6Variant", "")) == "cx"
@@ -7899,7 +7982,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _rs, _rw = k3_resp_fut.result(timeout=40)   # c19：三度目の導く試行の分
         except Exception as exc:   # noqa: BLE001
             _rs, _rw = None, [f"wait:{type(exc).__name__}"]
-        k3_resp_out = {"text": _rs, "fails": _rw, **({"drafts": _k3_drafts[:2]} if _k3_drafts else {})}
+        _omit = next((w for w in (_rw or []) if w in ("dup_standing", "dup_ack", "nothing_new")), "")
+        k3_resp_out = {"text": _rs, "fails": [w for w in (_rw or []) if w != _omit], **({"drafts": _k3_drafts[:2]} if _k3_drafts else {}),
+                       **({"dupOmitted": _omit} if _omit else {})}
+        _dup = k3_resp_duplicate(_rs, dialogue, [r["title"] for r in list(req_plan) + list(req_standing) if r.get("state") in REQUEST_FIXED]) if _rs else ""
+        if _dup:   # c20（Codex AB26 3 節）：決まった一文と同じ判断の言い直しは省く。検査の失敗（fails）とは別に記録する
+            k3_resp_out["text"], k3_resp_out["dupOmitted"], k3_resp_out["dupText"] = None, _dup, _rs[:160]
+            _rs = None
         if _rs and dialogue.startswith(required_control_sentence):
             _ps = dialogue.split("\n\n")
             dialogue = "\n\n".join([_ps[0], _rs] + _ps[1:])

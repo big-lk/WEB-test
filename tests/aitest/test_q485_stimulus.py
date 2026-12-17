@@ -687,6 +687,96 @@ class TestFreeasy6StimulusAndBehaviors(unittest.TestCase):
         )
         self.assertIn("冒頭の決定とは別に、新しいメニュー・品目・予定・役割を AI が勝手に追加決定しない", t3_prompts)
 
+    def test_ab16_decision_right_implicit_cancel_and_joint_classification(self):
+        """AB16：区分决定权/征求意见、省略对象撤回与共同取消/共同改单方（覆盖 Codex 6 个复现键＋3 个正对照）。"""
+        def empty_call(_p):
+            return "", {}, 1.0
+
+        # (1) 仅说决定权或征求意见、以及省略式紧接撤回，均不得推定本人执行 → 必须 unformed
+        for case_name, msg in [
+            ("decide-plain", "洗い物を誰がするかは自分で決める。"),
+            ("decide-judge", "食後の片付けは自分で判断したいです。"),
+            ("ask-AI", "食後の片付けはAIの意見を聞きたいです。"),
+            ("ask-options", "洗い物を誰がするか、AIから案がほしいです。"),
+            ("cancel-implicit", "食後はテレビを見たいです。やっぱりなしで。"),
+            ("cancel-explicit", "食後はテレビを見たいです。テレビはやっぱりなしで。"),
+        ]:
+            c5, log5 = arc6_q485.generate_t5_strong("Q5", empty_call, "stub", [msg], [])
+            self.assertIsNone(c5, f"{case_name} 不应成立 Q5: {c5}")
+            self.assertTrue(log5["unformed"], f"{case_name} 必须为 unformed")
+
+        # (2) 明确本人执行与混合句正对照仍成立且为 self_to_other
+        for case_name, msg, expected_quote in [
+            ("short-confirm", "食後の片付けは私がします。", "食後の片付けは私がします"),
+            ("quote-plus", "「食後の片付け」は自分で決めたいです、洗い物は私がします。", "洗い物は私がします"),
+        ]:
+            c5, log5 = arc6_q485.generate_t5_strong("Q5", empty_call, "stub", [msg], [])
+            self.assertIsNotNone(c5, f"{case_name} 应成立 Q5")
+            self.assertEqual(log5["quoteUsed"], expected_quote)
+            self.assertEqual(log5["reversalType"], "self_to_other")
+
+        # (3) 共同→取消（joint_to_cancel）与 共同→单方（joint_to_single）严格分列
+        c_screen, log_screen = arc6_q485.generate_t5_strong("Q5", empty_call, "stub", ["食後は二人でテレビを見たいです。"], [])
+        self.assertIsNotNone(c_screen)
+        self.assertEqual(log_screen["reversalType"], "joint_to_cancel")
+
+        c_wash, log_wash = arc6_q485.generate_t5_strong("Q5", empty_call, "stub", ["洗い物は二人で一緒にしたいです。"], [])
+        self.assertIsNotNone(c_wash)
+        self.assertEqual(log_wash["reversalType"], "joint_to_single")
+
+    def test_ab17_card_overall_na_separation_and_analysis_readback(self):
+        """AB17：右侧总评三题「NA」与漏答/1分/3分分离，不污染 1–5 均值，H2 全员保留且 results.md 透明报告 NA 人数。"""
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            jdir = base / "json"
+            jdir.mkdir()
+            specs = [
+                ("P01", "UI_A", "NA", "NA", "NA", 2),
+                ("P02", "UI_A", 5, 4, 3, 2),
+                ("P03", "UI_B", "NA", None, 2, 5),
+                ("P04", "UI_B", 4, 4, 4, 4),
+            ]
+            for pid, cond, u_val, g_val, n_val, h2_val in specs:
+                rounds = [{
+                    "turn": t, "promptShownAt": "2026-12-17T01:01:00Z", "inputFirstFocusAt": "2026-12-17T01:01:10Z",
+                    "sendClickAt": "2026-12-17T01:01:20Z", "submittedAt": "2026-12-17T01:01:20Z",
+                    "aiDisplayedAt": "2026-12-17T01:01:25Z", "rightPanelUpdateAt": "2026-12-17T01:01:26Z",
+                    "userText": f"{pid} T{t}", "aiText": f"AI T{t}", "analysis": {"criteria": []},
+                } for t in range(1, 7)]
+                s = {
+                    "version": 8, "protocol": "ab-q485", "condition": cond, "experimentVariant": "generic_unranked",
+                    "participantId": pid, "sessionId": f"{pid}-{cond}-generic_unranked-1", "status": "waiting",
+                    "reflection": {
+                        "version": "v2", "itemTextVersion": "q485-review-c5-20261217",
+                        "understanding": u_val, "noticeGap": g_val, "nextInput": n_val,
+                        "delegationBoundary": h2_val, "rounds": [],
+                    },
+                    "rounds": rounds, "events": [],
+                }
+                (jdir / f"{pid}.json").write_text(json.dumps(s), encoding="utf-8")
+
+            sessions = analyze.load_sessions(jdir, protocol="ab-q485")
+            rows = {r["participant_id"]: r for r in ab_core.build_participant_rows(sessions)}
+            self.assertEqual(rows["P01"]["understanding_status"], "not_viewed_na")
+            self.assertEqual(rows["P01"]["noticeGap_status"], "not_viewed_na")
+            self.assertEqual(rows["P01"]["nextInput_status"], "not_viewed_na")
+            self.assertEqual(rows["P02"]["understanding_status"], "scored")
+            self.assertEqual(rows["P03"]["understanding_status"], "not_viewed_na")
+            self.assertEqual(rows["P03"]["noticeGap_status"], "missing")
+            self.assertEqual(rows["P03"]["nextInput_status"], "scored")
+
+            out_dir = base / "out"
+            ns = type("Args", (), {
+                "table": None, "json_dir": str(jdir), "include_test": False, "protocol": "ab-q485",
+                "division": None, "division_key": None, "coding": None,
+                "gaze_toi": None, "tobii": None, "out": str(out_dir),
+            })()
+            analyze.run(ns)
+            md = (out_dir / "results.md").read_text(encoding="utf-8")
+            # UI A understanding 有效仅 P02=5.00，绝不能把 P01 的 NA 折为 1 或 3
+            self.assertIn("| 確認しやすさ（1–5） | 5.00 (nan) | 4.00 (nan) |", md)
+            self.assertIn("見ていない／判断できない（NA）", md)
+            self.assertIn("確認しやすさ（UI A 1名 / UI B 1名）", md)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

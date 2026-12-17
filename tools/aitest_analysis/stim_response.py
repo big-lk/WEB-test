@@ -101,7 +101,7 @@ def items_from_session(s: dict) -> list[dict]:
                     "next_turn": t + 1 if nxt else "", "next_input": str(nxt.get("userText", "") or ""),
                     "next_sent": not nxt.get("notSent", False) if nxt else "",
                     "strong_category": cat, "target_source": q.get("targetSource", ""), "final_source": q.get("finalSource", ""),
-                    "reversal_type": q.get("reversalType", ""), "value_evidence": bool(q.get("valueEvidence")),
+                    "reversal_type": q.get("reversalType", ""), "relation_flip": bool(q.get("relationFlip")), "value_evidence": bool(q.get("valueEvidence")),
                     "unformed_reason": q.get("stimulusUnformedReason", "") or meta.get("stimulusUnformedReason", "")})
     return out
 

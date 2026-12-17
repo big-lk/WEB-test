@@ -14,7 +14,7 @@
     --online では、api/aitest/*.py を書き換えると自動で再起動する（指示文を直しながら実際の出力を確かめるため）。
 """
 from __future__ import annotations
-import argparse, os, sys, webbrowser
+import argparse, os, sys, time, webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -121,6 +121,12 @@ class OfflineHandler(core.Handler):
                 if int(body.get("turn", 1)) == 0 and body.get("kind") == "guess":   # 答えたあと：どれが使われそうか、何を調べていると思うか（埋め込みの深さの確かめ）
                     text, _raw, latency = core.call_model(sim_user.build_guess_payload(body, sim_model(body, core.DIALOGUE_MODEL)))
                     self.send_json(200, dict(sim_user.parse_guess(text), latencyMs=latency))
+                    return
+                if int(body.get("turn", 1)) == 9 and body.get("kind") == "k3check":   # 開発用（c20、Codex AB26 3 節）：入力への応答の段落の点検だけを実モデルで確かめる
+                    t0 = time.time()
+                    why = core.k3_response_check(sim_model(body, core.DIALOGUE_MODEL), str(body.get("para", "")), str(body.get("head", "")),
+                                                 str(body.get("retracted", "")), str(body.get("userText", "")))
+                    self.send_json(200, {"why": why, "latencyMs": int((time.time() - t0) * 1000)})
                     return
                 if int(body.get("turn", 1)) == 9 and body.get("kind") == "lvlgen":   # 開発用：L・M の刺激だけを作る（12/10、calib の比べ）
                     from api.aitest import arc6_level as _lv
