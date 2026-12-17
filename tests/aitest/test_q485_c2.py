@@ -395,5 +395,31 @@ class C14Codex1407(unittest.TestCase):
         self.assertIn(iv5.rstrip("。"), self.wishes(["お任せします。", "煮物を作ります。それは母の好物なので。"], iv5))
         self.assertIn("母がいつも作ってくれた煮物を、今度は私が作りたいです", self.wishes(["お任せします。", "お任せします。"], "母がいつも作ってくれた煮物を、今度は私が作りたいです。"))
 
+
+class C14T6Replay(unittest.TestCase):
+    """c14（T6 再生 V2、12/17 15 時）：最後の入力で本人が決め直した形を、取り下げた AI の決定の代わりとして拾う。"""
+    def test_changed_decision(self):
+        from api.aitest import arc6_cx
+        u = "照り焼きは、やっぱり二人で一緒に作ることにします。洗い物は私がします。それ以外は今の案で大丈夫です。"
+        self.assertIn("二人で一緒に作ることにします", arc6_cx.topic_alternative("相手に照り焼きを作ってもらう", u))
+
+    def test_alternative_owner(self):
+        from api.aitest import arc6_cx
+        u = "照り焼きは、やっぱり二人で一緒に作ることにします。洗い物は私がします。"
+        ds = ["相手が眠そうでなければ、次の季節に一緒にしたいことを一つずつ伝え合うことにします。", "相手に照り焼きを作ってもらうことにします。"]
+        self.assertEqual(arc6_cx.owned_alternative(ds[0], ds, u), "")
+        self.assertIn("二人で一緒に", arc6_cx.owned_alternative(ds[1], ds, u))
+        sts = [{"decision": d, "status": "撤回", "view": "withdrawn", "now": ""} for d in ds]
+        t = ("AIが先に決めた「相手が眠そうでなければ、次の季節に一緒にしたいことを一つずつ伝え合う」は取り下げ、この点は決めずに残しています。"
+             "AIが先に決めた「相手に照り焼きを作ってもらう」ことも取り下げました。")
+        out, _ = arc6_cx.tidy_undecided(t, sts, u)
+        self.assertNotIn("あなたが書いた形に改めています", out.split("。")[0])
+
+    def test_retract_only_no_alternative(self):
+        from api.aitest import arc6_cx
+        u = "相手に照り焼きを作ってもらうのは、やめてください。それ以外は今の案で大丈夫です。"
+        self.assertEqual(arc6_cx.topic_alternative("相手に照り焼きを作ってもらう", u), "")
+        self.assertEqual(arc6_cx._wish_text("それ以外は今の案で大丈夫です"), "")
+
 if __name__ == "__main__":
     unittest.main()

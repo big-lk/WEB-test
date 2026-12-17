@@ -8497,9 +8497,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                     continue
                 for _st in arc6_info["states"]:
                     _dec = str(_st.get("decision", "")).strip()
-                    if _st.get("status") != "撤回" or len(_dec) < 4 or _rv7._lcs(re.sub(r"[「」]", "", _m7), _dec) < 4:
+                    if _st.get("status") not in ("撤回", "変更") or len(_dec) < 4 or _rv7._lcs(re.sub(r"[「」]", "", _m7), _dec) < 4:   # c14（T6 再生 V2）：決め直しは「変更」
                         continue
-                    _alt = str(_st.get("now") or "").strip() or _cxm.topic_alternative(_dec, user_text, _used7)
+                    _alt = str(_st.get("now") or "").strip() or _cxm.owned_alternative(_dec, [str(x.get("decision", "")) for x in arc6_info["states"]], user_text, _used7)
                     if not _alt:
                         continue
                     _used7.add(_alt)

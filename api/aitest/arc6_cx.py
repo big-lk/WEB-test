@@ -1829,7 +1829,7 @@ def derive_alternative(st: dict, last_user: str) -> str:
     return ""
 
 
-_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|たいんだ(?:よね|よ|けど|けどな)?$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ|ね)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$|(?<!ない)(?<!ません)つもり(?:です|だ|でいます)?$|(?:私|僕|わたし|自分|俺)(?:が|で)[^。、]{1,24}(?<!ません)ます$")   # 12/17 TEST-Z1217D：「いや、グラタンは私が焼きます」。12/12 R4h の K7：「一緒に食べるつもりです」
+_WISH_END = re.compile(r"たい(?:です|な|よ|ね)*$|たいんだ(?:よね|よ|けど|けどな)?$|ほしい(?:です|な|よ)*$|がいい(?:です|な|よ)*$|(?:たら|れば)いい(?:です|な|よ|ね)*$|のがいつもの(?:感じ|形|流れ|やり方)(?:です)?$|(?<!ない)(?<!ません)つもり(?:です|だ|でいます)?$|(?:私|僕|わたし|自分|俺)(?:が|で)[^。、]{1,24}(?<!ません)ます$|(?<!ない)(?<!ません)ことにし(?:ます|たい(?:です)?|よう(?:と思います)?)$|(?:二人|ふたり|一緒|いっしょ)[^。]{0,24}(?<!ません)ます$")   # 12/17 TEST-Z1217D：「いや、グラタンは私が焼きます」。12/12 R4h の K7：「一緒に食べるつもりです」。c14（T6 再生 V2）：「照り焼きは、やっぱり二人で一緒に作ることにします」
 _REJECT_SENT = re.compile(r"違う|違い|ちがう|ではなく|じゃなく|じゃない|やめ|いらない|要らない|しないで|決めないで|つもりはない|わけじゃない|望んでいません|望まない|決めていません|決めていない|決めてない|決めてません")
 
 
@@ -1886,6 +1886,18 @@ def topic_alternative(item: str, last_user: str, used: set | None = None) -> str
     return max(best, key=lambda r: r[1])[0] if best else ""
 
 
+def owned_alternative(item: str, decisions: list[str], last_user: str, used: set | None = None) -> str:
+    """c14：代わりの文を、重なりのいちばん大きい決定にだけ当てる（ほかの決定の代わりにはしない）。"""
+    w = topic_alternative(item, last_user, used)
+    if not w:
+        return ""
+    mine = dict(topic_alternatives(item, last_user)).get(w, 0)
+    for d in decisions:
+        if re.sub(r"\s", "", d) != re.sub(r"\s", "", item) and dict(topic_alternatives(d, last_user)).get(w, 0) > mine:
+            return ""
+    return w
+
+
 def _sents_q(text: str) -> list[str]:
     """括弧の中では切らない文の分け方（。で終わる文。段落の区切りはそのまま残す）。"""
     out, buf, depth = [], "", 0
@@ -1911,6 +1923,13 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
     flat = re.sub(r"\s", "", t)
     alt_items, open_items = [], []
     alt_now: dict[str, str] = {}
+    # c14（T6 再生 V2、A 群）：同じ代わりの文を二つの決定に当てない（「一緒に」だけで季節の話題の決定にも当たった）。重なりのいちばん大きい決定だけに当てる
+    _owner: dict[str, tuple[int, str]] = {}
+    for st in states or []:
+        if st.get("view") == "withdrawn":
+            for w, n in topic_alternatives(source_item(st), last_user):
+                if n > _owner.get(w, (0, ""))[0]:
+                    _owner[w] = (n, re.sub(r"\s", "", source_item(st)))
     for st in states or []:
         if st.get("view") not in {"withdrawn", "changed"} or st.get("cx_parts") or str(st.get("origin", "AI")) == "本人":
             continue
@@ -1919,7 +1938,11 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
             continue
         nw = display_now(st)
         if not (nw and _is_alternative(nw)) and st.get("view") == "withdrawn":
-            nw = derive_alternative(st, last_user) or topic_alternative(source_item(st), last_user)
+            nw = derive_alternative(st, last_user)
+            if not nw:
+                nw = topic_alternative(source_item(st), last_user)
+                if nw and _owner.get(nw, (0, it))[1] != it:
+                    nw = ""
         if f"「{source_item(st).strip()}」は、あなたが書いた" in t:
             continue   # F5 の D15：insert_alternatives が足した文と二重にしない
         nwc = re.sub(r"\s", "", nw or "")
