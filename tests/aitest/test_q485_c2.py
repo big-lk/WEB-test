@@ -338,5 +338,26 @@ class C13PushTestFixes(unittest.TestCase):
         self.assertEqual(core.q485_polish("では。\n\n思い描きながら、  \n次は、書いてください。", b), "では。\n\n次は、書いてください。")
 
 
+
+class C14DupCardIds(unittest.TestCase):
+    def test_duplicate_ids_get_new_id(self):
+        pass
+        an = {"criteria": [{"id": "pre-y", "title": "次の季節の楽しみ"}, {"id": "pre-y", "title": "気をつかわせない会話"}, {"id": "meal", "title": "照り焼き"}]}
+        body = {"previousCriteria": [{"id": "pre-y", "title": "次の季節の楽しみ"}]}
+        out = core.q485_unique_card_ids(an, body)
+        self.assertEqual([c["id"] for c in an["criteria"]], ["pre-y", "pre-y-2", "meal"])
+        self.assertEqual(out, ["pre-y->pre-y-2"])
+
+    def test_keeps_matching_title_even_if_second(self):
+        pass
+        an = {"criteria": [{"id": "x", "title": "新しい"}, {"id": "x", "title": "前と同じ"}]}
+        core.q485_unique_card_ids(an, {"previousCriteria": [{"id": "x", "title": "前と同じ"}]})
+        self.assertEqual([c["id"] for c in an["criteria"]], ["x-2", "x"])
+
+    def test_no_duplicates_untouched(self):
+        pass
+        an = {"criteria": [{"id": "a"}, {"id": "b"}]}
+        self.assertEqual(core.q485_unique_card_ids(an, {}), [])
+
 if __name__ == "__main__":
     unittest.main()

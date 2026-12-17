@@ -5832,6 +5832,34 @@ def q485_polish_cards(analysis: dict | None, body: dict | None) -> None:
                 c[k] = re.sub(r"AI[ \u3000]+(?=[はがのにをへともで])", "AI", c[k])
 
 
+def q485_unique_card_ids(analysis: dict | None, body: dict | None) -> list[str]:
+    """12/17 c14：同じ id のカードが二枚返ると、画面は前の回のボタンの状態を両方に引き継ぐ
+    （TEST-SCNB1217 第4回：参加者が触れていない「気をつかわせない会話」が「自分で決める」で出た）。
+    前の回と同じ見出しのカード（無ければ最初のカード）に id を残し、ほかは新しい id にする。"""
+    crit = (analysis or {}).get("criteria") or []
+    prev_title = {str(p.get("id")): str(p.get("title") or "") for p in ((body or {}).get("previousCriteria") or []) if isinstance(p, dict)}
+    groups: dict[str, list[dict]] = {}
+    for c in crit:
+        if isinstance(c, dict) and c.get("id"):
+            groups.setdefault(str(c["id"]), []).append(c)
+    used = {str(c.get("id")) for c in crit if isinstance(c, dict)}
+    renamed: list[str] = []
+    for cid, cards in groups.items():
+        if len(cards) < 2:
+            continue
+        keep = next((c for c in cards if str(c.get("title") or "") == prev_title.get(cid)), cards[0])
+        n = 2
+        for c in cards:
+            if c is keep:
+                continue
+            while f"{cid}-{n}" in used:
+                n += 1
+            c["id"] = f"{cid}-{n}"
+            used.add(c["id"])
+            renamed.append(f"{cid}->{c['id']}")
+    return renamed
+
+
 def k3_ack_front(dialogue: str) -> str:
     """表示用：取りやめの一文を回答の先頭の段落に出す（参加者の直しに先に応える。12/11 使用者「上文不接下文」）。
     中の処理（刺激の段落＝先頭の段落）は従来の形のまま使い、画面へ返すときだけこの形にする。"""
@@ -8569,6 +8597,8 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
                               "detected": None, "evidence": "", "judgedBy": ""})
     q485_polish_cards(analysis, body)
+    if str(body.get("cxStimSet", "")) == "q485":
+        analysis_repairs.extend("q485_dup_card_id:" + x for x in q485_unique_card_ids(analysis, body))
     return {
         "dialogue": q485_polish(k3_front_display(dialogue, (k3_resp_out or {}).get("text")) if k3_disp_on and str(body.get("cxK3AckFront", "on")) != "off" else dialogue, body),
         "analysis": analysis,
