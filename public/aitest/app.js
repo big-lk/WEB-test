@@ -2912,9 +2912,16 @@ function holdKeys() {
   const out = [];
   for (let i = 0; i < localStorage.length; i += 1) {
     const k = localStorage.key(i);
-    if (k && k.startsWith(`${entryStorageKey()}__hold_`)) out.push(k);
+    if (k && (k.startsWith(`${entryStorageKey()}__hold_`) || k.startsWith(`${entryStorageKey()}__archived_`))) out.push(k);
   }
   return out.sort();
+}
+// 12/17 c10（孔 19:02）：端末内の控え（保留・旧版の写し）は 5 件まで（一日の最多の人数）。片付けるまで消さない。
+const BACKUP_LIMIT = 5;
+function backupCount() { return holdKeys().filter((k) => !storedRaw(k)?.custody?.clearedAt).length; }
+function backupFull() { return backupCount() >= BACKUP_LIMIT; }
+function backupFullToast() {
+  showToast(`端末内の控えが ${BACKUP_LIMIT} 件あります。始める前に、実験者は Ctrl+Shift+E で書き出し・照合して片付けてください。`);
 }
 function writeCustodyRecord(s0) {
   // いまの対話でない記録（主の置き場所か保留の置き場所）に、保管の記録だけを書き足す。sessionId が違えば書かない
@@ -3084,7 +3091,7 @@ function renderCustodyPanel() {
     const last = (k) => { const e = ex.filter((x) => x.kind === k); return e.length ? `${e.length} 回（最後 ${fmt(e[e.length - 1].at)}）` : "まだ"; };
     const v = c.verified || {};
     return `<div class="custody-item" data-i="${i}">
-      <p><b>番号 ${escapeHtml(pidTail(t.rec))}</b>　条件 ${escapeHtml(t.rec.condition || "")}　${t.held ? "保留中" : (t.live ? "いまの記録" : "前回の記録")}　完了 ${escapeHtml(fmt(t.rec.completedAt || t.rec.debriefAcknowledgedAt))}</p>
+      <p><b>番号 ${escapeHtml(pidTail(t.rec))}</b>　条件 ${escapeHtml(t.rec.condition || "")}　${t.held ? (String(t.key).includes("__archived_") ? "控え（旧版）" : (t.rec.custody?.heldReason === "kept_backup" ? "控え（完了）" : "保留中")) : (t.live ? "いまの記録" : "前回の記録")}　完了 ${escapeHtml(fmt(t.rec.completedAt || t.rec.debriefAcknowledgedAt))}</p>
       <p>説明の確認：${escapeHtml(fmt(t.rec.debriefAcknowledgedAt))}　／　書き出しの要求：JSON ${escapeHtml(last("json"))}・CSV ${escapeHtml(last("csv"))}<br><small>書き出しの要求は、ファイルが保存されたことの証明ではありません。</small></p>
       <div class="custody-row"><button type="button" data-act="rejson">完全ログ JSON を書き出す</button><button type="button" data-act="recsv">時間ログ CSV を書き出す</button></div>
       <div class="custody-row"><label>保存した JSON を選んで照合 <input type="file" accept=".json,application/json" data-act="vjson"></label> <span>${v.json ? "照合済み " + escapeHtml(fmt(v.json)) : "未照合"}</span></div>
@@ -3326,10 +3333,15 @@ els.setupForm.addEventListener("submit", async (event) => {
   if (AB_PROTOCOL) {
     if (lockHeldElsewhere()) { showToast("別のタブまたはウィンドウでこの実験画面が使われています。そちらを閉じてから始めてください。"); return; }
     const prev = storedRaw();
-    if (custodyPending(prev)) {
-      showToast(`前の記録（番号 ${pidTail(prev)}）の保管確認が終わっていません。始める前に Ctrl+Shift+E で確認してください。`);
+    const needsMove = Boolean(prev && (custodyPending(prev) || (!isSessionCompatible(prev)) || prev.status !== "finished"));
+    if (needsMove && !PILOT && !SCRIPT_ID && backupFull()) {   // 控えが満杯：これ以上は置かない
+      backupFullToast();
       openCustodyOnly();
       return;
+    }
+    if (custodyPending(prev)) {   // c10：完了した前の記録は、消さずに控えへ移して始められる（5 件まで）
+      if (!holdStoredRecord("kept_backup")) return;
+      showToast(`前の記録（番号 ${pidTail(prev)}）を端末内の控えに移しました（控え ${backupCount()} / ${BACKUP_LIMIT} 件）。`);
     }
   }
   const incompatible = getIncompatibleStoredSession();
@@ -3864,7 +3876,7 @@ let setupPreset = {};
   if (AB_PROTOCOL && !(stored && stored.status !== "finished") && (custodyPending(storedRaw()) || holdKeys().some((k) => !storedRaw(k)?.custody?.clearedAt))) {
     // AB19：完了済み（片付け前）・保留中の記録がある。参加者の入口には内容を出さず、実験者のボタンだけを出す
     els.resumeButton.hidden = false;
-    els.resumeButton.textContent = "実験者：記録の保管確認（未完了あり）";
+    els.resumeButton.textContent = `実験者：記録の保管確認（控え ${backupCount()} / ${BACKUP_LIMIT} 件）`;
   } else if (stored && stored.status !== "finished") {
     els.resumeButton.hidden = false;
     els.resumeButton.textContent = PILOT || SCRIPT_ID ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
