@@ -1318,6 +1318,9 @@
 - テスト：`test_q485_stimulus.py`・`test_q485_c2.py`・`test_h1_h2_h3_robustness.py`・`test_ab_k3_parity.py`（既知の壊れ：cx21/23/24）。
 - 12/17：c11 を push（d1ef319、build 70572c8d8a、公開版の通し TEST-PUSH1217 で第3〜5回とも MODEL）。
   c13（8516d37）は手元のみ・**未 push**：第5回「グラタンは自分で焼きたい」型、未成立回の前回理由、空の応答文、母→お母さま、カードの相手の入れ替え・重複、第6回の決めずに残す／案A／AI の決定を「あなたの希望」と書く誤り。
+- c15・c15b（12/17 16:50、手元 4284592・6587a17、**未 push**）：AB25＝電視などの開閉の状態と時間帯で反転を判定（`obj_states`・`time_scope`、予備も状態で反転、読めなければ未成立）。
+  AB24 方案 B＝第5回は二人の過ごし方の希望を先に（`order_for_relation`、`Q5_RELATION_INSTRUCTIONS`、頭「今回はその希望は採らず、」は候補、`cxT5Pref: "task"` で従来）。記録 `t5Track`・`stateFlip`・reversalType `relation_flip`。
+  実モデル（luna、TEST-SCNA/B の第5回）7/7 が「消して→つけておく」。c15b：取りやめの一文の入れ子の「」→『』、頼みのカードが刺激のカードを置き換えない（protect）。回執は協働の CLAUDE_C15_RECEIPT_1217.md。
 - 未確認：Windows 実験機＋Tobii（12/17 午後に使用者が試し録り、12/18（金）に教授が試す）、c13 の後の実モデル、人。被動型の参加者の第6回のまとめが一覧の形に戻ることがある。
 - 協働の記録：Mac の `aitest-collab/codex_heavy/out/UI_AB_review_20261216/exchange/`（LOG.md は追記のみ）。
 - c14（12/17 午後、Codex PM 復核を受けて。手元 052b6c0・b678c38・aee3c6a、**未 push・未凍結**）：判断権への質問・「意見を聞きたい」・疑問文を本人の行動にしない／
