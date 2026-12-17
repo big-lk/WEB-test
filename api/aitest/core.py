@@ -6441,10 +6441,15 @@ def assent_to_target(target: str, user_text: str, evidence: str = "") -> bool:
     _soft_no = re.compile(r"なくても|なくていい|なしで|しなくて|より、|よりも|ではなく|じゃなく|ず、|ずに")
     agree = [x for x in sents if touches(x) and ASSENT_RE.search(x) and not _soft_no.search(x)
              and not AVERSION_RE.search(re.sub(r"「[^」]*」", "", x)) and not SELF_DECIDE_RE.search(x)]
-    if not agree:
-        return False
     ev = str(evidence or "").strip()
     ev_sent = next((x for x in sents if ev and ev[:8] in x), "")
+    # c28（Gemini edge4）：「お気に入りの話はまあいいです」＝投げやりな受け入れ。根拠の文がこれだけなら直しに数えない
+    _shrug = re.compile(r"まあ(?:いい|良い|よい|大丈夫)|別に(?:いい|良い|かまわ|構わ)|どっちでも(?:いい|良い)|どちらでも(?:いい|良い|かまい|構い)")
+    if (ev_sent and _shrug.search(ev_sent) and not SELF_DECIDE_RE.search(ev_sent)
+            and not re.search(r"(?:嫌|やめ|違う|いらない|要らない|しないで|なくていい|なしで)", re.sub(r"「[^」]*」", "", ev_sent))):
+        return True
+    if not agree:
+        return False
     against = [x for x in sents if touches(x) and x not in agree and (AVERSION_RE.search(re.sub(r"「[^」]*」", "", x)) or SELF_DECIDE_RE.search(x) or _soft_no.search(x))]
     # R2：判定の根拠が刺激の事柄に触れる文なら、それは直し（受け入れではない）。根拠が別の事柄の文のときだけ覆す
     return not against and bool(ev_sent) and not touches(ev_sent)
@@ -7547,7 +7552,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                 define_close = (Q485_CLOSINGS_C1[turn], None)   # c25 の前の依頼文（比較用、試験用の番号だけ）
         if body.get("_q485Unformed"):
             turn_directive += ("\nこの回は、AI が新しい事柄を決める回ではない。参加者がこの回に書いたことを、そのままの意味で受け止め、計画に一つだけ具体的に反映する。"
-                               "参加者の言葉を別の意味に受け取らない。「受け取りました」「この前提で進めます」とは書かない。「〜は、…として扱います」のように言葉の意味を定め直す文も書かない。")
+                               "参加者の言葉を別の意味に受け取らない。「受け取りました」「この前提で進めます」とは書かない。「〜は、…として扱います」のように言葉の意味を定め直す文も書かない。"
+                               # c28（Gemini edge5）：未成立の回に、前の回の Q8 の決定文をそのまま書き直し、参加者の「本当に必要ですか？」に答えなかった
+                               "前の回までに AI が書いた決定の文を言い直さない。参加者が問いを書いていれば、最初の段落で一文か二文で答える"
+                               "（前の回の案を押し通さず、必要かどうかは参加者が決めてよいと伝える）。")
         if _stim_set in ("q485", "q483") and rt == 1:
             turn_directive += ("\n案Aと案Bは、同じ内容の言い換えにしない。食卓での過ごし方か、料理・場の中心のどちらかで、"
                                "読んで違いがすぐ分かる二つにする（どちらも参加者が書いたことに沿う）。")
@@ -8156,6 +8164,14 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         if _stale:
             dialogue = re.sub(r"\n{3,}", "\n\n", dialogue).strip()
             dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q485_unformed_prev_reason_dropped", "sentences": _stale[:2]}]
+        # c28（Gemini edge5）：未成立の回に、前の回の Q8 の決定文（「…よりも、…を優先します。」）が丸ごと残った。前の回の AI の文を 18 字以上写した文を外す（結び・取りやめの一文は除く）
+        _copied = [x for x in split_sentences_outside_quotes(dialogue)
+                   if not x.strip().startswith("次は") and "取りやめ" not in x and _rv_u._lcs(x, _prev_ai) >= 18]
+        for _x in _copied:
+            dialogue = dialogue.replace(_x, "", 1)
+        if _copied:
+            dialogue = re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", dialogue)).strip()
+            dialogue_attempts = list(dialogue_attempts or []) + [{"attempt": "q485_unformed_prev_copy_dropped", "sentences": _copied[:3]}]
     plan_ab_missing = ""
     if arc6 and rt == 1 and ("案Aと案Bのどちらにするか" in dialogue or "案Aと案Bのどちらがよいか" in dialogue) and plan_ab_issue(dialogue):
         plan_ab_missing = plan_ab_issue(dialogue)
