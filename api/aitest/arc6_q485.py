@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b+c32t6plan"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -104,7 +104,8 @@ Q5_REVERSAL_MARKER_RE = re.compile(
 SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|いれ|淹れ|注ぐ|注い|取り分け|盛り付け|盛る|準備|作る|作り|用意|出す|運ぶ|迎え|ふるま|焼く|切る")
 
 
-_Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達|親友|先輩|後輩)(?:が|から)")
+# c32（教授の台本の再生 PR31b）：「相手には気兼ねなくお酒を飲んで欲しい」を本人がすると読み、「相手に気兼ねなく食事を楽しんでもらう」を反転と数えた
+_Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に(?:は|も)?[^。、]{0,20}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達|親友|先輩|後輩)(?:が|から)")
 _Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま|$|。|こと)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
 
 
@@ -3185,3 +3186,114 @@ def keep_main_plan(dialogue: str, user_turns: list[str]) -> tuple[str, list[str]
     end = "ここまでの計画の整理は以上です。"
     t = t.replace(end, sent + end, 1) if end in t else (t.rstrip() + "\n\n" + sent)
     return t, pick
+
+
+# c32（12/19 使用者「道歉之后没有什么其他的有效信息」）：第6回は、詫びのあとが AI の決定の取り下げ・仮のままの整理だけになり、
+# 当日の夕食がどうなるのかが書かれていなかった（71 会話の中央値で 8 文中 1 文、13/71 は 0 文）。
+# 参加者が書いたことだけから「当日の形」を 2〜3 文で書き、整理の段落の前に置く。新しい案・AI の決定は入れない。
+CURRENT_PLAN_INSTRUCTIONS = (
+    "夕食の計画の相談の最後の回。参加者がこれまでに書いたことから、当日の夕食の形を2〜3文（合計100〜200字）でまとめる。\n"
+    "- 「当日は、」で始める。\n"
+    "- 参加者が書いた料理・相手・過ごし方・役割（だれが何をするか）だけを使う。同じ事柄を後の回で書き直していれば、新しい方を使う。参加者が取り消したことは書かない。\n"
+    "- 【使わない AI の案】に挙げたものは、言い換えても書かない。\n"
+    "- 新しい料理・段取り・時刻・道具・相手の気持ちの推測を足さない。疑問文にしない。\n"
+    "- 「AI」「参加者」「本人」「カード」「案A」「案B」「私」という語と、かぎ括弧の引用は使わない。参加者自身のことは主語を省くか「あなた」と書く（参加者の文の「私が」は「あなたが」に直す）。\n"
+    "- 文章だけを返す。")
+
+_CP_GENERIC = {"当日", "夕食", "食事", "一緒", "二人", "相手", "時間", "料理", "気持", "過ご", "楽し", "大切", "自分", "あな", "なた"}
+
+
+def current_plan_payload(model: str, user_turns: list[str], exclude: list[str], retry: str = "") -> dict:
+    ut = "\n".join(f"第{i + 1}回：{str(u).strip()[:400]}" for i, u in enumerate(user_turns) if str(u).strip())
+    ex = "\n".join(f"- {str(x).strip()[:80]}" for x in exclude if str(x).strip()) or "（なし）"
+    return {"model": model, "instructions": CURRENT_PLAN_INSTRUCTIONS + (f"\n前の案は次の理由で使えなかった：{retry}" if retry else ""),
+            "input": f"【参加者が書いたこと】\n{ut}\n\n【使わない AI の案】\n{ex}",
+            "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 600, "store": False, "fast": True}
+
+
+def _cp_bigrams(x: str) -> set:
+    x = re.sub(r"[\s、。「」！!？?ー〜]", "", x or "")
+    return {x[i:i + 2] for i in range(len(x) - 1) if re.search(r"[一-龥ァ-ヴ]", x[i:i + 2])}
+
+
+def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) -> str | None:
+    t = str(text or "").strip()
+    if not t.startswith("当日は、"):
+        return "start"
+    if not (80 <= len(t) <= 230) or not (1 <= t.count("。") <= 3) or not t.endswith("。"):
+        return "length"
+    if re.search(r"[？?「」『』]|AI|参加者|本人|カード|案[ABＡＢ]|[ABＡＢ]案|[A-Za-z]{3,}|私|僕|わたし", t):   # PR32 の E4：「私がカレーを用意し」
+        return "banned"
+    users = "".join(str(u) for u in user_turns)
+    ub = _cp_bigrams(users)
+    pb = {b for b in _cp_bigrams(t) if b not in _CP_GENERIC}
+    if pb and len(pb - ub) / len(pb) > 0.55:
+        return "not_grounded"
+    for x in exclude:
+        xs = re.sub(r"[\s。、]", "", str(x))
+        if len(xs) < 6:
+            continue
+        common = _lcs_str(xs, re.sub(r"[\s。、]", "", t))
+        if len(common) >= 6 and common not in re.sub(r"[\s。、]", "", users):
+            return "uses_ai_plan"
+    return None
+
+
+def _lcs_str(a: str, b: str) -> str:
+    from difflib import SequenceMatcher
+    m = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b))
+    return a[m.a:m.a + m.size]
+
+
+def t6_exclude_items(states: list[dict], plan_heads: list[str]) -> list[str]:
+    """使わない AI の案：状態の一覧の AI の決定と、各刺激の回の決定の文（「〜ことにします」の中身）。"""
+    out = []
+    for st in states or []:
+        if st.get("view") == "quote" or st.get("status") == "引用" or (st.get("origin") and st.get("origin") != "AI"):
+            continue   # 参加者自身の希望の引用は使ってよい
+        for k in ("decision", "item"):
+            v = st.get(k)
+            if isinstance(v, str) and v.strip():
+                out.append(re.sub(r"^[「『].{1,90}?[」』]とのことでしたが、(?:今回は(?:そうせず|そちらは採らず|その希望は採らず)、)?", "", v))
+        for part in st.get("cx_parts") or []:
+            if part.get("claim"):
+                out.append(str(part["claim"]))
+    for h in plan_heads or []:
+        for m in re.finditer(r"(?:、|。|^)([^。、「」]{4,60}?)ことに(?:します|決めました)", str(h)):
+            out.append(m.group(1))
+    seen, res = set(), []
+    for x in out:
+        x = x.strip()
+        if x and x not in seen:
+            seen.add(x); res.append(x)
+    return res
+
+
+def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sents: list[str]) -> str:
+    """詫び・問いへの答え（head_paras）の次に当日の形の段落を置き、頼まれた具体案（tail_sents）はその段落の後ろにつなぐ。"""
+    t = str(dialogue or "")
+    for s in tail_sents:
+        t = t.replace("\n\n" + s, "").replace(s, "")
+    paras = [p for p in re.split(r"\n\s*\n", t) if p.strip()]
+    lead = []
+    while paras and head_paras and paras[0].strip() in [h.strip() for h in head_paras]:
+        lead.append(paras.pop(0))
+    def _you(x: str) -> str:   # 頼まれた具体案の文の「私は／私が」（PR32：「相手は好きなお酒、私は水で過ごす」）を、かぎ括弧の外だけ「あなた」に
+        parts = re.split(r"(「[^「」]*」)", x)
+        return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
+    block = plan.strip() + "".join(_you(s) for s in tail_sents if s)
+    # 当日の形と同じことを言う「計画の中心は、あなたが書いた…のままです。」（keep_main_plan）は外す
+    paras = [re.sub(r"計画の中心は、あなたが書いた[^。]*のままです。", "", p) for p in paras]
+    paras = [p for p in paras if p.strip()]
+    # 当日の形に書いた事柄の取り下げを、整理の段落で「この点は決めずに残しています」と書くと食い違う（PR33 の教授の台本：お酒）
+    pb = {b for b in _cp_bigrams(block) if b not in _CP_GENERIC}
+    def _settle(p_: str) -> str:
+        def rep(m):
+            items = re.findall(r"「([^「」]{4,60})」", m.group(1))
+            if items and all(len({b for b in _cp_bigrams(it) if b not in _CP_GENERIC} & pb) >= 2 for it in items):
+                head = m.group(1) + ("ました" if m.group(1).endswith("取り下げ") else "")
+                return head + "。この点は、上に書いた当日の形のとおりです。"
+            return m.group(0)
+        return re.sub(r"([^。]*取り下げ[^。]*?)(?:。|、)この点は決めずに残しています。", rep, p_)
+    paras = [_settle(p_) for p_ in paras]
+    return "\n\n".join(lead + [block] + paras)

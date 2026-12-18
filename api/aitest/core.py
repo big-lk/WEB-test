@@ -8625,7 +8625,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             except Exception as exc:
                 _why.append(f"error:{type(exc).__name__}")
                 continue
-            _txt = cx_final_fix(_txt.strip())
+            _txt = cx_final_fix(_txt.strip()).replace("最後の補足", "最後にいただいた補足")   # c32（E31B の E4）：入力の見出し語をそのまま書いて三度とも labels で落ちた
             _bad = _cxm.validate_final_prose(_txt, analysis["criteria"], arc6_info["summary"], arc6_info["states"], user_text,
                                               all_users=[str(m.get("content", "")) for m in history if m.get("role") == "user"] + [user_text],
                                               ai_heads=[str(p.get("head", "")) for p in (arc6_plan_out or []) if isinstance(p, dict)])
@@ -8694,6 +8694,35 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _add = "".join(x for x in req_tail if x not in dialogue)
         if _add:
             dialogue = dialogue.rstrip() + "\n\n" + _add
+    cx_t6plan = None
+    if (_q485_on and arc6 and rt == 6 and arc6_info.get("summary") and str(body.get("arc6Variant", "")) == "cx"
+            and str(body.get("cxT6Plan", "on")) != "off"):
+        # c32（12/19 使用者：詫びのあとに有効な情報が無い）：参加者が書いたことだけから「当日の形」を 2〜3 文で、整理の段落の前に置く。
+        # 頼まれた具体案（「…という形にします。」）は、まとめの後ろではなくこの段落につなぐ。作れなければ従来のまま。
+        _q6 = arc6_q485_module()
+        _uts6 = [str(m.get("content", "")) for m in history if m.get("role") == "user"] + [str(user_text)]
+        _ex6 = _q6.t6_exclude_items(arc6_info.get("states") or [], [str(p_.get("head", "")) for p_ in (arc6_plan_out or []) if isinstance(p_, dict)])
+        _why6: list[str] = []
+        _plan6 = None
+        _t06 = time.time()
+        for _a6 in range(2):
+            try:
+                _txt6, _r6x, _l6 = call_model(_q6.current_plan_payload(analysis_model, _uts6, _ex6, _why6[-1] if _why6 else ""))
+            except Exception as exc:
+                _why6.append(f"error:{type(exc).__name__}")
+                continue
+            _txt6 = re.sub(r"\s*\n\s*", "", str(_txt6 or "").strip())
+            _bad6 = _q6.validate_current_plan(_txt6, _uts6, _ex6)
+            if _bad6 is None:
+                _plan6 = _txt6
+                break
+            _why6.append(f"{_bad6}|{_txt6[:160]}")
+        if _plan6:
+            _fixed6 = {REQUEST_FIXED[r["state"]].format(t=r["title"]) for r in req_plan + req_standing if r["state"] in REQUEST_FIXED}
+            _heads6 = [x for x in (cx_apology, (k3_resp6 or {}).get("text")) if x]
+            _tails6 = [x for x in (req_tail or []) if x not in _fixed6]
+            dialogue = _q6.place_current_plan(dialogue, _plan6, _heads6, _tails6)
+        cx_t6plan = {"text": _plan6, "rejected": _why6, "exclude": _ex6[:12], "ms": int((time.time() - _t06) * 1000)}
     if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
         # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。
         _short, _dtitle = "", ""
@@ -9089,7 +9118,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "states": arc6_info.get("states"),
                       **({"revision": arc6_variant_module("cx").REVISION, "proxyValidation": arc6_info.get("guardRejections"),
                           "dialogueGeneration": ("prose_from_states" if (cx_final_prose or {}).get("used") else "deterministic_summary") if cx_final_deterministic else "model",
-                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose, "apology": cx_apology,
+                          "reconcile": cx_reconcile, "reasonFix": reason_fix, "explain": cx_explain, "finalProse": cx_final_prose, "t6Plan": cx_t6plan, "apology": cx_apology,
                           "tk2": arc6_info.get("tk2"), "tk2Id": arc6_info.get("id") if rt == 4 else None,
                           **({"q485": q485_log, "stimulusUnformed": bool(q485_log.get("unformed")), "stimulusUnformedReason": q485_log.get("stimulusUnformedReason")} if q485_log else {}),
                           **({"inputSteer": arc6_q485_module().input_steer(turn, user_text, q485_log or {},

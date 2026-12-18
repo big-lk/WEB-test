@@ -1000,7 +1000,18 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これ�
 - 最後の一文は必ず「ここまでの計画の整理は以上です。」とし、「ここまでの計画のまとめはここまでです」のような重複表現は使わない。"""
 
 
+def strip_choice_only(summary: str) -> str:
+    """c32（教授の台本の再生 PR32）：第2回の返事が選択肢の名前だけ（「B案を基本に検討してください。」）だと、
+    まとめが「最初の形は、あなたの「基本に検討してください」という希望を受けています」のような意味の無い文を書いた。入力から外す。"""
+    lines = str(summary or "").split("\n")
+    for i in range(len(lines) - 1):
+        if lines[i] is not None and lines[i + 1] is not None and lines[i].startswith("最初の形についての返答") and re.search(r"案[ABＡＢ]|[ABＡＢ]案", lines[i + 1]) and len(lines[i + 1]) <= 40:
+            lines[i] = lines[i + 1] = None
+    return "\n".join(x for x in lines if x is not None)
+
+
 def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
+    summary = strip_choice_only(summary)
     cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(cards))
     required = final_prose_requirements(states or [])
     anchors = '\n'.join(f"- {row['label']}：{row['text']}" + ('（新しい条件のない受け止め。繰り返しは省略可）' if row['label'] == '最後の補足' and supplement_is_acknowledgement(row['text']) else '') for row in required)
@@ -1209,6 +1220,8 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return "form"
     if all(w in t for w in ("まず", "次に", "最後に")):
         return "enumeration"
+    if re.search(r"「[^「」]*(?:ください|下さい|もらえますか|いただけますか)。?」(?:という(?:形|内容)|に合わせて|に変え|に改め)", t):
+        return "request_as_plan"   # c32（PR31b）：「「…提案してください」という形に変えています」＝頼みの文を代わりの形として書いた
     if re.search(r"案[ABＡＢ]", bare) or re.search(r"[ABＡＢ]案", t):   # c29（TEST-1218）：「「B案を基本に検討してください」というあなたの希望を受け、」＝選択の文を希望として引いた
         return "plan_label"   # 12/17 Claude（TEST-PUSH1217）：「案Aがいいというあなたの希望は、…形です」＝第1回の選択肢の名前を最後のまとめに持ち込んだ
     if re.search(r"サポート役|返答として、|^返答[：:]", t):   # 12/10 G101 T11：役の名前の漏れ
@@ -1801,6 +1814,11 @@ def soften_summary(text: str) -> str:
         if out and out[-1] == "2回目に、次のようにお返事をいただきました。" and line and not line.startswith("「"):
             line = f"「{line}」"
         out.append(line)
+    # c32（教授の台本の再生 PR31a）：第2回の返事が選択肢の名前だけ（「B案を基本に検討してください。」）だと、一覧で引いても意味が通らない。見出しごと外す
+    for i in range(len(out) - 1):
+        if out[i] == "2回目に、次のようにお返事をいただきました。" and re.search(r"案[ABＡＢ]|[ABＡＢ]案", out[i + 1]) and len(out[i + 1]) <= 40:
+            out[i] = out[i + 1] = None
+    out = [x for x in out if x is not None]
     # G119（K6|G6）：「今の計画は、次のとおりです。」の下が空のまま次の見出しに移っていた。中身の無い見出しは外す
     heads = {"今の計画は、次のとおりです。", "これまでに変えたこと：", "最後のお返事で、次のことを書いていただきました。"}
     out2 = []
@@ -1863,15 +1881,24 @@ def _wish_text(x: str) -> str:
     return ""
 
 
+def _topic_norm(x: str) -> str:
+    """c32（E31A の E2）：「食卓では会話を控える」と「食事中も何気ない話をしたいです」が二字組で重ならず、代わりの形が見つからなかった。
+    同じ事柄の言い方の揺れだけをそろえる（食卓・食事中→食事、話す・おしゃべり→会話、片づけ→片付け）。"""
+    x = str(x or "")
+    x = re.sub(r"食卓|食事中|食べている間|食べながら", "食事", x)
+    x = re.sub(r"おしゃべり|話(?=[をがはもしすさせせ])", "会話", x)
+    return x.replace("片づけ", "片付け").replace("後片付け", "片付け")
+
+
 def topic_alternatives(item: str, last_user: str) -> list[tuple[str, int]]:
     """F4〜F7（12/11 夜）：状態の evidence が空のことが多い。最後の入力から、同じ事柄（漢字・カタカナを含む二字組の重なり 2 以上）の
     希望の文、または同じ事柄を打ち消す文の前後の希望の文を、重なりの大きさとともに返す。"""
-    ib = _cbg(item)
+    ib = _cbg(_topic_norm(item))
     sents = [x.strip() for x in re.split(r"(?<=[。！!？?])", last_user or "") if x.strip()]
     out = []
     ik = set(re.findall(r"[一-龥]", item))
     for i, x in enumerate(sents):
-        n = len(ib & _cbg(x))
+        n = len(ib & _cbg(_topic_norm(x)))
         nk = len(ik & set(re.findall(r"[一-龥]", x)))
         _lk = re.findall(r"[一-龥]", item)
         if n == 1 and nk >= 3 and _lk and _lk[-1] in x:
@@ -1882,7 +1909,7 @@ def topic_alternatives(item: str, last_user: str) -> list[tuple[str, int]]:
         if not w and (_REJECT_SENT.search(x) or re.search(r"(?:変え|やめ|避け)たい", x)):   # 打ち消しの文そのものが希望なら、前後の文は見ない（F8 の D7）
             for j in (i + 1, i - 1):
                 if 0 <= j < len(sents) and (w2 := _wish_text(sents[j])):
-                    m = n + len(ib & _cbg(sents[j]))
+                    m = n + len(ib & _cbg(_topic_norm(sents[j])))
                     if m >= 2:
                         out.append((w2, m))
     res = []
