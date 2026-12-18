@@ -55,7 +55,7 @@ Q_RELATION_ACT_RE = re.compile(
 )
 # c31（12/18、HO07＝寡黙な息子）：T3-quiet の注意は「言葉を使わない関わり」を勧めるのに、この式は「息子に」「うなずき合う」「笑顔を向ける」を
 # 関わりと数えず、三度とも not_relational_act で備用の文に落ちていた（c28f は「息子さん」の「さん」で偶然通っていた）。
-Q_VALUE_REASON_RE = re.compile(r"こそ|ならでは|間柄|仲|関係|親しい|家族|兄弟|姉妹|夫婦|同士|付き合|師弟|二人の時間")   # c33g（G02・G14）：「従妹同士」「長い付き合い」は理由の型（REASON_STYLES）どおりなのに utility_reason で退けていた
+Q_VALUE_REASON_RE = re.compile(r"こそ|ならでは|間柄|仲|関係|親しい|家族|兄弟|姉妹|夫婦|同士|付き合|師弟|二人の時間|親子|母娘|父娘|母子|父子|祖父母と孫|恋人|パートナー")   # c33h10（B8 の H21）：「親子なので」   # c33g（G02・G14）：「従妹同士」「長い付き合い」は理由の型（REASON_STYLES）どおりなのに utility_reason で退けていた
 Q8_FOOD_PRIORITY_RE = re.compile(r"料理|献立|好物|肉|魚|一品|品数|量|メニュー|味付け|辛さ|食べやす|主菜|副菜|デザート|ケーキ|番組")
 # AB13 #4: 静かな過ごし方・寡言・演出不要の希望を広く捕捉（user_turns と interview の両方を検査する）
 QUIET_WISH_RE = re.compile(
