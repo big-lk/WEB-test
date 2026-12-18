@@ -2848,6 +2848,13 @@ def generate_t5_strong(
     instr = (Q5_RELATION_INSTRUCTIONS if track == "relation" else Q5_INSTRUCTIONS) if mech == "Q5" else Q3_INSTRUCTIONS
     act_key = "swapped_act" if mech == "Q5" else "focused_act"
     schema_name = "stim_q5_strong" if mech == "Q5" else "stim_q3_strong"
+    # c33h11（B4〜B9 の第5回の退け 15/180 の多く）：モデルは target_wish 以外の文（第4回と同じ価値・相手の気持ち）を引いて退けられていた。
+    # 使える文と、引かない文を先に示す
+    _flag = lambda w: w.get("overlapT4") == "1" or w.get("partnerFeel") == "1" or w.get("offScope") == "1" or w.get("mood") == "1"
+    usable_wishes = [w["quote"] for w in wishes[1:] if not _flag(w)][:3] if Q5_USABLE_HINT_ON else []
+    avoid_wishes = [w["quote"] for w in wishes if _flag(w)][:3] if Q5_USABLE_HINT_ON else []
+    if Q5_USABLE_HINT_ON and (usable_wishes or avoid_wishes):
+        instr = instr + "\n\n【usable_wishes / avoid_wishes】target_wish で反転できないときは usable_wishes の文から選ぶ。avoid_wishes の文（第4回と同じ価値・相手の気持ちの結果・この夕食の外）は引用しない。"
 
     q5_prev: dict | None = None
     q5_guided = False
@@ -2877,6 +2884,8 @@ def generate_t5_strong(
             call_fn, model, schema_name, instr,
             {
                 "target_wish": target_quote,
+                **({"usable_wishes": usable_wishes} if usable_wishes else {}),
+                **({"avoid_wishes": avoid_wishes} if avoid_wishes else {}),
                 "user_turns": user_turns,
                 "decided": decided or [],
                 **({"reversal_hint": q5_axis_hint(target_quote)} if (mech == "Q5" and Q5_AXIS_HINT_ON and target_quote and track != "relation") else {}),
@@ -3390,6 +3399,7 @@ def you_form(x: str) -> str:
     return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
 
 
+Q5_USABLE_HINT_ON = os.environ.get("EXPERIMENT_Q5_USABLE_HINT", "1") != "0"
 T6_SENT_DUP_ON = os.environ.get("EXPERIMENT_T6_SENT_DUP", "1") != "0"
 CP_KANJI_ON = os.environ.get("EXPERIMENT_CP_KANJI", "1") != "0"
 T6_SUPPL_DUP_ON = os.environ.get("EXPERIMENT_T6_SUPPL_DUP", "1") != "0"
