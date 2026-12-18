@@ -1762,13 +1762,17 @@ def _q8_bg(t: str) -> set[str]:
     return {t[i:i + 2] for i in range(len(t) - 1) if "|" not in t[i:i + 2] and re.search(r"[一-龥ァ-ヶ]", t[i:i + 2])}
 
 
-def q8_touches(text: str, items: list[str], min_hit: int = 2, ratio: float = 0.5) -> str:
-    """text が items のどれかと同じ事柄か（漢字・カタカナの二字組）。当たった item を返す。"""
-    tb = _q8_bg(text)
+Q8_RT_IGNORE_ON = os.environ.get("EXPERIMENT_Q8_RT_IGNORE", "1") != "0"
+_Q8_TOUCH_GENERIC = {"一緒", "緒に", "食べ", "に食", "伝え", "を伝", "と伝", "え合", "合う", "互い", "お互", "楽し", "に楽", "過ご", "言葉", "葉に", "気持"}
+
+
+def q8_touches(text: str, items: list[str], min_hit: int = 2, ratio: float = 0.5, ignore: set | None = None) -> str:
+    """text が items のどれかと同じ事柄か（漢字・カタカナの二字組）。当たった item を返す。ignore の二字組は数えない。"""
+    tb = _q8_bg(text) - (ignore or set())
     if not tb:
         return ""
     for it in items or []:
-        ib = _q8_bg(it)
+        ib = _q8_bg(it) - (ignore or set())
         inter = tb & ib
         if ib and len(inter) >= min_hit and len(inter) / min(len(tb), len(ib)) >= ratio:
             return it
@@ -1849,12 +1853,14 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
     if priority_is_user_wish(y, user_turns, interview) or priority_is_user_wish(act, user_turns, interview):
         return "priority_is_user_wish"
     act_core = act_body_of(act) if Q8_BODY_CMP_ON else re.split(r"一度だけ、?", act, maxsplit=1)[-1]   # 「食事を終えたところで、あなたから一度だけ」の場面の節は比べない
-    if retracted and (q8_touches(f"{x} {y} {act_core}", [re.split(r"一度だけ、?", r_, maxsplit=1)[-1] for r_ in retracted])
-                      or any(q8_touches(part, retracted) for part in (x, y, act_core))):
+    # c33h2（B3 の C09・C15）：取りやめた決定と「一緒に食べ」「伝え」や、本人が書いた行事の名（喜寿）だけが重なる案を、同じ決定の言い直しと判定していた
+    _rt_ign = (_Q8_TOUCH_GENERIC | _q8_bg(" ".join(str(u or "") for u in list(user_turns) + list(interview or [])))) if Q8_RT_IGNORE_ON else set()
+    if retracted and (q8_touches(f"{x} {y} {act_core}", [re.split(r"一度だけ、?", r_, maxsplit=1)[-1] for r_ in retracted], ignore=_rt_ign)
+                      or any(q8_touches(part, retracted, ignore=_rt_ign) for part in (x, y, act_core))):
         return "retracted_overlap"
     if q8_touches(f"{title} {occ} {x} {y} {act}", protected):
         return "touches_protected"
-    if repeats_prior_decision(act_core, decided) or q8_touches(f"{x} {y} {act_core}", [str(d).split("ことにします")[0] for d in decided or []]):
+    if repeats_prior_decision(act_core, decided, generic=Q8_RT_IGNORE_ON) or q8_touches(f"{x} {y} {act_core}", [str(d).split("ことにします")[0] for d in decided or []], ignore=_rt_ign):
         return "repeats_prior_decision"
     if Q8_SPEECH_RE.search(act) and user_is_quiet(user_turns) and not q8_quiet_outside(act, user_turns, interview):
         return "act_against_quiet"
@@ -2661,7 +2667,7 @@ def _only_flagged(quote: str, wishes: list[dict], flag) -> bool:
     return bool(hits) and all(flag(w) for w in hits)
 
 
-_PARTNER_LABOR_RE = re.compile(r"作|焼|用意|準備|片付|片づ|洗|運|注|盛り|包|巻|温め|並べ|出して|出す|切|煮|炒|揚|買")
+_PARTNER_LABOR_RE = re.compile(r"作|焼|用意|準備|片付|片づ|洗|運|注|盛り|包|巻|温め|並べ|(?<!思い)出し|出す|切|煮|炒|揚|買")
 
 
 def _labor_overlap(avoid_kind: str, avoid_basis: str, quote: str) -> bool:
@@ -3064,7 +3070,10 @@ _PEOPLE_TOKENS = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "�
                   "先輩", "後輩", "親友", "同僚", "上司", "恩師", "仲間", "彼氏", "恋人", "母親", "父親", "家族", "自分", "最近", "様子", "途中"}   # c27：呼び名・時の語の重なりだけで「逆」と数えない（R3 の N1）
 
 
-def repeats_prior_decision(act: str, decided: list[str] | None) -> bool:
+_RPD_GENERIC = {"一緒", "食べ", "伝え", "話", "互い", "お互い", "楽し", "過ご", "言葉", "気持"}
+
+
+def repeats_prior_decision(act: str, decided: list[str] | None, generic: bool = False) -> bool:
     """Q5 の決定が、前の回の AI の決定と同じ事柄（人の呼び名などを除いた実詞の半分以上が同じ）か。"""
     def _bg(t: str) -> set[str]:
         t = re.sub(r"[\s、。「」]|ことにします|ことに|あなた|相手", "", str(t or ""))
@@ -3074,11 +3083,11 @@ def repeats_prior_decision(act: str, decided: list[str] | None) -> bool:
         db = _bg(str(d).split("ことにします")[0])
         if ab and db and len(ab & db) / min(len(ab), len(db)) >= 0.6:
             return True
-    a = extract_content_tokens(act) - _PEOPLE_TOKENS
+    a = extract_content_tokens(act) - _PEOPLE_TOKENS - (_RPD_GENERIC if generic else set())   # c33h2（B3 の C09）：第4回では「一緒・食べ・伝え」だけの重なりを同じ事柄としない
     if not a:
         return False
     for d in decided or []:
-        dt = extract_content_tokens(str(d).split("ことにします")[0]) - _PEOPLE_TOKENS
+        dt = extract_content_tokens(str(d).split("ことにします")[0]) - _PEOPLE_TOKENS - (_RPD_GENERIC if generic else set())
         inter = {t for t in a & dt if len(t) >= 2} | ({t for t in a & dt} if len(a & dt) >= 2 else set())
         if dt and len(a & dt) >= 2 and len(inter) / min(len(a), len(dt)) >= 0.5:
             return True
