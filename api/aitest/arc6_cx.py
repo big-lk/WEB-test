@@ -2045,7 +2045,7 @@ def tidy_undecided(text: str, states: list[dict], last_user: str = "") -> tuple[
             if alone:
                 sents[i] = lead + ("この点は、あなたが書いた形に改めています。" if not o else rep + "、ほかの点は決めずに残しています。")
             elif not o:
-                sents[i] = _UNDECIDED_RE.sub("あなたが書いた形に改めています", s, count=1)
+                sents[i] = _UNDECIDED_RE.sub(lambda m_: ("、" if m_.group(0).startswith("、") else "") + "あなたが書いた形に改めています", s, count=1)   # c33h4（B4 の D18）：読点まで消していた
             else:
                 base = re.sub(r"取り下げ(?:られ)?(?:ており|て)?、[^。]{0,40}?" + _UNDECIDED_RE.pattern + r"。", "取り下げました。", s, count=1)
                 if base == s:   # G125 (b)：句の途中で切らない（読点から句点まで外す）
