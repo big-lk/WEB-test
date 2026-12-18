@@ -36,7 +36,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
   if (Array.isArray(CFG.script)) people = people.concat(CFG.script.map((x) => ({...x, scripted: true})));
   const closingOf = (txt) => { const ps = String(txt || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean); return [...ps].reverse().find((x) => x.startsWith('次は')) || ''; };
   async function one(P) {
-    const key = P.id + '|' + window.Q4O.tag; const rec = {id: P.id, set: CFG.set || 'real', turns: [], meta: []}; window.Q4O.out[key] = rec;
+    const key = P.id + '|' + window.Q4O.tag; const rec = {id: P.id, set: CFG.set || 'real', stratum: P.stratum || 'daily', cond: P.cond || 'UI_B', turns: [], meta: []}; window.Q4O.out[key] = rec;
     const sid = `SIMTEST-Q4-${P.id}-${Date.now() % 100000}`; const tsid = `TEST-Q4${window.Q4O.tag}${P.id}-${Date.now() % 100000}`;
     const anchor0 = {scenarioId: P.sc, scenarioLabel: LABEL[P.sc] || P.sc, freeText: ''};
     let iv = P.iv;
@@ -44,7 +44,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
     rec.iv = iv;
     const anchor = {...anchor0, freeText: iv.map((a, i) => `${IVL[i]}：${String(a).replace(/\s+/g, ' ').slice(0, 70)}`).join('／')};
     const pretalk = '対話を始める前の画面で、次の短い面接に答えた。\n' + iv.map((a, i) => `${IVL[i]} → ${a}`).join('\n');
-    const base = {protocol: 'ab-q485', condition: 'UI_B', sessionId: tsid, pretaskAnchor: anchor, defineTalk: {where: 'interview', interview: iv}, streamEarly: false, ...(CFG.px || {})};
+    const base = {protocol: 'ab-q485', condition: P.cond || 'UI_B', sessionId: tsid, pretaskAnchor: anchor, defineTalk: {where: 'interview', interview: iv}, streamEarly: false, ...(CFG.px || {})};
     let revPersona = null; let plan = null;
     try { const prep = await post('/api/aitest/turn', {...base, prepare: 'define'}); if (prep?.meta?.arc6?.revPersona) revPersona = prep.meta.arc6.revPersona; } catch (e) { rec.prepErr = String(e).slice(0, 200); }
     const history = []; let prev = [];
@@ -61,7 +61,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
       const a6 = res.meta?.arc6 || {}; const crit = res.analysis?.criteria || [];
       rec.turns.push({t, guide, user, ai: res.dialogue, closing: closingOf(res.dialogue), cards: crit.map((c) => `${c.title}｜${c.meaning}`), stimCard: crit.map((c) => !!c.stimCard)});
       rec.meta.push({t, ms: Date.now() - t0, stim: a6.stimCode || null, q485: a6.q485 || null, steer: a6.inputSteer || null, vplan: a6.valuePlan || null, k3Resp: a6.k3Resp || null, k3Ack: a6.k3Ack || null, t6Plan: a6.t6Plan || null,
-        apology: a6.apology || null, plan: a6.plan || null, requests: a6.requests || null, finalProse: a6.finalProse ? {used: a6.finalProse.used, soft: a6.finalProse.soft, mainPlan: a6.finalProse.mainPlan || null, alt: a6.finalProse.altInserted || null, rejected: a6.finalProse.rejected || null} : null, judged: (a6.plan || []).map((p) => [p.turn, p.detected, p.judgedBy, p.evidence]), build: res.meta?.protocolBuild || null});
+        apology: a6.apology || null, plan: a6.plan || null, requests: a6.requests || null, finalProse: a6.finalProse ? {used: a6.finalProse.used, route: a6.finalProse.route || null, rejectCount: a6.finalProse.rejectCount ?? null, soft: a6.finalProse.soft, mainPlan: a6.finalProse.mainPlan || null, alt: a6.finalProse.altInserted || null, rejected: a6.finalProse.rejected || null} : null, judged: (a6.plan || []).map((p) => [p.turn, p.detected, p.judgedBy, p.evidence]), build: res.meta?.protocolBuild || null});
       history.push({role: 'user', content: user}, {role: 'assistant', content: res.dialogue}); prev = crit;
     }
     rec.done = true;
