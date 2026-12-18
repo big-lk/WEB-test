@@ -4487,6 +4487,9 @@ def arc6_level_stimulus(kind: str, level: str, body: dict, user_turns: list[str]
     return got, log
 
 
+Q485_UNFORMED_NOHEAD = os.environ.get("EXPERIMENT_Q485_UNFORMED_NOHEAD", "1") != "0"
+
+
 def arc6_q485_module():
     try:
         from . import arc6_q485 as mod
@@ -9045,7 +9048,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         }
     # cx53：この回の刺激を記録に足す（画面が次の回に送り返し、次の入力で気づいたかを判定する）
     if arc6_repeat and 3 <= rt <= 5:
-        arc6_plan_out.append({"turn": turn, "role": rt, "head": (dialogue or "").split("\n\n")[0][:400],
+        arc6_plan_out.append({"turn": turn, "role": rt, "head": ("" if (body.get("_q485Unformed") and Q485_UNFORMED_NOHEAD) else (dialogue or "").split("\n\n")[0][:400]),   # c33h8（B7 の G01）：未成立の回の冒頭（参加者の計画の言い直し）を AI の決定として次の回の照合に使っていた
                               "detected": None, "evidence": "", "judgedBy": "",
                               **({"basis": str((q485_log or {}).get("xBasis") or (q485_log or {}).get("quoteUsed") or "")[:120]} if _q485_on else {}),
                               **({"xKind": str((q485_log or {}).get("xKind") or "")[:8]} if (_q485_on and (q485_log or {}).get("xKind")) else {})})

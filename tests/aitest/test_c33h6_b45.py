@@ -39,6 +39,13 @@ def test_b6_t5():
     assert q.PARTNER_FEEL2_RE.search("懐かしい夜だなって思ってほしい")
 
 
+def test_b7():
+    assert q.q8_snap_basis("まず座ってシチューを食べて、何も気にせずほっとしてほしいです", ["まずは座ってシチューを食べて、何も気にせずほっとしてほしいです。"], []).startswith("まずは")
+    assert q.plan_reverses_wish("唐揚げを作って", "婚約者があなたのために唐揚げを作る")
+    ut = ["姉にお礼を。鍋を囲みたい。姉は座ってて。", "ゆっくり食べて、お礼も言いたい。鍋は私が作る。", "私が鍋を作って、姉にお礼を言う。"]
+    assert q.validate_current_plan("当日は、姉と鍋を囲み、あなたが鍋を作ります。姉には座っていてもらい、ゆっくり食べながら楽しく過ごします。あなたは姉にお礼をちゃんと伝えます。", ut, []) is None
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

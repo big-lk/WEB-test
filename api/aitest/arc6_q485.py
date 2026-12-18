@@ -107,7 +107,7 @@ SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|
 # c32（教授の台本の再生 PR31b）：「相手には気兼ねなくお酒を飲んで欲しい」を本人がすると読み、「相手に気兼ねなく食事を楽しんでもらう」を反転と数えた
 # c33g（Gate45 第一批 G01・G10・G13）：先生・甥・義兄などの呼び名が無く、「先生が出す」「相手は座ったままゆっくり食べて」を本人がすると読んでいた
 PERSON_RE = (r"(?:相手|[母父兄姉弟妹妻夫甥姪孫]|さん|様|彼|彼女|友人|友達|親友|先輩|後輩|先生|恩師|師匠|上司|同僚|部下|いとこ|従[兄姉弟妹]|"
-             r"叔[父母]|伯[父母]|義[母父兄姉弟妹]|祖[母父]|おばあ|おじい|ばあちゃん|じいちゃん|息子|娘|恋人|パートナー|ルームメイト|仲間|みんな|子ども|子供|お客)")
+             r"叔[父母]|伯[父母]|義[母父兄姉弟妹]|祖[母父]|おばあ|おじい|ばあちゃん|じいちゃん|息子|娘|恋人|パートナー|ルームメイト|仲間|みんな|子ども|子供|お客|婚約者|彼氏|同居人|店長|コーチ|同期|担当者)")   # c33h8（B7 の G03）：「婚約者があなたのために唐揚げを作る」
 _Q5_OTHER_DOER_RE = re.compile(PERSON_RE + r"に(?:お願い|頼)|" + PERSON_RE + r"に(?:は|も)?[^。、]{0,20}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|"
                                + PERSON_RE + r"(?:が|から)|" + PERSON_RE + r"(?:は|には)(?![^。]{0,30}(?:私|わたし|あなた)が)(?=[^。]{0,24}(?:て|で|ます|る|たい|ほしい))")
 _Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま|$|。|こと)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
@@ -1809,7 +1809,27 @@ def q8_clean_act(act: str) -> str:
     return strip_repetition_phrases(noq(a))
 
 
+Q8_BASIS_SNAP_ON = os.environ.get("EXPERIMENT_Q8_BASIS_SNAP", "1") != "0"
 Q8_BODY_CMP_ON = os.environ.get("EXPERIMENT_Q8_BODY_CMP", "1") != "0"
+
+
+def q8_snap_basis(basis: str, user_turns: list[str], interview: list[str] | None) -> str:
+    """c33h8（B7 の G01）：モデルが「まずは座って…」を「まず座って…」のように一字だけ変えて引くと、三度とも x_basis_not_verbatim で退けていた。
+    参加者の文と 9 割以上同じなら、その参加者の原文に置き換える。"""
+    b = str(basis or "").strip("「」 。")
+    srcs = [str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])]
+    if not b or any(b in x for x in srcs):
+        return b
+    best, score = b, 0.0
+    for src in srcs:
+        for sent in re.split(r"[。！？!?\n]+", src):
+            sent = sent.strip()
+            if not sent:
+                continue
+            sc = _lcs_len(b, sent) / max(len(b), len(sent))
+            if sc > score:
+                best, score = sent, sc
+    return best if score >= 0.85 else b
 
 
 def act_core_of(act: str) -> str:
@@ -2434,6 +2454,8 @@ def generate_t4_q8(
         if kind:
             cand.update(x_kind=str(got.get("x_kind", "")), y_kind=str(got.get("y_kind", "")),
                         x_basis=str(got.get("x_basis", "")).strip().strip("「」").rstrip("。"))
+            if Q8_BASIS_SNAP_ON:
+                cand["x_basis"] = q8_snap_basis(cand["x_basis"], user_turns, interview)
         prev = {k: got.get(k, "") for k in ("occasion", "x_kind", "care_x", "y_kind", "care_y", "single_act", "reason") if k in got}
         why = ck(cand)
         if not why and kind and y_hint and _attempt == 0 and cand.get("y_kind") == "check" and y_hint != "check":
@@ -3367,6 +3389,7 @@ def you_form(x: str) -> str:
     return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
 
 
+CP_KANJI_ON = os.environ.get("EXPERIMENT_CP_KANJI", "1") != "0"
 T6_SUPPL_DUP_ON = os.environ.get("EXPERIMENT_T6_SUPPL_DUP", "1") != "0"
 CP_CORE_ON = os.environ.get("EXPERIMENT_CP_CORE", "1") != "0"
 
@@ -3383,7 +3406,13 @@ def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) 
     ub = _cp_bigrams(users)
     pb = {b for b in _cp_bigrams(t) if b not in _CP_GENERIC}
     if pb and len(pb - ub) / len(pb) > 0.55:
-        return "not_grounded"
+        # c33h8（B7 の G23）：短く書く人の入力では、活用・助詞をまたぐ二字組（「作り」「と鍋」）が入力に無いだけで外れていた。
+        # 漢字一字の単位でも入力に無いものが多いときだけ not_grounded にする
+        _gk = set("当日夕食一緒二人時間大切料理気持相手自分過楽")
+        pk = {ch for ch in t if re.match(r"[一-龥]", ch)} - _gk
+        uk = {ch for ch in users if re.match(r"[一-龥]", ch)}
+        if not (CP_KANJI_ON and pk and len(pk - uk) / len(pk) <= 0.3):
+            return "not_grounded"
     for x in exclude:
         xs = re.sub(r"[\s。、]", "", str(x))
         if len(xs) < 6:
