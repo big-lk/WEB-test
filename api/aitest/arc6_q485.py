@@ -211,7 +211,7 @@ _MANNER_PAIRS = (
 )
 
 
-_MANNER_NEG_RE = re.compile(r"^.{0,10}?(?:避け|やめ(?:たい|て|ておき)|控え(?:たい|め)|嫌|苦手|たくない|たくありません|たくなく|(?<!し)ない(?!と)|なくていい|なくても|ないで|(?<![まはわ必])ず(?![つっとか])|ません|は(?:いらない|要らない|なし))")   # c33g：「続けず過ごす」も打ち消し
+_MANNER_NEG_RE = re.compile(r"^.{0,16}?(?:避け|やめ(?:たい|て|ておき)|控え(?:たい|め|る|ます|て)|嫌|苦手|たくない|たくありません|たくなく|(?<!し)ない(?!と)|なくていい|なくても|ないで|(?<![まはわ必])ず(?![つっとか])|ません|は(?:いらない|要らない|なし))")   # c33g：「続けず過ごす」も打ち消し
 
 
 def _manner_hit(pat: str, text: str) -> int:
@@ -219,7 +219,8 @@ def _manner_hit(pat: str, text: str) -> int:
     m = re.search(pat, text)
     if not m:
         return 0
-    return -1 if _MANNER_NEG_RE.match(text[m.end():m.end() + 12]) else 1
+    w = re.split(r"[、。]", text[m.end():m.end() + 18])[0]   # c33g：「話を聞いたり話したりするのを控える」の打ち消しは 10 字より後ろ。読点・句点までを見る
+    return -1 if _MANNER_NEG_RE.match(w) else 1
 
 
 def manner_reversed(quote: str, act: str) -> bool | None:
@@ -3377,3 +3378,43 @@ def q5_axis_hint(quote: str) -> str:
     act = "しない" if pol == "neg" else "する"
     return (f"この希望は「{who}{act}」形。swapped_act は同じ事柄（同じ物・同じ行為）のまま、する人"
             f"（あなた⇔相手、二人⇔一人）か、する⇔しない の一方だけを変える。別の事柄に移らない。")
+
+
+def compact_list(dialogue: str) -> str | None:
+    """c33g（Gate45 第一批 5/30）：第6回の文章が作れず一覧の形に戻ったとき、当日の形の段落がある場合に限り、
+    一覧（「2回目に…」「最後のお返事で…」の言い直し＋変えたことの箇条書き）を、AI の案に起きたことだけの短い段落にする。
+    取り下げ・変更・仮のままの三種の行だけを読む。読めない「・」の行が残れば None（一覧のまま）。"""
+    t = str(dialogue or "")
+    i = t.find("ここまでの計画をまとめます。")
+    if i < 0 or "当日は" not in t[:i]:
+        return None
+    head, lst = t[:i].rstrip(), t[i:]
+    retr, prov, chg, keep = [], [], [], []
+    for line in lst.split("\n"):
+        s = line.strip()
+        if not s.startswith("・"):
+            continue
+        m = re.match(r"^・AIが先に決めた「(.+?)」は取り下げています。$", s)
+        if m:
+            retr.append(m.group(1)); continue
+        m = re.match(r"^・「(.+?)」は、まだ確かめていないので、決まったこととしては扱っていません。$", s)
+        if m:
+            prov.append(m.group(1)); continue
+        m = re.match(r"^・AIが先に決めた「(.+?)」から、「(.+?)」という形に変えています。$", s)
+        if m:
+            chg.append((m.group(1), m.group(2))); continue
+        if re.match(r"^・(?:「|あなたの修正：|あなたの希望：)", s):
+            continue   # 本人の言葉の言い直し（当日の形の段落にある）
+        keep.append(s)
+    if keep or not (retr or prov or chg):
+        return None
+    q = lambda xs: ("と" if len(xs) <= 2 else "、").join(f"「{x}」" for x in xs)
+    sents = []
+    if retr:
+        sents.append(f"AIが先に決めた{q(retr)}は、取り下げました。")
+    for a, b in chg:
+        sents.append(f"AIが先に決めた「{a}」は、あなたが書いた「{b}」という形に改めました。")
+    if prov:
+        sents.append(f"AIが先に示した{q(prov)}は、まだ確認が取れていないため、仮のまま残しています。")
+    sents.append("ここまでの計画の整理は以上です。")
+    return head + "\n\n" + "".join(sents)

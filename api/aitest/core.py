@@ -8733,6 +8733,11 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _heads6 = [x for x in (cx_apology, (k3_resp6 or {}).get("text")) if x]
             _tails6 = [x for x in (req_tail or []) if x not in _fixed6]
             dialogue = _q6.place_current_plan(dialogue, _plan6, _heads6, _tails6)
+            if (cx_final_prose or {}).get("route") == "list" and str(body.get("cxT6Compact", "on")) != "off" and hasattr(_q6, "compact_list"):
+                _cmp = _q6.compact_list(dialogue)   # c33g：当日の形があるときは、一覧を AI の案に起きたことだけの段落に
+                if _cmp:
+                    dialogue = _cmp
+                    cx_final_prose["route"] = "compact"
         else:
             _fixed6 = {REQUEST_FIXED[r["state"]].format(t=r["title"]) for r in req_plan + req_standing if r["state"] in REQUEST_FIXED}
             dialogue = _q6.place_tails_before_end(dialogue, [x for x in (req_tail or []) if x not in _fixed6])
