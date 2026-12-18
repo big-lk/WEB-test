@@ -63,6 +63,13 @@ def test_b9():
     assert q.q4_grounded("子どもたちがそろった食卓で、妻とそっと目を合わせる", [], ["妻です", "覚えていない", "子どもたちも来て、みんなで食卓を囲めたらいいですね。"])
 
 
+def test_b11_brackets():
+    d = "「気楽に久しぶりの話をしたいな。」という補足を反映した形です。あなたから一度だけ失敗談を話題にする案は、仮のままです。\n\nAIが先に決めた「X」は取り下げました。ここまでの計画の整理は以上です。"
+    out = q.place_current_plan(d, "当日は、あなたが好きなパスタを作り、最初にありがとうを伝えます。帰りは駅まで送ります。", ["申し訳ありません。"], [])
+    assert out.count("「") == out.count("」")
+    assert q.balance_paragraph_brackets("「あ。い「X」う") == "あ。い「X」う"
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

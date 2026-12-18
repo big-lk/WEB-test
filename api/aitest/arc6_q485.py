@@ -3399,6 +3399,7 @@ def you_form(x: str) -> str:
     return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
 
 
+T6_BRACKET_GUARD_ON = os.environ.get("EXPERIMENT_T6_BRACKET_GUARD", "1") != "0"
 Q5_USABLE_HINT_ON = os.environ.get("EXPERIMENT_Q5_USABLE_HINT", "1") != "0"
 T6_SENT_DUP_ON = os.environ.get("EXPERIMENT_T6_SENT_DUP", "1") != "0"
 CP_KANJI_ON = os.environ.get("EXPERIMENT_CP_KANJI", "1") != "0"
@@ -3520,14 +3521,49 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
             if re.search(r"AI|取り下げ|以上です", p_) or p_ in head_paras or p_.startswith("当日は、"):
                 _out.append(p_)
                 continue
-            ss = [x for x in re.split(r"(?<=。)", p_) if x.strip()]
-            ss = [x for x in ss if not re.search(r"(?:形|計画|内容)(?:です|になります|になっています)。$|形になっています。$", x)]
-            if ss:
-                _out.append("".join(ss))
+            ss, buf, depth = [], "", 0   # c33h11（B11 の K58）：括弧の中の「。」で切ると、言い直しの文を外したときに「 だけが残った（硬い失敗 H7）
+            for ch in p_:
+                buf += ch
+                depth += 1 if ch in "「『" else (-1 if ch in "」』" else 0)
+                if ch == "。" and depth <= 0:
+                    ss.append(buf); buf = ""; depth = 0
+            if buf.strip():
+                ss.append(buf)
+            kept = [x for x in ss if not re.search(r"(?:形|計画|内容)(?:です|になります|になっています)。$|形になっています。$", x)]
+            j = "".join(kept)
+            if j.count("「") + j.count("『") != j.count("」") + j.count("』"):
+                j = p_   # 括弧の数が合わなくなるなら、段落は元のまま
+            if j.strip():
+                _out.append(j)
         paras = _out
     paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。|代わりの(?:進め方|形|案)は(?:まだ)?決まっていません。", "", p_) for p_ in paras]   # c33h（B2 の B04）：当日の形の段落に代わりの形がある
     paras = [p_ for p_ in paras if p_.strip()]
-    return "\n\n".join(lead + [block] + paras)
+    return balance_paragraph_brackets("\n\n".join(lead + [block] + paras)) if T6_BRACKET_GUARD_ON else "\n\n".join(lead + [block] + paras)
+
+
+def balance_paragraph_brackets(text: str) -> str:
+    """c33h11：段落ごとに括弧の数が合わなければ、段落の頭の閉じない「、文の頭の対のない」を外す（第6回の最後の守り）。"""
+    out = []
+    for p_ in str(text or "").split("\n\n"):
+        for o, c in (("「", "」"), ("『", "』")):
+            if p_.count(o) > p_.count(c) and p_.startswith(o):
+                p_ = p_[1:]
+            depth, t = 0, ""
+            for ch in p_:
+                if ch == o:
+                    depth += 1
+                elif ch == c:
+                    if depth == 0:
+                        continue   # 対のない閉じ括弧は外す
+                    depth -= 1
+                t += ch
+            if depth > 0:   # 閉じていない開き括弧は、最後に開いたものから外す
+                for _ in range(depth):
+                    k = t.rfind(o)
+                    t = t[:k] + t[k + 1:]
+            p_ = t
+        out.append(p_)
+    return "\n\n".join(out)
 
 
 def place_tails_before_end(dialogue: str, tail_sents: list[str]) -> str:
