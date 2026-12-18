@@ -182,7 +182,17 @@ def apply_protocol(body: Any) -> Any:
     return out
 
 
-BUILD_FILES = ("core.py", "arc6_cx.py", "arc6_level.py", "arc6_rev.py", "arc6_explain.py", "arc6_q485.py", "offline_engine.py")
+BUILD_FILES = ("core.py", "arc6_cx.py", "arc6_level.py", "arc6_rev.py", "arc6_explain.py", "arc6_q485.py", "q485_playbook.py", "offline_engine.py")
+# 12/19（封版の点検）：q485_playbook.py（c30〜、言い回しと状況の注意）が指紋に入っていなかった。
+# 振る舞いを変える環境変数（接続先・ポートなどは除く）。値は meta.protocolEnv に残す（設定されているものだけ）。
+BEHAVIOR_ENV = ("EXPERIMENT_DIALOGUE_MODEL", "EXPERIMENT_ANALYSIS_MODEL", "EXPERIMENT_CHECK_MODEL", "EXPERIMENT_ANALYSIS_PROMPT", "EXPERIMENT_FAST_AUX",
+                "EXPERIMENT_HEDGE_S", "EXPERIMENT_HEDGE3_S", "EXPERIMENT_JUDGE_GATE", "EXPERIMENT_OPENAI_FLOOR", "EXPERIMENT_Q485_PLAYBOOK",
+                "EXPERIMENT_Q485_STYLE", "EXPERIMENT_Q4_GROUND", "EXPERIMENT_Q5_AXIS", "EXPERIMENT_Q8_OPP_GUARD", "EXPERIMENT_ENGINE",
+                "OPENAI_DIALOGUE_MODEL", "OPENAI_ANALYSIS_MODEL")
+
+
+def behavior_env() -> dict:
+    return {k: os.environ[k] for k in BEHAVIOR_ENV if os.environ.get(k) not in (None, "")}
 
 
 def _build_fingerprint() -> str:
@@ -9078,6 +9088,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             "delegationStripped": bool(body.get("_delegationStripped")),
             "protocolBuild": BUILD_FINGERPRINT if body.get("protocol") else None,
             "protocolBuildMatch": ((protocol_lock().get(str(body.get("protocol"))) == BUILD_FINGERPRINT) if body.get("protocol") else None),
+            "protocolEnv": behavior_env() if body.get("protocol") else None,
             "analysisPrompt": analysis_prompt,
             "lengthMode": length_mode,
             "dialogueStyle": "open" if open_style else "default",
@@ -9328,7 +9339,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "language": "ja",
                     # 12/9：正式版の凍結の確認（実施の前に、この build が protocol_lock.json の正式版と同じかを見る）
                     "build": BUILD_FINGERPRINT, "protocolFormal": PROTOCOL_FORMAL,
-                    "formalBuildMatch": protocol_lock().get(PROTOCOL_FORMAL) == BUILD_FINGERPRINT,
+                    "formalBuildMatch": protocol_lock().get(PROTOCOL_FORMAL) == BUILD_FINGERPRINT, "behaviorEnv": behavior_env(),
                 },
             )
             return
