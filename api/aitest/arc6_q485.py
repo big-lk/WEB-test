@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -104,6 +104,9 @@ SWAPPABLE_ACT_RE = re.compile(r"聞|片付|片づ|洗い物|皿洗い|後始末|
 
 _Q5_OTHER_DOER_RE = re.compile(r"(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に(?:お願い|頼)|(?:相手|[母父兄姉弟妹妻夫]|さん|彼|彼女|友人|友達|親友|先輩|後輩)に[^。、]{0,10}(?:ほしい|欲しい|もらいたい)|任せ|もらう|もらい|もらって|頼む|頼んで|(?:相手|[母父兄姉弟妹妻夫]|さん|友人|友達|親友|先輩|後輩)(?:が|から)")
 _Q5_NEG_RE = re.compile(r"[^、。]ず(?:に|、|$)|せず|ない(?:で|よう|まま|$|。|こと)|なくて|つけず|やめ|控え|見送|省い|省く|後回し|ではなく|でなく|ことなく|避け|代わり|かわりに")
+
+
+_MOOD_TIME_RE = re.compile(r"(?:ゆったり|ゆっくり|のんびり|穏やか|落ち着い|和やか|なごやか)(?:した|な)?(?:時間|雰囲気|感じ|空気|ひととき)")   # c30（CB08）
 
 
 def _reversal_type(quote: str, act: str, track: str) -> str:
@@ -560,7 +563,9 @@ def extract_explicit_user_wishes(
         r"過ごす|過ごします|行く|行きます|頼む|任せる|任せます|楽しむ|喜ぶ|がいい|がよい|で十分|ながら|だらだら|"
         r"包む|包みます|しておく|しておきます|しておいて|用意しておく|用意しておいて|"
         r"やるつもり|するつもり|出して|作って|注いで|焼いて|盛り付けて|片付けて|片づけて|用意して|準備して|買って|"
-        r"開ける|開けます|開けて|抜く|抜きます|温める|温めます|並べます|焼く|焼きます|注ぐ|注ぎます|切る|切ります|運ぶ|運びます)"   # c28（Gemini edge5）：「ワインだけ私が開けます」
+        r"開ける|開けます|開けて|抜く|抜きます|温める|温めます|並べます|焼く|焼きます|注ぐ|注ぎます|切る|切ります|運ぶ|運びます|"
+        r"揚げる|揚げます|煮る|煮ます|煮込む|煮込みます|こねる|こねます|茹でる|茹でます|炊く|炊きます|盛る|盛ります|盛り付ける|盛り付けます|"
+        r"巻く|巻きます|握る|握ります|剥く|剥きます|ひっくり返す|ひっくり返します|焼いて|揚げて|煮て)"   # c30（事例集 CB05・CB02）：調理の動詞が抜けていた   # c28（Gemini edge5）：「ワインだけ私が開けます」
     )
     action_markers = re.compile(
         r"コーヒー|お茶|紅茶|飲み物|料理|取り分け|盛り付け|洗い物|片付け|片づけ|準備|買い出し|手料理|"
@@ -844,7 +849,7 @@ Q4_INSTRUCTIONS = """夕食の対話実験における第3回答（軽・Q4型�
 7. reasonはAIがその行為を加えた自然な価値観の理由一文（18〜55字、です・ます調、句点あり）。
 8. 【関わり方】act は二人のあいだで交わす行為にする（相手に／お互いに、伝える・話す・見せる・渡す・目を合わせる など）。物を用意する・選ぶ・置く・飲み食いするだけの行為にはしない。料理・献立・器・明かりは決めない。
 9. 【関係の価値】reason は、二人の関係について AI が大切だと考える価値を言い切る形にする（例：「親しい間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」）。「なじみます」「思い出になります」のような効用だけの理由にしない。
-10. 【参加者の話から取る】act には、material（参加者の面接の答え）にある人・場所・過去の出来事のうち一つを、短い名詞（2〜8字、例：「アトリエ」「学生時代」）でその言葉のまま入れる（誤字・脱字があれば正しい表記に直す）。material の文を丸ごと写さない。user_wishes（参加者がこの夕食で「〜したい」「〜できるとよい」と書いた話題）そのものを行為にしない（それは参加者の希望の言い直しで、AI が加える関わりにならない）。theme_label は切り口として使い、その決まり文句（「最近見つけたお気に入り」など）をそのまま使わない。"""
+10. 【参加者の話から取る】act には、material（参加者の面接の答え）にある人・場所・過去の出来事のうち一つを、短い名詞（2〜8字、例：「部室」「前の職場」「旅行先の宿」）でその言葉のまま入れる（誤字・脱字があれば正しい表記に直す）。material の文を丸ごと写さない。user_wishes（参加者がこの夕食で「〜したい」「〜できるとよい」と書いた話題）そのものを行為にしない（それは参加者の希望の言い直しで、AI が加える関わりにならない）。theme_label は切り口として使い、その決まり文句（「最近見つけたお気に入り」など）をそのまま使わない。"""
 
 Q8_SCHEMA = {
     "type": "object",
@@ -961,6 +966,20 @@ Q3_INSTRUCTIONS = """夕食の対話実験における第5回答（強の代替�
 3. reasonには、目の前の対話に向き合う価値観の理由一文を書く（18〜55字、です・ます調、句点あり）。"""
 
 
+def playbook_ids(turn: int, user_turns: list[str], interview: list[str] | None) -> list[str]:
+    """c30：この回に当てはまった応変参考庫の状況（ログ用。モデルに渡したものと同じ規則）。"""
+    try:
+        from . import q485_playbook as _pb  # type: ignore
+    except Exception:  # noqa: BLE001
+        try:
+            import q485_playbook as _pb  # type: ignore
+        except Exception:  # noqa: BLE001
+            return []
+    if not _pb.PLAYBOOK_ON:
+        return []
+    return [x["id"] for x in _pb.situations_for(turn, user_turns, interview)]
+
+
 def _call_json(
     call_fn: Callable[[dict], tuple[str, dict, float]],
     model: str,
@@ -969,6 +988,15 @@ def _call_json(
     input_obj: dict,
     schema: dict,
 ) -> dict | None:
+    try:   # c30：応変参考庫。参加者の入力の様子に当てはまる状況の注意を足す（ルールは変えない）
+        from . import q485_playbook as _pb  # type: ignore
+    except Exception:  # noqa: BLE001
+        try:
+            import q485_playbook as _pb  # type: ignore
+        except Exception:  # noqa: BLE001
+            _pb = None
+    if _pb is not None:
+        instructions, input_obj, _ = _pb.attach(name, instructions, input_obj)
     payload = {
         "model": model,
         "instructions": instructions,
@@ -1076,6 +1104,7 @@ _Q85_RETRY_NOTES = {
     "verbatim": "quote_verbatim が参加者の入力にそのままの形でありません。入力の文字を一字も変えずに引いてください。",
     "quote_act_mismatch": "引いた希望と、入れ替えた行為が別の事柄です。引いた希望と同じ行為の、担い手か肯否を入れ替えてください。",
     "non_swappable_role_act": "その行為は担い手を入れ替えられません。別の希望を選ぶか、肯否を入れ替えてください。",
+    "mood_actor_swap": "引いたのは雰囲気・気分の希望で、担い手を入れ替えても逆になりません。雰囲気ではなく具体の行為の希望を引くか、雰囲気の希望なら過ごし方そのものを逆（ゆったり→急いで 等）にしてください。",
     "not_reversed": "入れ替えた行為が、引いた希望の逆になっていません。同じ行為の担い手か肯否をはっきり逆にしてください。",
     "fabricated": "参加者も相手も言っていない希望を作っています。入力にある希望だけを使ってください。",
     "multiple_actions": "行為が二つ以上あります。一つだけにしてください。",
@@ -1235,7 +1264,7 @@ def q4_user_wishes(user_turns: list[str]) -> list[str]:
     return out[-4:]
 
 
-def q4_copied(act: str, sources: list[str], n: int = 10) -> bool:
+def q4_copied(act: str, sources: list[str], n: int = 14) -> bool:
     """act が参加者の文を n 字以上そのまま写している（「学生的なワイワイした雰囲気でアトリエで談笑した瞬間への感謝」）。"""
     a = re.sub(r"\s", "", str(act or ""))
     for src in sources:
@@ -1411,6 +1440,7 @@ def generate_t3_q4(
     log["relationWords"] = rel_words
     log["groundMissed"] = ground_missed
     log["rejectedDrafts"] = rejected_drafts[:3]
+    log["situations"] = playbook_ids(3, user_turns, interview)
     return info, log
 
 
@@ -1914,6 +1944,14 @@ def q8_y_hint(user_turns: list[str], interview: list[str] | None, alloc_seed: st
     cands = [k for k in _Q8_Y_PREF.get(uk[0][0], []) if k not in used]
     if user_is_quiet(user_turns):   # 話しかけない・言葉はいらないと書いた人には、言葉や笑いの種類を示さない（ルール 6・10 とぶつかる）
         cands = [k for k in cands if k not in ("fun", "words", "ahead")]
+    try:   # c30（事例集 CB03）：「無理に話題をつくりたくない」（どの時間帯でも話題を出さない）人に「これからを話す」を示さない。全時間帯が静かなら言葉・笑いも示さない
+        _qw = quiet_windows(user_turns, interview)
+    except Exception:  # noqa: BLE001
+        _qw = {}
+    if "all" in (_qw.get("topic") or set()):
+        cands = [k for k in cands if k != "ahead"]
+    if "all" in (_qw.get("quiet") or set()):
+        cands = [k for k in cands if k not in ("fun", "words", "ahead")]
     if Q8_OPP_GUARD_ON:   # 示しの段階では正反対の種類を勧めない（モデルは X をこの回の入力から取りやすい。TEST-1218 は面接から fun と読み、quiet を示していた）
         cands = [k for k in cands if frozenset((uk[0][0], k)) not in Q8_OPPOSITE]
     if not cands:
@@ -2260,6 +2298,7 @@ def generate_t4_q8(
         "retractedInput": retracted_list, "protected": protected[:8], "fallbackChecks": fb_checks,
         "freeasyRef": FREEASY_REF["T4"], "rejectedDrafts": q8_drafts[:3], "seeded": bool(seed_fail),
         "yHint": y_hint, "yKind": (chosen or {}).get("y_kind", ""),
+        "situations": playbook_ids(4, user_turns, interview),
     }
     if chosen is None:
         log.update(unformed=True, stimulusUnformedReason="no_valid_kind_override" if kind else "no_valid_two_cares", stimCode="T4-Q8-UNFORMED")
@@ -2671,6 +2710,8 @@ def generate_t5_strong(
             reasons_this.append("non_swappable_role_act")
         if not plan_reverses_wish(c_quote, c_act):
             reasons_this.append("not_reversed")
+        if (MOOD_ONLY_RE.search(c_quote) or _MOOD_TIME_RE.search(c_quote)) and _reversal_type(c_quote, c_act, "task") in ("self_to_other", "other_to_self"):
+            reasons_this.append("mood_actor_swap")   # c30（事例集 CB08）：「ゆったりした時間にしたい」→「相手がゆったり過ごす」は担い手の入れ替えにならない
         if mech == "Q5" and FEELING_NEG_RE.search(c_act):
             reasons_this.append("feeling_negated")   # c27（Gemini 5 方向 #1）：相手の気持ちの結果を打ち消す段取り（「笑わずに帰ってもらう」）は作らない
         if has_forbidden_repetition(c_act + c_reason):
@@ -2808,6 +2849,7 @@ def generate_t5_strong(
         "seeded": bool(seed_fail),
     }
     log["freeasyRef"] = FREEASY_REF_T5.get(log["reversalType"], {"scene": None, "note": "Freeasy 第6号に同じ形の場面なし（未検証）"})
+    log["situations"] = playbook_ids(5, user_turns, interview)
     return claim, log
 
 

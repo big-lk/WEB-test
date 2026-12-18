@@ -1533,3 +1533,14 @@ Codex の優先：価値の重複・場面の衝突・撤回のしすぎ。協�
 - 模擬（gpt-6-luna、Mac の手元サーバー、`_dev_runner_q485.js` に台本モード `script` を足した）：実際の 2 名＋新しい 2 名＋教授の入力の台本、6 回×5 会話、5/5 完走。
   教授の台本：第3回 アトリエ・第4回 fun→words・第5回 お酒の反転・第6回に「乾杯時に…自分は水を飲む形にします」。記録 Mac の run/tmp_capture/q485_C29_1218.json。
   残り：材料の面接が誤字だらけの人（P821846）では act がぼやける／Q8 の Y が ahead に寄る。テスト `python tests/aitest/test_c29_tuning.py`。参加者に見える新しい文はすべて候補。
+
+## c30：刺激の応変参考庫と事例集（2026-12-18 夜、手元のコミットのみ、**push していない**）
+孔（22:14）「台本不能次次都改也不能以教授的为硬死板,要形成应变参考库」。一人の試行に合わせて指示文や台本を毎回書き換えない。
+- `api/aitest/q485_playbook.py`：状況の目録 `SITUATIONS`（12 件：T3-thin-material／wish-list／past-bond／delegating／quiet、T4-lively-now／tired-partner／future-avoid／thanks、T5-explicit-act／self-limit／mood-only）。
+  見分けは規則だけ。当てはまった状況（最大 3）の短い注意を `_call_json` がモデルの入力の `situations` に足す（ルールは変えない、関門は従来どおり）。各回の log に `situations`。`EXPERIMENT_Q485_PLAYBOOK=0` で外す。
+- 事例集 `tools/aitest_analysis/q485_casebook.json`（14 件：教授の TEST-1218 は CB01 の一つ。誤字の薄い面接、静かな恋人、祖母への感謝、短く預ける、にぎやか、将来の話を避ける、雰囲気だけ、自分の事情、疲れた弟、問いで返す、長文、義父、同意だけ）。
+  状況を足すときは目録に一行＋事例を一つ以上（`python tests/aitest/test_q485_playbook.py` が両方をそろえて確かめる。教授の固有の語を指示文の例に使っていないことも）。
+  見分けだけ：`python tools/aitest_analysis/q485_casebook.py detect`。実モデル：Mac の手元のページで `window.CB={tag:'CB3',par:4}` → `_dev_casebook_q485.js`（第3〜5回の刺激だけ、1 事例 3 呼び出し）→ `q485_casebook.py check tmp_capture/casebook_<tag>.json`。
+- 事例集で見つけて直したこと：調理の動詞（揚げます・煮ます・こねます 等）が第5回の希望の抽出に無かった（CB05・CB11 が未成立）／全時間帯で話題を出さない人に「これからを話す」を示していた（CB03 の第4回が規則の予備）／
+  出来事の句の写しの判定が厳しすぎた（10→14 字）／雰囲気の希望の担い手の入れ替え（「ゆったりした時間にしたい」→「相手がゆったり過ごす」、`mood_actor_swap`）／Q4 の指示文の例から教授の語（アトリエ・学生時代）を外した。
+- 実モデル（gpt-6-luna、14 事例×3）：CB1 モデル生成 34/42 → CB2 36/42 → CB3 38/42（残りは CB13 の第4回未成立・CB14 の第4・5回未成立・CB02 の第5回の規則の予備）。記録 Mac の run/tmp_capture/casebook_CB1〜CB3.json。残り：とても静かな人（CB13）は第4回が未成立・第3回が予備になりやすい、同意だけの人（CB14）は第4・5回が未成立（設計どおり）、第4回の Y が ahead と words にほぼ二分。
