@@ -20,7 +20,7 @@ class TestPlaybook(unittest.TestCase):
     def test_every_situation_has_a_case(self):
         used = set()
         for c in CB["cases"]:
-            for ids in c["expect"]["situations"].values():
+            for ids in (c.get("expect", {}).get("situations") or {}).values():
                 used |= set(ids)
         missing = [s["id"] for s in pb.SITUATIONS if s["id"] not in used]
         self.assertEqual(missing, [], "目録の状況には事例を一つ以上")

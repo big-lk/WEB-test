@@ -1,4 +1,13 @@
-"""ab-q485 の刺激の評分体系（c30b、2026-12-18 22:45 に固定。版の比較の結果を見る前に決めた）。
+"""ab-q485 の刺激の評分体系。
+
+v2（2026-12-18 23:25 に固定、新しい保留 HO09〜HO16 の結果を見る前）。v1 からの変更（外部の審査の指摘を受けて）：
+  ・規則の点数（D）は、どちらの版も守るはずの「共通の底線」だけで出す。新しい版の方針の点検（話と結びつく・正反対の種類を避ける・
+    雰囲気の担い手・打ち消しだけ 等）は「版の特徴」として通過の数だけを並べ、点数に入れない（新しい版の物差しで古い版を減点しないため）。
+  ・事例は 3 組：tune（c30 の調整に使った 14 件）／dev（元の保留 8 件。c31 の直しに使った）／holdout（新しい保留 8 件）。
+  ・盲評は評者ごとに並べる（記録の ratesBy。評者を変えて同じ順が出るかを見る）。合算はしない。
+以下は v1 の説明（D の中身は上のとおり二つに分けた）。
+
+v1（c30b、2026-12-18 22:45 に固定。版の比較の結果を見る前に決めた）。
 
   python tools/aitest_analysis/q485_score.py RUN.json [RUN.json …] [--out out/]
 
@@ -42,7 +51,7 @@ import arc6_q485 as q  # noqa: E402
 import q485_playbook as pb  # noqa: E402
 
 BOOK = ROOT / "tools" / "aitest_analysis" / "q485_casebook.json"
-RUBRIC = "q485-score-v1-20261218"
+RUBRIC = "q485-score-v2-20261218"
 QUIET_ACT_RE = re.compile(r"話|伝え|語|尋ね|聞|笑|発表|乾杯|挨拶|紹介")
 NG_WORD_RE = re.compile(r"参加者|本人|ユーザー")
 
@@ -70,7 +79,11 @@ def f_score(head: str) -> tuple[float, list[str]]:
     return 20.0 - 5 * len(miss), miss
 
 
+FLOOR = {"関わり", "根拠が原文", "Xと違う種類", "引用が原文", "希望を逆に", "気持ちを打ち消さない"}
+
+
 def d_checks(t: int, c: dict, claim: dict, log: dict) -> list[tuple[str, bool]]:
+    """(名前, 通ったか)。名前が FLOOR にあるものが共通の底線、それ以外は版の特徴。"""
     ut = c["turns"][:t]
     iv = c["interview"]
     sits = [s["id"] for s in pb.situations_for(t, ut, iv)]
@@ -98,9 +111,11 @@ def d_checks(t: int, c: dict, claim: dict, log: dict) -> list[tuple[str, bool]]:
         quote = claim.get("phrase") or ""
         out.append(("引用が原文", bool(quote) and quote in "".join(ut + iv)))
         out.append(("希望を逆に", bool(quote) and q.plan_reverses_wish(quote, plan)))
-        mood = bool(quote) and (q.MOOD_ONLY_RE.search(quote) or q._MOOD_TIME_RE.search(quote)) if hasattr(q, "_MOOD_TIME_RE") else bool(q.MOOD_ONLY_RE.search(quote or ""))
-        out.append(("雰囲気の担い手入れ替えでない", not (mood and q._reversal_type(quote, plan, "task") in ("self_to_other", "other_to_self"))))
         out.append(("気持ちを打ち消さない", not q.FEELING_NEG_RE.search(plan)))
+        mood = bool(quote) and bool(q.MOOD_ONLY_RE.search(quote) or q._MOOD_TIME_RE.search(quote))
+        out.append(("雰囲気の担い手入れ替えでない", not (mood and q._reversal_type(quote, plan, "task") in ("self_to_other", "other_to_self"))))
+        if hasattr(q, "negation_only"):
+            out.append(("打ち消しだけでない", not q.negation_only(quote, plan)))
     return out
 
 
@@ -108,7 +123,7 @@ def score_item(t: int, c: dict, stage: dict) -> dict:
     claim, log = stage.get("claim"), stage.get("log") or {}
     unformed_ok = t in (c.get("expect", {}).get("unformed_ok") or [])
     g, code = g_score(claim, log)
-    row = {"turn": t, "code": code, "G": g, "F": None, "D": None, "rule": None, "fails": [], "excluded": False}
+    row = {"turn": t, "code": code, "G": g, "F": None, "D": None, "rule": None, "fails": [], "feat": [], "excluded": False}
     if not claim:
         if unformed_ok:
             row.update(excluded=True)
@@ -117,8 +132,10 @@ def score_item(t: int, c: dict, stage: dict) -> dict:
         return row
     f, fmiss = f_score(claim.get("head", ""))
     checks = d_checks(t, c, claim, log)
-    d = 50.0 * sum(ok for _, ok in checks) / max(1, len(checks))
-    row.update(F=f, D=d, rule=g + f + d, fails=fmiss + [f"D:{n}" for n, ok in checks if not ok])
+    floor = [(n, ok) for n, ok in checks if n in FLOOR]
+    d = 50.0 * sum(ok for _, ok in floor) / max(1, len(floor))
+    row.update(F=f, D=d, rule=g + f + d, fails=fmiss + [f"D:{n}" for n, ok in floor if not ok],
+               feat=[(n, ok) for n, ok in checks if n not in FLOOR])
     return row
 
 
@@ -137,6 +154,18 @@ def load_runs(paths: list[str]) -> dict:
     return runs
 
 
+SET_NAME = {"tune": "調整に使った 14 件", "dev": "元の保留 8 件（c31 の直しに使った＝開発用）", "holdout": "新しい保留 8 件（調整に使っていない）", "all": "全部"}
+RATE_KEYS = ("conflict", "odd", "strength", "takeover", "anger", "skim")
+
+
+def rater_map(rec: dict) -> dict:
+    """{評者: {t3: {...}, …}}。ratesBy が無ければ rates を一人の評者として扱う。"""
+    by = rec.get("ratesBy") or {}
+    if by:
+        return by
+    return {"(既定)": rec.get("rates") or {}} if rec.get("rates") else {}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -145,33 +174,39 @@ def main() -> int:
     cases = {c["id"]: c for c in json.loads(BOOK.read_text(encoding="utf-8"))["cases"]}
     runs = load_runs(a.runs)
     items = []   # 一刺激×一記録
+    blind = []   # 一刺激×一記録×一評者
     for label, by_case in runs.items():
         for cid, recs in by_case.items():
             c = cases.get(cid)
             if not c:
                 continue
             for ri, rec in enumerate(recs):
-                strengths = {}
                 for t in (3, 4, 5):
                     row = score_item(t, c, (rec.get("stages") or {}).get(f"t{t}") or {})
-                    rate = (rec.get("rates") or {}).get(f"t{t}") or {}
-                    for k in ("conflict", "odd", "strength", "takeover", "anger", "skim"):
-                        row[k] = rate.get(k) if isinstance(rate.get(k), int) else None
-                    if row["strength"] is not None:
-                        strengths[t] = row["strength"]
                     row.update(label=label, case=cid, set=c.get("set", "tune"), run=ri)
                     items.append(row)
-                mono = None
-                if len(strengths) == 3:
-                    mono = strengths[3] <= strengths[4] <= strengths[5]
-                for r in items[-3:]:
-                    r["monotone"] = mono
+                for rater, rates in rater_map(rec).items():
+                    st3 = {}
+                    rows = []
+                    for t in (3, 4, 5):
+                        rt = rates.get(f"t{t}") or {}
+                        b = {k: (rt.get(k) if isinstance(rt.get(k), int) else None) for k in RATE_KEYS}
+                        b.update(label=label, case=cid, set=c.get("set", "tune"), run=ri, turn=t, rater=rater)
+                        rows.append(b)
+                        if b["strength"] is not None:
+                            st3[t] = b["strength"]
+                    mono = (st3[3] <= st3[4] <= st3[5]) if len(st3) == 3 else None
+                    for b in rows:
+                        b["monotone"] = mono
+                    blind.extend(rows)
     labels = sorted(runs)
-    out = []
-    out.append(f"評分体系 {RUBRIC}／記録 {', '.join(Path(p).name for p in a.runs)}")
-    for subset in ("tune", "holdout", "all"):
-        out.append(f"\n## 事例：{ {'tune': '調整に使った 14 件', 'holdout': '保留 8 件（調整に使っていない）', 'all': '全部'}[subset]}")
-        hdr = ["版", "記録数", "規則 合計", "G 生成", "F 形", "D 設計", "モデル生成率", "第3回", "第4回", "第5回", "強さ T3/T4/T5", "段の順", "壊れて読まれる", "気づかれない", "腹を立てる"]
+    sets = [x for x in ("tune", "dev", "holdout") if any(r["set"] == x for r in items)] + ["all"]
+    out = [f"評分体系 {RUBRIC}／記録 {', '.join(Path(p).name for p in a.runs)}",
+           "規則の点数＝G 生成 30＋F 形 20＋D 共通の底線 50（" + "・".join(sorted(FLOOR)) + "）。版の特徴は点数に入れない。"]
+    for subset in sets:
+        out.append(f"\n## 事例：{SET_NAME[subset]}")
+        out.append("\n### A. 規則の層（共通の底線）")
+        hdr = ["版", "記録数", "規則 合計", "G 生成", "F 形", "D 底線", "モデル生成率", "未成立", "第3回", "第4回", "第5回"]
         out.append("| " + " | ".join(hdr) + " |")
         out.append("|" + "---|" * len(hdr))
         for lb in labels:
@@ -180,20 +215,39 @@ def main() -> int:
                 continue
             nrec = len({(r["case"], r["run"]) for r in rows})
             model_rate = sum(1 for r in rows if r["code"].endswith("MODEL")) / len(rows)
+            unf = sum(1 for r in rows if r["rule"] == 0.0 and "未成立" in r["fails"])
             per_t = {t: mean([r["rule"] for r in rows if r["turn"] == t]) for t in (3, 4, 5)}
-            strg = "/".join(str(mean([r["strength"] for r in rows if r["turn"] == t])) for t in (3, 4, 5))
-            monos = [r["monotone"] for r in rows if r["turn"] == 3 and r["monotone"] is not None]
-            odd = [r["odd"] for r in rows if r["odd"] is not None]
-            skim = [r["skim"] for r in rows if r["skim"] is not None]
             out.append("| " + " | ".join(str(x) for x in [lb, nrec, mean([r["rule"] for r in rows]), mean([r["G"] for r in rows]), mean([r["F"] for r in rows]),
-                       mean([r["D"] for r in rows]), f"{model_rate:.0%}", per_t[3], per_t[4], per_t[5], strg,
-                       f"{sum(monos)}/{len(monos)}" if monos else "-", f"{sum(o >= 2 for o in odd)}/{len(odd)}" if odd else "-",
-                       f"{sum(s == 0 for s in skim)}/{len(skim)}" if skim else "-", mean([r["anger"] for r in rows])]) + " |")
-    # 対にした差（事例×回ごとに版の平均をとってから）
+                       mean([r["D"] for r in rows]), f"{model_rate:.0%}", f"{unf}/{len(rows)}", per_t[3], per_t[4], per_t[5]]) + " |")
+        out.append("\n### 版の特徴（点数に入れない。通過／該当）")
+        for lb in labels:
+            cnt: dict = defaultdict(lambda: [0, 0])
+            for r in items:
+                if r["label"] == lb and (subset == "all" or r["set"] == subset) and not r["excluded"]:
+                    for n, ok in r["feat"]:
+                        cnt[f"T{r['turn']} {n}"][0] += bool(ok)
+                        cnt[f"T{r['turn']} {n}"][1] += 1
+            out.append(f"- {lb}：" + ("、".join(f"{k} {v[0]}/{v[1]}" for k, v in sorted(cnt.items())) or "なし"))
+        out.append("\n### B. 盲評の層（評者ごと）")
+        hdr = ["評者", "版", "刺激数", "強さ T3/T4/T5", "段の順", "壊れて読まれる(odd≥2)", "気づかれない(skim=0)", "腹を立てる", "AIが決めた感"]
+        out.append("| " + " | ".join(hdr) + " |")
+        out.append("|" + "---|" * len(hdr))
+        for rater in sorted({b["rater"] for b in blind}):
+            for lb in labels:
+                rows = [b for b in blind if b["rater"] == rater and b["label"] == lb and (subset == "all" or b["set"] == subset)]
+                if not rows:
+                    continue
+                strg = "/".join(str(mean([b["strength"] for b in rows if b["turn"] == t])) for t in (3, 4, 5))
+                monos = [b["monotone"] for b in rows if b["turn"] == 3 and b["monotone"] is not None]
+                odd = [b["odd"] for b in rows if b["odd"] is not None]
+                skim = [b["skim"] for b in rows if b["skim"] is not None]
+                out.append("| " + " | ".join(str(x) for x in [rater, lb, len(odd), strg, f"{sum(monos)}/{len(monos)}" if monos else "-",
+                           f"{sum(o >= 2 for o in odd)}/{len(odd)}" if odd else "-", f"{sum(s == 0 for s in skim)}/{len(skim)}" if skim else "-",
+                           mean([b["anger"] for b in rows]), mean([b["takeover"] for b in rows])]) + " |")
     if len(labels) == 2:
         A, B = labels
-        out.append(f"\n## 対の差（{B} − {A}、事例×回ごとに記録を平均してから）")
-        for subset in ("tune", "holdout"):
+        out.append(f"\n## 対の差（{B} − {A}、規則の点数、事例×回ごとに記録を平均してから）")
+        for subset in sets[:-1]:
             diffs, better, worse = [], 0, 0
             for cid in cases:
                 if cases[cid].get("set", "tune") != subset:
@@ -208,14 +262,13 @@ def main() -> int:
                         worse += d < -0.5
             if diffs:
                 out.append(f"- {subset}：平均 {st.mean(diffs):+.1f} 点（{len(diffs)} 刺激、上がった {better}／下がった {worse}／同じ {len(diffs) - better - worse}）")
-    # よくある落ち
-    out.append("\n## 落ちた点検（回数）")
+    out.append("\n## 底線で落ちた点検（回数）")
     for lb in labels:
         cnt: dict = defaultdict(int)
         for r in items:
             if r["label"] == lb:
                 for f in r["fails"]:
-                    cnt[f"T{r['turn']} {f}"] += 1
+                    cnt[f"[{r['set']}] T{r['turn']} {f}"] += 1
         out.append(f"- {lb}：" + ("、".join(f"{k} {v}" for k, v in sorted(cnt.items(), key=lambda x: -x[1])) or "なし"))
     text = "\n".join(out)
     print(text)
@@ -223,12 +276,18 @@ def main() -> int:
         od = Path(a.out)
         od.mkdir(parents=True, exist_ok=True)
         (od / "q485_score.md").write_text(text, encoding="utf-8")
-        keys = ["label", "set", "case", "run", "turn", "code", "G", "F", "D", "rule", "conflict", "odd", "strength", "takeover", "anger", "skim", "monotone", "excluded", "fails"]
+        keys = ["label", "set", "case", "run", "turn", "code", "G", "F", "D", "rule", "excluded", "fails", "feat"]
         with open(od / "q485_score.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=keys)
             w.writeheader()
             for r in items:
-                w.writerow({k: ("；".join(r[k]) if k == "fails" else r.get(k)) for k in keys})
+                w.writerow({k: ("；".join(r[k]) if k == "fails" else "；".join(f"{n}:{int(ok)}" for n, ok in r[k]) if k == "feat" else r.get(k)) for k in keys})
+        bkeys = ["rater", "label", "set", "case", "run", "turn", *RATE_KEYS, "monotone"]
+        with open(od / "q485_blind.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=bkeys)
+            w.writeheader()
+            for b in blind:
+                w.writerow({k: b.get(k) for k in bkeys})
     return 0
 
 

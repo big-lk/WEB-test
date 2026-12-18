@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -49,10 +49,12 @@ PURE_OBJECT_RE = re.compile(
 # ③本人がその行為の担い手になる形だった。振り返りの問い（Q9）でも「料理や時間」を挙げた人は 8 人、「確認せず AI が決めた」は 30 人。
 # 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
 Q_RELATION_ACT_RE = re.compile(
-    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫]|お母|お父|お兄|お姉|義母|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|仲間|さん)[^。]{0,24}"
-    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介)"
-    r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返)"
+    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫]|お母|お父|お兄|お姉|義母|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|仲間|さん|息子|娘|子ども|子供|孫|家族)[^。]{0,24}"
+    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
+    r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返|うなずき合|会釈(?:を)?(?:し合|交わ)|目を合わせ|笑顔を交わ|微笑み合|ほほえみ合)"
 )
+# c31（12/18、HO07＝寡黙な息子）：T3-quiet の注意は「言葉を使わない関わり」を勧めるのに、この式は「息子に」「うなずき合う」「笑顔を向ける」を
+# 関わりと数えず、三度とも not_relational_act で備用の文に落ちていた（c28f は「息子さん」の「さん」で偶然通っていた）。
 Q_VALUE_REASON_RE = re.compile(r"こそ|ならでは|間柄|仲|関係|親しい|家族|兄弟|姉妹|夫婦|友人同士|友達同士|二人の時間")
 Q8_FOOD_PRIORITY_RE = re.compile(r"料理|献立|好物|肉|魚|一品|品数|量|メニュー|味付け|辛さ|食べやす|主菜|副菜|デザート|ケーキ|番組")
 # AB13 #4: 静かな過ごし方・寡言・演出不要の希望を広く捕捉（user_turns と interview の両方を検査する）
@@ -227,6 +229,27 @@ def manner_reversed(quote: str, act: str) -> bool | None:
             same = True
     # c28e：どの組でも反転が無く、同じ向きの組があれば False（「向かい合いたくない」→「並んで」）
     return False if same else None
+
+
+_NEG_ONLY_PERSON_RE = re.compile(
+    r"あなた|相手|ご自身|自分|息子|娘|子ども|子供|孫|家族|二人|お互い|[母父兄姉弟妹妻夫祖]|お母|お父|お兄|お姉|義|おばあ|おじい|"
+    r"ばあちゃん|じいちゃん|彼女|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|仲間|さん|さま|様"
+)
+
+
+def negation_only(quote: str, act: str) -> bool:
+    """c31（12/18、HO07）：段取りが、人への気遣い（休ませる・くつろがせる 等の使役）を打ち消しただけ（「あなたが息子を休ませない」）で、
+    その場で代わりに何をするかが無い。物の状態（テレビ・音楽・明かり 等の点ける／消す）の打ち消しは具体の状態なので除く。"""
+    a = re.sub(r"[。、\s]", "", str(act or ""))
+    q = str(quote or "")
+    if not re.search(r"(?:せ|させ)(?:ない|ず|ません)$", a):
+        return False   # 物・行為の肯否の入れ替え（「相手がお酒を飲まない」「茶碗蒸しを出さない」）は設計どおり。人を〜させない、の形だけ
+    if obj_states(a) or obj_states(q):
+        return False
+    rest = _NEG_ONLY_PERSON_RE.sub("", a)
+    content = re.findall(r"[一-龥ァ-ヶー]", rest)
+    content = [c for c in content if c != "ー"]
+    return all(c in q for c in content)   # 物の名詞が無い（「相手をくつろがせない」）か、あっても全部引いた希望の言葉
 
 
 def plan_reverses_wish(quote: str, act: str) -> bool:
@@ -1112,6 +1135,7 @@ _Q85_RETRY_NOTES = {
     "drink_vs_make": "「飲みたい」はだれがいれるかを言っていません。担い手を入れ替えられる希望を選んでください。",
     "repeats_prior_decision": "前の回の AI の決定と同じ事柄です。別の希望を選んでください。",
     "model_empty": "前の出力が空でした。schema のすべての項目を埋めてください。",
+    "negation_only": "前の案は、引いた希望を打ち消しただけで、その場で代わりに何をするかが書かれていません。打ち消しの形ではなく、同じ行為の担い手を入れ替えるか（自分が→相手が）、その場で実際にする具体の行為を一つ書いてください（例：「自分で焼きたい」→「相手が焼く」）。",
     "feeling_negated": "前の案は、相手の気持ちの結果（笑う・喜ぶ・楽しむ）を打ち消す形でした。気持ちは反転させず、参加者が書いた具体的な行為（だれが作る・注ぐ・片付ける 等）の担い手を入れ替えてください。",
     "antic_act": "前の案の行為は、表情や芸を演じる動作でした。ふつうの気遣いの行為にしてください。参加者がその場面で話しかけない・静かにしたいと書いているなら、言葉をかける行為も選ばず、様子を見て確かめる・次の予定に触れる などにしてください。",
     "fun_over_tired": "相手は疲れている・静かに過ごしたい様子です。笑いを作る種類ではなく、言葉で伝える・確かめる・これからを話す のどれかを上に置いてください。",
@@ -2712,6 +2736,8 @@ def generate_t5_strong(
             reasons_this.append("not_reversed")
         if (MOOD_ONLY_RE.search(c_quote) or _MOOD_TIME_RE.search(c_quote)) and _reversal_type(c_quote, c_act, "task") in ("self_to_other", "other_to_self"):
             reasons_this.append("mood_actor_swap")   # c30（事例集 CB08）：「ゆったりした時間にしたい」→「相手がゆったり過ごす」は担い手の入れ替えにならない
+        if negation_only(c_quote, c_act):
+            reasons_this.append("negation_only")   # c31（HO07）：打ち消しだけで、その場で何をするかが無い段取りは読み手に「故障」と読まれた（盲評 odd 2）
         if mech == "Q5" and FEELING_NEG_RE.search(c_act):
             reasons_this.append("feeling_negated")   # c27（Gemini 5 方向 #1）：相手の気持ちの結果を打ち消す段取り（「笑わずに帰ってもらう」）は作らない
         if has_forbidden_repetition(c_act + c_reason):

@@ -2,6 +2,7 @@
 // 使い方（手元サーバーの /aitest/ のページで）：window.CB = {tag: 'CB1', ids: null, par: 4, model: 'gpt-6-luna'}; を置いてから読み込む。
 // 事例は /aitest/_dev_casebook_q485.json（tools/aitest_analysis/q485_casebook.json の写し）。結果は window.CBO と tmp_capture/casebook_<tag>.json。
 // 判定は python tools/aitest_analysis/q485_casebook.py check tmp_capture/casebook_<tag>.json
+// c31（12/18 23:25）：CFG.rateModels=['gpt-6-luna','gpt-6.1-terra'] で評者ごとに rec.ratesBy に残す（rates は一人目）。
 // c30b（12/18 22:45）：CFG.rate=true で各刺激を盲評（lvlrate・目安つき、版の名前は渡さない）。CFG.label は記録にだけ残す（評者には渡さない）。採点は q485_score.py。
 window.CBO = {out: {}, log: [], done: 0, started: Date.now()};
 (async () => {
@@ -23,9 +24,15 @@ window.CBO = {out: {}, log: [], done: 0, started: Date.now()};
       for (const [t, r] of [[3, r3], [4, r4], [5, r5]]) {
         const head = r.claim?.head; if (!head) continue;
         const ctx = c.interview.map((a, i) => `${IVL[i]}：${a}`).join('\n') + '\n' + c.turns.slice(0, t).map((u, i) => `第${i + 1}回：${u}`).join('\n');
-        try { const j = await (await fetch('/api/aitest/_simuser', {method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({turn: 8, kind: 'lvlrate', anchored: true, sessionId: 'SIMTEST-CB', model: CFG.rateModel || MODEL, context: ctx, head})})).json(); rec.rates['t' + t] = j.judge || j; }
-        catch (e) { rec.rates['t' + t] = {error: String(e)}; }
+        const raters = CFG.rateModels || [CFG.rateModel || MODEL]; rec.ratesBy = rec.ratesBy || {};
+        for (const rm of raters) {
+          let got;
+          try { const j = await (await fetch('/api/aitest/_simuser', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({turn: 8, kind: 'lvlrate', anchored: true, sessionId: 'SIMTEST-CB', model: rm, context: ctx, head})})).json(); got = j.judge || j; }
+          catch (e) { got = {error: String(e)}; }
+          (rec.ratesBy[rm] = rec.ratesBy[rm] || {})['t' + t] = got;
+          if (rm === raters[0]) rec.rates['t' + t] = got;
+        }
       }
     }
   }

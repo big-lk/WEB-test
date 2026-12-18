@@ -26,17 +26,20 @@ def load_book() -> dict:
 
 
 def detect() -> int:
-    bad = {"tune": 0, "holdout": 0}
+    bad = {"tune": 0, "dev": 0, "holdout": 0}
     for c in load_book()["cases"]:
         row = [c["id"]]
         for t in (3, 4, 5):
             got = [s["id"] for s in pb.situations_for(t, c["turns"][:t], c["interview"])]
-            want = c["expect"]["situations"][str(t)]
+            want = (c.get("expect", {}).get("situations") or {}).get(str(t))
+            if want is None:
+                row.append(f"T{t}:{','.join(got) or '-'}")
+                continue
             ok = not [w for w in want if w not in got] and not (not want and got)
             bad[c.get("set", "tune")] += 0 if ok else 1
             row.append(f"T{t}{'' if ok else '✗'}:{','.join(got) or '-'}")
         print(f"[{c.get('set', 'tune')}] " + "  ".join(row))
-    print(f"\n見分けの食い違い 調整 {bad['tune']}／保留 {bad['holdout']}")
+    print(f"\n見分けの食い違い 調整 {bad['tune']}／開発 {bad['dev']}（保留は期待を書いていない）")
     return 1 if bad["tune"] else 0
 
 
