@@ -1600,3 +1600,12 @@ Codex の優先：価値の重複・場面の衝突・撤回のしすぎ。協�
   第3回「だからこそ」7 → 8 → 3/9、第4回「食後のひと息」6 → 7 → 4/9、第5回「親しい間柄」5 → 2 → 0/9。一度目で通る回は c33d が 1〜2 回少ない（9 本では揺れの範囲）。
   文書：https://claude.ai/artifact/EfkBHj9nbsFhpDduHHVMAb 。テスト test_c33_style.py。分析は /home/claude/vercmp（cmp.py・var.py、リポジトリ外）。
 - 残り：第6回の取り下げの段落が希望を言い直すことがある／一部だけ計画にある取り下げを「決めずに残しています」と書く（2/9）／第4回の理由「〜を一度形にしておくと」が写されやすい。
+
+## c33g：Gate45 第一批を受けた直し と 第二批（2026-12-19 03:08〜11:00、孔「跑完一批…没达标修改然后再做…先静测试再跑动测试」。手元のコミットのみ、**push していない**）
+- 第一批（Gemini の gate45、45 件、build 1b44fbdc11＝c33f＋封の直し）：硬い失敗 0/45（95% 上界 6.44%）。基準（`tools/aitest_analysis/batch_gate.py`、03:15 固定）で B（日常層の第5回 MODEL 80%）・C（一度目で通る 第5回 44%）・D（第6回の一覧の形 6、言い直しの段落 11）・F（理由の末尾の重なり）が未達。
+- 原因の多くは規則の誤判定（第5回の反転・関係の語・引用と行為の照合・第4回の希望の比べ方）。c33g で直した（`plan_reverses_wish` の担い手の入れ替え、組の追加、`PERSON_RE`、`_wish_clauses` で節ごとに比べる、`quote_matches_swapped_act` の語幹・英字、第5回の並びの段で value_overlap_outcome と同じ判定をして作業の希望を後ろへ）。
+  第6回：一覧に戻ったら `compact_list` で短い文に（当日の形があるとき、route "compact"）、当日の形と重なる段落を外す（`place_current_plan` の `_dup`）。言い回しの型を増やした（q485_playbook pb4）。
+- 静的な確かめ：`tools/aitest_analysis/static_replay.py`（記録の退けた案に今の規則を当て直す）＝救われた 56、退化 1（PROFb の意図した非反転）。テスト `test_c33g_gate45.py`。
+- 判定：`accept_check.py`（硬い失敗 H1〜H8 と見直し R1〜R5、片側 95% 上界）、`batch_gate.py`（A〜G）。
+- 第二批：調整に使っていない 30 名（`_dev_personas_b2.json`、B01〜B30、日常 22・ストレス 8、UI_A/B 15 ずつ）を手元の runner で（tag B2、build 21b7efbc14）。
+- 手元のサーバーは `EXPERIMENT_FAST_AUX=0`（公開版と違う）。手元の結果は前段の確かめで、最終は配置した版で。
