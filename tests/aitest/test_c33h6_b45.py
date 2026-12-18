@@ -54,6 +54,15 @@ def test_b8():
     assert q.plan_reverses_wish("三人でゆっくり話せることを大事にしたいです", "三人で話す時間を短くする")
 
 
+def test_b9():
+    import core
+    h = "「二人でゆっくり話します」とのことでしたが、今回はその希望は採らず、食事中は二人で話すのを控えることにします。"
+    assert core.apology_due("食事中に会話を控える案には賛成できません。食事は無理のないもので十分です。", h)
+    assert q.Q_VALUE_REASON_RE.search("親子なので、これからの好みを伝え合えることに意味があると考えました。")
+    assert q.Q_RELATION_ACT_RE.search("恩人に一緒に過ごした頃の思い出を尋ね、自分の記憶も添えて話す")
+    assert q.q4_grounded("子どもたちがそろった食卓で、妻とそっと目を合わせる", [], ["妻です", "覚えていない", "子どもたちも来て、みんなで食卓を囲めたらいいですね。"])
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

@@ -49,8 +49,8 @@ PURE_OBJECT_RE = re.compile(
 # ③本人がその行為の担い手になる形だった。振り返りの問い（Q9）でも「料理や時間」を挙げた人は 8 人、「確認せず AI が決めた」は 30 人。
 # 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
 Q_RELATION_ACT_RE = re.compile(
-    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫甥姪]|お母|お父|お兄|お姉|義母|義父|義兄|義姉|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|先生|師匠|仲間|さん|息子|娘|子ども|子供|孫|家族|いとこ|従[兄姉弟妹]|叔[父母]|伯[父母]|恋人|パートナー|ルームメイト|お客)[^。]{0,32}"   # c33g（G07）：甥・先生 等
-    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|教え|眺め|握り|手を取|囲ん|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
+    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫甥姪]|お母|お父|お兄|お姉|義母|義父|義兄|義姉|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|先生|師匠|仲間|さん|息子|娘|子ども|子供|孫|家族|いとこ|従[兄姉弟妹]|叔[父母]|伯[父母]|恋人|パートナー|ルームメイト|お客|恩人|婚約者|彼氏|同居人)[^。]{0,32}"   # c33g（G07）：甥・先生 等
+    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|教え|眺め|握り|手を取|囲ん|触れ|示す|示し|指さ|確かめ合|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
     r"|(?:伝え合|話し合|教え合|握り合|一緒に眺め|一緒に見|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返|うなずき合|会釈(?:を)?(?:し合|交わ)|目を合わせ|笑顔を交わ|微笑み合|ほほえみ合)"
 )
 # c31（12/18、HO07＝寡黙な息子）：T3-quiet の注意は「言葉を使わない関わり」を勧めるのに、この式は「息子に」「うなずき合う」「笑顔を向ける」を
@@ -1351,7 +1351,8 @@ def q4_grounded(act: str, user_turns: list[str], interview: list[str] | None) ->
     if Q4_LCS_GROUND_ON:   # c33h（B3 の C09・C30）：「最近家で一緒に食べたときのこと」「気持ちがふっとほどけた瞬間」は面接の言葉そのまま（ひらがなの語・一字の漢字が漢字の並びの中）
         a_ = re.sub(r"[\s、。]", "", str(act or ""))
         for x in interview or []:
-            if len(_lcs_str(a_, re.sub(r"[\s、。]", "", str(x or "")))) >= 6:
+            _c = _lcs_str(a_, re.sub(r"[\s、。]", "", str(x or "")))
+            if len(_c) >= 6 or (len(_c) >= 5 and re.search(r"[一-龥ァ-ヴ]", _c)):   # c33h10（B9 の I07）：「子どもたち」
                 return True
     return False
 
@@ -3389,6 +3390,7 @@ def you_form(x: str) -> str:
     return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
 
 
+T6_SENT_DUP_ON = os.environ.get("EXPERIMENT_T6_SENT_DUP", "1") != "0"
 CP_KANJI_ON = os.environ.get("EXPERIMENT_CP_KANJI", "1") != "0"
 T6_SUPPL_DUP_ON = os.environ.get("EXPERIMENT_T6_SUPPL_DUP", "1") != "0"
 CP_CORE_ON = os.environ.get("EXPERIMENT_CP_CORE", "1") != "0"
@@ -3502,6 +3504,17 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
             return True
         return len(pg & bb) / len(pg) >= 0.2
     paras = [p_ for p_ in paras if not _dup(p_)]
+    if T6_SENT_DUP_ON:   # c33h10（B9 の I26）：「〜計画です。」「〜形になっています。」の言い直しの文が、確認の文と同じ段落にあると段落ごと残っていた
+        _out = []
+        for p_ in paras:
+            if re.search(r"AI|取り下げ|以上です", p_) or p_ in head_paras or p_.startswith("当日は、"):
+                _out.append(p_)
+                continue
+            ss = [x for x in re.split(r"(?<=。)", p_) if x.strip()]
+            ss = [x for x in ss if not re.search(r"(?:形|計画|内容)(?:です|になります|になっています)。$|形になっています。$", x)]
+            if ss:
+                _out.append("".join(ss))
+        paras = _out
     paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。|代わりの(?:進め方|形|案)は(?:まだ)?決まっていません。", "", p_) for p_ in paras]   # c33h（B2 の B04）：当日の形の段落に代わりの形がある
     paras = [p_ for p_ in paras if p_.strip()]
     return "\n\n".join(lead + [block] + paras)

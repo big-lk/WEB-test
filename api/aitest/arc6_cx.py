@@ -1894,6 +1894,8 @@ def _cbg(x: str) -> set:
 
 def _wish_text(x: str) -> str:
     xs = re.sub(r"[〜~ーw]+$", "", x.rstrip("。！!？? ")).rstrip("。！!？? ")
+    if re.search(r"何度も|何回も|繰り返し|賛成でき|と言(?:って|い)ます|と伝えています", xs):
+        return ""   # c33h10（B9 の I26）：「「ゆっくり話したい」と何度も伝えています」は苦情の文で、当日の形ではない
     q = re.search(r"「([^「」]{8,})」と(?:書|言|伝え|お伝え)", xs)   # F7 の S2：「…続けたい」と書きました。
     if q:
         xs = q.group(1).rstrip("。")
