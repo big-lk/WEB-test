@@ -46,6 +46,14 @@ def test_b7():
     assert q.validate_current_plan("当日は、姉と鍋を囲み、あなたが鍋を作ります。姉には座っていてもらい、ゆっくり食べながら楽しく過ごします。あなたは姉にお礼をちゃんと伝えます。", ut, []) is None
 
 
+def test_b8():
+    assert q.plan_reverses_wish("スマホは置いておきたいです", "食事中はスマホを使う")
+    assert q.plan_reverses_wish("焼きそばも交代で焼いて", "相手だけが焼きそばを焼く")
+    assert q.plan_reverses_wish("妻が起きる時間に雑炊を温めて出す", "妻があなたに雑炊を温めて出す")
+    assert not q.plan_reverses_wish("妻が起きる時間に雑炊を温めて出す", "あなたが妻の起きる時間に雑炊を温めて出す")
+    assert q.plan_reverses_wish("三人でゆっくり話せることを大事にしたいです", "三人で話す時間を短くする")
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
