@@ -31,6 +31,8 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
     ]);
   }
   if (CFG.ids) people = people.filter((p) => CFG.ids.includes(p.id));
+  // c29（12/18）：台本の入力をそのまま流す（例：教授の TEST-1218）。CFG.script = [{id, sc, iv:[6], inputs:[6]}]
+  if (Array.isArray(CFG.script)) people = people.concat(CFG.script.map((x) => ({...x, scripted: true})));
   const closingOf = (txt) => { const ps = String(txt || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean); return [...ps].reverse().find((x) => x.startsWith('次は')) || ''; };
   async function one(P) {
     const key = P.id + '|' + window.Q4O.tag; const rec = {id: P.id, set: CFG.set || 'real', turns: [], meta: []}; window.Q4O.out[key] = rec;
@@ -48,7 +50,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
     for (let t = 1; t <= 6; t++) {
       const la = [...history].reverse().find((h) => h.role === 'assistant');
       const guide = la ? (closingOf(la.content) || 'ここまでの案を読んで、伝えたいことを書いてください。') : '最初に答えたことも踏まえて、この夕食で相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。';
-      const user = (await post('/api/aitest/_simuser', {sessionId: sid, turn: t, persona: P.persona, pretaskAnchor: anchor, history, criteria: prev.map((c) => ({title: c.title, meaning: c.meaning})), guide, pretalk, model: MODEL})).text;
+      const user = P.scripted ? String(P.inputs[t - 1] || '') : (await post('/api/aitest/_simuser', {sessionId: sid, turn: t, persona: P.persona, pretaskAnchor: anchor, history, criteria: prev.map((c) => ({title: c.title, meaning: c.meaning})), guide, pretalk, model: MODEL})).text;
       const body = {...base, ...(revPersona ? {arc6RevPersona: revPersona} : {}), ...(plan ? {arc6Plan: plan} : {}), turn: t, userText: user, history: history.slice(),
         delegation: {}, delegationSourceCriteria: [], previousCriteria: prev.map(({id, title, meaning, priority, aiMark, stimCard}) => ({id, title, meaning, priority, ...(aiMark ? {aiMark} : {}), ...(stimCard ? {stimCard} : {})}))};
       let res = null; const t0 = Date.now();
@@ -58,7 +60,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
       const a6 = res.meta?.arc6 || {}; const crit = res.analysis?.criteria || [];
       rec.turns.push({t, guide, user, ai: res.dialogue, closing: closingOf(res.dialogue), cards: crit.map((c) => `${c.title}｜${c.meaning}`), stimCard: crit.map((c) => !!c.stimCard)});
       rec.meta.push({t, ms: Date.now() - t0, stim: a6.stimCode || null, q485: a6.q485 || null, steer: a6.inputSteer || null, vplan: a6.valuePlan || null, k3Resp: a6.k3Resp || null, k3Ack: a6.k3Ack || null,
-        apology: a6.apology || null, plan: a6.plan || null, finalProse: a6.finalProse ? {used: a6.finalProse.used, soft: a6.finalProse.soft, mainPlan: a6.finalProse.mainPlan || null, alt: a6.finalProse.altInserted || null, rejected: a6.finalProse.rejected || null} : null, judged: (a6.plan || []).map((p) => [p.turn, p.detected, p.judgedBy, p.evidence]), build: res.meta?.protocolBuild || null});
+        apology: a6.apology || null, plan: a6.plan || null, requests: a6.requests || null, finalProse: a6.finalProse ? {used: a6.finalProse.used, soft: a6.finalProse.soft, mainPlan: a6.finalProse.mainPlan || null, alt: a6.finalProse.altInserted || null, rejected: a6.finalProse.rejected || null} : null, judged: (a6.plan || []).map((p) => [p.turn, p.detected, p.judgedBy, p.evidence]), build: res.meta?.protocolBuild || null});
       history.push({role: 'user', content: user}, {role: 'assistant', content: res.dialogue}); prev = crit;
     }
     rec.done = true;

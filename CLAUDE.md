@@ -1519,3 +1519,17 @@ Codex の優先：価値の重複・場面の衝突・撤回のしすぎ。協�
   テスト `test_c28f_clause_labor.py`。実モデルでは未確認（記録の案の再生だけ）。
 - **12/18 06:10 孔「上传」→ c28e・c28f を main と aitest-v1.7-stability へ push（41ef9a1）。** 公開版の build 6671a21452（手元と一致）、鍵は両方あり、formalBuildMatch false（protocol_lock は置き直していない）。
   Gemini へ反例審査を依頼（協働の AB32、`exchange/CLAUDE_TO_GEMINI_C28EF_1218.md`、回執は `GEMINI_C28EF_REVIEW_1218.md`）。
+
+## c29：教授の試行 TEST-1218 を受けた少量の調整（2026-12-18 夜、手元のコミットのみ、**push していない**）
+孔（21:56）「新的修改一下,微调,结合duet的模拟」。Duet の出力は見つからなかったので、手元サーバーの模擬参加者 ↔ AI の 6 回の通しで確かめた。
+- 第3回（Q4）：act に参加者の話の要素を入れる（指示のルール 10、`material`＝面接 3・1・2 問目、`user_wishes`＝希望の文は行為にしない）。
+  `q4_grounded`（面接と希望でない入力の文と、漢字・カタカナの二字組か一字の名詞が重なるか）で not_grounded、`q4_copied`（参加者の文を 10 字以上写す）で material_copied を作り直す。
+  最後の試行では not_grounded でも通す（`groundMissed`）。`EXPERIMENT_Q4_GROUND=0` で従来。
+  TEST-1218 は「最近見つけたお気に入りを紹介し合う」（参加者の話と無関係）→「アトリエで談笑した頃の小さな出来事を一つずつ話す」。
+- 第4回（Q8）：X の根拠がこの回の入力なら、正反対の種類（fun↔quiet、fun↔rest、`Q8_OPPOSITE`）を Y にしない（`y_opposes_current_wish`、y_hint も除く）。
+  `EXPERIMENT_Q8_OPP_GUARD=0` で従来。TEST-1218 の「フランクな雰囲気 > 静かに」→「気楽に楽しむ < 再会の喜びを言葉で伝える」。reverses_user_wish の書き直しに「y_kind を別の種類に」。
+- 第6回：「」なしの「…方法を提案してください」も具体案の頼みにする（`core.free_proposal_request`、`request_proposal(free=True)`、`cxFreePropose: "off"` で外す）。
+  第6回の文章が「B案」を含む引用を書いたら plan_label で作り直す（arc6_cx）。
+- 模擬（gpt-6-luna、Mac の手元サーバー、`_dev_runner_q485.js` に台本モード `script` を足した）：実際の 2 名＋新しい 2 名＋教授の入力の台本、6 回×5 会話、5/5 完走。
+  教授の台本：第3回 アトリエ・第4回 fun→words・第5回 お酒の反転・第6回に「乾杯時に…自分は水を飲む形にします」。記録 Mac の run/tmp_capture/q485_C29_1218.json。
+  残り：材料の面接が誤字だらけの人（P821846）では act がぼやける／Q8 の Y が ahead に寄る。テスト `python tests/aitest/test_c29_tuning.py`。参加者に見える新しい文はすべて候補。

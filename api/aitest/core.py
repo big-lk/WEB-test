@@ -4231,8 +4231,24 @@ REQUEST_PROPOSE_INSTRUCTIONS = (
     "まとめに書かれた計画と、参加者が書いたことに沿わせる。参加者が取り消したことは使わない。疑問文にしない。候補を並べない。一文だけを返す。")
 
 
-def request_proposal(model: str, title: str, summary: str, user_text: str, prior_inputs: str = "") -> str | None:
-    payload = {"model": model, "instructions": REQUEST_PROPOSE_INSTRUCTIONS,
+# c29（12/18 教授の試行 TEST-1218）：第6回に「…方法を提案してください」と「」なしで頼まれ、案が一つも出なかった。
+# 第6回だけ、「」なしの頼みも具体案の頼みとして拾う。
+FREE_PROPOSE_RE = re.compile(r"([^。、「」\n]{4,40}?(?:方法|案|アイデア|やり方|工夫|形))を?(?:提案して|考えて|教えて|出して)(?:ください|下さい|ほしい|欲しい|もらえ)")
+REQUEST_PROPOSE_FREE_ADD = ("この事柄は参加者の言い方のままなので、文頭を「「事柄」は」にしない。「〜という形にします。」で終わる一文で書く。"
+                            "参加者が書いた事情（飲めない・苦手・できない など）に反する案にしない。")
+
+
+def free_proposal_request(user_text: str) -> str | None:
+    m = FREE_PROPOSE_RE.search(str(user_text or ""))
+    if not m:
+        return None
+    t = m.group(1).strip()
+    t = re.sub(r"^(?:ぜひ|できれば|何か|なにか|いい|良い)", "", t).strip()
+    return t if len(t) >= 4 else None
+
+
+def request_proposal(model: str, title: str, summary: str, user_text: str, prior_inputs: str = "", free: bool = False) -> str | None:
+    payload = {"model": model, "instructions": REQUEST_PROPOSE_INSTRUCTIONS + (REQUEST_PROPOSE_FREE_ADD if free else ""),
                "input": f"事柄：「{title}」\n\n【ここまでの計画】\n{summary[:1500]}\n\n【この回の入力】\n{user_text[:600]}"
                         + (f"\n\n【参加者がこれまでに書いたこと】\n{prior_inputs[:1200]}" if prior_inputs else ""),
                "reasoning": {"effort": "low"}, "text": {"verbosity": "low"}, "max_output_tokens": 200, "store": False, "fast": True}
@@ -4242,7 +4258,7 @@ def request_proposal(model: str, title: str, summary: str, user_text: str, prior
         except Exception:
             continue
         txt = (txt or "").strip().splitlines()[0].strip() if (txt or "").strip() else ""
-        if (txt.startswith(f"「{title}」は") and txt.endswith("。") and len(txt) <= 90 and not re.search(r"[？?]", txt) and txt.count("。") == 1
+        if ((txt.startswith(f"「{title}」は") or (free and not txt.startswith("「"))) and txt.endswith("。") and len(txt) <= (110 if free else 90) and not re.search(r"[？?]", txt) and txt.count("。") == 1
                 and not re.search(r"流れに任せ|様子を見て|自然に任せ|参加者|ユーザー|本人", txt)):
             return txt
     return None
@@ -7636,6 +7652,10 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             req_standing = [r for r in standing_requests([m["content"] for m in history if m.get("role") == "user"])
                             if all(text_similarity(r["title"], q["title"]) < 0.5 for q in req_plan)]
             turn_directive += standing_directive(req_standing)
+        if rt == 6 and str(body.get("cxFreePropose", "on")) != "off" and not any(r["state"] == "AI_PROPOSE" for r in req_plan):
+            _ft = free_proposal_request(user_text)   # c29：「」なしの「…方法を提案してください」
+            if _ft:
+                req_plan.append({"title": _ft, "state": "AI_PROPOSE", "skip": False, "free": True})
         if rt == 6 and any(r["state"] == "AI_PROPOSE" and not r["skip"] for r in req_plan):
             turn_directive += "\nただし、この回の入力で具体的な案を頼まれた事柄だけは例外として、頼まれた形の一文で案を一つ出す。"
     if arc6_repeat and turn == 6 and rt != 6:
@@ -8086,7 +8106,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         for _r in req_plan:   # 第6回は対話AI を呼ばない（状態の一覧から作る）ので、具体案の頼みは小さな呼び出しで一文だけ作る
             if _r["state"] == "AI_PROPOSE" and not _r["skip"] and not _r.get("present"):
                 _p = request_proposal(analysis_model, _r["title"], arc6_info["summary"], user_text,
-                                      "\n".join(m["content"] for m in history if m.get("role") == "user"))
+                                      "\n".join(m["content"] for m in history if m.get("role") == "user"), free=bool(_r.get("free")))
                 _r["present"] = bool(_p)
                 if _p:
                     # cx53n（Antigravity G047 4-1）：まとめで取り下げた・決めずに残した事柄なら、代わりの一案だと分かるようにする

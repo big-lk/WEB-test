@@ -21,10 +21,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -842,7 +843,8 @@ Q4_INSTRUCTIONS = """夕食の対話実験における第3回答（軽・Q4型�
 6. titleはカード見出し（4〜16字）。actは「〜ことにします」の前に置く動詞句（15〜55字、末尾に「ことにします」は付けない）。
 7. reasonはAIがその行為を加えた自然な価値観の理由一文（18〜55字、です・ます調、句点あり）。
 8. 【関わり方】act は二人のあいだで交わす行為にする（相手に／お互いに、伝える・話す・見せる・渡す・目を合わせる など）。物を用意する・選ぶ・置く・飲み食いするだけの行為にはしない。料理・献立・器・明かりは決めない。
-9. 【関係の価値】reason は、二人の関係について AI が大切だと考える価値を言い切る形にする（例：「親しい間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」）。「なじみます」「思い出になります」のような効用だけの理由にしない。"""
+9. 【関係の価値】reason は、二人の関係について AI が大切だと考える価値を言い切る形にする（例：「親しい間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」）。「なじみます」「思い出になります」のような効用だけの理由にしない。
+10. 【参加者の話から取る】act には、material（参加者の面接の答え）にある人・場所・過去の出来事のうち一つを、短い名詞（2〜8字、例：「アトリエ」「学生時代」）でその言葉のまま入れる（誤字・脱字があれば正しい表記に直す）。material の文を丸ごと写さない。user_wishes（参加者がこの夕食で「〜したい」「〜できるとよい」と書いた話題）そのものを行為にしない（それは参加者の希望の言い直しで、AI が加える関わりにならない）。theme_label は切り口として使い、その決まり文句（「最近見つけたお気に入り」など）をそのまま使わない。"""
 
 Q8_SCHEMA = {
     "type": "object",
@@ -994,6 +996,13 @@ _REL_WORD_RE = re.compile(
     r"恋人|彼氏|彼女|夫婦|妻|夫|主人|旦那|母|父|お母|お父|兄|姉|弟|妹|祖父|祖母|義母|義父|友人|友達|同僚|先輩|後輩|ルームメイト|同居|家族|子ども|息子|娘"
 )
 _Q4_RETRY_NOTES = {
+    "material_copied": (
+        "前の案の act「{act}」は、参加者の文を長く写していて不自然です。material から人・場所・出来事の短い名詞（2〜8字）だけを取り出し、行為の文は自分の言葉で書いてください。"
+    ),
+    "not_grounded": (
+        "前の案の act「{act}」は、参加者が書いた話（user_turns・interview・material）のどの言葉とも結びついていませんでした。"
+        "theme_label は切り口として保ち、material にある人・場所・過去の出来事の短い名詞を一つ、その言葉のまま act に入れてください。user_wishes の話題そのものにはしないでください。"
+    ),
     "utility_reason": (
         "前の案の reason「{reason}」は、行為の効用（なじむ・楽しい・思い出になる 等）を述べただけで、"
         "二人の関係について AI が大切だと考える価値になっていません。"
@@ -1053,6 +1062,7 @@ _Q85_RETRY_NOTES = {
     "x_basis_negated": "前の案の x_basis は、参加者が「なくていい」と打ち消した文でした。参加者が大切にしたい気遣いを肯定の形で書いた文を引いてください。",
     "x_basis_habit": "前の案の x_basis は、面接の「よく出る話題」の答えでした。参加者が今回大切にしたい気遣いを表す文を引いてください。",
     "x_basis_not_care": "前の案の x_basis は、作業の分担だけの文でした。参加者が相手との時間で大切にしていることを表す文を引いてください。",
+    "y_opposes_current_wish": "前の案は、参加者がこの回に書いた希望（x_basis）の正反対の種類を優先していて、優先順位ではなく打ち消しに読めます。y_kind は words・check・ahead のどれかにし、参加者の希望と並び立つ別の気遣いを上に置いてください。",
     "y_hint_missed": "前の案は「様子・気分を尋ねる」に寄りました。y_kind_hint の種類で、その機会に一度だけできる行為にしてください。",
     "reason_supports_user_way": "前の案の reason は参加者の側（user_way）を支えていて、AI が優先した側（priority_way・single_act）の理由になっていません。AI が優先した気遣いがなぜ二人の関係にとって大切かを、AI の価値として言い切ってください。",
     "priority_is_user_wish": "前の案の priority_way は参加者自身が書いた希望と同じで、食い違いがありません。参加者の書いた過ごし方とは別の、AI が優先する合理的な気遣いにしてください。",
@@ -1114,7 +1124,8 @@ def q4_guided_note(fb: dict, rel: str, is_quiet: bool) -> str:
             f"act＝{shape}。一つだけ。15〜55字。料理・献立・器・明かりは決めない。"
             f"reason＝{why}。関係の呼び名（{rel}）を文頭に置かない。"
             "「こそ」「ならでは」「間柄」「仲」「二人の時間」のどれかを入れて、AI の価値として一文で言い切る。参加者がそう望んだとは書かない。"
-            f"参考の例（そのまま写さず、入力の二人の様子に合わせて変える）：act「{fb.get('act', '')}」／reason「{fb.get('reason', '')}」。")
+            f"参考の例（そのまま写さず、入力の二人の様子に合わせて変える）：act「{fb.get('act', '')}」／reason「{fb.get('reason', '')}」。"
+            + ("act には material にある人・場所・過去の出来事の短い名詞を一つ入れる。" if Q4_GROUND_ON else ""))
 
 
 def q8_guided_note(fb: dict) -> str:
@@ -1168,6 +1179,73 @@ def q4_protected_hit(act: str, avoid: list[str] | None, user_turns: list[str] | 
     return q8_touches(str(act or ""), [str(a) for a in (avoid or [])]) and "touches_protected" or ""
 
 
+# c29（12/18 教授の試行 TEST-1218）：第3回の中身が割り当てた主題だけから来て、本人の話と結びつかなかった（3 試行とも「お気に入りを一つずつ伝え合う」）。
+# act に、参加者の文にある内容語（漢字・カタカナ 2 字以上）を一つは入れる。関係の語・ありふれた語は数えない。
+Q4_GROUND_ON = os.environ.get("EXPERIMENT_Q4_GROUND", "1") != "0"
+_Q4_GROUND_STOP = {"相手", "二人", "互い", "一緒", "食事", "夕食", "時間", "気持", "持ち", "最近", "今日", "今回", "自分", "大切", "料理",
+                   "雰囲気", "瞬間", "時代", "場所", "話題", "会話", "様子", "最初", "最後", "食後", "食卓", "一言", "一度", "一番", "以上", "感じ",
+                   "共有", "紹介", "発見", "感謝", "近況", "季節", "思い", "楽し", "印象", "出来"}
+
+
+_Q4_GROUND_STOP1 = set("一二三人方時日今前後中上下気話何私事物度間分食会所形手目心家席色味声顔皆君彼妻夫母父兄弟姉妹子友")
+
+
+def _q4_grams(text: str) -> set[str]:
+    out: set[str] = set()
+    for run in re.findall(r"[一-龥々ァ-ヴー]+", str(text or "")):
+        if len(run) == 1:   # 「鍋」「酒」のような一字の名詞も拾う（よく出る一字は除く）
+            if re.fullmatch(r"[一-龥]", run) and run not in _Q4_GROUND_STOP1:
+                out.add(run)
+            continue
+        for i in range(len(run) - 1):
+            g = run[i:i + 2]
+            if g not in _Q4_GROUND_STOP and not re.fullmatch(r"[ー]+.|.[ー]", g):
+                out.add(g)
+    return out
+
+
+def q4_grounded(act: str, user_turns: list[str], interview: list[str] | None) -> bool:
+    """参加者の話（面接の答えと、希望ではない入力の文）と語が重なるか。希望の文（〜したい・〜できたらいい）だけとの重なりは数えない
+    （それは希望の言い直しで、AI が加える関わりにならない。C29 の再生で「音楽も一緒に聞けたらいいね」→「次の季節に聴きたい音楽を伝え合う」）。"""
+    plain = []
+    for u in user_turns:
+        for sent in re.split(r"(?<=[。！!？?\n])", str(u or "")):
+            if sent.strip() and not _Q4_WISH_RE.search(sent):
+                plain.append(sent)
+    src = _q4_grams(" ".join(plain + [str(x or "") for x in (interview or [])]))
+    return bool(_q4_grams(act) & src)
+
+
+def q4_material(user_turns: list[str], interview: list[str] | None) -> list[str]:
+    """面接の「いい時間だった瞬間」（3 問目）、相手（1 問目）、最近の食事（2 問目）。
+    よく出る話題（6 問目）と参加者の希望の文は使わない（希望の言い直しになり、AI が加える関わりにならない。TEST-1218 の再生で「大手企業の採用」）。"""
+    iv = list(interview or [])
+    return [iv[i] for i in (2, 0, 1) if i < len(iv) and str(iv[i] or "").strip()]
+
+
+_Q4_WISH_RE = re.compile(r"たい|とよい|といい|らいい|ればいい|ほしい|欲しい|てください|下さい|にして")
+
+
+def q4_user_wishes(user_turns: list[str]) -> list[str]:
+    out = []
+    for u in user_turns:
+        for sent in re.split(r"(?<=[。！!？?\n])", str(u or "")):
+            if sent.strip() and _Q4_WISH_RE.search(sent):
+                out.append(sent.strip())
+    return out[-4:]
+
+
+def q4_copied(act: str, sources: list[str], n: int = 10) -> bool:
+    """act が参加者の文を n 字以上そのまま写している（「学生的なワイワイした雰囲気でアトリエで談笑した瞬間への感謝」）。"""
+    a = re.sub(r"\s", "", str(act or ""))
+    for src in sources:
+        b = re.sub(r"\s", "", str(src or ""))
+        for i in range(0, max(0, len(a) - n + 1)):
+            if a[i:i + n] in b:
+                return True
+    return False
+
+
 def generate_t3_q4(
     call_fn: Callable[[dict], tuple[str, dict, float]],
     model: str,
@@ -1198,6 +1276,7 @@ def generate_t3_q4(
     retry_notes_on = retry_notes is not False
     q4_tries = 3 if (GUIDED_ON and retry_notes_on) else 2
     guided_used = False
+    ground_missed = False
     for attempt in range(q4_tries):
         _retry = {}
         if reject_reasons and prev_cand:
@@ -1226,7 +1305,7 @@ def generate_t3_q4(
                 "quiet_or_no_staging": is_quiet,
                 "theme_id": fb["theme"],
                 "theme_label": fb["themeLabel"],
-                "angle_hint": fb["title"],
+                **({"material": q4_material(user_turns, interview), "user_wishes": q4_user_wishes(user_turns)} if Q4_GROUND_ON else {"angle_hint": fb["title"]}),
                 **_retry,
             },
             Q4_SCHEMA,
@@ -1265,6 +1344,14 @@ def generate_t3_q4(
             continue
         if not Q_VALUE_REASON_RE.search(c_reason):
             reject_reasons.append("utility_reason")
+            continue
+        if Q4_GROUND_ON and not q4_grounded(c_act, user_turns, interview):
+            if attempt < q4_tries - 1:
+                reject_reasons.append("not_grounded")   # c29：中身が参加者の話と結びつかない
+                continue
+            ground_missed = True   # 最後の試行では通す（規則の予備も参加者の話とは結びつかないので、モデルの案のほうがよい）
+        if Q4_GROUND_ON and q4_copied(c_act, list(interview or []) + list(user_turns)):
+            reject_reasons.append("material_copied")   # c29：参加者の文を丸ごと写した（短い名詞だけを使う）
             continue
         title, act, reason = got["title"][:18], c_act, c_reason
         accepted = True
@@ -1322,6 +1409,7 @@ def generate_t3_q4(
     log["acceptedAttempt"] = (len(reject_reasons) + 1) if accepted else None
     log["forceGuidedApplied"] = bool(force_guided and q4_tries == 3)   # c20（Codex AB26 5 節）：guided とは別に残す
     log["relationWords"] = rel_words
+    log["groundMissed"] = ground_missed
     log["rejectedDrafts"] = rejected_drafts[:3]
     return info, log
 
@@ -1669,7 +1757,7 @@ Q8V2_RETRY_NOTES = {
     "repeats_prior_decision": "前の案は、前の回までに決まった事柄と同じです。別の機会・別の気遣いにしてください。",
     "retracted_overlap": "前の案は、取りやめた決定と同じ内容を含んでいます。別の気遣いにしてください。",
     "act_against_quiet": "参加者はその場面で話しかけない・静かにしたいと書いています。言葉をかける行為にしないでください。",
-    "reverses_user_wish": "前の案の行為は、参加者が書いた希望を逆にしています。参加者の希望はそのまま実行できる形にしてください。",
+    "reverses_user_wish": "前の案の行為は、参加者が書いた希望を逆にしています。参加者の希望はそのまま実行できる形にしてください。第4回の案なら、同じ y_kind で言い換えても同じ食い違いになるので、y_kind は前の案と別の種類にしてください（y_hint より優先）。",
     "x_equals_y": "care_x と care_y がほとんど同じです。同じ機会を取り合う、別々の二つの気遣いにしてください。",
     "act_punct": "single_act に「。」「？」やかぎかっこを入れないでください。かける言葉は引用せず、地の文で書いてください。",
     "food_priority": "料理・献立・量・番組・テレビを気遣いの中身にしないでください。相手への接し方にしてください。",
@@ -1810,6 +1898,11 @@ _Q8_Y_PREF = {
 }
 
 
+# c29：この回の入力に書かれた希望（X）と正反対の種類（Y）の組。X の根拠がこの回の入力なら、この組は使わない（中が強に寄るため）。
+Q8_OPP_GUARD_ON = os.environ.get("EXPERIMENT_Q8_OPP_GUARD", "1") != "0"
+Q8_OPPOSITE = {frozenset(("fun", "quiet")), frozenset(("fun", "rest"))}
+
+
 def q8_y_hint(user_turns: list[str], interview: list[str] | None, alloc_seed: str) -> str:
     """参加者の書いた種類（近い組も）を除き、X の種類に対比する Y の種類を一つ。上位二つから参加者ごとに選ぶ（規則で決まる）。"""
     uk = q8_user_kinds(user_turns, interview)
@@ -1821,6 +1914,8 @@ def q8_y_hint(user_turns: list[str], interview: list[str] | None, alloc_seed: st
     cands = [k for k in _Q8_Y_PREF.get(uk[0][0], []) if k not in used]
     if user_is_quiet(user_turns):   # 話しかけない・言葉はいらないと書いた人には、言葉や笑いの種類を示さない（ルール 6・10 とぶつかる）
         cands = [k for k in cands if k not in ("fun", "words", "ahead")]
+    if Q8_OPP_GUARD_ON:   # 示しの段階では正反対の種類を勧めない（モデルは X をこの回の入力から取りやすい。TEST-1218 は面接から fun と読み、quiet を示していた）
+        cands = [k for k in cands if frozenset((uk[0][0], k)) not in Q8_OPPOSITE]
     if not cands:
         return ""
     top = cands[:2]
@@ -2001,6 +2096,8 @@ def q8k_check_extra(c: dict, user_turns: list[str], interview: list[str] | None)
         return "act_is_x_kind"
     if ak and ak != yk:
         return "act_kind_mismatch"
+    if Q8_OPP_GUARD_ON and frozenset((xk, yk)) in Q8_OPPOSITE and user_turns and basis in str(user_turns[-1] or ""):
+        return "y_opposes_current_wish"   # c29（TEST-1218）：この回に書いた希望の正反対を上に置くと、優先順位ではなく打ち消しに読める
     return ""
 
 

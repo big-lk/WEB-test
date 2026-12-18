@@ -81,7 +81,7 @@ def _make_q485_stub(captured: list[dict]):
         if sname == "stim_q4_light":
             return json.dumps({
                 "title": "思い出の共有",
-                "act": "食後の落ち着いた時間に、二人で過ごした中で印象に残っている出来事を一つ振り返る",
+                "act": "温かい鍋を囲んだあと、二人で過ごした中で印象に残っている出来事を一つ振り返る",
                 # 12/17 c5（Freeasy の読み直し）：理由は関係の価値を言い切る形に（効用だけの理由は utility_reason で落ちる）
                 "reason": "長く付き合ってきた二人だからこそ、共通の記憶を言葉にすることが大切だと考えました。",
             }, ensure_ascii=False), {"id": f"q4-{idx}", "usage": {}}, 3.0

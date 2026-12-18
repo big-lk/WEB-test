@@ -1209,7 +1209,7 @@ def validate_final_prose(text: str, cards: list[dict], summary: str, states: lis
         return "form"
     if all(w in t for w in ("まず", "次に", "最後に")):
         return "enumeration"
-    if re.search(r"案[ABＡＢ]", bare):
+    if re.search(r"案[ABＡＢ]", bare) or re.search(r"[ABＡＢ]案", t):   # c29（TEST-1218）：「「B案を基本に検討してください」というあなたの希望を受け、」＝選択の文を希望として引いた
         return "plan_label"   # 12/17 Claude（TEST-PUSH1217）：「案Aがいいというあなたの希望は、…形です」＝第1回の選択肢の名前を最後のまとめに持ち込んだ
     if re.search(r"サポート役|返答として、|^返答[：:]", t):   # 12/10 G101 T11：役の名前の漏れ
         return "leak"
