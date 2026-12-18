@@ -437,6 +437,8 @@ def is_verbatim_user_substring(quote: str, user_turns: list[str], interview: lis
         return False
     if BAD_QUOTE_TAIL_RE.search(q):
         return False
+    if QUOTE_HEAD_ON and re.match(r"[はがをにでへとやもの、。]", q):
+        return False   # c33h3（B3 の C16）：「は一緒にお好み焼きを焼いて」＝語の途中から切った引用
     sources = [str(u or "") for u in user_turns] + [str(x or "") for x in (interview or [])]
     return any(q in src for src in sources)
 
@@ -701,6 +703,7 @@ def extract_explicit_user_wishes(
         for pi, sent in enumerate(pieces):
             s = sent.strip(" 　、，")
             s = re.sub(r"^(?:そのために|そのため|なので|だから|それで|あとは|あと|それから|でも|ただ)[、，]", "", s).strip()   # c26：つなぎの語は引用に入れない
+            s = re.sub(r"^(?:あとは|それと|それから|それに)(?=[^、，])", "", s).strip()   # c33h3（B3 の C16）：読点の無い「あとは一緒に…」を、つなぎの語を外さずに引いた
             s = re.sub(r"^もし[^、。]{0,20}(?:ば|たら|なら)[、，]", "", s).strip()   # c28：条件の節（「もし時間に余裕があれば、」）は引用に入れない
             if re.search(r"(?:けど|けれど|が)[、，]?\s*やっぱり", s):
                 s = re.split(r"(?:けど|けれど|が)[、，]?\s*やっぱり", s)[-1].strip()   # c28（Gemini edge2）：「鍋を作ろうと思ったけどやっぱり惣菜にします」は後ろだけ
@@ -1311,6 +1314,7 @@ def _q4_grams(text: str) -> set[str]:
     return out
 
 
+QUOTE_HEAD_ON = os.environ.get("EXPERIMENT_QUOTE_HEAD", "1") != "0"
 Q8_BASIS_CANDS_ON = os.environ.get("EXPERIMENT_Q8_BASIS_CANDS", "1") != "0"
 Q4_LCS_GROUND_ON = os.environ.get("EXPERIMENT_Q4_LCS_GROUND", "1") != "0"
 
