@@ -205,8 +205,10 @@ _MANNER_PAIRS = (
     (r"話しながら|話した(?:い|く)|話して(?:食べ|過ご|笑)|おしゃべり|会話を楽し|話をした(?:い|く)|話をしながら|話をして", r"話さず|話すのを控え|黙って|静かに食べ|言葉少な|話を控え|話をせず|話をしない|会話を控え|話さない"),
     (r"静かに|落ち着いて|しっとり", r"にぎやか|賑やか|盛り上げ|はしゃ|声を上げ|声を弾ませ|わいわい|ワイワイ"),
     (r"ゆっくり|のんびり|だらだら|時間をかけ", r"手短|早めに切り上げ|早めにお開き|さっと済ませ|短く切り上げ|急いで|急ぎ足|さっさと|慌ただしく|せかせか|早めに食べ終え|早く食べ終え|手早く食べ"),
-    (r"一緒に|二人で|ふたりで", r"別々に|各自|それぞれで|ひとりで|一人で|1人で"),
+    (r"一緒に|二人で|ふたりで|交互に|交代で", r"別々に|各自|それぞれで|ひとりで|一人で|1人で"),
     (r"聞きたい|聞きたく|ゆっくり聞|話を聞", r"聞くのを控え|聞かず|聞かない|聞き流"),
+    (r"気を張らず|気負わず|肩の力を抜", r"気を張って|気を引き締め|かしこまって"),   # c33g（G30）
+    (r"自然に伝|さりげなく|さらっと", r"改まって|かしこまって|大げさに|わざわざ言葉"),   # c33g（G21）
     (r"途切れさせず|途切れないよう|話し続け|会話(?:を|は)?(?:無理に)?(?:続け|つなげ)", r"途切れても|間が空いても|沈黙(?:も|で)(?:いい|大丈夫)"),   # c33g（G15）「会話を続けないで」は打ち消しで右側に数える   # c33f（W1 の M1：「ゆっくり聞きたい→聞くのを控える」を not_reversed で退けていた）   # c33（VR33c・d の E1・E2：「賑やか」「声を上げて」「話を控えて」「一人で」を反転と数えず三度とも退けていた）
 )
 
@@ -398,7 +400,13 @@ def quote_matches_swapped_act(quote: str, act: str) -> bool:
         return True   # 「コーヒーをいれたい」→「友人にいれてもらい」のように目的語を省いた入れ替え
     qb = {q[i:i + 2] for i in range(len(q) - 1) if re.search(r"[一-龥ァ-ヶ]", q[i:i + 2])} - {"食後", "当日", "二人", "相手"}
     ab = {a[i:i + 2] for i in range(len(a) - 1)}
-    return bool(qb & ab)
+    if qb & ab:
+        return True
+    # c33g（Gate45 G20・G23）：「私が焼いて」→「相手が餃子を焼く」、「BGMは控えめに」→「BGMを大きめの音量で」。
+    # 送り仮名の前の漢字一字（動詞の語幹）と英字の語が同じなら同じ行為とみなす
+    _stem = lambda x: set(re.findall(r"([一-龥])(?=[ぁ-ん])", x)) - set("私僕日後前何方今次少多大小早遅良好")
+    _ascii = lambda x: {w.upper() for w in re.findall(r"[A-Za-zＡ-Ｚａ-ｚ]{2,}", x)}
+    return bool((_stem(q) & _stem(a)) or (_ascii(q) & _ascii(a)))
 
 
 def is_verbatim_user_substring(quote: str, user_turns: list[str], interview: list[str] | None = None) -> bool:
@@ -2694,6 +2702,9 @@ def generate_t5_strong(
         if w["overlapT4"] != "1" and _labor_overlap(avoid_kind, avoid_basis, w["quote"]):
             w["overlapT4"] = "1"
             w["overlapLabor"] = "1"   # c28f（R11 の P821846）：作業の節が理由。引用が作業でない節だけなら、引用ごとに判定し直す
+        if w["overlapT4"] != "1" and t5_value_overlap(avoid_kind, avoid_basis, "相手が" + re.sub(r"(?:私|僕|わたし|自分)(?:が|で)|こちらで", "", w["quote"])):
+            w["overlapT4"] = "1"
+            w["overlapLabor"] = "1"   # c33g（Gate45 G06・G09・G25・G26）：並べる段と退ける段（value_overlap_outcome）の判定がそろっておらず、作業の希望が先頭に来てから退けられていた
         w["spec"] = "1" if SPEC_TAIL_RE.search(w["quote"]) else "0"   # c27（R4 の N2）：「おばあちゃんも懐かしくてうれしいかなと思います」つきの文は、同じ並びの中で後ろへ
     if _avk or plan_obj or avoid_basis or any(w["spec"] == "1" for w in wishes):
         wishes = [w for _i, w in sorted(enumerate(wishes), key=lambda iw: (
@@ -3343,10 +3354,16 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
     # c33（VR33b の E3・E4）：整理の段落が当日の形をもう一度書いた（「当日は、…」の二重、本人の希望の文の並べ直し）。AI の案に触れない段落で、当日の形と大きく重なるものは外す
     bb = _cp_bigrams(block)
     def _dup(p_: str) -> bool:
-        if re.search(r"AI|以上です|取り下げ|仮のまま|確認", p_):
+        if re.search(r"AI|以上です|取り下げ|仮のまま|確認|補足", p_):
             return False
         pg = _cp_bigrams(p_)
-        return bool(pg) and len(pg & bb) / len(pg) >= 0.3   # c33g（Gate45 G01・G07・G10）：言い換えて言い直した段落が 0.34〜0.36 で残っていた
+        if not pg:
+            return False
+        # c33g（Gate45 第一批 11/45）：AI の案に触れない段落は、当日の形の言い直し（「〜形です。」「〜計画です。」、本人の文の写し）。
+        # 重なりが 0.2 以上か、計画を締めくくる言い方の段落を外す
+        if re.search(r"(?:形|計画|内容)(?:です|になります)。$|^(?:あなたが書いた)?当日の形は", p_):
+            return True
+        return len(pg & bb) / len(pg) >= 0.2
     paras = [p_ for p_ in paras if not _dup(p_)]
     paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。", "", p_) for p_ in paras]
     paras = [p_ for p_ in paras if p_.strip()]
