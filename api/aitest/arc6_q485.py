@@ -291,6 +291,13 @@ def plan_reverses_wish(quote: str, act: str) -> bool:
     ad, ap = q5_frame(a)
     if qp == "mixed":
         return qd != ad   # 肯否の混じった希望は、実行者が変わったときだけ反転とみなす
+    # c33g（Gate45 G29）：「みんなに片付けを頼むのは避けたい」（相手がしない）と「片付けはあなたが引き受ける」（本人がする）は同じ向き。
+    # 担い手と肯否が両方とも入れ替わった組は反転に数えない
+    _self_x = r"あなたが|あなたから|私が|わたしが|自分で|自分が"
+    if (qd, qp) == ("other", "neg") and (ad, ap) == ("self", "pos") and re.search(_self_x, a):
+        return False
+    if (ad, ap) == ("other", "neg") and (qd, qp) == ("self", "pos") and re.search(_self_x, q):
+        return False
     return (qd, qp) != (ad, ap)
 
 
@@ -1747,6 +1754,18 @@ def q8_act_tail(occ: str, act: str) -> str:
     return a
 
 
+def _wish_clauses(q: str) -> list[str]:
+    """希望の文を節に分ける（「、」「ので」「けど」「て、」）。短すぎる節は前の節につなぐ。"""
+    parts = [p_ for p_ in re.split(r"(?<=ので)|(?<=けど)|(?<=けれど)|、", str(q or "")) if p_.strip()]
+    out: list[str] = []
+    for p_ in parts:
+        if out and len(p_) < 5:
+            out[-1] += "、" + p_
+        else:
+            out.append(p_)
+    return out or [str(q or "")]
+
+
 def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list[str], protected: list[str], retracted: list[str],
              allow_x_wish: bool = False) -> str:
     """c23：第4回の候補の点検（モデルの案と規則の予備に同じものを掛ける）。空文字＝通る。"""
@@ -1783,8 +1802,11 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
         return "act_against_quiet"
     for w in extract_explicit_user_wishes(user_turns, interview):
         q = str(w.get("quote", ""))
-        if q and (extract_content_tokens(q) & extract_content_tokens(act_core)) - _PEOPLE_TOKENS and plan_reverses_wish(q, act_core):
-            return "reverses_user_wish"   # c27（R3 の N1）：場面の節（「昔話が一区切りしたときに」）の語の重なりで、関係のない行為を逆と数えていた
+        # c33g（Gate45 G01・G02・G20）：長い希望の文の別の節の打ち消し（「気を遣わず」）や「〜てもらう」で肯否・担い手が決まり、
+        # 関係のない行為を逆と数えていた。行為と内容語が重なる節ごとに比べる
+        for cl in _wish_clauses(q):
+            if (extract_content_tokens(cl) & extract_content_tokens(act_core)) - _PEOPLE_TOKENS and plan_reverses_wish(cl, act_core):
+                return "reverses_user_wish"   # c27（R3 の N1）：場面の節（「昔話が一区切りしたときに」）の語の重なりで、関係のない行為を逆と数えていた
     if q8_reason_issue(x, y, act, reason):
         return "reason_supports_user_way"
     return ""
