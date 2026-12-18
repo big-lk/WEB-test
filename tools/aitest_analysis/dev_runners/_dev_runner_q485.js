@@ -30,6 +30,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
         reading: 'AI の回答とカードを丁寧に読む。'}},
     ]);
   }
+  if (Array.isArray(CFG.personas)) people = people.concat(CFG.personas);   // c31c（12/19）：調整に使っていない新しい人物を外から渡す {id, sc, persona}
   if (CFG.ids) people = people.filter((p) => CFG.ids.includes(p.id));
   // c29（12/18）：台本の入力をそのまま流す（例：教授の TEST-1218）。CFG.script = [{id, sc, iv:[6], inputs:[6]}]
   if (Array.isArray(CFG.script)) people = people.concat(CFG.script.map((x) => ({...x, scripted: true})));
