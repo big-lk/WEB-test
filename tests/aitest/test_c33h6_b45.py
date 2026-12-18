@@ -32,6 +32,13 @@ def test_quiet_concession_and_hint():
     assert not any(o in ("食べ終わったとき", "食後のひと息", "見送る前") for o in st["occasion_first"])
 
 
+def test_b6_t5():
+    assert q.plan_reverses_wish("妻が食べてる間は双子を見て", "妻が食べている間、妻が双子を見る")
+    assert q.plan_reverses_wish("夕食は夫と一緒に囲み、それぞれのペースで食べます", "あなたが夫のペースに合わせて夕食を食べる")
+    assert q.PARTNER_FEEL_RE.search("妻には座ってゆっくり食べてもらいます")
+    assert q.PARTNER_FEEL2_RE.search("懐かしい夜だなって思ってほしい")
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
