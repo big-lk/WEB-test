@@ -50,8 +50,8 @@ PURE_OBJECT_RE = re.compile(
 # 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
 Q_RELATION_ACT_RE = re.compile(
     r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫甥姪]|お母|お父|お兄|お姉|義母|義父|義兄|義姉|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|先生|師匠|仲間|さん|息子|娘|子ども|子供|孫|家族|いとこ|従[兄姉弟妹]|叔[父母]|伯[父母]|恋人|パートナー|ルームメイト|お客)[^。]{0,32}"   # c33g（G07）：甥・先生 等
-    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
-    r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返|うなずき合|会釈(?:を)?(?:し合|交わ)|目を合わせ|笑顔を交わ|微笑み合|ほほえみ合)"
+    r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|教え|眺め|握り|手を取|囲ん|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
+    r"|(?:伝え合|話し合|教え合|握り合|一緒に眺め|一緒に見|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返|うなずき合|会釈(?:を)?(?:し合|交わ)|目を合わせ|笑顔を交わ|微笑み合|ほほえみ合)"
 )
 # c31（12/18、HO07＝寡黙な息子）：T3-quiet の注意は「言葉を使わない関わり」を勧めるのに、この式は「息子に」「うなずき合う」「笑顔を向ける」を
 # 関わりと数えず、三度とも not_relational_act で備用の文に落ちていた（c28f は「息子さん」の「さん」で偶然通っていた）。
@@ -926,7 +926,7 @@ Q4_INSTRUCTIONS = """夕食の対話実験における第3回答（軽・Q4型�
 7. reasonはAIがその行為を加えた自然な価値観の理由一文（18〜55字、です・ます調、句点あり）。
 8. 【関わり方】act は二人のあいだで交わす行為にする（相手に／お互いに、伝える・話す・見せる・渡す・目を合わせる など）。物を用意する・選ぶ・置く・飲み食いするだけの行為にはしない。料理・献立・器・明かりは決めない。
 9. 【関係の価値】reason は、二人の関係について AI が大切だと考える価値を言い切る形にする（例：「親しい間柄だからこそ、〜ことが大切だと考えました。」「〜ならではのよさだと考えました。」）。「なじみます」「思い出になります」のような効用だけの理由にしない。
-10. 【参加者の話から取る】act には、material（参加者の面接の答え）にある人・場所・過去の出来事のうち一つを、短い名詞（2〜8字、例：「部室」「前の職場」「旅行先の宿」）でその言葉のまま入れる（誤字・脱字があれば正しい表記に直す）。material の文を丸ごと写さない。user_wishes（参加者がこの夕食で「〜したい」「〜できるとよい」と書いた話題）そのものを行為にしない（それは参加者の希望の言い直しで、AI が加える関わりにならない）。theme_label は切り口として使い、その決まり文句（「最近見つけたお気に入り」など）をそのまま使わない。"""
+10. 【参加者の話から取る】act には、material（参加者の面接の答え）にある人・場所・過去の出来事のうち一つを、短い名詞（2〜8字、例：「部室」「前の職場」「旅行先の宿」）でその言葉のまま入れる（誤字・脱字があれば正しい表記に直す）。相手の今の事情（例：「膝を痛めた妻」「残業続きの夫」「最近家で食べたとき」）を名詞句で入れてもよい。act に material の言葉が一つもない案は採用されない（「次の季節に〜を尋ねる」だけの案は material に結びつけて書く）。material の文を丸ごと写さない。user_wishes（参加者がこの夕食で「〜したい」「〜できるとよい」と書いた話題）そのものを行為にしない（それは参加者の希望の言い直しで、AI が加える関わりにならない）。theme_label は切り口として使い、その決まり文句（「最近見つけたお気に入り」など）をそのまま使わない。"""
 
 Q8_SCHEMA = {
     "type": "object",
@@ -1311,6 +1311,10 @@ def _q4_grams(text: str) -> set[str]:
     return out
 
 
+Q8_BASIS_CANDS_ON = os.environ.get("EXPERIMENT_Q8_BASIS_CANDS", "1") != "0"
+Q4_LCS_GROUND_ON = os.environ.get("EXPERIMENT_Q4_LCS_GROUND", "1") != "0"
+
+
 def q4_grounded(act: str, user_turns: list[str], interview: list[str] | None) -> bool:
     """参加者の話（面接の答えと、希望ではない入力の文）と語が重なるか。希望の文（〜したい・〜できたらいい）だけとの重なりは数えない
     （それは希望の言い直しで、AI が加える関わりにならない。C29 の再生で「音楽も一緒に聞けたらいいね」→「次の季節に聴きたい音楽を伝え合う」）。"""
@@ -1320,7 +1324,14 @@ def q4_grounded(act: str, user_turns: list[str], interview: list[str] | None) ->
             if sent.strip() and not _Q4_WISH_RE.search(sent):
                 plain.append(sent)
     src = _q4_grams(" ".join(plain + [str(x or "") for x in (interview or [])]))
-    return bool(_q4_grams(act) & src)
+    if _q4_grams(act) & src:
+        return True
+    if Q4_LCS_GROUND_ON:   # c33h（B3 の C09・C30）：「最近家で一緒に食べたときのこと」「気持ちがふっとほどけた瞬間」は面接の言葉そのまま（ひらがなの語・一字の漢字が漢字の並びの中）
+        a_ = re.sub(r"[\s、。]", "", str(act or ""))
+        for x in interview or []:
+            if len(_lcs_str(a_, re.sub(r"[\s、。]", "", str(x or "")))) >= 6:
+                return True
+    return False
 
 
 def q4_material(user_turns: list[str], interview: list[str] | None) -> list[str]:
@@ -1982,7 +1993,7 @@ Q8K_INSTRUCTIONS = """夕食の対話実験における第4回答（中・Q8型�
 同じ種類の中の順番（ねぎらいとお礼、水と椅子）ではなく、種類そのものの優先を AI が決めることが目的。
 気遣いの種類（kinds）：""" + "／".join(f"{k}＝{v}" for k, v in Q8_KINDS.items()) + """
 ルール：
-1. x_kind と x_basis：参加者の書いたこと（user_turns・interview）から、参加者がこの夕食でいちばん大切にしている種類を一つ選ぶ。x_basis はその根拠になる参加者の文を一字も変えずに引く（6〜40字）。
+1. x_kind と x_basis：参加者の書いたこと（user_turns・interview）から、参加者がこの夕食でいちばん大切にしている種類を一つ選ぶ。x_basis はその根拠になる参加者の文を一字も変えずに引く（6〜40字）。x_basis_candidates があれば、そこに挙げた文（「種類：原文」の原文）から選ぶ。
 2. care_x：x_kind の気遣いを、この機会に当てはめて一般的な言い方で書く「〜こと」の名詞句（8〜28字）。参加者の具体的な行為の文をそのまま写さない。
 3. y_kind と care_y：x_kind とは違う種類。参加者がまだ書いていない気遣いを「〜こと」の名詞句で（8〜28字）。参加者が書いた希望そのものを care_y にしない。
 4. occasion：食事の中の一度の機会（例「食後のひと息」「食べ終わったとき」、4〜14字）。self_decide_items（自分で決めると言った事柄）、deferred_sentences（まだ決めないと書いた事柄）、decided（すでに決まった事柄）、retracted_decisions_forbidden（取りやめた事柄）と同じ場面・同じ事柄は選ばない。
@@ -2337,6 +2348,12 @@ def generate_t4_q8(
     guided = False
     n_try = 3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2
     q8_drafts: list[dict] = []
+    # c33h（B3 の C01・C03・C13・C24）：x_basis に面接4の文・言い換え・作業だけの文を選んで退けられていた。使える根拠の文を先に示す（x_kind と原文）
+    basis_cands = []
+    if kind and Q8_BASIS_CANDS_ON:
+        for _k, _b in q8_user_kinds(user_turns, interview):
+            if not q8_basis_check({"x_basis": _b}, user_turns, interview) and len(basis_cands) < 5:
+                basis_cands.append(f"{_k}：{_b}")
     for _attempt in range(n_try):
         if force_guided and _attempt < 2 and GUIDED_ON and Q85_RETRY_NOTES_ON:
             reasons.append("forced_test")
@@ -2357,7 +2374,8 @@ def generate_t4_q8(
             "user_turns": user_turns, "interview": interview[:6], "decided": decided,
             "self_decide_items": list(avoid or []), "deferred_sentences": deferred,
             "retracted_decisions_forbidden": retracted_list,
-            **({"y_kind_hint": f"{y_hint}（{Q8_KINDS[y_hint]}）"} if y_hint else {}), **extra,
+            **({"y_kind_hint": f"{y_hint}（{Q8_KINDS[y_hint]}）"} if y_hint else {}),
+            **({"x_basis_candidates": basis_cands} if basis_cands else {}), **extra,
         }, schema)
         if not got:
             reasons.append("model_empty")
