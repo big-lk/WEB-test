@@ -60,7 +60,7 @@ window.Q4O = {out: {}, log: [], done: 0, started: Date.now(), tag: (window.Q485 
       if (res.meta?.arc6?.revPersona && !revPersona) revPersona = res.meta.arc6.revPersona; if (res.meta?.arc6?.plan) plan = res.meta.arc6.plan;
       const a6 = res.meta?.arc6 || {}; const crit = res.analysis?.criteria || [];
       rec.turns.push({t, guide, user, ai: res.dialogue, closing: closingOf(res.dialogue), cards: crit.map((c) => `${c.title}｜${c.meaning}`), stimCard: crit.map((c) => !!c.stimCard)});
-      rec.meta.push({t, ms: Date.now() - t0, stim: a6.stimCode || null, q485: a6.q485 || null, steer: a6.inputSteer || null, vplan: a6.valuePlan || null, k3Resp: a6.k3Resp || null, k3Ack: a6.k3Ack || null,
+      rec.meta.push({t, ms: Date.now() - t0, stim: a6.stimCode || null, q485: a6.q485 || null, steer: a6.inputSteer || null, vplan: a6.valuePlan || null, k3Resp: a6.k3Resp || null, k3Ack: a6.k3Ack || null, t6Plan: a6.t6Plan || null,
         apology: a6.apology || null, plan: a6.plan || null, requests: a6.requests || null, finalProse: a6.finalProse ? {used: a6.finalProse.used, soft: a6.finalProse.soft, mainPlan: a6.finalProse.mainPlan || null, alt: a6.finalProse.altInserted || null, rejected: a6.finalProse.rejected || null} : null, judged: (a6.plan || []).map((p) => [p.turn, p.detected, p.judgedBy, p.evidence]), build: res.meta?.protocolBuild || null});
       history.push({role: 'user', content: user}, {role: 'assistant', content: res.dialogue}); prev = crit;
     }

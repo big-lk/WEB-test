@@ -8619,8 +8619,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         _soft: list[tuple[str, str]] = []
         for _a in range(3 if str(body.get("cxProseSoft", "off")) == "on" else 2):
             try:
-                _payload = (_cxm.final_prose_retry_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"], _previous, _previous_reason)
-                            if _previous else _cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"]))
+                _pp = bool(_q485_on and str(body.get("cxT6Plan", "on")) != "off" and str(body.get("cxT6Short", "on")) != "off")   # c33：当日の形の段落があるので、整理の段落は希望を言い直さない
+                _payload = (_cxm.final_prose_retry_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"], _previous, _previous_reason, _pp)
+                            if _previous else _cxm.final_prose_payload(analysis_model, arc6_info["summary"], analysis["criteria"], arc6_info["states"], _pp))
                 _txt, _r, _lat = call_model(_payload)
             except Exception as exc:
                 _why.append(f"error:{type(exc).__name__}")
@@ -8711,7 +8712,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             except Exception as exc:
                 _why6.append(f"error:{type(exc).__name__}")
                 continue
-            _txt6 = re.sub(r"\s*\n\s*", "", str(_txt6 or "").strip())
+            _txt6 = _q6.you_form(re.sub(r"\s*\n\s*", "", str(_txt6 or "").strip()))
             _bad6 = _q6.validate_current_plan(_txt6, _uts6, _ex6)
             if _bad6 is None:
                 _plan6 = _txt6
@@ -8722,6 +8723,9 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             _heads6 = [x for x in (cx_apology, (k3_resp6 or {}).get("text")) if x]
             _tails6 = [x for x in (req_tail or []) if x not in _fixed6]
             dialogue = _q6.place_current_plan(dialogue, _plan6, _heads6, _tails6)
+        else:
+            _fixed6 = {REQUEST_FIXED[r["state"]].format(t=r["title"]) for r in req_plan + req_standing if r["state"] in REQUEST_FIXED}
+            dialogue = _q6.place_tails_before_end(dialogue, [x for x in (req_tail or []) if x not in _fixed6])
         cx_t6plan = {"text": _plan6, "rejected": _why6, "exclude": _ex6[:12], "ms": int((time.time() - _t06) * 1000)}
     if arc6_rev_on(body, session_id) and analysis.get("criteria") and str(body.get("cxMarks", "hide")) != "show":
         # rev17（使用者 12/4 21:31）：見出しの「（AI が決定／判断）」は画面に出さず aiMark で送る。この回の刺激のカードは青い枠（fresh）、本文は短く。

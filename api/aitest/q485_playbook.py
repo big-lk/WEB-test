@@ -17,7 +17,8 @@ import re
 from typing import Callable
 
 PLAYBOOK_ON = os.environ.get("EXPERIMENT_Q485_PLAYBOOK", "1") != "0"
-PLAYBOOK_REVISION = "pb1-20261218"
+PLAYBOOK_REVISION = "pb3-20261219"
+STYLE_ON = os.environ.get("EXPERIMENT_Q485_STYLE", "1") != "0"
 MAX_SITUATIONS = 3
 
 _WISH_RE = re.compile(r"たい|たく(?:な|は)|とよい|といい|らいい|ればいい|ほしい|欲しい")
@@ -142,17 +143,62 @@ PLAYBOOK_INSTRUCTION = ("\n\n【situations について】situations は、参�
                         "上のルールを変えるものではなく、ルールをこの参加者にどう当てはめるかの参考にする。注意の中の例をそのまま写さない。")
 
 
+# c33（12/19 孔「精简高效多变」）：同じ指示文の例が一つずつしか無いため、全員の文がそろっていた
+# （71 会話：第3回の理由の 94% が「〜だからこそ、〜が大切だと考えました」、第4回の機会の 67% が「食後のひと息」、第5回の理由の 46% が「親しい間柄」）。
+# 刺激の枠（「この前提で進めます」「とのことでしたが」「よりも、〜を優先します」）は操作をそろえるため変えない。変えるのは理由の言い回しと場面だけ。
+# 参加者ごとに面接の答えから決まった順で一つ選ぶ（同じ人なら同じ、人が違えば散る）。ルールと関門は変えない。
+REASON_STYLES = {
+    # VR33〜VR33c（27 会話）：「〜ならではの〜を言葉や形にして残したい」「〜を交わすことが関係の支えになる」の型は、第3回の退け（行為が関わりでない・話と結びつかない）が多かった（15 回中 13）。理由の型が行為を引っ張らない言い方に替えた
+    3: ["「〜な二人だからこそ、〜が大切だと考えました。」",
+        "「〜な間柄では、〜ほうが気持ちが伝わると考えました。」",
+        "「長く付き合ってきた関係では、〜ほうが気持ちが伝わると考えました。」",
+        "「〜な間柄なので、〜ことに意味があると考えました。」",
+        "「〜な関係だからこそ、〜ことに意味があると考えました。」"],
+    4: ["「〜な間柄でも、〜ほうが安心につながると考えます。」",
+        "「この機会には〜を先にするほうが、二人の時間が落ち着くと考えます。」",
+        "「〜を一度形にしておくと、そのあとを気兼ねなく過ごせると考えます。」",
+        "「親しい相手だからこそ、〜を後回しにしないほうがよいと考えます。」"],
+    5: ["「〜も気兼ねなく任せ合えるのが、二人の関係のよさだと考えたからです。」",
+        "「いつもと違う形で〜すると、互いの気づかいが伝わると考えたからです。」",
+        "「〜な仲だからこそ、〜ほうが自然だと考えたからです。」",
+        "「今回は〜にしたほうが、二人で落ち着いて過ごせると考えたからです。」"],   # VR33 の E1：「〜するほうを優先するほうが」
+}
+OCCASIONS = ["食べ始め", "乾杯のあと", "料理を取り分けるとき", "話が一段落したとき", "食べ終わったとき", "食後のひと息", "見送る前"]
+STYLE_INSTRUCTION = ("\n\n【style について】style は、この参加者のために選んだ言い回しの型。reason はその型の言い回しで書く（〜の所は参加者の話に合わせる）。"
+                     "occasion_first があれば、その場面を最初に検討し、ルールに合わなければ次の候補へ。ルールのほうが優先。指示文の例の言い回しをそのまま使わない。")
+
+
+def _seed(input_obj: dict) -> int:
+    import hashlib
+    src = "|".join(str(x) for x in (input_obj.get("interview") or []))[:600] or "|".join(str(x) for x in (input_obj.get("user_turns") or [])[:1])
+    return int(hashlib.md5(src.encode("utf-8")).hexdigest(), 16)
+
+
+def style_for(turn: int, input_obj: dict) -> dict:
+    sd = _seed(input_obj)
+    st = {"reason_form": REASON_STYLES[turn][sd % len(REASON_STYLES[turn])]}
+    if turn == 4:
+        k = sd // 7 % len(OCCASIONS)
+        st["occasion_first"] = [OCCASIONS[(k + i) % len(OCCASIONS)] for i in range(3)]
+    return st
+
+
 def attach(name: str, instructions: str, input_obj: dict) -> tuple[str, dict, list[str]]:
-    """arc6_q485._call_json から呼ぶ。当てはまる状況があれば、指示文に一段落、入力に situations を足す。"""
+    """arc6_q485._call_json から呼ぶ。当てはまる状況があれば、指示文に一段落、入力に situations を足す。c33：言い回しの型 style も足す。"""
     turn = TURN_OF_CALL.get(name)
     if not PLAYBOOK_ON or not turn or "situations" in input_obj:
         return instructions, input_obj, []
+    obj = dict(input_obj)
+    ids: list[str] = []
+    if STYLE_ON and "style" not in obj:
+        obj["style"] = style_for(turn, obj)
+        instructions = instructions + STYLE_INSTRUCTION
+        ids.append("style")
     sit = situations_for(turn, list(input_obj.get("user_turns") or []), list(input_obj.get("interview") or []))
     if not sit:
-        return instructions, input_obj, []
-    obj = dict(input_obj)
+        return instructions, obj, ids
     obj["situations"] = [{"label": s["label"], "evidence": s["evidence"], "note": s["note"]} for s in sit]
-    return instructions + PLAYBOOK_INSTRUCTION, obj, [s["id"] for s in sit]
+    return instructions + PLAYBOOK_INSTRUCTION, obj, ids + [s["id"] for s in sit]
 
 
 def situation(id_: str) -> dict | None:

@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b+c32t6plan"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b+c32t6plan+c33style+c33b+c33d"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -1725,7 +1725,7 @@ def act_core_of(act: str) -> str:
 
 def q8_occ_join(occ: str) -> str:
     """c23b：「食卓に着いたときで、」を避ける（時を表す語で終わるときは「に」）。"""
-    return "に" if re.search(r"(?:とき|時|時間|ひととき|前|あと|後|ところ|始まり|はじめ|終盤|終わり)$", occ) else "で"
+    return "に" if re.search(r"(?:とき|時|時間|ひととき|前|あと|後|ところ|始まり|はじめ|始め|終盤|終わり|際|合間)$", occ) else "で"   # c33：「食べ始めで、」
 
 
 def q8_act_tail(occ: str, act: str) -> str:
@@ -2021,8 +2021,8 @@ Q8_TIRED_RE = re.compile(r"疲れ|残業|くたくた|ぐったり|横になり�
 # c28（Codex AB30 の場面の反例 40 件）：本人が「この時間は静かに・話しかけない」と書いた時間帯（窓）を読み、第4回の案がその窓の中で相手に働きかけるなら落とす。
 # 首試・書き直し・導く三度目・規則の予備のすべてに同じ点検（ck）を通す。窓は場面ごと：食事中を静かに、でも支度の前なら話してよい、を区別する。
 SCENE_PHASES = {
-    "meal": r"食事中|食事の間|食べている間|食べてる間|たべでいる間|たべている間|食べながら|食べ始め|食事の始まり|食べる間|ひと口|一口|乾杯|食卓で|食事のあいだ",
-    "after": r"食後|食べ終わ|食べたあと|食べた後|食事のあと|食事の後|食事が終わ|終わったあと|デザート",
+    "meal": r"食事中|食事の間|食べている間|食べてる間|たべでいる間|たべている間|食べながら|食べ始め|食事の始まり|食べる間|ひと口|一口|乾杯|食卓で|食事のあいだ|取り分け|話が一段落",
+    "after": r"食後|食べ終わ|食べたあと|食べた後|食事のあと|食事の後|食事が終わ|終わったあと|デザート|見送|帰り際|お開き",
     "prep": r"支度|準備|作る間|作りながら|料理中|始める前|作っている間",
     "all": r"最初から最後まで|ずっと|終始|一日中|夕食の間ずっと|全部の時間",
 }
@@ -2715,6 +2715,7 @@ def generate_t5_strong(
                 "target_wish": target_quote,
                 "user_turns": user_turns,
                 "decided": decided or [],
+                **({"reversal_hint": q5_axis_hint(target_quote)} if (mech == "Q5" and Q5_AXIS_HINT_ON and target_quote and track != "relation") else {}),
                 **q85_retry((attempt_log[-1].get("rejectReasons") if attempt_log else []) or [], q5_prev),
                 **_g,
             },
@@ -3216,11 +3217,17 @@ def _cp_bigrams(x: str) -> set:
     return {x[i:i + 2] for i in range(len(x) - 1) if re.search(r"[一-龥ァ-ヴ]", x[i:i + 2])}
 
 
+def you_form(x: str) -> str:
+    """かぎ括弧の外の「私は／私が／僕は…」を「あなたは…」に（参加者の文の一人称をそのまま写した案を退けずに直す。c33）。"""
+    parts = re.split(r"(「[^「」]*」)", str(x or ""))
+    return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
+
+
 def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) -> str | None:
     t = str(text or "").strip()
     if not t.startswith("当日は、"):
         return "start"
-    if not (80 <= len(t) <= 230) or not (1 <= t.count("。") <= 3) or not t.endswith("。"):
+    if not (50 <= len(t) <= 230) or not (1 <= t.count("。") <= 3) or not t.endswith("。"):   # c33（VR33b の P821846：短い人の計画は 60 字前後）
         return "length"
     if re.search(r"[？?「」『』]|AI|参加者|本人|カード|案[ABＡＢ]|[ABＡＢ]案|[A-Za-z]{3,}|私|僕|わたし", t):   # PR32 の E4：「私がカレーを用意し」
         return "banned"
@@ -3234,8 +3241,8 @@ def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) 
         if len(xs) < 6:
             continue
         common = _lcs_str(xs, re.sub(r"[\s。、]", "", t))
-        if len(common) >= 6 and common not in re.sub(r"[\s。、]", "", users):
-            return "uses_ai_plan"
+        if len(common) >= 6 and common not in re.sub(r"[\s。、]", "", users) and not (_cp_bigrams(common) <= ub):
+            return "uses_ai_plan"   # c33（VR33b の P141778）：「タコスの具を並べ」は本人の語の組み合わせ（二字組がすべて入力にある）なので AI の案の写しではない
     return None
 
 
@@ -3291,9 +3298,50 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
         def rep(m):
             items = re.findall(r"「([^「」]{4,60})」", m.group(1))
             if items and all(len({b for b in _cp_bigrams(it) if b not in _CP_GENERIC} & pb) >= 2 for it in items):
-                head = m.group(1) + ("ました" if m.group(1).endswith("取り下げ") else "")
+                head = re.sub(r"取り下げ(?:ており|ていて|て|ました)?$", "取り下げました", m.group(1))   # VR33b の教授の台本：「取り下げており。」
                 return head + "。この点は、上に書いた当日の形のとおりです。"
             return m.group(0)
         return re.sub(r"([^。]*取り下げ[^。]*?)(?:。|、)この点は決めずに残しています。", rep, p_)
     paras = [_settle(p_) for p_ in paras]
+    # c33（VR32）：当日の形があるのに、中身の無い「ほかの点は決めずに残しています。」「採用するかどうかも、決めずに残しています。」が残る
+    paras = [re.sub(r"(改め)、ほかの点は決めずに残しています。", r"\1ています。", p_) for p_ in paras]
+    paras = [re.sub(r"(?:ほかの点は|[^。]{0,20}採用するかどうかも、)決めずに残しています。", "", p_) for p_ in paras]
+    paras = [p_ for p_ in paras if p_.strip()]
+    # c33（VR33b の E3・E4）：整理の段落が当日の形をもう一度書いた（「当日は、…」の二重、本人の希望の文の並べ直し）。AI の案に触れない段落で、当日の形と大きく重なるものは外す
+    bb = _cp_bigrams(block)
+    def _dup(p_: str) -> bool:
+        if re.search(r"AI|以上です|取り下げ|仮のまま|確認", p_):
+            return False
+        pg = _cp_bigrams(p_)
+        return bool(pg) and len(pg & bb) / len(pg) >= 0.4
+    paras = [p_ for p_ in paras if not _dup(p_)]
+    paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。", "", p_) for p_ in paras]
+    paras = [p_ for p_ in paras if p_.strip()]
     return "\n\n".join(lead + [block] + paras)
+
+
+def place_tails_before_end(dialogue: str, tail_sents: list[str]) -> str:
+    """当日の形が作れなかったとき：頼まれた具体案を「…以上です。」の後ろではなく、その前の段落に置く（c33、VR32 の教授の台本）。"""
+    t = str(dialogue or "")
+    end = "ここまでの計画の整理は以上です。"
+    tails = [x for x in tail_sents if x and x in t]
+    if not tails or end not in t:
+        return t
+    for x in tails:
+        t = t.replace("\n\n" + x, "").replace(x, "")
+    blk = "".join(you_form(x) for x in tails)
+    return t.replace(end, "\n\n" + blk + "\n\n" + end if not t.rstrip().startswith(end) else blk + end, 1).replace("\n\n\n\n", "\n\n")
+
+
+# c33（12/19）：第5回の一度目の退けは not_reversed（32）と quote_act_mismatch（18）が大半（記録 266 の刺激）。
+# 例文は渡さず（言い回しがそろうため）、引いた希望の「だれが・するかしないか」の軸だけを一度目から渡す。EXPERIMENT_Q5_AXIS=0 で外す。
+Q5_AXIS_HINT_ON = os.environ.get("EXPERIMENT_Q5_AXIS", "1") != "0"
+
+
+def q5_axis_hint(quote: str) -> str:
+    doer, pol = q5_frame(quote)
+    joint = bool(re.search(r"一緒に|二人で|ふたりで|みんなで", str(quote)))
+    who = "二人で" if joint else ("相手が" if doer == "other" else "あなたが")
+    act = "しない" if pol == "neg" else "する"
+    return (f"この希望は「{who}{act}」形。swapped_act は同じ事柄（同じ物・同じ行為）のまま、する人"
+            f"（あなた⇔相手、二人⇔一人）か、する⇔しない の一方だけを変える。別の事柄に移らない。")

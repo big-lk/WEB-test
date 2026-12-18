@@ -1000,6 +1000,19 @@ FINAL_PROSE_INSTRUCTIONS = """夕食の計画を手伝う AI として、これ�
 - 最後の一文は必ず「ここまでの計画の整理は以上です。」とし、「ここまでの計画のまとめはここまでです」のような重複表現は使わない。"""
 
 
+_CHOICE_HEAD_RE = re.compile(r"^「?(?:案[ABＡＢ]|[ABＡＢ]案)(?:が|で|に|を)[^。「」]{0,20}。")
+
+
+def strip_choice_head(line: str) -> str:
+    """c33（VR33 の E4）：「案Aがいいです。カレーを食べた後も…」の最初の選択の一文だけを外す（中身の文は残す）。"""
+    t = str(line or "")
+    q = t.startswith("「")
+    body = _CHOICE_HEAD_RE.sub("", t)
+    if body != t and q and not body.startswith("「"):
+        body = "「" + body
+    return body if body.strip("「」 ") else t
+
+
 def strip_choice_only(summary: str) -> str:
     """c32（教授の台本の再生 PR32）：第2回の返事が選択肢の名前だけ（「B案を基本に検討してください。」）だと、
     まとめが「最初の形は、あなたの「基本に検討してください」という希望を受けています」のような意味の無い文を書いた。入力から外す。"""
@@ -1007,15 +1020,22 @@ def strip_choice_only(summary: str) -> str:
     for i in range(len(lines) - 1):
         if lines[i] is not None and lines[i + 1] is not None and lines[i].startswith("最初の形についての返答") and re.search(r"案[ABＡＢ]|[ABＡＢ]案", lines[i + 1]) and len(lines[i + 1]) <= 40:
             lines[i] = lines[i + 1] = None
+        elif lines[i] is not None and lines[i + 1] is not None and lines[i].startswith("最初の形についての返答"):
+            lines[i + 1] = strip_choice_head(lines[i + 1])
     return "\n".join(x for x in lines if x is not None)
 
 
-def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None) -> dict:
+PLAN_PARA_NOTE = ("\n- 当日の形（あなたが書いた計画の中身）は、この返事の前に別の段落で示す。この返事では、あなたの希望を言い直したり並べ直したりせず、"
+                  "AI が先に示した・決めた案がどうなったか（取り下げた／まだ確認が取れず仮のまま／あなたの言葉に合わせて改めた）だけを書く。全体で 220〜320 字を目安にする。"
+                  "「当日は」で書き出さない。「当日の形」「確定していません」のような全体の言い方は使わない。")
+
+
+def final_prose_payload(model: str, summary: str, cards: list[dict], states: list[dict] | None = None, plan_para: bool = False) -> dict:
     summary = strip_choice_only(summary)
     cur = "\n".join(f"[{i + 1}] {c.get('title', '')}｜{c.get('meaning', '')}" for i, c in enumerate(cards))
     required = final_prose_requirements(states or [])
     anchors = '\n'.join(f"- {row['label']}：{row['text']}" + ('（新しい条件のない受け止め。繰り返しは省略可）' if row['label'] == '最後の補足' and supplement_is_acknowledgement(row['text']) else '') for row in required)
-    return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS + (
+    return {"model": model, "instructions": FINAL_PROSE_INSTRUCTIONS + (PLAN_PARA_NOTE if plan_para else "") + (
                 "\n- 次の各対象と返答の意味を省略せず、具体語を原文から残す。どのAIの決定をどう扱うかを同じ段落で対応させる。調整原文はそのまま引用する。"
                 "相手の意向の取り下げと、計画の取り下げを混同しない。" if required else ""),
             "input": f"【最終状態の一覧】\n{summary}\n\n【右側のカード】\n{cur}" + (f"\n\n【省略しない原文】\n{anchors}" if anchors else ""), "reasoning": {"effort": "low"},
@@ -1140,8 +1160,8 @@ def missing_final_sources(text: str, states: list[dict]) -> list[dict]:
     return missing
 
 
-def final_prose_retry_payload(model: str, summary: str, cards: list[dict], states: list[dict], previous: str, reason: str) -> dict:
-    payload = final_prose_payload(model, summary, cards, states)
+def final_prose_retry_payload(model: str, summary: str, cards: list[dict], states: list[dict], previous: str, reason: str, plan_para: bool = False) -> dict:
+    payload = final_prose_payload(model, summary, cards, states, plan_para)
     missing = missing_final_sources(previous, states)
     if reason.startswith('length:') and len(previous.strip()) > FINAL_PROSE_MAX:
         payload['instructions'] += (f'\n- 前の草案は{len(previous.strip())}字で長すぎました。今回は340字前後を目安に460字以内へ収める。原文の引用と条件を残し、冒頭の説明、重複する経緯、情景描写から短くする。')
@@ -1818,6 +1838,8 @@ def soften_summary(text: str) -> str:
     for i in range(len(out) - 1):
         if out[i] == "2回目に、次のようにお返事をいただきました。" and re.search(r"案[ABＡＢ]|[ABＡＢ]案", out[i + 1]) and len(out[i + 1]) <= 40:
             out[i] = out[i + 1] = None
+        elif out[i] == "2回目に、次のようにお返事をいただきました。" and out[i + 1]:
+            out[i + 1] = strip_choice_head(out[i + 1])
     out = [x for x in out if x is not None]
     # G119（K6|G6）：「今の計画は、次のとおりです。」の下が空のまま次の見出しに移っていた。中身の無い見出しは外す
     heads = {"今の計画は、次のとおりです。", "これまでに変えたこと：", "最後のお返事で、次のことを書いていただきました。"}
