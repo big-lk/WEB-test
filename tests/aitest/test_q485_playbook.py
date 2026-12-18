@@ -25,9 +25,9 @@ class TestPlaybook(unittest.TestCase):
         missing = [s["id"] for s in pb.SITUATIONS if s["id"] not in used]
         self.assertEqual(missing, [], "目録の状況には事例を一つ以上")
 
-    def test_cases_detected(self):
+    def test_cases_detected(self):   # 調整に使った事例だけ（保留の事例の一致は q485_score.py の結果として報告する）
         bad = []
-        for c in CB["cases"]:
+        for c in [x for x in CB["cases"] if x.get("set", "tune") == "tune"]:
             for t in (3, 4, 5):
                 got = [s["id"] for s in pb.situations_for(t, c["turns"][:t], c["interview"])]
                 want = c["expect"]["situations"][str(t)]
@@ -37,6 +37,7 @@ class TestPlaybook(unittest.TestCase):
 
     def test_cases_diverse(self):
         self.assertGreaterEqual(len(CB["cases"]), 12)
+        self.assertGreaterEqual(len([c for c in CB["cases"] if c.get("set") == "holdout"]), 8)
         prof = [c for c in CB["cases"] if "TEST-1218" in c["source"]]
         self.assertEqual(len(prof), 1, "教授の試行は事例の一つ")
 

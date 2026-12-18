@@ -26,18 +26,18 @@ def load_book() -> dict:
 
 
 def detect() -> int:
-    bad = 0
+    bad = {"tune": 0, "holdout": 0}
     for c in load_book()["cases"]:
         row = [c["id"]]
         for t in (3, 4, 5):
             got = [s["id"] for s in pb.situations_for(t, c["turns"][:t], c["interview"])]
             want = c["expect"]["situations"][str(t)]
             ok = not [w for w in want if w not in got] and not (not want and got)
-            bad += 0 if ok else 1
+            bad[c.get("set", "tune")] += 0 if ok else 1
             row.append(f"T{t}{'' if ok else '✗'}:{','.join(got) or '-'}")
-        print("  ".join(row))
-    print(f"\n見分けの食い違い {bad}")
-    return 1 if bad else 0
+        print(f"[{c.get('set', 'tune')}] " + "  ".join(row))
+    print(f"\n見分けの食い違い 調整 {bad['tune']}／保留 {bad['holdout']}")
+    return 1 if bad["tune"] else 0
 
 
 def _wish_echo(act: str, turns: list[str]) -> str:
