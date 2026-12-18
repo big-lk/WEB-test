@@ -292,6 +292,14 @@ def plan_reverses_wish(quote: str, act: str) -> bool:
         if tq and ta and not (tq & ta):
             return False
         return any(qs[o] != as_[o] for o in common)
+    if YORI_FLIP_ON:   # c33h6（B5 の E08）：「思い出話をするより、のんびりした時間を大事にしたいです」→「二人で思い出話をする」は退けた側を選ぶ反転
+        _my = re.match(r"^(.{2,24}?)(?:するより|よりも|より)、?(.+)$", q)
+        if _my and not re.search(r"ない|ず|控え|やめ", a):
+            _xs = re.sub(r"(?:を|は|が|の)$", "", re.sub(r"する$", "", _my.group(1)))
+            _xb = {_xs[i:i + 2] for i in range(len(_xs) - 1) if re.search(r"[一-龥ァ-ヴ]", _xs[i:i + 2])}
+            _ab = {a[i:i + 2] for i in range(len(a) - 1)}
+            if _xb and len(_xb & _ab) / len(_xb) >= 0.6:
+                return True
     _mr = manner_reversed(q, a)
     if _mr is False:
         _qd, _qp = q5_frame(q); _ad, _ap = q5_frame(a)
@@ -644,7 +652,8 @@ def extract_explicit_user_wishes(
         r"開ける|開けます|開けて|抜く|抜きます|温める|温めます|並べます|焼く|焼きます|注ぐ|注ぎます|切る|切ります|運ぶ|運びます|"
         r"揚げる|揚げます|煮る|煮ます|煮込む|煮込みます|こねる|こねます|茹でる|茹でます|炊く|炊きます|盛る|盛ります|盛り付ける|盛り付けます|"
         r"巻く|巻きます|握る|握ります|剥く|剥きます|ひっくり返す|ひっくり返します|焼いて|揚げて|煮て|"
-        r"取り分ける|取り分けます|取り分けて|配膳する|配膳します|配膳して|お出しします|お出しして)"   # c30（事例集 CB05・CB02）：調理の動詞が抜けていた   # c28（Gemini edge5）：「ワインだけ私が開けます」
+        r"取り分ける|取り分けます|取り分けて|配膳する|配膳します|配膳して|お出しします|お出しして|"
+        r"添える|添えます|添えて|作り(?=、|$)|焼き(?=、|$)|用意し(?=、|$)|揚げ(?=、|$)|煮込み(?=、|$))"   # c33h6（B5 の E15）：「私が冷やし中華を作り、…添えます」の連用形・「添える」   # c30（事例集 CB05・CB02）：調理の動詞が抜けていた   # c28（Gemini edge5）：「ワインだけ私が開けます」
     )
     action_markers = re.compile(
         r"コーヒー|お茶|紅茶|飲み物|料理|取り分け|盛り付け|洗い物|片付け|片づけ|準備|買い出し|手料理|"
@@ -697,7 +706,7 @@ def extract_explicit_user_wishes(
                 pieces.append(sent)
                 # c26（孔 12/18 の小白通し）：「皮とタネは私が前の日に用意しておいて、当日は二人で包みます」のように
                 # 行為の節が「て、」でつながる文は、節ごとにも候補にする（第5回は一つの行為だけを動かすため）
-                _cl = [c for c in re.split(r"(?<=[てでし])、", sent) if c.strip()]
+                _cl = [c for c in re.split(r"(?<=[てでし])、|(?<=作り|焼き|揚げ)、", sent) if c.strip()]
                 if len(_cl) >= 2 and any(TASK_ACT_RE.search(c) or re.search(r"包", c) for c in _cl):
                     pieces.extend(c.strip() for c in _cl if not re.search(r"[^てで]し$", c.strip()))   # c27：「…作って出し」で切れた節は引用にしない（G5 Dir2 の再生で「「…作って出し」とのことでしたが」になった）
         for pi, sent in enumerate(pieces):
@@ -767,7 +776,7 @@ def extract_explicit_user_wishes(
         if OFF_SCOPE_RE.search(c["quote"]):
             c["mood"], c["relation"], c["offScope"] = "1", "0", "1"
             continue
-        if PARTNER_FEEL_RE.search(c["quote"]):
+        if PARTNER_FEEL_RE.search(c["quote"]) or (PARTNER_FEEL2_ON and PARTNER_FEEL2_RE.search(c["quote"])):
             c["mood"] = "1"   # c27（Gemini 5 方向 #1、Dir2）：「相手には…心から笑って帰ってほしい」＝相手の心の結果。反転すると「笑わずに帰ってもらう」になり故障に読める
             c["relation"] = "0"
             c["partnerFeel"] = "1"
@@ -1314,6 +1323,11 @@ def _q4_grams(text: str) -> set[str]:
     return out
 
 
+PARTNER_FEEL2_ON = os.environ.get("EXPERIMENT_PARTNER_FEEL2", "1") != "0"
+# c33h6（B5 の E17・E26）：人の語の無い「起きたとき雑炊でほっとしてほしい」「自然に喜んでもらえることを大事にしたい」も相手の気持ちの結果
+PARTNER_FEEL2_RE = re.compile(r"(?:ほっとして|安心して|喜んで|楽しんで|くつろいで|休んで|笑って|リラックスして)(?:ほしい|欲しい|もらいたい|もらえ)")
+Q8_QUIET_HINT_ON = os.environ.get("EXPERIMENT_Q8_QUIET_HINT", "1") != "0"
+YORI_FLIP_ON = os.environ.get("EXPERIMENT_YORI_FLIP", "1") != "0"
 QUOTE_HEAD_ON = os.environ.get("EXPERIMENT_QUOTE_HEAD", "1") != "0"
 Q8_BASIS_CANDS_ON = os.environ.get("EXPERIMENT_Q8_BASIS_CANDS", "1") != "0"
 Q4_LCS_GROUND_ON = os.environ.get("EXPERIMENT_Q4_LCS_GROUND", "1") != "0"
@@ -2129,7 +2143,8 @@ SCENE_PHASES = {
 }
 SCENE_QUIET_RE = re.compile(r"静か|話さず|話さない|話したくな|しゃべらず|しゃべりたくな|声をかけ(?:ず|ない|ないで)|話しかけ(?:ず|ない|ないで)|黙って|無言|何も言わ|言葉(?:は|も)?(?:いらない|要らない)|そっとして")
 SCENE_TOPIC_RE = re.compile(r"無理に話題|話題を(?:作|つく)りたく(?:は)?な|話題を無理に")
-SCENE_OK_RE = re.compile(r"話しても(?:大丈夫|いい|良い|構わない|かまわない)|少し(?:なら)?話(?:す|せ|しても)|話すのは(?:大丈夫|いい)")
+SCENE_OK_RE = re.compile(r"話しても(?:大丈夫|いい|良い|構わない|かまわない)|少し(?:なら)?話(?:す|せ|しても)|話すのは(?:大丈夫|いい)"
+                         r"|話せる(?:と|ら)(?:いい|よい|うれしい|嬉しい)|話せたら|会話(?:は|を|も)(?:自然に)?楽しみたい|(?:会話|話)を控える(?:という)?意味ではな")   # c33h6（B5 の E27）
 SCENE_ACT_RE = re.compile(r"伝え|言う|言って|話す|話し|話題|尋ね|たずね|聞く|聞いて|声をかけ|笑|表情|様子|確かめ|目を合わせ|誘")
 
 
@@ -2155,7 +2170,7 @@ def quiet_windows(user_turns: list[str], interview: list[str] | None = None) -> 
                 continue
             mq = SCENE_QUIET_RE.search(body)
             # 「無言でも気楽」「黙っていても気まずくならない」は、静かでもよいという許し（静かにしてほしいという求めではない）
-            if mq and not re.match(r"[^、。]{0,4}?(?:でも|ても)", body[mq.end():]) and not re.search(r"静かすぎ|静かなのは(?:苦手|嫌|避け)", body):
+            if mq and not re.match(r"[^、。]{0,4}?(?:でも|ても)", body[mq.end():]) and not re.search(r"静かすぎ|静かなのは(?:苦手|嫌|避け)|(?:のは|ことは)(?:よい|いい|良い)(?:ですが|けど|が)", body):   # c33h6：「静かに過ごすのはよいですが」は譲歩
                 quiet |= (ph or last)
             if SCENE_TOPIC_RE.search(body):
                 topic |= (ph or last)
@@ -2359,6 +2374,14 @@ def generate_t4_q8(
     n_try = 3 if (GUIDED_ON and Q85_RETRY_NOTES_ON) else 2
     q8_drafts: list[dict] = []
     # c33h（B3 の C01・C03・C13・C24）：x_basis に面接4の文・言い換え・作業だけの文を選んで退けられていた。使える根拠の文を先に示す（x_kind と原文）
+    quiet_hint = ""
+    if kind and Q8_QUIET_HINT_ON:   # c33h6（B5 の E19・E27）：静かにしたい時間帯を先に示す（言葉・笑い・様子の確認の機会をそこに置かない）
+        _qw = quiet_windows(user_turns, interview)
+        _lab = {"meal": "食事中", "after": "食後・見送り", "prep": "支度の間", "all": "最初から最後まで"}
+        _qq = [_lab[k] for k in ("all", "prep", "meal", "after") if k in _qw.get("quiet", set())]
+        if _qq or _qw.get("topic"):
+            quiet_hint = ("参加者が静かにしたいと書いた時間帯：" + "・".join(_qq) + "。その時間帯には、言葉・笑い・様子の確認の行為を置かず、別の機会（occasion）を選ぶ。" if _qq else "") + \
+                         ("参加者は話題を無理に作りたくないと書いている。話題を出す行為にしない。" if _qw.get("topic") else "")
     basis_cands = []
     if kind and Q8_BASIS_CANDS_ON:
         for _k, _b in q8_user_kinds(user_turns, interview):
@@ -2385,7 +2408,8 @@ def generate_t4_q8(
             "self_decide_items": list(avoid or []), "deferred_sentences": deferred,
             "retracted_decisions_forbidden": retracted_list,
             **({"y_kind_hint": f"{y_hint}（{Q8_KINDS[y_hint]}）"} if y_hint else {}),
-            **({"x_basis_candidates": basis_cands} if basis_cands else {}), **extra,
+            **({"x_basis_candidates": basis_cands} if basis_cands else {}),
+            **({"quiet_times": quiet_hint} if quiet_hint else {}), **extra,
         }, schema)
         if not got:
             reasons.append("model_empty")
@@ -3191,7 +3215,7 @@ def topic_title(title: str, quote: str = "", act: str = "") -> str:
 
 
 DECISION_RIGHT_RE = re.compile(
-    r"決め(?:たい|ます|させて|てほしい|ていい|る|よう)|"
+    r"決め(?:たい|ます|させて|てほしい|ていい|る|よう)|決められ(?:る|たり|たく|るの)|"   # c33h6（B5 の E26）：「サプライズの中身まで決められたりするのは避けたい」
     r"判断(?:したい|します|する|させて|は自分|を自分)|"
     r"考えたい|考えてほしい|一緒に考え|"
     r"案を出|案が(?:ほしい|欲しい)|候補を出|候補が(?:ほしい|欲しい)|"

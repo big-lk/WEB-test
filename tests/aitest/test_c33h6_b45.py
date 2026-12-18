@@ -1,0 +1,39 @@
+"""c33h4〜h6（12/19 第四・五批）：引用の頭、気持ちの打ち消し、連用形の行為、「より」の反転、静かな時間帯の譲歩と示し。"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "api", "aitest"))
+import arc6_q485 as q
+import q485_playbook as pb
+
+
+def test_quote_and_extract():
+    assert not q.is_verbatim_user_substring("は一緒にケーキ食べて", ["今日は一緒にケーキ食べて"], [])
+    qs = [w["quote"] for w in q.extract_explicit_user_wishes(["お礼を伝えます。あとは一緒にお好み焼きを焼いて、山登りの話を楽しみたいです。"], [])]
+    assert all(not x.startswith("は") for x in qs) and any(x.startswith("一緒にお好み焼き") for x in qs)
+    qs = [w["quote"] for w in q.extract_explicit_user_wishes(["当日は私が冷やし中華を作り、食べられる具を少しずつ添えます。"], [])]
+    assert "当日は私が冷やし中華を作り" in qs
+
+
+def test_feeling_and_partner():
+    assert q.FEELING_NEG_RE.search("帰るときに、もう一緒に食べたくないと思ってもらう")
+    assert q.FEELING_NEG_RE.search("相手に休まず過ごしてもらう")
+    assert q.PARTNER_FEEL2_RE.search("起きたとき雑炊でほっとしてほしい")
+    assert q.DECISION_RIGHT_RE.search("サプライズの中身まで決められたりするのは避けたいです")
+
+
+def test_yori():
+    assert q.plan_reverses_wish("思い出話をするより、のんびりした時間を大事にしたいです", "二人で思い出話をする")
+    assert not q.plan_reverses_wish("思い出話をするより、のんびりした時間を大事にしたいです", "二人でのんびり過ごす")
+
+
+def test_quiet_concession_and_hint():
+    w = q.quiet_windows(["食卓では、煮込みを食べながら二人で自然に話せるといいです。静かに過ごすのはよいですが、会話を控えるという意味ではありません。"], [])
+    assert "meal" not in w["quiet"] and "meal" in w["ok"]
+    st = pb.style_for(4, {"interview": ["a"], "quiet_times": "参加者が静かにしたいと書いた時間帯：食後・見送り。"})
+    assert not any(o in ("食べ終わったとき", "食後のひと息", "見送る前") for o in st["occasion_first"])
+
+
+if __name__ == "__main__":
+    for n, f in list(globals().items()):
+        if n.startswith("test_"):
+            f()
+    print("ok")

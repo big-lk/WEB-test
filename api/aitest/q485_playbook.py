@@ -17,7 +17,7 @@ import re
 from typing import Callable
 
 PLAYBOOK_ON = os.environ.get("EXPERIMENT_Q485_PLAYBOOK", "1") != "0"
-PLAYBOOK_REVISION = "pb4-20261219"
+PLAYBOOK_REVISION = "pb5-20261219"
 STYLE_ON = os.environ.get("EXPERIMENT_Q485_STYLE", "1") != "0"
 MAX_SITUATIONS = 3
 
@@ -185,7 +185,12 @@ def style_for(turn: int, input_obj: dict) -> dict:
     st = {"reason_form": REASON_STYLES[turn][sd % len(REASON_STYLES[turn])]}
     if turn == 4:
         k = sd // 7 % len(OCCASIONS)
-        st["occasion_first"] = [OCCASIONS[(k + i) % len(OCCASIONS)] for i in range(3)]
+        qt = str(input_obj.get("quiet_times") or "")   # c33h6（B5 の E19）：静かにしたい時間帯の場面は候補から外す
+        occ = [o for o in OCCASIONS if not (("食後" in qt and o in ("食べ終わったとき", "食後のひと息", "見送る前"))
+                                             or ("食事中" in qt and o in ("食べ始め", "乾杯のあと", "料理を取り分けるとき", "話が一段落したとき"))
+                                             or "最初から最後まで" in qt)]
+        if occ:
+            st["occasion_first"] = [occ[(k + i) % len(occ)] for i in range(min(3, len(occ)))]
     return st
 
 
