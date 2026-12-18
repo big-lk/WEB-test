@@ -70,6 +70,14 @@ def test_b11_brackets():
     assert q.balance_paragraph_brackets("「あ。い「X」う") == "あ。い「X」う"
 
 
+def test_b12():
+    assert q.plan_reverses_wish("洗い物は私がします", "お父さまが洗い物をする")
+    assert q.plan_reverses_wish("食事中はスマホをしまい", "食事中はスマホを出しておく")
+    assert q.plan_reverses_wish("テレビを見ながらいつも通り話したいです", "テレビを見ながら話すのを控える")
+    assert not q.plan_reverses_wish("テレビは消して", "テレビをつけずに過ごす")
+    assert q.plan_reverses_wish("改まらず話せることを大事にしたい", "あなたが父に改まった調子で話す")
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
