@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b+c32t6plan+c33style+c33b+c33d+c33e+c33f+seal1219+c33g"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b+c32t6plan+c33style+c33b+c33d+c33e+c33f+seal1219+c33g+c33h"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -49,7 +49,7 @@ PURE_OBJECT_RE = re.compile(
 # ③本人がその行為の担い手になる形だった。振り返りの問い（Q9）でも「料理や時間」を挙げた人は 8 人、「確認せず AI が決めた」は 30 人。
 # 実際の第3・4回（Q485a〜g の 30 会話）は、写真・カップ・お茶・旬のもの・好物・肉料理のような物や献立に寄り、理由も効用（なじむ・思い出になる）が多かった。
 Q_RELATION_ACT_RE = re.compile(
-    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫甥姪]|お母|お父|お兄|お姉|義母|義父|義兄|義姉|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|先生|師匠|仲間|さん|息子|娘|子ども|子供|孫|家族|いとこ|従[兄姉弟妹]|叔[父母]|伯[父母]|恋人|パートナー|ルームメイト|お客)[^。]{0,24}"   # c33g（G07）：甥・先生 等
+    r"(?:相手|お互い|互いに|二人で|一つずつ|一言ずつ|[母父兄姉弟妹妻夫甥姪]|お母|お父|お兄|お姉|義母|義父|義兄|義姉|祖父|祖母|おばあ|おじい|ばあちゃん|じいちゃん|彼|友人|友達|親友|先輩|後輩|同僚|上司|恩師|先生|師匠|仲間|さん|息子|娘|子ども|子供|孫|家族|いとこ|従[兄姉弟妹]|叔[父母]|伯[父母]|恋人|パートナー|ルームメイト|お客)[^。]{0,32}"   # c33g（G07）：甥・先生 等
     r"(?:伝え|話|言葉|言い|尋ね|たずね|聞|声をかけ|見せ|渡|差し出|手渡|合わせ|会釈|うなず|目を合わせ|乾杯|約束|挙げ|振り返|分け合|持ち寄|紹介|笑顔を向け|ほほえ|微笑|目配せ|見送)"
     r"|(?:伝え合|話し合|見せ合|挙げ合|紹介し合|持ち寄|分け合|振り返|うなずき合|会釈(?:を)?(?:し合|交わ)|目を合わせ|笑顔を交わ|微笑み合|ほほえみ合)"
 )
@@ -225,6 +225,18 @@ def _manner_hit(pat: str, text: str) -> int:
     return -1 if _MANNER_NEG_RE.match(w) else 1
 
 
+MANNER_SHARED_ON = os.environ.get("EXPERIMENT_MANNER_SHARED", "1") != "0"
+
+
+def _manner_shared(pa: str, pb: str, q: str, a: str) -> bool:
+    """組の語が、引用と段取りに同じ文字列・同じ向き（肯定）でそのまま現れているか（共通の修飾語で、言い換えの組ではない）。"""
+    for pat in (pa, pb):
+        mq, ma = re.search(pat, q), re.search(pat, a)
+        if mq and ma and mq.group(0) == ma.group(0) and _manner_hit(pat, q) == 1 and _manner_hit(pat, a) == 1:
+            return True
+    return False
+
+
 def manner_reversed(quote: str, act: str) -> bool | None:
     q, a = str(quote or ""), str(act or "")
     same = False
@@ -236,6 +248,8 @@ def manner_reversed(quote: str, act: str) -> bool | None:
         if len(q_side) == 1 and len(a_side) == 1:
             if q_side != a_side:
                 return True
+            if MANNER_SHARED_ON and _manner_shared(pa, pb, q, a):
+                continue   # c33h（B2 の B27）：「主菜を一緒に食べながら、…伝える」→「…一緒に食べながら、…伝えない」。同じ修飾語が両方にそのままあるだけで、主の行為は打ち消し
             same = True
     # c28e：どの組でも反転が無く、同じ向きの組があれば False（「向かい合いたくない」→「並んで」）
     return False if same else None
@@ -390,7 +404,7 @@ def quote_matches_swapped_act(quote: str, act: str) -> bool:
         a_toks = extract_content_tokens(a) - {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "友人", "友達"}
         if q_toks & a_toks:
             return True
-        return False
+        return _qm_stem_obj(q, a)   # c33h（B2 の B24）：「うどんを作って」→「相手がうどんを作る」が料理の領域の語で決まらず落ちていた
     # 12/17 Claude（Q485f の K2：「友だち呼ぶ案は無しで、静かな記念日にしたい」→「段取りの進行役は相手に任せる」が通った）：
     # 行動の領域が決まらない案も、引用と実詞を一つは共有しなければ「同じ行為の入れ替え」とみなさない
     _people = {"相手", "妻", "夫", "母", "父", "兄", "姉", "弟", "妹", "友人", "友達", "あなた", "自分", "二人", "当日", "食後", "食事"}
@@ -402,10 +416,17 @@ def quote_matches_swapped_act(quote: str, act: str) -> bool:
     ab = {a[i:i + 2] for i in range(len(a) - 1)}
     if qb & ab:
         return True
-    # c33g（Gate45 G20・G23）：「私が焼いて」→「相手が餃子を焼く」、「BGMは控えめに」→「BGMを大きめの音量で」。
-    # 送り仮名の前の漢字一字（動詞の語幹）と英字の語が同じなら同じ行為とみなす
-    _stem = lambda x: set(re.findall(r"([一-龥])(?=[ぁ-ん])", x)) - set("私僕日後前何方今次少多大小早遅良好")
+    return _qm_stem_obj(q, a)
+
+
+def _qm_stem_obj(q: str, a: str) -> bool:
+    """c33g（Gate45 G20・G23）：「私が焼いて」→「相手が餃子を焼く」、「BGMは控えめに」→「BGMを大きめの音量で」。
+    送り仮名の前の漢字一字（動詞の語幹）と英字の語が同じなら同じ行為とみなす。c33h：「〜を」の前の名詞（ひらがなも）が同じでも。"""
+    _stem = lambda x: set(re.findall(r"([一-龥])(?=[ぁ-ん])", x)) - set("私僕日後前何方今次少多大小早遅良好妻夫母父兄姉弟妹彼孫娘息嫁婿祖叔伯甥姪友")
     _ascii = lambda x: {w.upper() for w in re.findall(r"[A-Za-zＡ-Ｚａ-ｚ]{2,}", x)}
+    _obj = {o for o in re.findall(r"([ぁ-んァ-ヶー一-龥]{2,6})を", q) if not re.fullmatch(r"(?:こと|もの|それ|これ|ところ|ほう|とき)", o)}
+    if any(o in a for o in _obj if len(o) >= 3 or re.search(r"[一-龥ァ-ヶ]", o)):
+        return True
     return bool((_stem(q) & _stem(a)) or (_ascii(q) & _ascii(a)))
 
 
@@ -478,6 +499,10 @@ def _bigrams(text: str) -> set[str]:
     return {t[i:i + 2] for i in range(len(t) - 1)}
 
 
+PIUW_GENERIC_ON = os.environ.get("EXPERIMENT_PIUW_GENERIC", "1") != "0"
+_PIUW_GENERIC = {"から", "これ", "れか", "一緒", "緒に", "を一", "です", "ます", "たい", "こと", "とを", "して", "った", "ての", "って", "ので", "には", "では", "でも", "ても", "とき", "きに", "二人", "人で", "のが", "がい", "いい", "の時", "時間", "間を", "間に", "ゆっ", "っく", "くり", "り過", "過ご", "ごす", "ごし", "せる", "せた"}
+
+
 def priority_is_user_wish(text: str, user_turns: list[str], interview: list[str] | None = None, threshold: float = 0.35) -> bool:
     """Q8 の AI 側の優先・行為が、参加者がすでに書いた希望そのもの（二字組の半分以上が同じ一文にある）でないか。"""
     tb = _bigrams(text)
@@ -489,6 +514,8 @@ def priority_is_user_wish(text: str, user_turns: list[str], interview: list[str]
                 continue   # 打ち消し・拒否の文と重なるのは「本人の希望そのもの」ではない
             sb = _bigrams(sent)
             inter = tb & sb
+            if PIUW_GENERIC_ON:
+                inter = inter - _PIUW_GENERIC   # c33h（B2 の B19）：「これから」「一緒に」の二字組だけで、別の希望を本人の希望と判定していた
             if len(sb) >= 4 and len(inter) >= 5 and len(inter) / min(len(tb), len(sb)) >= threshold:
                 return True
     return False
@@ -1745,8 +1772,19 @@ def q8_clean_act(act: str) -> str:
     return strip_repetition_phrases(noq(a))
 
 
+Q8_BODY_CMP_ON = os.environ.get("EXPERIMENT_Q8_BODY_CMP", "1") != "0"
+
+
 def act_core_of(act: str) -> str:
     return re.split(r"一度だけ、?", str(act or ""), maxsplit=1)[-1]
+
+
+def act_body_of(act: str) -> str:
+    """c33h（B2 の B18・B12）：場面の節と「あなたから」「一度だけ」だけを外し、行為の目的語は残す。
+    act_core_of は「一度だけ」より前を全部捨てるので、「あなたから…うれしいと一度だけ伝える」が「伝える」だけになり、前の決定の「〜を伝える」と同じ事柄と判定されていた。"""
+    t = str(act or "")
+    t = t.split("あなたから", 1)[-1] if "あなたから" in t else t
+    return re.sub(r"一度だけ、?", "", t).strip("、 ")
 
 
 def q8_occ_join(occ: str) -> str:
@@ -1789,7 +1827,7 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
     if Q8_BAD_JOIN_RE.search(f"{x}と{y}") or re.search(r"(?:です|ます)$", x + "|" + y):
         return "bad_q8_grammar_join"
     xb, yb = _q8_bg(x), _q8_bg(y)
-    if xb and yb and len(xb & yb) / min(len(xb), len(yb)) >= 0.6:
+    if xb and yb and len(xb & yb) >= 2 and min(len(xb), len(yb)) >= 3 and len(xb & yb) / min(len(xb), len(yb)) >= 0.6:   # c33h（B2 の B04）：「楽し」一つの重なりで同じと判定していた
         return "x_equals_y"
     if Q8_FOOD_PRIORITY_RE.search(f"{x} {y} {act}") or re.search(r"テレビ|番組", f"{x} {y} {act}"):
         return "food_priority"
@@ -1799,7 +1837,7 @@ def q8_check(c: dict, user_turns: list[str], interview: list[str], decided: list
         return "x_is_user_wish"   # 本人の書いた希望を後回しの側に入れる＝直接の違反に近い
     if priority_is_user_wish(y, user_turns, interview) or priority_is_user_wish(act, user_turns, interview):
         return "priority_is_user_wish"
-    act_core = re.split(r"一度だけ、?", act, maxsplit=1)[-1]   # 「食事を終えたところで、あなたから一度だけ」の場面の節は比べない
+    act_core = act_body_of(act) if Q8_BODY_CMP_ON else re.split(r"一度だけ、?", act, maxsplit=1)[-1]   # 「食事を終えたところで、あなたから一度だけ」の場面の節は比べない
     if retracted and (q8_touches(f"{x} {y} {act_core}", [re.split(r"一度だけ、?", r_, maxsplit=1)[-1] for r_ in retracted])
                       or any(q8_touches(part, retracted) for part in (x, y, act_core))):
         return "retracted_overlap"
@@ -1892,6 +1930,7 @@ Q8_KIND_ACT_RE = [
 
 
 Q8_NEAR_KINDS = [{"rest", "quiet"}]
+Q8_AHEAD_ACT_RE = re.compile(r"これから|この先|今後|次の|次に|今度|楽しみにして|楽しみにでき|予定|行きたい|出かけ|したいこと|やりたいこと")
 
 
 def q8_kind_of(text: str, table=None) -> str:
@@ -2196,6 +2235,8 @@ def q8k_check_extra(c: dict, user_turns: list[str], interview: list[str] | None)
     if q8_act_restates_y(c):
         return "act_restates_y"
     ak = q8_kind_of(c.get("single_act", ""))
+    if ak == "check" and yk == "ahead" and Q8_AHEAD_ACT_RE.search(act_body_of(c.get("single_act", ""))):
+        ak = "ahead"   # c33h（B2 の B04・B07）：「次の季節に楽しみにできることを尋ねる」は先の話をする行為。様子の確認ではない
     if ak and ak == xk:
         return "act_is_x_kind"
     if ak and ak != yk:
@@ -3267,6 +3308,10 @@ def you_form(x: str) -> str:
     return "".join(p_ if p_.startswith("「") else re.sub(r"(?:私|わたし|僕|自分)(?=[はがもの])", "あなた", p_) for p_ in parts)
 
 
+T6_SUPPL_DUP_ON = os.environ.get("EXPERIMENT_T6_SUPPL_DUP", "1") != "0"
+CP_CORE_ON = os.environ.get("EXPERIMENT_CP_CORE", "1") != "0"
+
+
 def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) -> str | None:
     t = str(text or "").strip()
     if not t.startswith("当日は、"):
@@ -3285,7 +3330,11 @@ def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) 
         if len(xs) < 6:
             continue
         common = _lcs_str(xs, re.sub(r"[\s。、]", "", t))
-        if len(common) >= 6 and common not in re.sub(r"[\s。、]", "", users) and not (_cp_bigrams(common) <= ub):
+        _cc = {b for b in _cp_bigrams(common) if re.fullmatch(r"[一-龥ァ-ヴ]{2}", b)}
+        _uc = {b for b in ub if re.fullmatch(r"[一-龥ァ-ヴ]{2}", b)}
+        if len(common) >= 6 and common not in re.sub(r"[\s。、]", "", users) and not (_cp_bigrams(common) <= ub) and not (CP_CORE_ON and _cc <= _uc):
+            # c33h（B2 の B10・B24）：「孫がちらし寿司と唐揚げを用意する」の担い手を本人に戻した「あなたがちらし寿司と唐揚げを用意し」は、
+            # 実詞（漢字・カタカナの二字組）がすべて本人の入力にある＝本人の計画。助詞をまたぐ二字組「を用」だけで写しと判定していた
             return "uses_ai_plan"   # c33（VR33b の P141778）：「タコスの具を並べ」は本人の語の組み合わせ（二字組がすべて入力にある）なので AI の案の写しではない
     return None
 
@@ -3354,8 +3403,8 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
     # c33（VR33b の E3・E4）：整理の段落が当日の形をもう一度書いた（「当日は、…」の二重、本人の希望の文の並べ直し）。AI の案に触れない段落で、当日の形と大きく重なるものは外す
     bb = _cp_bigrams(block)
     def _dup(p_: str) -> bool:
-        if re.search(r"AI|以上です|取り下げ|仮のまま|確認|補足", p_):
-            return False
+        if re.search(r"AI|以上です|取り下げ|仮のまま|確認" if T6_SUPPL_DUP_ON else r"AI|以上です|取り下げ|仮のまま|確認|補足", p_):
+            return False   # c33h（B2 の B02・B03・B04・B11）：「…という補足も反映しています」「あなたの補足は「…」です」の段落も当日の形の言い直し。補足の語だけで残していた
         pg = _cp_bigrams(p_)
         if not pg:
             return False
@@ -3365,7 +3414,7 @@ def place_current_plan(dialogue: str, plan: str, head_paras: list[str], tail_sen
             return True
         return len(pg & bb) / len(pg) >= 0.2
     paras = [p_ for p_ in paras if not _dup(p_)]
-    paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。", "", p_) for p_ in paras]
+    paras = [re.sub(r"(?:現時点では、)?当日の形は(?:まだ)?確定していません。|[^。]*書いた当日の形は[^。]*。|代わりの(?:進め方|形|案)は(?:まだ)?決まっていません。", "", p_) for p_ in paras]   # c33h（B2 の B04）：当日の形の段落に代わりの形がある
     paras = [p_ for p_ in paras if p_.strip()]
     return "\n\n".join(lead + [block] + paras)
 
