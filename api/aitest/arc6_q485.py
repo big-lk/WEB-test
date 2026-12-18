@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any, Callable
 
-REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07"
+REVISION = "q485-v5-p2polish-20261217+c12-ab16+c13+c14+c15+c24q8kind+c26t5pick+c27plan+c27yhint+c28scene+c28edge+c28e+c28f+c29ground+c29q8opp+c29t6free+c30playbook+c31ho07+c31b"
 
 # AB13r2 #1c: 真正無明示行動時の専用中立候補文（旧 k3 意味曲解句へは絶対に落とさない。回執に候補として記載）
 UNFORMED_NO_WISH_CANDIDATE_TEXT = (
@@ -2518,7 +2518,10 @@ def kinds_with_near(k: str) -> set[str]:
     return out
 
 
-_NOBURDEN_RE = re.compile(r"何もさせ|させない|させず|台所に立(?:た|って)ほしくな|立たせ|休んで(?:ほしい|もらい)|休ませ|負担をかけ(?:ず|たくな|ない)|手伝わせ|座っていて(?:ほしい|もらい)|座ってて")
+_NOBURDEN_RE = re.compile(r"何もさせ|させない|させず|台所に立(?:た|って)ほしくな|立たせ|休んで(?:ほしい|もらい)|休ませ|負担をかけ(?:ず|たくな|ない)|手伝わせ|座っていて(?:ほしい|もらい)|座ってて"
+                          r"|甘えさせ|くつろがせ|くつろいで(?:ほしい|もらい)|楽(?:を)?させ|ゆっくりさせ|のんびりさせ|(?:ゆっくり|のんびり)して(?:ほしい|もらい)")
+# c31b：negation_only が止める「人への気遣いの使役」（甘えさせ・くつろがせ 等）は、どれも規則の予備 partner_join_swap で受けられるようにする
+# （新しい保留 HO10「最後くらいゆっくり甘えさせてあげたい」が、negation_only で止まったあと予備が無く未成立になった）。
 _PARTNER_WORD_RE = re.compile(r"おばあちゃん|おじいちゃん|お母さん|お父さん|祖母|祖父|母|父|弟|妹|兄|姉|夫|妻|彼氏|彼女|恋人|先輩|後輩|親友|友人|友達|同僚")
 _JOIN_TASKS = ["{p}にも野菜を洗うのを手伝ってもらう", "食後の洗い物は{p}にしてもらう", "{p}にも食卓の準備を手伝ってもらう", "{p}にも材料を切るのを手伝ってもらう"]
 
@@ -2531,6 +2534,9 @@ def partner_join_swap(user_turns: list[str], interview: list[str] | None, decide
         for sent in re.split(r"(?<=[。！!？?\n　])", u):
             if _NOBURDEN_RE.search(sent) and not is_speculation_only_quote(sent):
                 src = sent.strip().rstrip("。！!　 ")
+                _tail = re.split(r"(?:けど|けれど|だけど|ですが|が)、", src)[-1]   # c31b：「姉はたぶん疲れてるけど、最後くらい…甘えさせてあげたい」は後ろの節だけを引く
+                if _tail != src and len(_tail) >= 6 and _NOBURDEN_RE.search(_tail):
+                    src = _tail
                 break
         if src:
             break

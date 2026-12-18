@@ -30,3 +30,15 @@ def test_negation_only():
 
 if __name__ == "__main__":
     test_nonverbal_relational(); test_negation_only(); print("OK")
+
+
+def test_care_wish_has_fallback():
+    """c31b：negation_only で止まる型の希望には、規則の予備（partner_join_swap）が必ずある。"""
+    pj = q.partner_join_swap(["姉はたぶん疲れてるけど、最後くらいゆっくり甘えさせてあげたい"], ["来月結婚する姉"])
+    assert pj and "姉" in pj["swapped_act"] and pj["quote"] == "最後くらいゆっくり甘えさせてあげたい"
+    for w in ["母にはくつろいでほしい", "弟を休ませたい", "父には楽させたい"]:
+        assert q._NOBURDEN_RE.search(w), w
+
+
+if __name__ == "__main__":
+    test_care_wish_has_fallback(); print("OK c31b")
