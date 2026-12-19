@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路况图片 · 接下来看哪里</title>
+<link rel="stylesheet" href="./survey.css">
+<style>
+  .stage { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #000; cursor: crosshair; touch-action: manipulation; }
+  .stage img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+  .mark { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0f7c8a, 0 0 8px rgba(0,0,0,.6); pointer-events: none; }
+  .step { color: var(--muted); font-size: 14px; }
+  #what { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>路况图片</h1>
+  <div id="intro" class="card">
+    <p>下面有 6 张从驾驶座看出去的路况图。请假设<strong>你自己正在开这辆车</strong>，时速约 50 公里。</p>
+    <p>每张图请做两件事：</p>
+    <p>① 在图上<strong>点一下</strong>：接下来你最想看一眼的地方。可以重新点。<br>② 写一句话：那里可能出现什么。</p>
+    <p>没有标准的作答时间，按第一感觉回答即可。</p>
+    <label class="pidrow">编号（由实验者填写）<input id="pid" autocomplete="off"></label>
+    <p id="msg0" role="status" style="color:var(--warn);min-height:1.7em"></p>
+    <button id="start">开始</button>
+  </div>
+  <div id="task" class="card" hidden>
+    <p class="step" id="step"></p>
+    <div class="stage" id="stage"><img id="pic" alt="从驾驶座看出去的路况"><div class="mark" id="mark" hidden></div></div>
+    <p style="margin:12px 0 6px;font-weight:600">那里可能出现什么？</p>
+    <input id="what" maxlength="60" autocomplete="off" placeholder="一句话即可">
+    <div class="bar"><span id="msg" role="status" style="color:var(--warn)"></span><button id="next">下一张</button></div>
+  </div>
+  <div id="done" class="card" hidden><p id="doneMsg">已保存，谢谢。</p></div>
+</main>
+<script type="module" src="./pictest.js"></script>
+</body>
+</html>

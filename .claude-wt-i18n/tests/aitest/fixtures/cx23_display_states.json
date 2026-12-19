@@ -1,0 +1,262 @@
+[
+  {
+    "name": "parts_proxy_rejected",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "cx_parts": [
+        {
+          "claim": "食後にお茶を飲む",
+          "status": "変更",
+          "now": "相手に聞きたい",
+          "evidence": "相手に聞きたい"
+        }
+      ],
+      "proxy_contested": true,
+      "proxy_rejected": true
+    }
+  },
+  {
+    "name": "parts_proxy_unconfirmed",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "cx_parts": [
+        {
+          "claim": "食後にお茶を飲む",
+          "status": "有効"
+        }
+      ],
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "withdrawn_with_alternative",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "withdrawn",
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "withdrawn_without_alternative",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "withdrawn"
+    }
+  },
+  {
+    "name": "content_kept_proxy_rejected",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "ai",
+      "cx_context": true,
+      "proxy_contested": true,
+      "proxy_rejected": true
+    }
+  },
+  {
+    "name": "content_kept_proxy_unknown",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "own",
+      "cx_context": true,
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "proxy_held_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "held",
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "proxy_confirm_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "confirm",
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "proxy_restored",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "restored",
+      "proxy_contested": true,
+      "reinstated": true
+    }
+  },
+  {
+    "name": "proxy_other",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "unconfirmed",
+      "proxy_contested": true
+    }
+  },
+  {
+    "name": "restored_keep_and_contested",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "「一緒に料理したい」を中心にすると決めました。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "restored",
+      "keep_own": true,
+      "contested": true,
+      "restore_evidence": "お茶も戻したいです。",
+      "cx_status": "変更",
+      "cx_now": "ただし、相手に聞いてから。"
+    }
+  },
+  {
+    "name": "confirm_with_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "confirm"
+    }
+  },
+  {
+    "name": "confirm_without_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "confirm"
+    }
+  },
+  {
+    "name": "held_with_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "held"
+    }
+  },
+  {
+    "name": "held_without_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "held"
+    }
+  },
+  {
+    "name": "provisional",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "provisional"
+    }
+  },
+  {
+    "name": "changed_no_reply",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "changed"
+    }
+  },
+  {
+    "name": "changed_objection_not_alternative",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "それは違う気がします。",
+      "view": "changed"
+    }
+  },
+  {
+    "name": "changed_with_alternative",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "changed"
+    }
+  },
+  {
+    "name": "unconfirmed_own_wish",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "unconfirmed",
+      "own_wish": "二人で話したい"
+    }
+  },
+  {
+    "name": "own",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "own"
+    }
+  },
+  {
+    "name": "ai_with_own_and_acceptance",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "ai",
+      "own_wish": "二人で話したい",
+      "cx_context": true,
+      "status_evidence": "それでいいです。"
+    }
+  },
+  {
+    "name": "ai_without_acceptance",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "",
+      "view": "ai"
+    }
+  },
+  {
+    "name": "ai_prior_suffix_double_ni",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "「両方」とのことでしたので、鍋を途中の一品にに決めました。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "ai"
+    }
+  },
+  {
+    "name": "fallback",
+    "state": {
+      "item": "食後にお茶を飲む",
+      "decision": "そこで、食後にお茶を飲むことにします。",
+      "now": "相手に聞いてからお茶を飲みたいです。",
+      "view": "unconfirmed"
+    }
+  }
+]

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1012" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans','Noto Sans CJK SC',sans-serif">
+<rect width="1600" height="1012" fill="#F7F4EE"/>
+<text x="60" y="62" font-size="32" font-weight="700" fill="#14161B">冰箱食材管理 · 行为流程（根据毕业设计重建）</text><line x1="60" y1="86" x2="1540" y2="86" stroke="#EEAF1C" stroke-width="3"/>
+<text x="60" y="140" font-size="22" font-weight="700" fill="#A87A07">存入</text>
+<rect x="60" y="160" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="96" cy="198" r="19" fill="#EEAF1C"/><text x="96" y="205" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">1</text>
+<text x="128" y="207" font-size="26" font-weight="700" fill="#14161B">拿进屋</text>
+<text x="84" y="256" font-size="21" fill="#555">买菜回家</text>
+<path d="M408 235.0 L430 235.0" stroke="#A87A07" stroke-width="2.5"/><path d="M422 228.0 L431 235.0 L422 242.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="440" y="160" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="476" cy="198" r="19" fill="#EEAF1C"/><text x="476" y="205" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">2</text>
+<text x="508" y="207" font-size="26" font-weight="700" fill="#14161B">桌面整理</text>
+<text x="464" y="256" font-size="21" fill="#555">在冰箱旁的桌面拆袋分拣</text>
+<path d="M788 235.0 L810 235.0" stroke="#A87A07" stroke-width="2.5"/><path d="M802 228.0 L811 235.0 L802 242.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="820" y="160" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="856" cy="198" r="19" fill="#EEAF1C"/><text x="856" y="205" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">3</text>
+<text x="888" y="207" font-size="26" font-weight="700" fill="#14161B">取下扫描终端</text>
+<text x="844" y="256" font-size="21" fill="#555">从冰箱门上取下放到桌面</text>
+<path d="M1168 235.0 L1190 235.0" stroke="#A87A07" stroke-width="2.5"/><path d="M1182 228.0 L1191 235.0 L1182 242.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="1200" y="160" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="1236" cy="198" r="19" fill="#EEAF1C"/><text x="1236" y="205" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">4</text>
+<text x="1268" y="207" font-size="26" font-weight="700" fill="#14161B">逐个扫描</text>
+<text x="1224" y="256" font-size="21" fill="#555">红外扫码 + 图像识物</text>
+<rect x="60" y="366" width="340" height="150" rx="14" fill="#F7F4EE" stroke="#9a9a9a" stroke-width="2.5" stroke-dasharray="9 7"/>
+<circle cx="96" cy="404" r="19" fill="#d9d9d9"/><text x="96" y="411" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">5</text>
+<text x="128" y="413" font-size="26" font-weight="700" fill="#14161B">打印标签</text>
+<text x="84" y="462" font-size="21" fill="#555">贴在食物上，不看手机也能管理</text>
+<path d="M408 441.0 L430 441.0" stroke="#A87A07" stroke-width="2.5"/><path d="M422 434.0 L431 441.0 L422 448.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="440" y="366" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="476" cy="404" r="19" fill="#EEAF1C"/><text x="476" y="411" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">6</text>
+<text x="508" y="413" font-size="26" font-weight="700" fill="#14161B">门外灯带亮起</text>
+<text x="464" y="462" font-size="21" fill="#555">门把手旁角形灯带指出区域</text>
+<path d="M788 441.0 L810 441.0" stroke="#A87A07" stroke-width="2.5"/><path d="M802 434.0 L811 441.0 L802 448.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="820" y="366" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="856" cy="404" r="19" fill="#EEAF1C"/><text x="856" y="411" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">7</text>
+<text x="888" y="413" font-size="26" font-weight="700" fill="#14161B">门内灯区指引</text>
+<text x="844" y="462" font-size="21" fill="#555">对应层架亮起，逐步引导</text>
+<path d="M1168 441.0 L1190 441.0" stroke="#A87A07" stroke-width="2.5"/><path d="M1182 434.0 L1191 441.0 L1182 448.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="1200" y="366" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="1236" cy="404" r="19" fill="#EEAF1C"/><text x="1236" y="411" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">8</text>
+<text x="1268" y="413" font-size="26" font-weight="700" fill="#14161B">放入完成</text>
+<text x="1224" y="462" font-size="21" fill="#555">清单与日期自动更新</text>
+<path d="M1370 314 L1370 338 L230 338 L230 358" fill="none" stroke="#A87A07" stroke-width="2.5"/><path d="M223 349 L230 359 L237 349" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<text x="60" y="586" font-size="22" font-weight="700" fill="#A87A07">取出</text>
+<rect x="60" y="606" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="96" cy="644" r="19" fill="#EEAF1C"/><text x="96" y="651" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">1</text>
+<text x="128" y="653" font-size="26" font-weight="700" fill="#14161B">想用某样食材</text>
+<text x="84" y="702" font-size="21" fill="#555">在手机或冰箱屏幕查看</text>
+<path d="M408 681.0 L430 681.0" stroke="#A87A07" stroke-width="2.5"/><path d="M422 674.0 L431 681.0 L422 688.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="440" y="606" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="476" cy="644" r="19" fill="#EEAF1C"/><text x="476" y="651" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">2</text>
+<text x="508" y="653" font-size="26" font-weight="700" fill="#14161B">门外灯带提示</text>
+<text x="464" y="702" font-size="21" fill="#555">指出哪扇门、哪一层</text>
+<path d="M788 681.0 L810 681.0" stroke="#A87A07" stroke-width="2.5"/><path d="M802 674.0 L811 681.0 L802 688.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="820" y="606" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="856" cy="644" r="19" fill="#EEAF1C"/><text x="856" y="651" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">3</text>
+<text x="888" y="653" font-size="26" font-weight="700" fill="#14161B">门内灯区定位</text>
+<text x="844" y="702" font-size="21" fill="#555">对应位置亮起，直接拿到</text>
+<path d="M1168 681.0 L1190 681.0" stroke="#A87A07" stroke-width="2.5"/><path d="M1182 674.0 L1191 681.0 L1182 688.0" fill="none" stroke="#A87A07" stroke-width="2.5"/>
+<rect x="1200" y="606" width="340" height="150" rx="14" fill="#ffffff" stroke="#EEAF1C" stroke-width="2.5"/>
+<circle cx="1236" cy="644" r="19" fill="#EEAF1C"/><text x="1236" y="651" text-anchor="middle" font-size="19" font-weight="700" fill="#14161B">4</text>
+<text x="1268" y="653" font-size="26" font-weight="700" fill="#14161B">清单更新</text>
+<text x="1224" y="702" font-size="21" fill="#555">临期食材优先提醒</text>
+<path d="M1370 760 L1370 804" stroke="#A87A07" stroke-width="2.5" stroke-dasharray="5 6"/>
+<rect x="60" y="808" width="1480" height="120" rx="14" fill="#14161B"/><text x="96" y="878" font-size="26" font-weight="700" fill="#EEAF1C">手机管理</text>
+<text x="330" y="877" font-size="22" fill="#ffffff">· 食材清单</text>
+<text x="630" y="877" font-size="22" fill="#ffffff">· 保存日期</text>
+<text x="930" y="877" font-size="22" fill="#ffffff">· 临期提醒</text>
+<text x="1230" y="877" font-size="22" fill="#ffffff">· 存放位置</text>
+<rect x="60" y="958" width="52" height="26" rx="6" fill="none" stroke="#9a9a9a" stroke-width="2.5" stroke-dasharray="7 5"/><text x="126" y="978" font-size="19" fill="#555">虚线：设想，未实现</text>
+</svg>

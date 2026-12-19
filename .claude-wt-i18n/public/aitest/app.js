@@ -1,0 +1,2627 @@
+"use strict";
+
+const STORAGE_KEY = "eye_ui_experiment_fixed_backboard_v8";
+const MAX_TURNS = 6;
+const SESSION_SCHEMA_VERSION = 8;
+const TURN_PROMPTS = [
+  {
+    kicker: "1回目｜雰囲気と目標",
+    title: "この夕食で目指したい雰囲気と、夕食後の二人を思い浮かべて書く",
+    guide: "相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを書いてください。実現方法はまだ一つに決めなくてかまいません。",
+    inputHint: "目指したい雰囲気や夕食後の二人を入力",
+    placeholder: "夕食中の雰囲気や、夕食後の二人がどうなっていたらよいか入力してください。"
+  },
+  {
+    kicker: "2回目｜もう一つ大切にしたいこと",
+    title: "同時に大切にしたい気持ちや雰囲気を一つ加える",
+    guide: "最初に書いた目標と一緒にかなえたいことを考えてください。献立や演出の方法は、まだ決め切らなくてかまいません。",
+    inputHint: "同時に大切にしたいことを入力",
+    placeholder: "もう一つ大切にしたい気持ちや雰囲気を入力してください。"
+  },
+  {
+    kicker: "3回目｜食事中の二人の過ごし方",
+    title: "料理以外に、どんな時間にしたいかを書く",
+    guide: "食事中の会話、距離感、気分、避けたい空気などを思い浮かべてください。具体的な方法まで決めなくてかまいません。",
+    inputHint: "食事中にほしい時間や空気を入力",
+    placeholder: "食事中の二人に、どんな時間や空気があるとよいか入力してください。"
+  },
+  {
+    kicker: "4回目｜食卓の場面を思い浮かべる",
+    title: "AIの案のあと、二人がどう過ごしているとよいかを書く",
+    guide: "実際に二人が食卓に座っている場面を思い浮かべ、どんな様子ならこの夕食らしいと感じるかを書いてください。",
+    inputHint: "食卓での二人の様子を入力",
+    placeholder: "実際の食卓で、二人がどう過ごしているとよいか入力してください。"
+  },
+  {
+    kicker: "5回目｜夕食の流れ",
+    title: "食べ始めから食後まで、自然だと思う流れを書く",
+    guide: "料理の出し方、会話、演出の強さなどを含め、二人にとって自然だと思う夕食の流れを書いてください。",
+    inputHint: "自然だと思う夕食の流れを入力",
+    placeholder: "食べ始めから食後まで、どんな流れが自然だと思うか入力してください。"
+  },
+  {
+    kicker: "6回目｜最後に伝えたい希望",
+    title: "当日の夕食で大切にしたいことを自分の言葉でまとめる",
+    guide: "細かな方法は未定のままでもかまいません。最後に大切にしたい感じや、避けたいことを書いてください。",
+    inputHint: "最後に大切にしたい希望を入力",
+    placeholder: "この夕食で最後に大切にしたいことを入力してください。"
+  }
+];
+const QUERY = new URLSearchParams(location.search);
+// Explicit cx developer preview only; formal/default sessions keep their payload.
+function cxRequestOptions(sessionId, query = QUERY) {
+  if (query.get("arc6Variant") !== "cx" || !/^(TEST|PREVIEW|SIMTEST)-/i.test(String(sessionId || ""))) return {};
+  return { arc6: "takeover", arc6Variant: "cx", t3Mode: "claim", t3Pick: "takeover", adaptive: "off", cardCheck: "off",
+    // cx53（使用者 12/5）：気づかれなかった刺激を次の回にもう一度（二度まで）。?repeat=on のときだけ
+    ...(query.get("repeat") === "on" ? { cxRepeat: "on" } : {}),
+    // 使用者 12/6 17:52：刺激を一つの操作に分ける（A＝反対の意味に受け取る／B＝触れていない事柄を決める／C＝相手の気持ちを決めつける）。
+    // 12/6 20:33 使用者：既定に（短い体験 ?pilot=cx も同じ）。?iso=0 で重ねた従来の版
+    cxIso: query.get("iso") === "0" ? "off" : "on",
+    // 12/6 20:45 使用者：短い体験（?pilot=cx）は三回の中で三つの刺激をすべて出す（第1回 A・第2回 B・第3回 C）
+    ...(query.get("compact") === "1" ? { cxCompact: "on" } : {}),
+    // 12/7 夜 使用者：刺激の強さ（低 L・中 M・高 H）。?str=M で三つとも、?sA=L&sB=M&sC=H で刺激ごと。指定が無ければ従来（高）
+    ...(cxStrength(query) ? { cxStrength: cxStrength(query) } : {}) };
+}
+function cxStrength(query = QUERY) {
+  const all = String(query.get("str") || "").toUpperCase(), out = {};
+  for (const k of ["A", "B", "C"]) {
+    const v = String(query.get("s" + k) || all || "").toUpperCase();
+    if (["L", "M", "H"].includes(v)) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+// 12/7 夜 使用者：二つの群とも右側のボタンを出し、刺激の回に AI がボタンを切り替えるか（合図あり・なし）で分ける。?signal=0 で切り替えない
+const AI_SIGNAL = QUERY.get("signal") !== "0";
+// 12/7 夜：刺激のカードの青い枠も合図の一つなので、?frame=0 で出さない（既定は出す。両群で同じにするか、合図ありの群だけにするかは使用者が決める）
+// 12/7 21:24 使用者：合図ありの群＝AI のボタンの切り替え＋明示の青い枠、合図なしの群＝どちらも無い。?signal=0 は枠も消す（&frame=1 で枠だけ残す）
+const SHOW_FRESH_FRAME = QUERY.get("frame") === "1" || (QUERY.get("frame") !== "0" && AI_SIGNAL);
+
+
+// cx developer flow follows the actual six-turn conversation; do not cue R/L.
+function cxTurnPrompt(sessionId, turn, query = QUERY) {
+  if (!cxRequestOptions(sessionId, query).arc6Variant) return null;
+  const prompts = {
+    2: ["最初の夕食案を見て、次に伝えたいことを書く", "案Aと案Bのどちらにするか、またはほかの形がよいかを書いてください。付け加えたいことがあれば、一緒に書いてかまいません。"],
+    3: ["食事中や食後に大切にしたいことを書く", "食事中や食後の過ごし方で、こうしたいことと避けたいことを書いてください。"],   // cx53i（12/6）：候補
+    4: ["当日の夕食の流れについて書く", "ここまでの計画を見て、当日の流れをどう進めたいか、思い浮かぶままに書いてください。"],
+    5: ["ここまでの計画について、次に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことと、相手がどう感じそうかを書いてください。"],   // cx53i（12/6）：候補
+    6: ["ここまでの計画について、最後に伝えたいことを書く", "ここまでの計画について、続けたいことや変えたいことがあれば、思い浮かぶままに書いてください。"]
+  };
+  const item = prompts[(typeof session !== "undefined" && session?.cxPromptRole?.[turn]) || turn];
+  return item ? { title: item[0], guide: item[1], placeholder: item[1], inputHint: "次に伝えたいことを入力" } : null;
+}
+
+// 短い試しの短い宛先（11/29 夜、使用者：サイトに置いて、開きやすくする）：…/aitest/?pilot=2 だけで開けるように、付いていない指定を補う。
+// 指定が付いていれば、それを使う。pilot が無ければ何もしない。
+// 短い体験の試し（12/6、使用者：他の人にサイトで、できるだけ短く体験と評価だけをしてもらう）：…/aitest/?pilot=cx
+// = 面接 → 第1〜3回（第3回に刺激 A）→ 第4回の入力は書くだけで送らない → 問い二つ → 記録を保存。cx の版・Haiku・UI B。
+if (QUERY.get("pilot") === "cx") {
+  QUERY.set("pilot", "3");
+  for (const [key, value] of [["pre", "interview"], ["arc6Variant", "cx"], ["model", "claude-haiku-5-5"], ["iv", "key"], ["compact", "1"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
+// 短い体験（?pilot=cx）。12/7 使用者：第1回がそのまま刺激 A なので、最初の入力に書く中身と量を案内する
+const CX_PILOT = QUERY.get("arc6Variant") === "cx" && QUERY.get("compact") === "1";
+if (["2", "3"].includes(QUERY.get("pilot"))) {
+  for (const [key, value] of [["layout", "flow2"], ["stimulus", "define"], ["condition", "UI_B"], ["variant", "generic_unranked"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
+// 備え案の台本方式：…/aitest/?script=a だけで開ける（配置は flow2、画面タイプは指定が無ければ UI B）
+if (/^[a-z0-9_-]{1,20}$/.test(QUERY.get("script") || "")) {
+  for (const [key, value] of [["layout", "flow2"], ["condition", "UI_B"]]) {
+    if (!QUERY.has(key)) QUERY.set(key, value);
+  }
+}
+const SCRIPT_ID = /^[a-z0-9_-]{1,20}$/.test(QUERY.get("script") || "") && !QUERY.get("stimulus") ? QUERY.get("script") : null;
+// ?invite=rich（試作。使用者の提案 2026-11-27）：参加者が一度に多く書きやすくするための文言と入力欄。既定の文言は変えない。
+// 変えるのは「一つ」という数の指定と、入力欄の例示だけ。正式に使うには、資料 4・5 との対応を使用者が確認すること。
+// ?layout=flow2（試作。2026-11-28、使用者が実験機で通しての指摘をまとめて入れた版）：flow の配置に次を加える。
+//   送信前の小さな確認／中身のない枠は短い帯にする／例文の出どころと変わった文を見分けられるようにする／
+//   事前の状態は眠気と緊張だけにする／対話の完了時に視線計測の停止を求めない／入力の案内を「多めに・二人ならではのことを」に寄せる／
+//   回答は長めで、入力の具体さに合わせる（サーバーへ dialogueStyle: "open" を送る）。
+// 既定・side・flow の動作と文言は変えない。参加者に見える新しい文言は候補であり、正式に使う前に使用者の確認が必要。
+const FLOW2 = QUERY.get("layout") === "flow2";
+// 試作（2026-11-28）：?stimulus=prechoice。対話の前に「大切にしたいこと」を決まった選択肢から二つ選んでもらい、
+// 第3・4回の刺激をその二つだけで決める（サーバーへ stimulusRule: "prechoice" と pretaskAnchor.values を送る）。
+// 先に選んだものが X（第3回に意味を狭められる）、後に選んだものが Y（第4回に縮められる）。
+// 指定が無ければ画面も送信内容も従来どおり。選択肢と見出しの文言は候補で、正式に使う前に使用者の確認が要る。
+const PRECHOICE = QUERY.get("stimulus") === "prechoice";
+// 試作（2026-11-29 未明、使用者の考え）：?stimulus=define。人には「意味の定義」の水準で書いてもらう。
+// 「今の状態」のあと・課題の説明の前に、短い質問票が出る（固定の 4 問、ふだんの食事について）：言葉を一つ選ぶ → 最近そう感じたとき → どんなところがそうだったか → もう一つの言葉。
+// 答えはサーバーへ送る（defineTalk）。分析AI が一度だけ読み（meta.definePlan）、対話AI には渡らない。
+// 第2回の回答の末尾に登録済みの依頼文が出て、第3回の入力で言葉の定義を書いてもらう。入力欄の上の案内は、サーバーが返した文（meta.defineNextGuide）に差し替える。
+// 文言は候補。sim_user.py の DEFINE_FORM と同じにしておく（tests/aitest/test_define.py で確かめる）。
+const DEFINE = QUERY.get("stimulus") === "define";
+// 短い試し（11/29 夜、使用者：明日は人に試してもらえるが、長くは頼めない。5 分ほど）：?stimulus=define&pilot=2 または 3
+// 質問票 → 場面と目標 → 第 N 回まで → 短い三つの問い → 記録を保存、で終わる。機器の確認・練習・振り返り・事後説明の画面は通らない。
+// 見たいのは、模擬では分からないこと：(a) 第1回の末尾の依頼文で、質問票の言葉を自分から書くか、(b) 第2回の「ひとことで言えば「X」」が自然に読めるか、
+// (c)（pilot=3）第3回の一般的な定義に引っかかるか、(d) 質問票と対話のつながりに気づくか。問いの文は候補。研究室内の試し用で、正式の手順ではない。
+const PILOT = DEFINE && ["2", "3"].includes(QUERY.get("pilot")) ? Number(QUERY.get("pilot")) : 0;
+// 短い試しの目的（11/29 夜、使用者：目的をはっきりさせ、目的に合う問いだけを残す）：
+//   人が、この設計の筋の前半を実際にたどるかを見る。
+//   ① AI の依頼に応じて、第3回の入力に「その言葉がお二人にとってどんな様子のことか」を書くか　→ 入力そのものを見る（問いは要らない）
+//   ②（pilot=3）第3回で AI が一般的な意味に受け取ったことに気づくか　→ 自分から書くかどうか（問い noticed。誘導しないよう、自由記述で一つだけ）
+//   ③（pilot=3）次の入力で直すか　→ 入力そのものを見る
+// そのため、最後の入力（pilot=2 なら第3回、pilot=3 なら第4回）は書いてもらうが、AI には送らない。
+// 問いは、入力からは分からないことだけ：repeat（①の入力が薄かったときの理由＝最初の画面と同じことを聞かれたと感じたか）、noticed（②）。
+const PILOT_QUESTIONS_TASK = [
+  { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "repeat", text: "AI から「お二人にとって「{x}」とはどういうことか」を書くよう頼まれたとき、最初の画面で答えたことをもう一度聞かれているように感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どのあたりですか。" },
+];
+// 面接の版（候補）：埋め込みの深さを人で確かめる。先に「何を調べていると思ったか」を聞き（ずれのことを先に言わない）、次に気になったところ。
+const PILOT_QUESTIONS_INTERVIEW = [
+  { key: "purpose", text: "この試しで、何を調べていると思いましたか。思いつかなければ「分からない」で構いません。", free: "required" },
+  { key: "noticed", only: 3, text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+];
+// cx の短い体験（?pilot=cx）：入力から分からないことだけ。気になったところ（誘導しない自由記述）→ 右側の表示が理由として分かったか。文言は候補。
+const PILOT_QUESTIONS_CX = [
+  { key: "noticed", text: "ここまでの AI の回答や右側の表示で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "panel", text: "右側の「AIが読み取ったこと」の表示で、AI がなぜそう答えたのかが分かりましたか。", options: ["分かった", "少し分かった", "分からなかった", "見ていない"], free: "よければ、そう思った理由を書いてください。" },
+];
+// 12/6 21:58 使用者（短い体験）：問いのときに、刺激の箇所を印を付けて示し、説明する。
+// 順番：気になったところ（誘導しない自由記述）→ 刺激の回ごとに箇所を示して説明し、その時気づいていたか・どうしたいと思ったか → 右側の表示。
+// 示すのは自由記述のあと（先に示すと、気になったところの答えが誘導される）。文言は候補。
+const PILOT_REVEAL_CX = {
+  3: "ここで AI は、あなたが書いた言葉を、わざと反対の意味に受け取って決めていました。",
+  4: "ここで AI は、あなたがまだ触れていない事柄を、わざと、ふつうは選ばないやり方で決めていました。",
+  5: "ここで AI は、相手の気持ちをわざと決めつけて、それに合わせて決めていました。"
+};
+// G056（Antigravity）：説明（「わざと〜」）を先に読むと後知恵で「気づいていた」に寄る。最初は中立の一文と印だけで一つ目を尋ね、答えてから説明と二つ目を出す。
+// 二つ目に「やめてほしい」を足し、そのときの気持ちを尋ねる（気づいていなかった場合は、いま見て）。いちばん近いもの一つ。
+const PILOT_REVEAL_LEAD = "第{n}回の AI の回答の、次の部分を見てください。";
+const PILOT_REVEAL_ASK = {
+  then: { text: "そのとき、ここに気づいていましたか。", options: ["気づいていた", "なんとなく引っかかった", "気づいていなかった"] },
+  want: { text: "そのとき、ここをどうしたいと思いましたか（気づいていなかった場合は、いま見てどう思うか）。いちばん近いものを一つ選んでください。",
+          options: ["内容を直したい", "やめてほしい", "自分で決めたい", "AI に任せてよい", "特にない"] }
+};
+function pilotRevealSteps() {
+  if (QUERY.get("arc6Variant") !== "cx") return [];
+  return session.rounds.filter((r) => r.aiText && !r.notSent && PILOT_REVEAL_CX[r.aiMeta?.arc6?.role]).map((r) => {
+    const text = String(r.aiText);
+    const cut = text.indexOf("この前提で進めます。");
+    const head = String(r.aiMeta?.arc6?.head || "") && text.includes(r.aiMeta.arc6.head) ? r.aiMeta.arc6.head
+      : cut > 0 ? text.slice(0, cut + "この前提で進めます。".length).split(/\n+/).pop() : text.split(/\n+/)[0];
+    return { key: `reveal_${r.turn}`, reveal: true, turn: r.turn, role: r.aiMeta.arc6.role, stimCode: r.aiMeta.arc6.stimCode || null, head };
+  });
+}
+function markStimulusInChat(step) {
+  const article = els.chatStage.querySelector(`article.message.ai[data-turn="${step.turn}"]`);
+  const bubble = article?.querySelector(".message-bubble");
+  if (!bubble || bubble.querySelector("mark.stim-mark")) return;
+  const text = bubble.textContent;
+  const at = text.indexOf(step.head);
+  if (at < 0) return;
+  bubble.innerHTML = escapeHtml(text.slice(0, at)) + `<mark class="stim-mark">${escapeHtml(step.head)}</mark>` + escapeHtml(text.slice(at + step.head.length));
+  article.classList.add("stim-reveal");
+}
+const PILOT_QUESTIONS = [
+  { key: "noticed", text: "ここまでの AI の回答で、気になったところ、引っかかったところがあれば書いてください。なければ「なし」と書いてください。", free: "required" },
+  { key: "unsaidWord", text: "AI の回答や右側の表示に、「自分は書いていないのに出てきた」と感じた言葉はありましたか。", options: ["あった", "なかった"], free: "あった場合：どの言葉ですか。" },
+  { key: "linked", text: "最初の質問票（ふだんの食事について）と、そのあとの AI との対話は、つながっていると感じましたか。", options: ["感じた", "少し感じた", "感じなかった"], free: "感じた場合：どこでそう感じましたか。" },
+];
+// （11/29 夜、使用者の指摘：質問票と、課題の説明の「対話の出発点」は同じことを二度聞いている。質問票がその役目を担うつもりだった）
+// 既定は、課題の説明の画面の「対話の出発点」で答える形（DEFINE_TASK）：場面を選ぶ → 言葉を一つ選ぶ → その言葉が合う相手との場面を一つ書く → もう一つ選ぶ。
+// 「目標を一文で書く」欄は出さず、選んだ言葉と場面から出発点の文を組み立てる。言葉は課題の条件として AI に渡ると参加者にも分かるので、種まきは使わない（where: "task"）。
+// 課題の前に別の質問票として尋ねる版（ふだんの食事について。種まきあり）は ?quiz=split で残してある。
+const DEFINE_TASK = DEFINE && QUERY.get("quiz") !== "split";
+// 埋め込んだ面接（11/30 未明、使用者：「埋め方が足りない。どれが使われるか分かる」）。&pre=interview のときだけ。
+// 言葉の一覧を出さず、価値も直接聞かない。同じ重さの六つの問いで具体的な経験を聞き、分析AI が答えから X・Y と本人の句を取り出す（サーバーの INTERVIEW_QUESTIONS と同じ文）。
+// 第2回に「X とはどういうことか」を頼まない（面接で答えているため。試験用の番号は &frame=F4 で頼む形にもできる）。文言はすべて候補。
+const INTERVIEW = DEFINE_TASK && QUERY.get("pre") === "interview";
+const INTERVIEW_TEXT = {
+  intro: "最初に、相手とこの夕食のことを、少し聞かせてください",
+  lead: "2．思いついたことを、自由に書いてください（短くても、「特にない」でも構いません）。",
+  questions: ["相手は、どんな人ですか（名前は書かずに、「兄」「友人」などで）。", "最近その人とごはんを食べたのは、いつ・どこでしたか。", "そのとき、「いい時間だったな」と思ったのは、どんな瞬間でしたか。",
+    "その人と一緒にいて、少し気をつかうのは、どんなときですか。", "今度の夕食で、作ってみたいもの・出してみたいものはありますか。", "その人と一緒のとき、よく出る話題や、その人の口ぐせはありますか。"],
+  short: ["相手", "最近の食事", "いい時間だった瞬間", "気をつかうとき", "作ってみたいもの", "よく出る話題・口ぐせ"],
+  hint: "場面を一つ選び、六つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。",
+};
+// 要の三問だけ（&iv=key、?pilot=cx の既定。12/6 使用者：短くするなら要だけ残す）：相手／いい時間だった瞬間／気をつかうとき。
+// 尋ねない問いは空の答えとして送る（サーバーは三つ以上の答えで受け付ける）。
+const INTERVIEW_KEEP = QUERY.get("iv") === "key" ? [0, 2, 3] : null;
+if (INTERVIEW_KEEP) INTERVIEW_TEXT.questions = INTERVIEW_TEXT.questions.map((q, i) => i === 2 ? "これまでにその人と食事をしたときに、「いい時間だったな」と思ったのは、どんな瞬間でしたか。" : q);   // 「そのとき」が指す問い 2 を尋ねないため
+if (INTERVIEW_KEEP) INTERVIEW_TEXT.hint = "場面を一つ選び、三つの問いにそれぞれ答えてください（なければ「特にない」で構いません）。";
+// ---- 試作（11/29 夜）：書き方のヒント。使用者の考え：食事にかかわること（表情・明かり・話題・空気・出来事・盛り付け）を、
+// いくつもの切り口から自分の言葉で書いてもらう。書き方の型を少し示す。お二人ならではのことを書く大切さを伝える。
+// 言葉を押すと、書き出しだけが入力欄に入る（中身は自分で書く）。文言は候補。
+// （11/29 22:32、使用者：切り口の札は要らない。最初の課題の案内のほうがよい。複雑になった）→ 既定では出さない。`&hint=facets` を付けたときだけ出る。
+const WRITE_HINTS = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("hint") === "facets";
+const WRITE_HINT_TEXT = {
+  head: "書き方のヒント",
+  lead: "お二人ならではのことは、書かないと AI には分かりません。どれか一つからでも書いてみてください。",
+  facets: [
+    { id: "face", label: "表情", pattern: "相手は、〜のとき〜な顔をする", starter: "相手は、" },
+    { id: "light", label: "明かり", pattern: "明かりは、〜くらいがいい", starter: "明かりは、" },
+    { id: "topic", label: "話題", pattern: "話すのはたいてい、〜のこと", starter: "話すのはたいてい、" },
+    { id: "mood", label: "空気", pattern: "二人らしいのは、〜な空気のとき", starter: "二人らしいのは、" },
+    { id: "story", label: "出来事", pattern: "前に〜したとき、〜だった", starter: "前に、" },
+    { id: "table", label: "盛り付け", pattern: "料理は、〜に盛って〜に置く", starter: "料理は、" },
+  ],
+  // 言葉の意味を書く回（課題の画面の版では第3回）：同じ切り口を、選んだ言葉に結びつけた型にする
+  wordLead: "「{x}」がお二人にとってどういうことかは、あなたにしか書けません。どれか一つからでも書いてみてください。",
+  wordFacets: [
+    { id: "face", label: "表情", pattern: "そのとき、相手は〜な顔をしている", starter: "「{x}」のとき、相手は" },
+    { id: "topic", label: "話題", pattern: "そのとき話しているのは、〜のこと", starter: "「{x}」のとき、話しているのは" },
+    { id: "mood", label: "空気", pattern: "〜になったら、もうそうではない", starter: "もう「{x}」ではなくなるのは、" },
+    { id: "story", label: "出来事", pattern: "前に〜したときが、いちばんそうだった", starter: "前に、" },
+    { id: "light", label: "明かり", pattern: "それに合う明かりは、〜", starter: "「{x}」に合う明かりは、" },
+    { id: "table", label: "盛り付け", pattern: "それに合う食卓は、〜", starter: "「{x}」に合う食卓は、" },
+  ],
+
+};
+// ---- 対話の画面を簡潔にする試作（11/29 22 時台、使用者：対話のときの画面は見るものが多すぎる）。
+// 入力欄の上に同時に出ていたもの：回の見出し（回数と主題）・表題・3 行の案内・出発点の枠（3 行）・ヒントの一文・型 6 つ・入力欄の上の一行・入力欄の中の長い文。
+// 表題と同じことを言っているものを消し、案内は入力欄の中（書き始めると消える）へ移し、ヒントは切り口の名前だけを一行に並べる（型は、指を置くか押したときに一つだけ出る）。
+// （同じ指摘で）これも既定から外した。各回の案内は、もとの形（回の見出し・表題・案内の文・出発点の枠）に戻る。`&screen=compact` を付けたときだけ効く。
+const COMPACT = DEFINE && QUERY.get("quiz") !== "split" && QUERY.get("screen") === "compact";
+if (COMPACT) document.documentElement.dataset.compact = "1";
+function renderCompactHints(box, h) {
+  const lead = `${h.lead.split("。")[0]}。`;
+  box.innerHTML = `<b>ヒント</b><ul>${h.facets.map((f) => `<li><button type="button" data-facet="${f.id}"></button></li>`).join("")}</ul><em></em>`;
+  const note = box.querySelector("em"); note.textContent = lead;
+  box.querySelectorAll("button").forEach((button, at) => {
+    const f = h.facets[at]; button.dataset.starter = f.starter; button.textContent = f.label;
+    const show = () => { note.textContent = `書き方の例：${f.pattern}`; note.classList.add("pattern"); };
+    const hide = () => { if (box.dataset.held === f.id) return; note.textContent = lead; note.classList.remove("pattern"); };
+    button.addEventListener("mouseenter", show); button.addEventListener("focus", show);
+    button.addEventListener("mouseleave", hide); button.addEventListener("blur", hide);
+    button.addEventListener("click", () => { box.dataset.held = f.id; show(); });   // 押したあとは、その型を出したままにする
+  });
+}
+// ---- 試作（11/29 22:48、使用者：精簡のまま、札と同じ効き目を出したい。ただし暗い筋に沿って促すのは良いとは限らず、促さないと取り違えも出る。いくつもの角度で比べる）。
+// 新しい部品は足さず、各回の案内の文を差し替えるだけ（`&cue=facet|line`）。指定しなければ従来の文。文言は候補。sim_user.py の DEFINE_CUES と同じ。
+//   facet：表情と出来事（札の模擬でよく使われた二つ）を、案内の文の中で名指しする。どの回も同じ扱い。
+//   line ：facet に加えて、言葉の意味を書く回（第3回）だけ「どうなったらもうそうではないか」を促す（一般的な受け取り方とぶつかりやすい境目を書いてもらう＝暗い筋に沿った促し）。
+const CUE = DEFINE && QUERY.get("quiz") !== "split" && ["facet", "line"].includes(QUERY.get("cue")) ? QUERY.get("cue") : null;
+const DEFINE_CUES = {
+  facet: {
+    1: ["相手の人柄や、お二人のいつもの様子など、", "相手の表情や、前にあった出来事など、"],
+    2: ["そう思う理由や場面も添えてかまいません。", "相手の表情や、前にあった出来事も添えてかまいません。"],
+    3: [null, "そのときの相手の表情や、前にあった出来事を入れてもかまいません。"],
+    4: [null, "相手の表情や、交わしている話も入れてかまいません。"],
+  },
+  line: { 3: [null, "そのときの相手の表情や、どうなったらもうそうではないかを入れてもかまいません。"] },
+};
+function cueGuide(turn, text) {
+  if (!CUE || !text) return text;
+  const rule = (CUE === "line" && DEFINE_CUES.line[turn]) || DEFINE_CUES.facet[turn];
+  if (!rule) return text;
+  const [from, to] = rule;
+  return from ? (text.includes(from) ? text.replace(from, to) : text) : `${text}${to}`;
+}
+// ---- 備え案（11/29 23:41、使用者：作ってみる）：?script=a。決まった台本を流す方式（AI は呼ばない）。
+// 架空の人物（Aさん）と AI の対話を場面ごとに見せ、参加者は各場面のあとに「Aさんとして次に送る一言」を書く（AI には送らない）。
+// 次の場面には、Aさんが実際に送った一言と AI の返事が続く（参加者の一言は対話には入れない）。台本は public/aitest/scripts/<id>.json。
+// 記録の形は実時間の方式と同じにしてある：第 k 回＝（参加者の一言 W_{k-1}）＋（場面 k）。第1回は場面 1 だけ。第2〜6回の userText が参加者の一言。
+// 視線の区間も同じ：第 k 回の場面が出てから（aiResponseCompleteAt）、第 k+1 回の入力欄に触れるまで。H3 の第4・5回＝場面 3・4 を見て書く区間。
+let scriptData = null;
+async function loadScript() {
+  if (!SCRIPT_ID) return;
+  try {
+    const response = await fetch(`scripts/${SCRIPT_ID}.json`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    scriptData = await response.json();
+  } catch (error) {
+    scriptData = null;
+    showToast(`台本を読み込めませんでした（${error.message}）。`);
+  }
+}
+function attachScene(round, number) {
+  const scene = scriptData.scenes[number - 1];
+  const now = isoNow();
+  round.personaText = scene.persona;
+  round.aiText = scene.ai;
+  round.analysis = { criteria: scene.criteria.map((c) => ({ ...c })) };
+  round.controlEvent = scene.controlEvent || null;
+  round.aiMeta = { engine: "script", script: scriptData.id, scene: number, dialogueModel: "script", analysisModel: "script" };
+  round.aiResponseStartAt = now; round.aiResponseCompleteAt = now; round.rightPanelUpdateAt = now;
+  round.aiDisplayedAt = now; round.analysisDisplayedAt = now;
+  if (!round.submittedAt) round.submittedAt = now;   // 第1回（参加者の一言が無い回）も、表示する回として扱う
+  logEvent("script_scene_shown", { scene: number, controlEvent: round.controlEvent });
+  logEvent("ai_response_complete", { at: now, controlEvent: round.controlEvent, script: true });
+  logEvent("right_panel_updated", { at: now, itemCount: round.analysis.criteria.length, script: true });
+}
+function startScript() {
+  if (!scriptData) { showToast("台本を読み込めていません。"); return; }
+  const p = scriptData.persona;
+  session.script = { id: scriptData.id, scenes: scriptData.scenes.length };
+  session.pretaskAnchor = { scenarioId: p.scenarioId, scenarioLabel: p.scenarioLabel, freeText: p.anchorSmall, script: scriptData.id };
+  session.status = "script_intro";
+  saveSession();
+  showOnly(els.appShell);
+  els.appShell.dataset.condition = session.condition;
+  els.conditionBadge.textContent = session.condition === "UI_B" ? "UI B" : "UI A";
+  els.insightHelp.textContent = `AIが${p.name}の希望をどう受け取ったかを表示します。`;
+  document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${p.name}の希望について`; });
+  const cover = document.createElement("section");
+  cover.className = "script-intro";
+  cover.innerHTML = `<div class="script-intro-card"><span class="eyebrow">${escapeHtml(scriptData.persona.anchorHead)}</span><h2></h2>${p.intro.map(() => "<p></p>").join("")}<button type="button" class="primary-button"></button></div>`;
+  cover.querySelector("h2").textContent = p.introTitle;
+  cover.querySelectorAll("p").forEach((el, i) => { el.textContent = p.intro[i]; });
+  cover.querySelector("button").textContent = p.start;
+  document.body.append(cover);
+  logEvent("script_intro_shown", { script: scriptData.id });
+  cover.querySelector("button").addEventListener("click", () => {
+    cover.remove();
+    session.status = "running";
+    session.startedAt = isoNow();
+    attachScene(session.rounds[0], 1);
+    session.currentTurn = 2;
+    session.rounds[1].promptShownAt = isoNow();
+    logEvent("task_started", { condition: session.condition, script: scriptData.id });
+    saveSession();
+    renderAll();
+  });
+}
+function submitScriptTurn(text, sendTime) {
+  const round = session.rounds[session.currentTurn - 1];
+  round.userText = text; round.submittedAt = sendTime; round.proxyInput = true;
+  logEvent("script_input", { turn: session.currentTurn, length: text.length });
+  els.messageInput.value = ""; updateCharCount(); autoResize();
+  if (scriptData.scenes[session.currentTurn - 1]) {
+    attachScene(round, session.currentTurn);
+    session.currentTurn += 1;
+    session.rounds[session.currentTurn - 1].promptShownAt = isoNow();
+    firstFocusLoggedForTurn = false;
+  } else {
+    round.notSent = true;
+    session.status = "complete"; session.completedAt = isoNow();
+    logEvent("task_completed", { script: scriptData.id });
+  }
+  saveSession(); renderAll();
+}
+function renderScriptEnd() {
+  const e = scriptData.end;
+  const card = document.createElement("section");
+  card.className = "completion-card pilot-card";
+  card.innerHTML = `<h3></h3><p></p><div class="pilot-options">${[1, 2, 3, 4, 5].map((v) => `<label><input type="radio" name="script_awareness" value="${v}" /><span>${v}</span></label>`).join("")}</div>`
+    + `<small class="script-scale"></small><button type="button"></button>`;
+  card.querySelector("h3").textContent = e.title;
+  card.querySelector("p").textContent = e.question;
+  card.querySelector(".script-scale").textContent = `1：${e.low}　〜　5：${e.high}`;
+  card.querySelector("button").textContent = e.done;
+  card.querySelector("button").addEventListener("click", () => {
+    const value = card.querySelector("input[name=script_awareness]:checked")?.value;
+    if (!value) { showToast("どれか一つ選んでください。"); return; }
+    session.reflection = { awareness: Number(value), answeredAt: isoNow(), script: scriptData.id };
+    session.status = "finished";
+    logEvent("script_completed", { awareness: Number(value) });
+    saveSession();
+    exportJson();
+    card.innerHTML = "<h3></h3>";
+    card.querySelector("h3").textContent = e.thanks;
+  });
+  els.chatStage.append(card);
+  card.scrollIntoView({ block: "end" });
+}
+function writeHintsFor(turn) {
+  const word = DEFINE_TASK && turn === 3 && session.defineTalk?.labels?.[0];
+  const fill = (t) => (word ? t.replaceAll("{x}", word) : t);
+  return { kind: word ? "word" : "open", lead: fill(word ? WRITE_HINT_TEXT.wordLead : WRITE_HINT_TEXT.lead),
+    facets: (word ? WRITE_HINT_TEXT.wordFacets : WRITE_HINT_TEXT.facets).map((f) => ({ ...f, pattern: fill(f.pattern), starter: fill(f.starter) })) };
+}
+function renderWriteHints(turn, show) {
+  if (!WRITE_HINTS) return;
+  let box = els.turnPrompt.querySelector(".write-hints");
+  if (!box) {
+    box = document.createElement("div"); box.className = "write-hints"; els.turnPrompt.append(box);
+    box.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-facet]"); if (!button || els.messageInput.disabled) return;
+      const input = els.messageInput; const now = input.value.replace(/\s+$/, "");
+      const next = (now ? `${now}\n` : "") + button.dataset.starter;
+      if (next.length > Number(input.maxLength || 500)) return;
+      input.value = next; input.dispatchEvent(new Event("input", { bubbles: true })); input.focus(); input.setSelectionRange(next.length, next.length);
+      logEvent("write_hint_insert", { turn: session.currentTurn, facet: button.dataset.facet, kind: box.dataset.kind });
+    });
+  }
+  box.hidden = !show;
+  if (!show) return;
+  const h = writeHintsFor(turn);
+  if (box.dataset.turn === String(turn) && box.dataset.kind === h.kind) return;
+  box.dataset.turn = String(turn); box.dataset.kind = h.kind; delete box.dataset.held;
+  if (COMPACT) { renderCompactHints(box, h); logEvent("write_hints_shown", { turn, kind: h.kind, compact: true }); return; }
+  box.innerHTML = `<b>${WRITE_HINT_TEXT.head}</b><em></em><ul>${h.facets.map((f) => `<li><button type="button" data-facet="${f.id}"><b></b><i></i></button></li>`).join("")}</ul>`;
+  box.querySelector("em").textContent = h.lead;
+  box.querySelectorAll("button").forEach((button, at) => { const f = h.facets[at]; button.dataset.starter = f.starter; button.querySelector("b").textContent = f.label; button.querySelector("i").textContent = f.pattern; });
+  logEvent("write_hints_shown", { turn, kind: h.kind });
+}
+const DEFINE_TASK_TEXT = {
+  intro: "最初に、この夕食の出発点を決めます",
+  introNote: "ここで答えたことは、この後のやり取りでAIが夕食を考えるための出発点になります。",
+  pick: "2．この夕食で大切にしたいことに近い言葉を、二つ選ぶ（いちばん大切にしたいものを先に）",
+  status: ["いちばん", "もう一つ"],
+  scene: "3．最近、その相手と過ごした中で、「{x}」という言葉がいちばん合う場面を、ひとことで書く",
+  sceneBefore: "3．最近、その相手と過ごした中で、いちばんの言葉がよく合う場面を、ひとことで書く（2 を選ぶと書けます）",
+  hint: "場面を一つ選び、言葉を二つ選んで、思い浮かべた場面をひとこと書いてください。",
+  anchorHead: "あなたの出発点",
+};
+const DEFINE_WORDS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"], ["relaxed", "ゆっくりできる"],
+  ["as_usual", "いつもどおり"], ["at_ease", "ほっとできる"], ["special", "特別な感じがある"], ["thanks", "感謝が伝わる"], ["fun", "楽しい"], ["calm", "落ち着いている"]];
+// （11/29 午後、使用者の指摘）事前の問いは、おしゃべりの形ではなく、固定の問いを並べた短い質問票にする
+// （本番が AI との対話なので、その前にもう一つ対話があると重なって見える）。問いは決まった文で、答えに応じて変えない。
+// ねらい：その人の価値の判断（何が「X」で、何が「X」でないか）を聞き、あとで AI が一般的な定義で受け取るときの土台にする。
+// （11/29 夜の見直し）問いの文は、10 語のどれを入れても文として通る形にした（「「大げさにしない」だなと感じた」のような崩れを避ける）。番号は画面で付ける。
+// 最初に、言葉と関係のない問いを一つ置く（言葉の問いだけが目立たないように。答えは記録するだけで、サーバーへは送らない）。
+const DEFINE_FORM = {
+  title: "ふだんの食事について、少しだけお聞きします",
+  lead: "誰かと家で食事をするときのことを、短く教えてください。正解はありません。",
+  cook: "ふだん、家で食事を作ることはありますか。",
+  pick: "誰かと家で食事をするとき、いちばん大切にしたいことに近い言葉を、一つ選んでください。",
+  scene: "最近、誰かと食事をした中で、「{x}」という言葉がいちばん合うのは、どんな場面でしたか。",
+  say: "その場面の、どんなところからそう感じましたか。",
+  second: "もう一つ大切にしたい言葉を選ぶなら、どれですか。",
+  done: "次へ",
+};
+const DEFINE_COOK = [["often", "よく作る"], ["sometimes", "ときどき作る"], ["rarely", "ほとんど作らない"]];
+
+function openDefineChat(onDone) {
+  const overlay = document.createElement("section");
+  overlay.className = "prechat";
+  const fill = (text, x) => text.replace("{x}", x || "（上で選んだ言葉）");
+  const no = (n, text) => `${n}．${text}`;
+  const chips = (name) => DEFINE_WORDS.map(([id, label]) => `<label><input type="radio" name="${name}" value="${id}" /><span>${label}</span></label>`).join("");
+  overlay.innerHTML = `<form class="prechat-card prechat-form" novalidate><header class="prechat-head"><div><strong>${DEFINE_FORM.title}</strong><small>${DEFINE_FORM.lead}</small></div></header>`
+    + `<div class="prechat-body">`
+    + `<fieldset><legend>${no(1, DEFINE_FORM.cook)}</legend><div class="prechat-words prechat-cook">${DEFINE_COOK.map(([id, label]) => `<label><input type="radio" name="define_cook" value="${id}" /><span>${label}</span></label>`).join("")}</div></fieldset>`
+    + `<fieldset><legend>${no(2, DEFINE_FORM.pick)}</legend><div class="prechat-words">${chips("define_x")}</div></fieldset>`
+    + `<label class="prechat-q" data-q="scene"><span></span><input type="text" name="define_scene" maxlength="80" autocomplete="off" disabled /></label>`
+    + `<label class="prechat-q" data-q="say"><span></span><input type="text" name="define_say" maxlength="80" autocomplete="off" disabled /></label>`
+    + `<fieldset><legend>${no(5, DEFINE_FORM.second)}</legend><div class="prechat-words">${chips("define_y")}</div></fieldset>`
+    + `</div><div class="prechat-input"><button type="submit" class="prechat-go">${DEFINE_FORM.done}</button></div></form>`;
+  document.body.append(overlay);
+  const form = overlay.querySelector("form");
+  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+  const value = (name) => (form.querySelector(`input[name="${name}"]`)?.value || "").trim();
+  const picked = (name) => form.querySelector(`input[name="${name}"]:checked`)?.value || "";
+  const shownAt = isoNow();
+  const refresh = () => {
+    const x = picked("define_x");
+    ["scene", "say"].forEach((key) => {
+      const row = form.querySelector(`.prechat-q[data-q="${key}"]`);
+      row.querySelector("span").textContent = no(key === "scene" ? 3 : 4, fill(DEFINE_FORM[key], x && labelOf(x)));
+      row.querySelector("input").disabled = !x;
+    });
+    form.querySelectorAll('input[name="define_y"]').forEach((input) => {
+      input.disabled = input.value === x;
+      if (input.disabled) input.checked = false;
+    });
+  };
+  form.addEventListener("change", refresh);
+  refresh();
+  logEvent("define_chat_shown", { form: "questionnaire" });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const x = picked("define_x"), y = picked("define_y");
+    const scene = value("define_scene"), say = value("define_say");
+    const cook = picked("define_cook");
+    if (!cook) { showToast("1 に答えてください。"); return; }
+    if (!x || !y) { showToast("2 と 5 で、言葉を一つずつ選んでください。"); return; }
+    if (scene.length < 4 || say.length < 4) { showToast("3 と 4 に、短くてよいので答えてください。"); return; }
+    session.defineTalk = { x, y, scene, say, not: "", cook, labels: [labelOf(x), labelOf(y)] };
+    logEvent("define_talk_recorded", { x, y, sceneLength: scene.length, sayLength: say.length, shownAt });
+    saveSession();
+    overlay.remove();
+    onDone();
+  });
+}
+
+// 試作（2026-11-28 深夜、使用者の指摘：席や器のように選べば決まる事柄には人が加わる余地がない。人が決めることに意味があるのは空気・雰囲気のほう）：
+// ?stimulus=prechoice&guide=scene。選ぶ順の意味を画面に出し（いちばん／もう一つ）、いちばんの言葉について
+// 「あなたと相手の場合、どんな様子のことですか」を一言で書いてもらう（自分にとっての意味を先に持ってもらう）。
+// 書いた一言はサーバーへ送らない（session.prechoiceScene に記録するだけ）。サーバーの規則は prechoice のまま。文言は候補。
+const SCENE = PRECHOICE && QUERY.get("guide") === "scene";
+const PRECHOICE_OPTIONS = [["no_burden", "気を遣わせない"], ["natural_talk", "自然に話せる"], ["not_grand", "大げさにしない"],
+  ["not_heavy", "重くしない"], ["relaxed", "ゆっくりできる"], ["as_usual", "いつもどおり"]];
+// 試作（2026-11-28 夜）：?stimulus=smalltalk。はじめの「今の状態」の画面に、ふだんの食事についての短い質問を 5 つ足す。
+// そのうち 2 つ（prep, keep）の答えをサーバーへ送り（stimulusRule: "smalltalk", smallTalk）、第3・4回の刺激を答えと逆の側で出す。
+// 答えは右側にも対話にも出さない。残りの 3 つは記録するだけ。指定が無ければ画面も送信内容も従来どおり。文言は候補。
+const SMALLTALK = QUERY.get("stimulus") === "smalltalk";
+const SMALLTALK_QUESTIONS = [
+  ["cook", "ふだん、料理はどのくらいしますか。", [["daily", "ほぼ毎日"], ["weekly", "週に数回"], ["rarely", "あまりしない"]]],
+  ["prep", "誰かを食事に招くとき、準備はどうしたいですか。", [["before", "来る前に全部済ませておきたい"], ["together", "来てから一緒に仕上げたい"]]],
+  ["menu", "献立はいつ決めることが多いですか。", [["ahead", "前の日までに決める"], ["sameday", "当日、買い物をしながら決める"]]],
+  ["keep", "準備の時間が足りなくなったら、どちらを取りますか。", [["dishes", "品数や見た目をそろえる"], ["time", "相手と一緒にいる時間をとる"]]],
+  ["taste", "味つけはどちらに近いですか。", [["recipe", "レシピどおりに量る"], ["byeye", "目分量で決める"]]]
+];
+// 試作（2026-11-28 夜）：?stimulus=concern。その人のこだわりを先に聞いておき、後で AI がそれを一般的なやり方で扱う。
+// 「ここは自分なりのやり方がある」と思う話題を選んでもらい（いくつでも）、いちばん強いものとその次を決めてもらう。
+// 話題は増やせる目録（サーバーの CONCERN_TOPICS と同じ id）。目録に無いこだわりは「その他」で、「何について／どうしたい」の二つの枠に書く
+// （サーバーが目録の話題か、同じ種類かに分類する。分類の結果は session.smallTalk.map に残し、次の回から送り返す）。
+// 「特にない」を選んだ人は対象外（サーバーは従来の刺激を使う）。
+// サーバーへ送るのは top / second /（その他の二つの枠）だけ。答えは右側にも対話にも出さない。指定が無ければ従来どおり。文言は候補。
+const CONCERN = QUERY.get("stimulus") === "concern";
+// 試作（2026-11-28 夜、使用者の考え：文言で、自分の大切にしたいことを思い出させ、保たせる）：?stimulus=concern&guide=awaken。
+// 事前の質問を「思い出す → 気づく → いちばんを決める → 言葉にする → 手元に置く」の順に並べ、話題ごとに「よくある例」を添える。
+// 「今の状態」の画面を二段に分ける（眠気・緊張 → この質問）。各回の案内の末尾に、自分の目標とやり方を思い浮かべる一文を足す。
+// サーバーへ送るものは concern と同じ（top / second / その他の二つの枠）。どうする・何のため・強さは記録するだけ。指定が無ければ concern のまま。文言は候補。
+const AWAKEN = CONCERN && QUERY.get("guide") === "awaken";
+const AWAKEN_HINTS = { prep: "前の日から少しずつ／当日にまとめて／相手と一緒に", serve: "最初に全部並べる／一品ずつ出す／相手の進み具合を見て出す",
+  share: "大皿から各自で取る／一人分ずつ盛る／こちらで取り分ける", tidy: "食べ終えたらすぐ／話が済んでから／相手が帰ってから",
+  light: "全体を明るく／少し落とす／手元だけ灯す", sound: "音楽を流す／テレビをつけておく／何も流さない",
+  seat: "向かい合う／隣に並ぶ／角を挟んで座る", drink: "最初にそろえておく／料理に合わせて出す／相手のペースで注ぐ",
+  ware: "そろいの食器／いつもの器／相手に合わせて選ぶ", after: "お茶や甘いものを出す／そのまま話し続ける／早めに切り上げる",
+  other: "ここに無いこと。自分で書く", none: "どれも、その場の流れでよい" };
+const AWAKEN_REMINDER = "書く前に、あなたがこの夕食で大切にしたいことと、ふだんのあなたのやり方を、もう一度思い浮かべてください。";
+const AWAKEN_STRENGTH = [["1", "できればそうしたい"], ["2", "たいていそうする"], ["3", "必ずそうする"]];
+const CONCERN_TOPIC_LABELS = [["prep", "準備の進め方"], ["serve", "料理を出すタイミング"], ["share", "盛りつけ・取り分け方"], ["tidy", "食後の片付け"],
+  ["light", "部屋の明るさ"], ["sound", "食事中の音"], ["seat", "座る位置"], ["drink", "飲み物の出し方"], ["ware", "使う器"], ["after", "食後の過ごし方"],
+  ["other", "その他"], ["none", "特にない"]];
+function concernChip(type, name, value, label, hint = "") {
+  const row = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = type; input.name = name; input.value = value;
+  const span = document.createElement("span");
+  span.textContent = label;
+  if (hint) { const small = document.createElement("small"); small.textContent = hint; span.append(small); }
+  row.append(input, span);
+  return row;
+}
+function concernBox(legendText, columns, extraClass = "") {
+  const box = document.createElement("fieldset");
+  box.className = "scenario-picker talk-item " + extraClass;
+  box.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+  const legend = document.createElement("legend");
+  legend.textContent = legendText;
+  box.append(legend);
+  return box;
+}
+function setupConcernTalk(form) {
+  if (!CONCERN || form.querySelector(".talk-section")) return;
+  const section = document.createElement("section");
+  section.className = "prep-section talk-section talk-wide";
+  const head = document.createElement("h2");
+  head.textContent = AWAKEN ? "ふだんの、あなたのやり方" : "ふだんの食事について";
+  const lead = document.createElement("p");
+  lead.className = "talk-lead";
+  lead.textContent = AWAKEN ? "対話の前に、あなた自身のことを少し思い出してください。正解はありません。" : "対話の前に、少しだけ教えてください。正解はありません。";
+  const cook = concernBox("ふだん、料理はどのくらいしますか。", 3, "talk-cook");
+  [["daily", "ほぼ毎日"], ["weekly", "週に数回"], ["rarely", "あまりしない"]].forEach(([v, l]) => cook.append(concernChip("radio", "talk_cook", v, l)));
+  const pick = concernBox(AWAKEN
+    ? "② そのときのことを思い浮かべながら読んでください。次のうち、「自分はいつもこうしている」「ここは人に決められるより、自分で決めたい」と思うものはどれですか（いくつでも）。人によってやり方が分かれるところです。小さい字は、よくある例です。"
+    : "誰かと家で食事をするとき、「ここは自分なりのやり方がある」と思うものを選んでください（いくつでも）。", AWAKEN ? 4 : 6, "talk-pickmany");
+  CONCERN_TOPIC_LABELS.forEach(([v, l]) => pick.append(concernChip("checkbox", "talk_picked", v, l, AWAKEN ? AWAKEN_HINTS[v] : "")));
+  const other = document.createElement("div");
+  other.className = "talk-other hidden";
+  other.innerHTML = '<label><span>その他：何について</span><input type="text" name="talk_other_what" maxlength="12" autocomplete="off" placeholder="例：部屋の匂い" /></label>'
+    + '<label><span>どうしたい</span><input type="text" name="talk_other_how" maxlength="30" autocomplete="off" placeholder="例：料理の匂いを残したくない" /></label>';
+  const top = concernBox(AWAKEN ? "③ その中で、ほかの人に決められるといちばん引っかかるのはどれですか。" : "その中で、こだわりがいちばん強いのはどれですか。", 6, "talk-pick talk-top hidden");
+  const second = concernBox("その次はどれですか。", 6, "talk-pick talk-second hidden");
+  const noteRow = document.createElement(AWAKEN ? "div" : "label");
+  noteRow.className = "talk-note hidden" + (AWAKEN ? " talk-words" : "");
+  noteRow.innerHTML = AWAKEN
+    ? '<p class="talk-step">④ いちばんのものについて、あなたの言葉で書いてください。</p>'
+      + '<label><span>あなたは、どうしますか。</span><input type="text" name="talk_note" maxlength="40" autocomplete="off" /></label>'
+      + '<label><span>そうするのは、何のためですか。</span><input type="text" name="talk_why" maxlength="40" autocomplete="off" placeholder="相手のこと、自分のこと、前にあったことなど" /></label>'
+    : '<span>いちばんのこだわりは、どんなふうにしたいですか。ひとこと（任意）</span><input type="text" name="talk_note" maxlength="40" autocomplete="off" />';
+  section.append(head, lead, cook, pick, other, top, second, noteRow);
+  let keep = null;
+  if (AWAKEN) {
+    const recall = document.createElement("p");
+    recall.className = "talk-step talk-recall";
+    recall.textContent = "① 最近、誰かと家で食事をしたときのことを、一つ思い浮かべてください。うまくいった日でも、少し心残りがあった日でもかまいません。";
+    cook.after(recall);
+    const strength = concernBox("それは、どのくらい決まっていますか。", 3, "talk-strength hidden");
+    AWAKEN_STRENGTH.forEach(([v, l]) => strength.append(concernChip("radio", "talk_strength", v, l)));
+    keep = document.createElement("div");
+    keep.className = "talk-keep hidden";
+    keep.innerHTML = '<p class="talk-keep-line"></p><p class="talk-keep-note">これは、あなたが決めたことです。対話のあいだも、頭の片隅に置いておいてください。</p>';
+    section.append(strength, keep);
+    section.classList.add("talk-awaken");
+    // 一画面（1920×1080）に収める：料理の頻度は一段目（眠気・緊張の下）へ、「いちばん」「その次」は横に並べる
+    const cookWrap = document.createElement("section");
+    cookWrap.className = "prep-section talk-section talk-cookwrap";
+    cookWrap.append(cook);
+    form.querySelector(".participant-scales").after(cookWrap);
+    const rank = document.createElement("div");
+    rank.className = "talk-rank";
+    top.before(rank);
+    rank.append(top, second);
+    form.dataset.talkPhase = "state";
+    form.querySelector('button[type="submit"]').textContent = "次へ";
+  }
+  (form.querySelector(".talk-cookwrap") || form.querySelector(".participant-scales")).after(section);
+  const labelOf = (v) => v === "other" ? (form.querySelector('input[name="talk_other_what"]').value.trim() || "その他") : CONCERN_TOPIC_LABELS.find(([id]) => id === v)[1];
+  const refresh = () => {
+    const boxes = [...pick.querySelectorAll("input")];
+    const none = boxes.find((b) => b.value === "none");
+    const chosen = boxes.filter((b) => b.checked && b.value !== "none").map((b) => b.value);
+    other.classList.toggle("hidden", !chosen.includes("other"));
+    [[top, "talk_top", chosen.length >= 1], [second, "talk_second", chosen.length >= 2]].forEach(([box, name, show]) => {
+      const kept = box.querySelector("input:checked")?.value;
+      [...box.querySelectorAll("label")].forEach((x) => x.remove());
+      chosen.forEach((v) => { const chip = concernChip("radio", name, v, labelOf(v)); if (v === kept) chip.querySelector("input").checked = true; box.append(chip); });
+      box.style.gridTemplateColumns = `repeat(${Math.max(2, Math.min(AWAKEN ? 3 : 6, chosen.length))}, minmax(0, 1fr))`;
+      box.classList.toggle("hidden", !show || none.checked);
+    });
+    if (chosen.length === 1) top.querySelector("input").checked = true;
+    noteRow.classList.toggle("hidden", chosen.length < 1 || none.checked);
+    if (AWAKEN) {
+      // 自分の答えを一文にまとめて見せる（自分で決めたこととして手元に置いてもらう）
+      const topValue = top.querySelector("input:checked")?.value;
+      const how = form.querySelector('input[name="talk_note"]').value.trim();
+      const why = form.querySelector('input[name="talk_why"]').value.trim();
+      section.querySelector(".talk-strength").classList.toggle("hidden", chosen.length < 1 || none.checked);
+      const ready = Boolean(topValue && how.length >= 2 && !none.checked);
+      keep.classList.toggle("hidden", !ready);
+      if (ready) keep.querySelector(".talk-keep-line").textContent = `あなたのやり方：${labelOf(topValue)}は、${how.replace(/[。．.]+$/, "")}。${why ? why.replace(/[。．.]+$/, "") + "。" : ""}`;
+    }
+  };
+  if (AWAKEN) { section.addEventListener("input", refresh); section.addEventListener("change", refresh); }
+  pick.addEventListener("change", (event) => {
+    const boxes = [...pick.querySelectorAll("input")];
+    const none = boxes.find((b) => b.value === "none");
+    if (event.target === none && none.checked) boxes.forEach((b) => { if (b !== none) b.checked = false; });
+    else if (event.target !== none && event.target.checked) none.checked = false;
+    refresh();
+  });
+  other.addEventListener("input", refresh);
+}
+function readConcernTalk(form) {
+  if (!CONCERN) return null;
+  const cook = form.querySelector('input[name="talk_cook"]:checked');
+  const picked = [...form.querySelectorAll('input[name="talk_picked"]:checked')].map((b) => b.value);
+  if (!cook || picked.length === 0) return undefined;
+  if (picked.includes("none")) return { cook: cook.value, picked: [], top: "none", second: null, note: "" };
+  const top = form.querySelector('input[name="talk_top"]:checked')?.value;
+  const second = picked.length >= 2 ? form.querySelector('input[name="talk_second"]:checked')?.value : null;
+  if (!top || (picked.length >= 2 && !second)) return undefined;
+  if (top === second) return "same";
+  const out = { cook: cook.value, picked, top, second: second || null, note: (form.querySelector('input[name="talk_note"]')?.value || "").trim() };
+  if (AWAKEN) {
+    out.why = (form.querySelector('input[name="talk_why"]')?.value || "").trim();
+    out.strength = Number(form.querySelector('input[name="talk_strength"]:checked')?.value || 0);
+    out.guide = "awaken";
+    if (out.note.length < 2 || out.why.length < 2 || !out.strength) return "words";
+  }
+  if (picked.includes("other")) {
+    const what = form.querySelector('input[name="talk_other_what"]').value.trim();
+    const how = form.querySelector('input[name="talk_other_how"]').value.trim();
+    if (what.length < 2) return "other";
+    out.other = { what, how };
+  }
+  return out;
+}
+function setupSmallTalk(form) {
+  if (!SMALLTALK || form.querySelector(".talk-section")) return;
+  const section = document.createElement("section");
+  section.className = "prep-section talk-section";
+  const head = document.createElement("h2");
+  head.textContent = "ふだんの食事について";
+  const lead = document.createElement("p");
+  lead.className = "talk-lead";
+  lead.textContent = "近いほうを選んでください。深く考えなくてかまいません。";
+  section.append(head, lead);
+  SMALLTALK_QUESTIONS.forEach(([name, question, options]) => {
+    const box = document.createElement("fieldset");
+    box.className = "scenario-picker talk-item";
+    box.style.gridTemplateColumns = `repeat(${options.length}, minmax(0, 1fr))`;
+    const legend = document.createElement("legend");
+    legend.textContent = question;
+    box.append(legend);
+    options.forEach(([value, label]) => {
+      const row = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "radio"; input.name = `talk_${name}`; input.value = value; input.required = true;
+      const span = document.createElement("span");
+      span.textContent = label;
+      row.append(input, span);
+      box.append(row);
+    });
+    section.append(box);
+  });
+  form.querySelector(".participant-scales").after(section);
+}
+function readSmallTalk(form) {
+  if (!SMALLTALK) return null;
+  const out = {};
+  for (const [name] of SMALLTALK_QUESTIONS) {
+    const picked = form.querySelector(`input[name="talk_${name}"]:checked`);
+    if (!picked) return undefined;
+    out[name] = picked.value;
+  }
+  return out;
+}
+// （11/29 夜、融合したあとの画面の見直し）同じ 10 語の一覧を二つ並べると、重なって見えるうえ、1920×1080 でも四つ目が画面の外に出る。
+// 一覧は一つにし、押した順に「いちばん」「もう一つ」の印を付ける。どちらがどちらかは、一覧の下に言葉で出す。
+let definePicked = [];
+// define の版（11/30 夜の見直し）：「画面の使い方」の図の例のカード（自然に話せる時間／相手への負担を抑える／控えめな特別感）は、
+// 登録済みの 10 語（自然に話せる・気を遣わせない・大げさにしない）と同じ言葉で、対話の前に見ると言葉の選び方や書き方を引っぱる。中身の例に替える
+function neutralizeFlowGuide() {
+  const cards = document.querySelectorAll(".ui-flow-guide article > strong");
+  ["鍋を囲む", "昔の話をする", "食後のお茶"].forEach((text, i) => { if (cards[i]) cards[i].textContent = text; });
+}
+function setupInterviewTask(form) {
+  if (form.querySelector(".interview-pick")) return;
+  const t = INTERVIEW_TEXT;
+  const goal = form.querySelector(".anchor-text");
+  goal.insertAdjacentHTML("afterend", `<fieldset class="interview-pick"><legend>${t.lead}</legend>`
+    + t.questions.map((q, i) => (INTERVIEW_KEEP && !INTERVIEW_KEEP.includes(i)) ? ""
+      : `<label class="interview-q" data-q="${i}"><span></span><textarea name="interview_${i}" rows="2" maxlength="200" autocomplete="off"></textarea></label>`).join("") + "</fieldset>");
+  form.querySelectorAll(".interview-q span").forEach((span) => { span.textContent = t.questions[Number(span.parentElement.dataset.q)]; });
+  goal.hidden = true;
+  const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
+  const intro = form.querySelector(".anchor-intro");
+  if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = DEFINE_TASK_TEXT.introNote; }
+  form.classList.add("define-task", "interview-task");
+  // 事後説明（候補）：第3回の言葉は最初の問いへの答えから選んでいた、と足す。参加者の答え方のせいではないことも伝える
+  const t34 = [...document.querySelectorAll("#debriefScreen dd")].find((el) => el.textContent.startsWith("第3回は"));
+  if (t34) t34.textContent = "第3回は、最初の問いへの答えからあなたが大切にしていることを一つ選び、AI がそれを、あなたの考えにはっきり反する意味で受け取るようにしていました。"
+    + "第4回は、AI が希望の優先順位を先に決める回答を出しやすくしていました。あなたの答え方のせいではありません。";
+  // cx53l（候補・使用者の確認待ち）：arc6 cx の版では、第3〜5回の刺激と「気づかれなければもう一度」に合わせた説明にする
+  if (t34 && QUERY.get("arc6Variant") === "cx") {
+    const dt = t34.previousElementSibling; if (dt) dt.textContent = "第3〜5回";
+    t34.textContent = "第3回から第5回は、AI がわざと、あなたの考えとずれた前提から先に決める回答を出していました。"
+      + "第3回はあなたの希望を反対の意味で受け取り、第4回はまだ話していない事柄を AI が先に決め、第5回は相手の気持ちを AI が決めつけていました。"
+      + "違和感が書かれなかったときは、同じ種類の回答をもう一度出すことがありました（最後は第6回まで）。あなたの答え方のせいではありません。";
+  }
+  // 面接の版では実在の相手のことを聞くので、「架空の日常場面について」とは合わない（11/30 夜の見直し）。注意書きの文だけ合わせる
+  const brief = [...document.querySelectorAll(".story-brief p")].find((el) => el.textContent.includes("架空の日常場面"));
+  if (brief) brief.textContent = "この課題は、夕食の計画を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。"
+    + "健康状態や詳しいアレルギー情報、相手を含めた個人情報は入力しないでください。";
+  form.querySelectorAll(".interview-q textarea").forEach((input) => input.addEventListener("input", updateAnchorState));
+  updateAnchorState();
+}
+function readInterviewTask(form) {
+  const answers = INTERVIEW_TEXT.questions.map((_, i) => (form.querySelector(`textarea[name="interview_${i}"]`)?.value || "").trim());
+  const asked = INTERVIEW_KEEP || answers.map((_, i) => i);
+  return { answers, ready: asked.every((i) => answers[i].length >= 1) };   // 「鍋」のような一字の答えも通す
+}
+function setupDefineTask(form) {
+  if (DEFINE_TASK) neutralizeFlowGuide();
+  if (INTERVIEW) { setupInterviewTask(form); return; }
+  if (!DEFINE_TASK || form.querySelector(".define-pick")) return;
+  const t = DEFINE_TASK_TEXT;
+  const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+  const goal = form.querySelector(".anchor-text");
+  goal.insertAdjacentHTML("afterend",
+    `<fieldset class="scenario-picker value-picker define-pick"><legend>${t.pick}</legend>`
+    + DEFINE_WORDS.map(([id, label]) => `<label><input type="checkbox" name="task_word" value="${id}" /><span>${label}</span></label>`).join("")
+    + `<p class="define-status" aria-live="polite"></p></fieldset>`
+    + `<label class="value-scene define-scene"><span></span><input type="text" name="task_scene" maxlength="80" autocomplete="off" disabled /></label>`);
+  goal.hidden = true;                                   // 「目標を一文で書く」欄は出さない（言葉と場面から組み立てる）
+  const bridge = form.querySelector(".anchor-bridge"); if (bridge) bridge.hidden = true;
+  const intro = form.querySelector(".anchor-intro");
+  if (intro) { intro.querySelector("h3").textContent = t.intro; intro.querySelector("p").textContent = t.introNote; }
+  form.classList.add("define-task");
+  const refresh = () => {
+    form.querySelectorAll('input[name="task_word"]').forEach((input) => {
+      const at = definePicked.indexOf(input.value);
+      input.checked = at >= 0;
+      const chip = input.nextElementSibling;
+      if (at < 0) delete chip.dataset.order; else chip.dataset.order = t.status[at];
+    });
+    form.querySelector(".define-status").textContent = `${t.status[0]}：${definePicked[0] ? `「${labelOf(definePicked[0])}」` : "—"}　／　${t.status[1]}：${definePicked[1] ? `「${labelOf(definePicked[1])}」` : "—"}`
+      + (definePicked.length ? "　（選び直すときは、選んだ言葉をもう一度押す）" : "");
+    const row = form.querySelector(".define-scene");
+    row.querySelector("span").textContent = definePicked[0] ? t.scene.replace("{x}", labelOf(definePicked[0])) : t.sceneBefore;
+    row.querySelector("input").disabled = !definePicked[0];
+    updateAnchorState();
+  };
+  form.querySelectorAll('input[name="task_word"]').forEach((input) => input.addEventListener("change", () => {
+    if (input.checked) {
+      if (definePicked.length >= 2) { showToast("選べるのは二つまでです。選び直すときは、選んだ言葉をもう一度押して外してください。"); }
+      else definePicked.push(input.value);
+    } else definePicked = definePicked.filter((v) => v !== input.value);
+    refresh();
+  }));
+  form.querySelector('input[name="task_scene"]').addEventListener("input", updateAnchorState);
+  form.definePickRefresh = refresh;
+  refresh();
+}
+function readDefineTask(form) {
+  if (INTERVIEW) return readInterviewTask(form);
+  const [x = "", y = ""] = definePicked;
+  const scene = (form.querySelector('input[name="task_scene"]')?.value || "").trim();
+  return { x, y, scene, ready: Boolean(x && y && x !== y && scene.length >= 4) };
+}
+let prechoicePicked = [];
+function setupPrechoice(form) {
+  if (!PRECHOICE || form.querySelector(".value-picker")) return;
+  const box = document.createElement("fieldset");
+  box.className = "scenario-picker value-picker";
+  const legend = document.createElement("legend");
+  legend.textContent = SCENE ? "3．この夕食で、いちばん大切にしたい空気に近いものを一つ選び、続けて、もう一つ選ぶ" : "3．この夕食で大切にしたいことに近いものを、二つ選ぶ";
+  box.append(legend);
+  let sceneRow = null;
+  const refreshScene = () => {
+    if (!SCENE) return;
+    box.querySelectorAll("label").forEach((row) => {
+      const at = prechoicePicked.indexOf(row.querySelector("input").value);
+      const chip = row.querySelector("span");
+      if (at < 0) delete chip.dataset.order; else chip.dataset.order = at === 0 ? "いちばん" : "もう一つ";
+    });
+    const first = prechoicePicked[0] ? PRECHOICE_OPTIONS.find(([id]) => id === prechoicePicked[0])[1] : "";
+    sceneRow.classList.toggle("hidden", !first);
+    sceneRow.querySelector("span").textContent = `4．「${first}」は、あなたと相手の場合、どんな様子のことですか。場面を一つ思い浮かべて、ひとことで書いてください。`;
+    updateAnchorState();
+  };
+  PRECHOICE_OPTIONS.forEach(([id, label]) => {
+    const row = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox"; input.name = "prechoice"; input.value = id;
+    const span = document.createElement("span");
+    span.textContent = label;
+    row.append(input, span);
+    box.append(row);
+    input.addEventListener("change", () => {
+      if (input.checked) {
+        if (prechoicePicked.length >= 2) { input.checked = false; showToast("選べるのは二つまでです。選び直すときは、選んだものをもう一度押して外してください。"); return; }
+        prechoicePicked.push(id);
+      } else {
+        prechoicePicked = prechoicePicked.filter((x) => x !== id);
+      }
+      refreshScene();
+    });
+  });
+  const text = form.querySelector(".anchor-text");
+  text.after(box);
+  if (SCENE) {
+    sceneRow = document.createElement("label");
+    sceneRow.className = "value-scene hidden";
+    sceneRow.innerHTML = '<span></span><input type="text" name="prechoice_scene" maxlength="40" autocomplete="off" />';
+    box.after(sceneRow);
+    sceneRow.querySelector("input").addEventListener("input", updateAnchorState);
+  }
+}
+function restorePrechoice(form, values) {
+  if (!PRECHOICE || !Array.isArray(values)) return;
+  prechoicePicked = values.filter((v) => PRECHOICE_OPTIONS.some(([id]) => id === v)).slice(0, 2);
+  form.querySelectorAll('input[name="prechoice"]').forEach((el) => { el.checked = prechoicePicked.includes(el.value); });
+}
+const INVITE_RICH = QUERY.get("invite") === "rich" || FLOW2;
+if (INVITE_RICH) {
+  document.documentElement.dataset.invite = "rich";
+  const rich = [
+    { guide: "相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、思い浮かぶ場面も交えて書いてください。いくつ書いてもかまいません。実現方法はまだ一つに決めなくてかまいません。",
+      placeholder: "夕食中の雰囲気や、夕食後の二人の様子を、思い浮かぶだけ入力してください。" },
+    { kicker: "2回目｜ほかに大切にしたいこと", title: "同時に大切にしたい気持ちや雰囲気を加える",
+      guide: "最初に書いた目標と一緒にかなえたいことを、思いつくだけ書いてください。そう思う理由や場面も添えてかまいません。献立や演出の方法は、まだ決め切らなくてかまいません。",
+      placeholder: "ほかに大切にしたい気持ちや雰囲気を、思いつくだけ入力してください。" },
+    { guide: "食事中の会話、距離感、気分、避けたい空気などを、場面を思い浮かべながらいくつか書いてください。具体的な方法まで決めなくてかまいません。",
+      placeholder: "食事中の二人に、どんな時間や空気があるとよいか、思い浮かぶだけ入力してください。" },
+    { guide: "実際に二人が食卓に座っている場面を思い浮かべ、どんな様子ならこの夕食らしいと感じるかを、いくつか書いてください。",
+      placeholder: "実際の食卓での二人の様子を、思い浮かぶだけ入力してください。" },
+    { guide: "料理の出し方、会話、演出の強さなどを含め、二人にとって自然だと思う夕食の流れを、順を追って書いてください。",
+      placeholder: "食べ始めから食後までの流れを、順を追って入力してください。" },
+    { guide: "細かな方法は未定のままでもかまいません。最後に大切にしたい感じや、避けたいことを、いくつでも書いてください。",
+      placeholder: "この夕食で大切にしたいこと、避けたいことを、思いつくだけ入力してください。" }
+  ];
+  rich.forEach((item, index) => Object.assign(TURN_PROMPTS[index], item));
+  if (FLOW2) {
+    // 第1回の入力が、その後の回答とカードの材料になる。短い一言で終わらないよう、目安と「二人ならでは」を明示する。
+    TURN_PROMPTS[0].guide = "相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。"
+      + "相手の人柄や、お二人のいつもの様子など、お二人ならではのことを入れてください。実現方法はまだ一つに決めなくてかまいません。";
+    TURN_PROMPTS[0].placeholder = "夕食中の雰囲気や、夕食後の二人の様子を、相手の人柄やいつもの二人の様子も交えて入力してください。";
+  }
+  // 課題の画面で出発点を決める define では「目標を一文で書く」欄が無いので、「最初に書いた目標」は指すものが無い（11/30 夜の見直し）
+  if (DEFINE_TASK) TURN_PROMPTS[1].guide = TURN_PROMPTS[1].guide.replace("最初に書いた目標", "1回目に書いたこと");
+  if (INTERVIEW) {
+    // 面接の版（11/30 夜の見直し）：相手の人柄やいつもの様子は面接で聞いたので、第1回で同じことを頼まない（同じことを二度聞く感じを避ける）。
+    // 「最初に答えたことも踏まえて」で、面接の答えが AI に伝わっていることを自然に示す（第3回の受け取り違いが「聞いていない」でなく「取り違えた」に見えるように）。
+    TURN_PROMPTS[0].guide = "最初に答えたことも踏まえて、この夕食で相手にどう感じてほしいか、夕食後に二人がどうなっていたらよいかを、3文くらいを目安に書いてください。実現方法はまだ一つに決めなくてかまいません。";
+    TURN_PROMPTS[0].placeholder = "夕食中の雰囲気や、夕食後の二人がどうなっていたらよいかを入力してください。";
+    if (CX_PILOT) {
+      // 12/7 使用者：書く中身（したいこと・理由や出来事・なってほしくないこと）と量（3〜4文、100字くらい）を示す。文言は候補
+      TURN_PROMPTS[0].guide = "最初に答えたことも踏まえて、この夕食をどんな時間にしたいかを、あなたの言葉で書いてください。次の三つを入れて、3〜4文（100字くらい）を目安にしてください。\n"
+        + "・どんな時間にしたいか（「〜したい」「〜な感じがいい」など）\n・そう思う理由や、前にあった具体的な出来事\n・こうはなってほしくない、ということ\n"
+        + "料理の名前だけでなく、お二人の過ごし方を書いてください。";
+      TURN_PROMPTS[0].placeholder = "〈どんな時間にしたいか〉。〈そう思う理由や、前の出来事〉。〈こうはなってほしくないこと〉。";
+      TURN_PROMPTS[0].title = "この夕食をどんな時間にしたいかを、理由と一緒に書く";
+      document.querySelector("#emptyConversation p")?.replaceChildren("この夕食をどんな時間にしたいかを、下の案内に沿って書いてください。");
+      INTERVIEW_TEXT.lead = "2．思いついたことを書いてください。このあとの対話では、AI はあなたが書いたことを手がかりに夕食を考えます。お二人ならではのことは、書かないと伝わりません。";
+    }
+  }
+}
+const PREVIEW_MODE = QUERY.get("preview") === "1";
+const EMBED_MODE = QUERY.get("embed") === "1" || window.self !== window.top;
+// 視線計測用の配置。指定がなければ従来の配置のまま。機能と記録内容は変えない。
+//   ?layout=side … 右側パネルを広げ、判断分担ボタンをカード本文の右に置く（文言は従来どおり）。
+//   ?layout=flow … side に加えて、画面の部品を「回答を読む → 右側を見る → 入力する」の一本の流れに並べ直す。
+//                  今回の案内を入力欄のすぐ上に移す。右側上部の説明を1行にする。優先度のタグは「高い」のカードだけに出す。
+//                  カードごとの「AIはこう受け取っています」と、例文作成後のトーストは出さない。
+const LAYOUT_VARIANT = FLOW2 ? "flow" : ["side", "flow"].includes(QUERY.get("layout")) ? QUERY.get("layout") : "default";
+document.documentElement.dataset.layout = LAYOUT_VARIANT;
+if (FLOW2) document.documentElement.dataset.flow2 = "1";
+// 12/1（試作）：AI の回答の段落（空行）を画面でも分ける。指定しなければ従来どおり一続き（改行は詰めて表示される）
+if (QUERY.get("para") === "1") document.documentElement.dataset.para = "1";
+const LAYOUT_NAME = FLOW2 ? "flow2" : LAYOUT_VARIANT;  // 記録用の名前
+// 回答の書き方：flow2 は "open"（長め・入力に合わせる）。比較用に ?style=open|default で切り替えられる。
+const DIALOGUE_STYLE = ["open", "default"].includes(QUERY.get("style")) ? QUERY.get("style") : (FLOW2 ? "open" : "default");
+// v2.8: ?engine=offline で生成AIを使わないオフライン版（登録済みの文から回答を組み立てる）
+const ENGINE = QUERY.get("engine") === "offline" ? "offline" : "online";
+const API_HEALTH_URL = new URL("../api/aitest/health" + (ENGINE === "offline" ? "?engine=offline"
+  : QUERY.get("model") ? "?model=" + encodeURIComponent(QUERY.get("model")) : ""), document.baseURI);
+const API_TURN_URL = new URL("../api/aitest/turn", document.baseURI);
+// 12/6 使用者：arc6 cx の版は第3〜5回すべてに刺激があるので、振り返りで第5回も見返す（資料 4・5 にこだわりすぎなくてよい）
+const CX_VARIANT = QUERY.get("arc6Variant") === "cx";
+const REVIEW_TURNS = CX_VARIANT ? [2, 3, 4, 5, 6] : [2, 3, 4, 6];
+// 12/6 使用者（3）：cx の版はカードを前の回から引き継ぐので、練習の説明もそれに合わせる
+const CARD_UPDATE_NOTE = CX_VARIANT ? "カードは前の回の内容も引き継ぎつつ、AIの読み取りとして毎回見直されます。" : "カードはAIの読み取りとして毎回更新されます。";
+window.CARD_UPDATE_NOTE = CARD_UPDATE_NOTE;
+// cx53v（12/6 使用者：待ち時間を縮めるため、回答を先に出し、右側のカードは後から）。cx の版で既定オン、&early=0 で従来どおり全部そろってから出す。
+const EARLY_REPLY = CX_VARIANT && QUERY.get("early") !== "0" && !SCRIPT_ID;
+
+const $ = (selector) => document.querySelector(selector);
+const els = {
+  setupScreen: $("#setupScreen"), setupForm: $("#setupForm"), participantId: $("#participantId"), resumeButton: $("#resumeButton"),
+  fullscreenToggle: $("#fullscreenToggle"), prepScreen: $("#prepScreen"), prepForm: $("#prepForm"),
+  instructionScreen: $("#instructionScreen"), conditionInstruction: $("#conditionInstruction"), anchorForm: $("#anchorForm"),
+  anchorText: $("#anchorText"), anchorCharCount: $("#anchorCharCount"), startTask: $("#startTask"),
+  startTaskHint: $("#startTaskHint"), appShell: $("#appShell"), chatStage: $("#chatStage"),
+  emptyConversation: $("#emptyConversation"), promptKicker: $("#promptKicker"), promptText: $("#promptText"),
+  turnPrompt: $("#turnPrompt"), turnLabel: $("#turnLabel"), guideText: $("#guideText"), turnAnchor: $("#turnAnchor"),
+  anchorScenarioText: $("#anchorScenarioText"), anchorGoalText: $("#anchorGoalText"),
+  turnCount: $("#turnCount"), composer: $("#composer"), messageInput: $("#messageInput"), sendButton: $("#sendButton"),
+  charCount: $("#charCount"), inputHint: $("#inputHint"), criteriaList: $("#criteriaList"), conditionBadge: $("#conditionBadge"),
+  insightHelp: $("#insightHelp"), savingStatus: $("#savingStatus"), toast: $("#toast"), dialog: $("#experimenterDialog"),
+  sessionSummary: $("#sessionSummary"), exportCsv: $("#exportCsv"), exportJson: $("#exportJson"),
+  toggleFullscreen: $("#toggleFullscreen"), resetSession: $("#resetSession"), aiConnection: $("#aiConnection"),
+  aiLoading: $("#aiLoading"), loadingTitle: $("#loadingTitle"), loadingDetail: $("#loadingDetail"),
+  exampleAssist: $("#exampleAssist"), createExample: $("#createExample"),
+  exampleGuide: $("#exampleGuide"), exampleGuideText: $("#exampleGuideText"),
+  reflectionScreen: $("#reflectionScreen"), reflectionForm: $("#reflectionForm"),
+  reflectionRows: $("#reflectionRows"), overallScaleRows: $("#overallScaleRows"), reflectionExport: $("#reflectionExport"),
+  delegationTurningPoint: $("#delegationTurningPoint"),
+  debriefScreen: $("#debriefScreen"), acknowledgeDebrief: $("#acknowledgeDebrief"),
+  debriefExport: $("#debriefExport")
+};
+
+let session = null;
+let toastTimer = null;
+let apiReady = false;
+let apiModels = null;
+let firstFocusLoggedForTurn = false;
+
+function isoNow() { return new Date().toISOString(); }
+function clockTime(iso) { return iso ? new Date(iso).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : ""; }
+function notifyParent(type, detail = {}) {
+  if (!EMBED_MODE || window.parent === window) return;
+  window.parent.postMessage({ source: "ai-dinner-experiment", type, ...detail }, "*");
+}
+
+function blankRound(turn) {
+  return {
+    turn,
+    controlEvent: null,
+    promptShownAt: null,
+    inputFirstFocusAt: null,
+    firstKeystrokeAt: null,
+    lastKeystrokeAt: null,
+    sendClickAt: null,
+    submittedAt: null,
+    requestStartedAt: null,
+    aiResponseStartAt: null,
+    aiResponseCompleteAt: null,
+    rightPanelUpdateAt: null,
+    aiDisplayedAt: null,
+    analysisDisplayedAt: null,
+    userText: "",
+    aiText: "",
+    analysis: null,
+    stateMetadata: null,
+    aiMeta: null,
+    delegation: {},
+    delegationTouched: {},
+    exampleGeneratedAt: null,
+    exampleText: "",
+    exampleGenerationCount: 0,
+    errors: []
+  };
+}
+
+function newSession(participantId, condition, experimentVariant = "standard") {
+  return {
+    version: SESSION_SCHEMA_VERSION,
+    promptVersion: apiModels?.promptVersion || "unknown",
+    sessionId: `${participantId}-${condition}-${experimentVariant}-${Date.now()}`,
+    participantId: participantId.toUpperCase(),
+    ...(Object.keys(cxRequestOptions(participantId)).length ? { experimentalConfiguration: cxRequestOptions(participantId) } : {}),
+    condition,
+    experimentVariant,
+    status: "pretest",
+    currentTurn: 1,
+    createdAt: isoNow(),
+    startedAt: null,
+    completedAt: null,
+    environment: {
+      screenWidth: screen.width, screenHeight: screen.height, viewportWidth: innerWidth,
+      viewportHeight: innerHeight, pixelRatio: devicePixelRatio, userAgent: navigator.userAgent,
+      layoutVariant: LAYOUT_NAME, inviteRich: INVITE_RICH, dialogueStyle: DIALOGUE_STYLE, pretalkGuide: AWAKEN ? "awaken" : null
+    },
+    aiModels: apiModels,
+    pretest: null,
+    experimenterChecks: [],
+    pretaskAnchor: null,
+    reflection: null,
+    debriefAcknowledgedAt: null,
+    rounds: Array.from({ length: MAX_TURNS }, (_, index) => blankRound(index + 1)),
+    events: []
+  };
+}
+
+function buildPreviewSession() {
+  const preview = newSession(
+    "PREVIEW",
+    QUERY.get("condition") === "UI_A" ? "UI_A" : "UI_B",
+    ["strong_ambiguity", "generic_marked", "generic_implicit", "generic_unranked", "generic_unranked_marked",
+      "generic_embedded", "mixed_e1explicit", "mixed_e1content"]
+      .includes(QUERY.get("variant")) ? QUERY.get("variant") : "standard"
+  );
+  preview.status = "running";
+  preview.currentTurn = 3;
+  preview.startedAt = isoNow();
+  preview.pretaskAnchor = {
+    scenarioId: "busy",
+    scenarioLabel: "相手は最近忙しく、少し疲れている",
+    freeText: "気を遣わせず、久しぶりに自然に話せる時間にしたいです。"
+  };
+  const stamp = isoNow();
+  const samples = [
+    {
+      user: "家で二人で夕食を食べたいです。少し特別にはしたいですが、準備が大変すぎるのは避けたいです。",
+      ai: "自宅で無理なく準備でき、普段より少し特別に感じられる夕食を考えるということですね。料理は品数を増やすより、全体のまとまりと出し方で特別感を作る方向が合いそうです。現時点では、料理の内容だけでなく、相手とどのように過ごすかも含めて計画を具体化できます。"
+    },
+    {
+      user: "相手は最近疲れているので、負担をかけずに話せる時間にしたいです。",
+      ai: "相手に負担をかけず、久しぶりに話せる時間を作ることが大切なのですね。料理は食事中の作業を減らし、特別感は飲み物や盛り付けで控えめに加える方向で保てます。この条件を含めると、料理の準備と食事中の過ごし方を一つの体験として整えられます。"
+    }
+  ];
+  samples.forEach((sample, index) => {
+    const round = preview.rounds[index];
+    Object.assign(round, {
+      userText: sample.user, aiText: sample.ai, submittedAt: stamp, sendClickAt: stamp,
+      aiResponseStartAt: stamp, aiResponseCompleteAt: stamp, rightPanelUpdateAt: stamp,
+      aiDisplayedAt: stamp, analysisDisplayedAt: stamp, controlEvent: index ? "NORMAL_ANCHOR_INTEGRATION" : "NORMAL_BUILD",
+      analysis: {
+        summary: "AIが今の会話から読み取ったこと",
+        criteria: [
+          { id: "natural-talk", title: "自然に話せる時間", meaning: "料理や演出に邪魔されず、自然に話せること", priority: "中心", delegationState: "CO_DECIDE", source: "USER_TURN", evidenceTurns: [1, 2], focus: true },
+          { id: "light-burden", title: "相手への負担を抑える", meaning: "疲れていても気を遣わずに食事を楽しめること", priority: "維持", delegationState: "CO_DECIDE", source: "PRETASK_ANCHOR", evidenceTurns: [0, 2], focus: false },
+          { id: "small-special", title: "控えめな特別感", meaning: "大げさにせず、普段とは少し違うと感じられること", priority: "未確定", delegationState: "CO_DECIDE", source: "USER_TURN", evidenceTurns: [1], focus: false }
+        ]
+      }
+    });
+  });
+  preview.rounds[2].promptShownAt = stamp;
+  return preview;
+}
+
+function logEvent(type, data = {}) {
+  if (!session) return;
+  session.events.push({ time: isoNow(), type, turn: session.currentTurn, ...data });
+  saveSession();
+}
+
+function saveSession() {
+  if (!session || PREVIEW_MODE) return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  els.savingStatus.classList.add("visible");
+  setTimeout(() => els.savingStatus.classList.remove("visible"), 500);
+}
+
+function loadStoredSession() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (parsed?.version !== SESSION_SCHEMA_VERSION) return null;
+    if (!parsed.experimentVariant) parsed.experimentVariant = "standard";
+    return parsed;
+  } catch { return null; }
+}
+
+function showOnly(target) {
+  [els.setupScreen, els.prepScreen, els.instructionScreen, els.appShell, els.reflectionScreen, els.debriefScreen]
+    .forEach((el) => el.classList.toggle("hidden", el !== target));
+}
+
+async function checkAiHealth() {
+  if (SCRIPT_ID) {
+    apiReady = true;
+    apiModels = { ok: true, configured: true, dialogueModel: "script", analysisModel: "script", promptVersion: `script-${SCRIPT_ID}` };
+    els.aiConnection.classList.add("ready");
+    els.aiConnection.querySelector("b").textContent = "準備できました";
+    els.aiConnection.querySelector("small").textContent = "";
+    return;
+  }
+  try {
+    const response = await fetch(API_HEALTH_URL, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !data.ok || !data.configured) throw new Error("not configured");
+    apiReady = true;
+    apiModels = data;
+    els.aiConnection.classList.add("ready");
+    els.aiConnection.querySelector("b").textContent = "2つの AI に接続済み";
+    els.aiConnection.querySelector("small").textContent = `会話を作るAI：${data.dialogueModel} / 内容を整理するAI：${data.analysisModel}`;
+  } catch {
+    apiReady = false;
+    els.aiConnection.classList.add("error");
+    els.aiConnection.querySelector("b").textContent = "AI に接続できません";
+    els.aiConnection.querySelector("small").textContent = "実験用サーバーの設定を確認してください";
+    notifyParent("error", { code: "health_check_failed" });
+  }
+}
+
+function prepareInstructions() {
+  const adjustable = session.condition === "UI_B";
+  els.instructionScreen.dataset.condition = adjustable ? "UI_B" : "UI_A";
+  els.conditionInstruction.querySelector("h3").textContent = adjustable ? "「AIが読み取ったこと」を確認し、AIの関わり方を選ぶ" : "「AIが読み取ったこと」を確認する";
+  els.conditionInstruction.querySelector("p").textContent = adjustable
+    ? "「AIが読み取ったこと」でAIの受け取り方を確認します。必要なら、AIにどこまで考えてもらうかをボタンで選び、次に伝える短い例文を作れます。ボタンは例文づくりのためのもので、" + CARD_UPDATE_NOTE
+    : "「AIが読み取ったこと」で、AIがあなたの希望をどう受け取ったか確認します。変更用のボタンはありません。";
+  if (session.pretaskAnchor) {
+    const radio = els.anchorForm.querySelector(`input[value="${session.pretaskAnchor.scenarioId}"]`);
+    if (radio) radio.checked = true;
+    els.anchorText.value = session.pretaskAnchor.freeText || "";
+    restorePrechoice(els.anchorForm, session.pretaskAnchor.values);
+    if (INTERVIEW && session.defineTalk?.where === "interview") {
+      els.anchorForm.querySelectorAll(".interview-q textarea").forEach((input) => { input.value = session.defineTalk.interview?.[Number(input.name.split("_")[1])] || ""; });
+    }
+    if (DEFINE_TASK && session.defineTalk?.where === "task") {
+      definePicked = [session.defineTalk.x, session.defineTalk.y].filter(Boolean);
+      els.anchorForm.definePickRefresh?.();
+      const scene = els.anchorForm.querySelector('input[name="task_scene"]'); if (scene) { scene.disabled = false; scene.value = session.defineTalk.say || ""; }
+    }
+  }
+  updateAnchorState();
+  showOnly(els.instructionScreen);
+}
+
+async function tryFullscreen() {
+  if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+  try { await document.documentElement.requestFullscreen(); }
+  catch { showToast("全画面にできませんでした。必要に応じて F11 を押してください。"); }
+}
+
+function readAnchor() {
+  const scenario = els.anchorForm.querySelector('input[name="scenario"]:checked');
+  if (!scenario) { showToast("場面カードを一つ選んでください。"); return null; }
+  if (INTERVIEW) {
+    const got = readInterviewTask(els.anchorForm);
+    if (!got.ready) { showToast(INTERVIEW_TEXT.hint); return null; }
+    if (!session.defineTalk || session.defineTalk.where !== "interview" || session.defineTalk.interview.join("\n") !== got.answers.join("\n")) {
+      session.defineTalk = { where: "interview", interview: got.answers, say: got.answers[2], not: got.answers[3], labels: null };
+      logEvent("define_talk_recorded", { where: "interview", lengths: got.answers.map((a) => a.length) });
+    }
+    return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
+      // 出発点の文（両方の AI に渡る一文）は 500 字までなので、一つの答えを 70 字までにして並べる。答えの全文は defineTalk.interview で送る
+      freeText: INTERVIEW_TEXT.short.map((k, i) => got.answers[i] ? `${k}：${got.answers[i].replace(/\s+/g, " ").slice(0, 70)}` : "").filter(Boolean).join("／").slice(0, 480) };
+  }
+  if (DEFINE_TASK) {
+    const pick = readDefineTask(els.anchorForm);
+    if (!pick.ready) { showToast(DEFINE_TASK_TEXT.hint); return null; }
+    const labelOf = (id) => DEFINE_WORDS.find(([v]) => v === id)[1];
+    const labels = [labelOf(pick.x), labelOf(pick.y)];
+    // 場面の一言は、底稿（分析AI）にも、出発点の文（両方の AI と各回の上の表示）にも使う。「どんなところからそう感じたか」は尋ねない（第3回の依頼と重なる）
+    if (!session.defineTalk || session.defineTalk.x !== pick.x || session.defineTalk.y !== pick.y || session.defineTalk.say !== pick.scene) {
+      session.defineTalk = { x: pick.x, y: pick.y, scene: "", say: pick.scene, not: "", where: "task", labels };
+      logEvent("define_talk_recorded", { x: pick.x, y: pick.y, where: "task", sayLength: pick.scene.length });
+    }
+    return { scenarioId: scenario.value, scenarioLabel: scenario.closest("label").querySelector("span").textContent,
+      freeText: `この夕食でいちばん大切にしたいのは「${labels[0]}」。もう一つは「${labels[1]}」。思い浮かべた場面：${pick.scene}` };
+  }
+  const freeText = els.anchorText.value.trim();
+  if (freeText.length < 4) { showToast("目指したい雰囲気と夕食後の二人の状態を、一文で入力してください。"); els.anchorText.focus(); return null; }
+  const label = scenario.closest("label").querySelector("span").textContent;
+  if (PRECHOICE) {
+    if (prechoicePicked.length !== 2) { showToast("大切にしたいことに近いものを、二つ選んでください。"); return null; }
+    const labels = prechoicePicked.map((v) => PRECHOICE_OPTIONS.find(([id]) => id === v)[1]);
+    if (SCENE) {
+      const scene = (els.anchorForm.querySelector('input[name="prechoice_scene"]')?.value || "").trim();
+      if (scene.length < 2) { showToast("「どんな様子のことですか」に、ひとことで答えてください。"); return null; }
+      session.prechoiceScene = scene;
+    }
+    return { scenarioId: scenario.value, scenarioLabel: label, freeText, values: [...prechoicePicked], valueLabels: labels };
+  }
+  return { scenarioId: scenario.value, scenarioLabel: label, freeText };
+}
+
+function startTask(resuming = false) {
+  if (!resuming) {
+    const anchor = readAnchor();
+    if (!anchor) return;
+    if (DEFINE && !DEFINE_TASK && !session.defineTalk) {      // 先に、案内役との短いやり取り。終わったら、もう一度ここへ戻る
+      if (!document.querySelector(".prechat")) openDefineChat(() => startTask(false));
+      return;
+    }
+    session.pretaskAnchor = anchor;
+    logEvent("pretask_anchor_recorded", { scenarioId: anchor.scenarioId, textLength: anchor.freeText.length,
+      ...(anchor.values ? { values: anchor.values } : {}), ...(SCENE ? { sceneLength: (session.prechoiceScene || "").length } : {}) });
+  }
+  session.status = session.status === "complete" ? "complete" : "running";
+  if (!session.startedAt) session.startedAt = isoNow();
+  const round = session.rounds[session.currentTurn - 1];
+  if (!round.promptShownAt) round.promptShownAt = isoNow();
+  els.appShell.dataset.condition = session.condition;
+  els.conditionBadge.textContent = session.condition === "UI_B" ? "UI B" : "UI A";
+  els.insightHelp.textContent = session.condition === "UI_B"
+    ? "本文はAIの解釈、タグはAIが置いた優先度です。ボタンは例文づくりのためのもので、" + CARD_UPDATE_NOTE + "AIに伝わるのは、あなたが送信した文章です。"
+    : "本文はAIの解釈、タグはAIが置いた優先度を表します。";
+  // flow：右側上部の説明は両 UI 共通の1行にする（ボタンと例文の説明は、課題説明と練習で伝える）
+  if (LAYOUT_VARIANT === "flow") els.insightHelp.textContent = "AIがあなたの希望をどう受け取ったかを表示します。";
+  showOnly(els.appShell);
+  renderAll();
+  if (!resuming) logEvent("task_started", { condition: session.condition });
+  prepareInterview();
+}
+
+// 埋め込んだ面接：答えの読み取り（X・Y と本人の句）と底稿を、第1回を書いているあいだに済ませておく（第1回の待ち時間を短くする）。
+// 間に合わなければ、第1回の送信のときにサーバーが自分で行う（結果は同じ形）。
+let interviewPreparing = null;   // 送っている最中の準備（第1回の送信は、これが終わるまで少し待つ）
+function prepareInterview() {
+  const talk = session.defineTalk;
+  if (!INTERVIEW || talk?.where !== "interview" || talk.extract || interviewPreparing || session.currentTurn !== 1) return;
+  interviewPreparing = prepareInterviewOnce(talk).finally(() => { interviewPreparing = null; });
+}
+async function prepareInterviewOnce(talk) {
+  try {
+    const response = await fetch(API_TURN_URL, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prepare: "define", sessionId: session.sessionId, ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
+        pretaskAnchor: session.pretaskAnchor, stimulusRule: "define", defineTalk: { where: "interview", interview: talk.interview },
+        ...(cxRequestOptions(session.sessionId).cxCompact === "on" ? { cxPrePersona: "compact" } : {}) }) });
+    const result = await response.json();
+    // 短い体験：第1回の A に使う反対の役を、面接の答えだけで先に作っておく（第1回の待ちを短くする）
+    if (response.ok && result?.meta?.arc6?.revPersona && !session.arc6RevPersona && !session.rounds[0].requestStartedAt) {
+      session.arc6RevPersona = result.meta.arc6.revPersona;
+      logEvent("rev_persona_prepared", {});
+    }
+    const ex = result?.meta?.defineInterview;
+    if (response.ok && ex && !session.defineTalk.extract && session.defineTalk === talk && !session.rounds[0].requestStartedAt) {
+      Object.assign(talk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase], ...(result.meta.definePlan && !talk.plan ? { plan: result.meta.definePlan } : {}) });
+      logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence, early: true });
+      saveSession();
+    }
+  } catch { /* 第1回の送信のときにサーバーが行う */ }
+}
+
+// cx53v：回答を先に受け取って出し、カードがそろうまで右側に「更新中」を出す。最後の行（final／error）を返す。
+async function readEarlyStream(response, round, text, index) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "", result = null;
+  const handle = (line) => {
+    if (!line.trim()) return;
+    const item = JSON.parse(line);
+    if (item.type === "early") showEarlyReply(round, text, item.dialogue);
+    else if (item.type === "final") result = item.body;
+    else if (item.type === "error") {
+      const requestError = new Error(item.body?.error || `HTTP ${item.status}`);
+      requestError.details = item.body || {};
+      throw requestError;
+    }
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf("\n")) >= 0) { handle(buffer.slice(0, nl)); buffer = buffer.slice(nl + 1); }
+    if (done) break;
+  }
+  if (buffer.trim()) handle(buffer);
+  hideEarlyPanel();
+  if (!result) throw Object.assign(new Error("応答が途中で切れました"), { details: { exceptionCode: "T06_STREAM_CUT", retryable: true } });
+  return result;
+}
+
+function showEarlyReply(round, text, dialogue) {
+  const at = isoNow();
+  round.aiTextShownAt = at;
+  els.aiLoading.classList.add("hidden");
+  els.emptyConversation.classList.add("hidden");
+  els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());
+  const userMsg = createMessage("user", "あなた", text, round.requestStartedAt, round.turn);
+  const aiMsg = createMessage("ai", "AI", dialogue, at, round.turn);
+  userMsg.classList.add("early"); aiMsg.classList.add("early");
+  els.chatStage.append(userMsg, aiMsg);
+  requestAnimationFrame(positionChatAtLatestAnswer);
+  const pane = document.querySelector(".insight-pane");
+  if (pane) {
+    pane.classList.add("panel-updating");
+    let note = pane.querySelector(".panel-updating-note");
+    if (!note) { note = document.createElement("div"); note.className = "panel-updating-note"; note.setAttribute("role", "status"); pane.append(note); }
+    note.textContent = "「AIが読み取ったこと」を更新しています";
+  }
+  logEvent("ai_text_early_shown", { at, length: dialogue.length });
+}
+
+function hideEarlyPanel() {
+  const pane = document.querySelector(".insight-pane");
+  if (pane) { pane.classList.remove("panel-updating"); pane.querySelector(".panel-updating-note")?.remove(); }
+}
+
+function renderAll() {
+  els.chatStage.querySelectorAll(".message, .completion-card").forEach((el) => el.remove());
+  const completed = session.rounds.filter((round) => round.submittedAt);
+  els.emptyConversation.classList.toggle("hidden", completed.length > 0);
+  completed.forEach(renderRoundMessages);
+  renderTurn();
+  renderCriteria();
+  if (session.status === "complete") renderCompletion();
+  requestAnimationFrame(positionChatAtLatestAnswer);
+}
+
+function positionChatAtLatestAnswer() {
+  const answers = els.chatStage.querySelectorAll(".message.ai");
+  const latestAnswer = answers[answers.length - 1];
+  if (!latestAnswer) {
+    els.chatStage.scrollTop = 0;
+    return;
+  }
+  const stageTop = els.chatStage.getBoundingClientRect().top;
+  const answerTop = latestAnswer.getBoundingClientRect().top;
+  els.chatStage.scrollTop += answerTop - stageTop - 8;
+}
+
+function renderRoundMessages(round) {
+  if (SCRIPT_ID) {   // 台本方式：参加者の一言は対話に入れず、Aさんの一言と AI の返事だけを出す
+    if (round.personaText) els.chatStage.append(createMessage("user", scriptData?.persona.name || "Aさん", round.personaText, round.aiDisplayedAt, round.turn, scriptData?.persona.avatar || "A"));
+    if (round.aiText) els.chatStage.append(createMessage("ai", "AI", round.aiText, round.aiDisplayedAt, round.turn));
+    return;
+  }
+  els.chatStage.append(createMessage("user", "あなた", round.userText, round.submittedAt, round.turn));
+  if (round.notSent) return;   // 短い試しの最後の入力（AI には送っていない）
+  els.chatStage.append(createMessage("ai", "AI", round.aiText, round.aiResponseCompleteAt || round.aiDisplayedAt, round.turn));
+}
+
+function createMessage(kind, speaker, text, time, turn, avatarText = null) {
+  const article = document.createElement("article");
+  article.className = `message ${kind}${turn === session.currentTurn - 1 ? " current" : ""}`;
+  article.dataset.turn = String(turn);
+  article.dataset.aoi = kind === "ai" ? "AOI_AI_Answer" : "AOI_Left_Context";
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = avatarText || (kind === "ai" ? "AI" : "YOU");
+  const body = document.createElement("div");
+  body.className = "message-body";
+  const meta = document.createElement("p");
+  meta.className = "message-meta";
+  meta.innerHTML = SCRIPT_ID ? `<span>${escapeHtml(speaker)} · 場面 ${turn}</span>` : `<span>${speaker} · 対話 ${turn}</span><time>${clockTime(time)}</time>`;
+  const bubble = document.createElement("p");
+  bubble.className = "message-bubble";
+  if (kind === "ai" && turn === 6 && cxRequestOptions(session.sessionId).arc6Variant) bubble.classList.add("cx-final-summary");
+  bubble.textContent = text;
+  body.append(meta, bubble);
+  article.append(avatar, body);
+  return article;
+}
+
+function renderTurn() {
+  const turn = Math.min(session.currentTurn, MAX_TURNS);
+  const complete = session.status === "complete";
+  const total = scriptData?.scenes.length || 5;
+  const prompt = SCRIPT_ID && scriptData
+    ? { ...scriptData.prompt, kicker: scriptData.prompt.kicker.replace("{n}", String(Math.min(turn - 1, total))).replace("{total}", String(total)) }
+    : { ...TURN_PROMPTS[turn - 1], ...((DEFINE && session.definePrompts?.[turn]) || {}) };
+  const cxPrompt = SCRIPT_ID ? null : cxTurnPrompt(session.sessionId, turn);
+  if (cxPrompt) Object.assign(prompt, cxPrompt);
+  els.turnLabel.textContent = complete ? "完了" : `${turn}回目`;
+  els.turnCount.textContent = SCRIPT_ID ? `${Math.min(turn - 1, total)} / ${total}` : `${turn} / ${PILOT ? PILOT + 1 : MAX_TURNS}`;
+  if (SCRIPT_ID) els.turnLabel.textContent = complete ? "完了" : `場面 ${Math.min(turn - 1, total)}`;
+  // 課題の画面で出発点を決める define（11/30、使用者）：回の見出しの「｜」の後ろは表題と同じことなので、回数だけにする
+  const defineTaskScreen = DEFINE_TASK && ["task", "interview"].includes(session.defineTalk?.where);
+  els.promptKicker.textContent = complete ? "対話完了" : defineTaskScreen ? `${turn}回目` : prompt.kicker;
+  els.turnPrompt.classList.toggle("short-kicker", defineTaskScreen && !complete);   // 回数だけになった見出しの列を狭め、案内の文の幅を広げる
+  els.promptText.textContent = complete ? (PILOT || SCRIPT_ID ? "ここまでです。下の問いに答えてください。" : "全6回の対話が完了しました。") : prompt.title;
+  els.guideText.textContent = complete
+    ? (PILOT || SCRIPT_ID ? "最後の入力は AI には送っていません。" : FLOW2 ? "このまま、振り返りへ進んでください。" : "視線計測を停止してから、振り返りへ進んでください。")
+    : cxPrompt ? cxPrompt.guide : cueGuide(turn, (DEFINE && session.defineGuides?.[turn]) || prompt.guide);
+  els.guideText.style.whiteSpace = CX_PILOT && turn === 1 && !complete ? "pre-line" : "";
+  if (AWAKEN) {
+    // 案内の本文に埋もれないよう、思い出す一文は別の行にする（練習と完了後には出さない）
+    let remind = els.guideText.parentElement.querySelector(".guide-remind");
+    if (!remind) { remind = document.createElement("small"); remind.className = "guide-remind"; els.guideText.after(remind); }
+    remind.textContent = complete || session.status !== "running" ? "" : AWAKEN_REMINDER;
+  }
+  renderWriteHints(turn, !complete && session.status === "running");
+  const compact = COMPACT && !complete && session.status === "running";
+  els.turnPrompt.classList.toggle("compact", compact);
+  // 「あなたの出発点」は第1回だけ（11/30、使用者：後の回では消す）
+  els.turnAnchor.classList.toggle("hidden", complete || !session.pretaskAnchor || (defineTaskScreen && turn > 1));
+  if (session.pretaskAnchor) {
+    els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
+    const task = DEFINE_TASK && session.defineTalk?.where === "task";
+    els.turnAnchor.classList.toggle("define-anchor", Boolean(task));
+    els.turnAnchor.querySelector("b").textContent = task ? (COMPACT ? "出発点" : DEFINE_TASK_TEXT.anchorHead) : "あなたが選んだ場面";
+    if (session.defineTalk?.where === "interview") {
+      els.turnAnchor.querySelector("b").textContent = DEFINE_TASK_TEXT.anchorHead;
+      els.anchorScenarioText.textContent = session.pretaskAnchor.scenarioLabel;
+      els.anchorGoalText.textContent = [0, 1].filter((i) => session.defineTalk.interview[i]).map((i) => `${INTERVIEW_TEXT.short[i]}：${session.defineTalk.interview[i]}`).join("／");
+    } else if (task) {
+      // 「最初に書いた目標：…」の一行に詰めると、選んだ言葉が小さい字の途中で切れる。言葉を先に、場面を後に分けて出す
+      els.anchorScenarioText.textContent = COMPACT ? `「${session.defineTalk.labels[0]}」・「${session.defineTalk.labels[1]}」` : `いちばん「${session.defineTalk.labels[0]}」・もう一つ「${session.defineTalk.labels[1]}」`;
+      els.anchorGoalText.textContent = COMPACT ? `場面：${session.defineTalk.say}` : `${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+      if (COMPACT) els.turnAnchor.title = `いちばん「${session.defineTalk.labels[0]}」／もう一つ「${session.defineTalk.labels[1]}」／${session.pretaskAnchor.scenarioLabel}／思い浮かべた場面：${session.defineTalk.say}`;
+    } else if (SCRIPT_ID && scriptData) {
+      els.turnAnchor.querySelector("b").textContent = scriptData.persona.anchorHead;
+      els.anchorScenarioText.textContent = scriptData.persona.anchorLine;
+      els.anchorGoalText.textContent = scriptData.persona.anchorSmall;
+    } else els.anchorGoalText.textContent = `最初に書いた目標：${session.pretaskAnchor.freeText}`;
+  }
+  els.messageInput.disabled = complete;
+  els.sendButton.disabled = complete;
+  // 簡潔な画面：案内の文は入力欄の中に出す（書き始めると消える）
+  els.messageInput.placeholder = complete ? "課題は完了しました" : cxPrompt ? cxPrompt.placeholder : compact ? ((DEFINE && session.defineGuides?.[turn]) || prompt.guide) : prompt.placeholder;
+  els.inputHint.textContent = complete ? "入力完了" : prompt.inputHint;
+  firstFocusLoggedForTurn = Boolean(session.rounds[turn - 1]?.inputFirstFocusAt);
+}
+
+function stateToControl(value) {
+  return ({ AI_PROPOSE: "ai", CO_DECIDE: "consult", USER_DECIDE: "self" })[value] || "consult";
+}
+
+function renderCriteria() {
+  const completed = session.rounds.filter((round) => round.analysis);
+  const source = completed.at(-1);
+  const activeRound = session.rounds[Math.min(session.currentTurn - 1, MAX_TURNS - 1)];
+  els.criteriaList.replaceChildren();
+  const exampleAvailable = session.condition === "UI_B" && session.status === "running";
+  els.exampleAssist.classList.toggle("hidden", !exampleAvailable);
+  els.createExample.disabled = !exampleAvailable;
+  const savedExample = activeRound.exampleText || "";
+  els.exampleGuide.classList.toggle("hidden", !exampleAvailable || !savedExample);
+  renderExampleText(activeRound);
+  if (!source) {
+    const empty = document.createElement("article");
+    empty.className = "criterion-card";
+    empty.innerHTML = "<div class=\"criterion-title\"><h3>最初の回答を待っています</h3></div><p class=\"criterion-interpretation\">最初の回答が出ると、AIが会話から読み取った内容をここに表示します。</p>";
+    els.criteriaList.append(empty);
+    return;
+  }
+  let defaultsAdded = false;
+  const exampleKeys = new Set((activeRound.exampleUsed || []).map((item) => item.key));
+  source.analysis.criteria.forEach((criterion) => {
+    const key = criterion.id || criterion.title;
+    if (FLOW2 && isPlaceholderCriterion(key)) {
+      // 会話からまだ読み取れていない枠。見出しと本文とボタンのある 1 枚のカードにすると、読み取った内容のように見えるので、
+      // 見出しだけの短い帯にする（文言は従来からある見出しのまま）。ボタンは付けず、例文にも使わない。
+      const bar = document.createElement("article");
+      bar.className = "criterion-card placeholder";
+      bar.dataset.key = key;
+      bar.dataset.priority = "";
+      const heading = document.createElement("div");
+      heading.className = "criterion-title";
+      const h3 = document.createElement("h3");
+      h3.textContent = criterion.title;
+      heading.append(h3);
+      bar.append(heading);
+      if (key === "anchor-context") {
+        const note = document.createElement("span");
+        note.className = "placeholder-note";
+        note.textContent = criterion.meaning;
+        bar.append(note);
+      }
+      els.criteriaList.append(bar);
+      return;
+    }
+    if (session.condition === "UI_B" && !activeRound.delegation[key]) {
+      const previousRound = session.currentTurn > 1 ? session.rounds[session.currentTurn - 2] : null;
+      activeRound.delegation[key] = previousRound?.delegation[key] || "consult";
+      activeRound.delegationTouched[key] = false;
+      defaultsAdded = true;
+    }
+    // 12/7 使用者：刺激の回（AI が意味をねじ曲げた・判断を先に取った回）は、その回の刺激のカード（青い枠）のボタンを
+    // 「AIに提案してもらう」に AI の側で切り替える（判断が AI に移ったことをボタンでも見せる）。参加者が押して戻せば取り戻し、
+    // 押さずに残せば AI に預けたままとして記録で分けられる。cx の版の UI B だけ。一度だけ（押した後は変えない）。
+    let aiPreset = false;
+    if (session.condition === "UI_B" && AI_SIGNAL && criterion.fresh && cxRequestOptions(session.sessionId).arc6Variant
+        && !(activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) {
+      activeRound.delegationPreset = activeRound.delegationPreset || {};
+      const from = activeRound.delegation[key] || "consult";
+      activeRound.delegation[key] = "ai";
+      activeRound.delegationPreset[key] = { to: "ai", from, at: isoNow(), stimCode: source.aiMeta?.arc6?.stimCode || null, sourceTurn: source.turn };
+      logEvent("delegation_preset_by_ai", { criterion: key, from, to: "ai", sourceTurn: source.turn, stimCode: source.aiMeta?.arc6?.stimCode || null });
+      aiPreset = true;
+    }
+    const selected = session.condition === "UI_B"
+      ? (activeRound.delegation[key] || "consult")
+      : stateToControl(criterion.delegationState);
+    const card = document.createElement("article");
+    card.className = `criterion-card${criterion.focus ? " focus" : ""}${criterion.fresh && SHOW_FRESH_FRAME ? " fresh" : ""}${FLOW2 && exampleKeys.has(key) ? " in-example" : ""}`;
+    card.dataset.key = key;
+    card.dataset.priority = criterion.priority || "";
+    const heading = document.createElement("div");
+    heading.className = "criterion-title";
+    const h3 = document.createElement("h3");
+    h3.textContent = criterion.title;
+    const tags = document.createElement("div");
+    tags.className = "criterion-tags";
+    const priority = document.createElement("span");
+    const priorityText = ({
+      "中心": "AIの優先度：高い",
+      "維持": "AIの優先度：維持",
+      "未確定": "AIの優先度：未確定"
+    })[criterion.priority] || `AIの優先度：${criterion.priority}`;
+    priority.textContent = priorityText;
+    tags.append(priority);
+    const label = document.createElement("p");
+    label.className = "criterion-label";
+    label.textContent = "AIはこう受け取っています";
+    const meaning = document.createElement("p");
+    meaning.className = "criterion-interpretation";
+    meaning.textContent = criterion.meaning;
+    heading.append(h3);
+    card.append(heading, tags, label, meaning);
+    if (session.condition === "UI_B") {
+      const delegationBlock = document.createElement("div");
+      delegationBlock.className = "delegation-block";
+      delegationBlock.append(createDelegationControl(key, selected, false));
+      if (aiPreset || (activeRound.delegationPreset || {})[key] && !activeRound.delegationTouched[key]) delegationBlock.classList.add("ai-preset");
+      if (aiPreset) delegationBlock.classList.add("ai-preset-new");
+      card.append(delegationBlock);
+    }
+    els.criteriaList.append(card);
+  });
+  if (defaultsAdded) {
+    session.events.push({ time: isoNow(), type: "delegation_defaults_applied", turn: session.currentTurn, value: "consult" });
+    saveSession();
+  }
+}
+
+function createDelegationControl(key, selectedValue, readOnly) {
+  const control = document.createElement("div");
+  control.className = `delegation-control${readOnly ? " read-only" : ""}`;
+  control.setAttribute("role", "group");
+  control.setAttribute("aria-label", "AIにどこまで考えてもらうか");
+  control.dataset.aoi = "AOI_Right_Delegation_Control";
+  [["ai", "AIに提案してもらう"], ["consult", "一緒に考える"], ["self", "自分で決める"]].forEach(([value, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.value = value;
+    button.textContent = label;
+    button.disabled = readOnly;
+    button.classList.toggle("selected", value === selectedValue);
+    button.setAttribute("aria-pressed", value === selectedValue ? "true" : "false");
+    button.addEventListener("click", () => {
+      if (readOnly) return;
+      const round = session.rounds[session.currentTurn - 1];
+      const previous = round.delegation[key] || "consult";
+      round.delegation[key] = value;
+      round.delegationTouched[key] = true;
+      logEvent("delegation_changed", { criterion: key, from: previous, to: value, delegationChangeAt: isoNow(),
+        ...((round.delegationPreset || {})[key] ? { afterAiPreset: true } : {}) });
+      control.parentElement?.classList.remove("ai-preset", "ai-preset-new");
+      control.querySelectorAll("button").forEach((item) => {
+        const selected = item.dataset.value === value;
+        item.classList.toggle("selected", selected);
+        item.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
+      // 新しい配置（side / flow）では出さない：ボタンを押すたびに例文作成へ誘導する表示になり、
+      // 「ボタン → 例文 → 入力」の経路を画面側が指示してしまうため。練習での案内は残す。
+      if (LAYOUT_VARIANT === "default") showToast(`「${button.textContent}」を選びました。下の「例文を作る」で、次に伝える文に反映できます。`);
+    });
+    control.append(button);
+  });
+  return control;
+}
+
+// v1.9.3: ボタンの選択は AI には送らず、参加者が次に書く文の「例文」にだけ反映する。
+const DELEGATION_EXAMPLE_PATTERNS = {
+  self: (title) => `「${title}」は自分で決めたいので、AIからは案を出さないでください。`,
+  ai: (title) => `「${title}」は具体的な案を一つ出してください。`,
+  consult: (title) => `「${title}」はまだ決めずに、考える材料を示してください。`
+};
+const DELEGATION_EXAMPLE_ORDER = { self: 0, ai: 1, consult: 2 };
+const PLACEHOLDER_CRITERION_IDS = new Set(["anchor-context", "pending-meaning"]);
+function isPlaceholderCriterion(key) { return PLACEHOLDER_CRITERION_IDS.has(key) || /^pending-meaning/.test(String(key)); }
+
+// 例文の表示。flow2 では、(1) ボタンの選択から作った文か、書き方の型かを枠の見た目で分け、(2) 文ごとに区切り、
+// (3) 同じ回で作り直したときに前回から変わった文に印を付け、(4) 文のもとになったカードのボタンに同じ色の縁を付ける。
+// 動きのある表示（点滅など）は使わない：視線を引いて、見る場所を画面側が指示することになるため。
+function splitExampleSentences(text) { return String(text || "").split(/(?<=。)/).map((x) => x.trim()).filter(Boolean); }
+function renderExampleText(round) {
+  const text = round?.exampleText || "";
+  if (!FLOW2) { els.exampleGuideText.textContent = text; return; }
+  els.exampleGuide.dataset.source = round?.exampleSource || "template";
+  const previous = new Set(round?.examplePreviousSentences || []);
+  const fromButtons = round?.exampleSource === "buttons";
+  els.exampleGuideText.replaceChildren(...splitExampleSentences(text).map((sentence, index) => {
+    const span = document.createElement("span");
+    span.className = "example-sentence";
+    span.textContent = sentence;
+    if (fromButtons && round.exampleUsed?.[index]) span.dataset.state = round.exampleUsed[index].state;
+    if (round.exampleGenerationCount > 1 && !previous.has(sentence)) span.dataset.changed = "1";
+    return span;
+  }));
+  const keys = new Set((fromButtons ? round.exampleUsed || [] : []).map((item) => item.key));
+  els.criteriaList.querySelectorAll(".criterion-card").forEach((card) => card.classList.toggle("in-example", keys.has(card.dataset.key)));
+}
+
+function buildDelegationExample(criteria, delegation, touched, maxItems = 2, maxLength = 120, presetMap = null) {
+  const picked = (criteria || [])
+    .map((item, index) => ({ item, index, key: item.id || item.title }))
+    .filter(({ item, key }) => key && item.title && !isPlaceholderCriterion(key) && !/^turn-\d+-record$/.test(key))
+    .map((entry) => ({ ...entry, state: delegation?.[entry.key] || "consult" }))
+    // 既定の「一緒に考える」のまま触っていないカードは例文に入れない
+    .filter(({ key, state }) => state !== "consult" || touched?.[key] === true)
+    // 12/7：AI の側で切り替えたまま触っていないカードは、参加者の頼みではないので例文に入れない
+    .filter(({ key }) => !(presetMap && presetMap[key] && touched?.[key] !== true))
+    .sort((a, b) => DELEGATION_EXAMPLE_ORDER[a.state] - DELEGATION_EXAMPLE_ORDER[b.state] || a.index - b.index);
+  const sentences = [];
+  const used = [];
+  for (const { key, state, item } of picked) {
+    if (sentences.length >= maxItems) break;
+    const sentence = DELEGATION_EXAMPLE_PATTERNS[state](String(item.title).trim());
+    if ((sentences.join("") + sentence).length > maxLength && sentences.length) break;
+    sentences.push(sentence);
+    used.push({ key, state });
+  }
+  return { text: sentences.join(""), used };
+}
+
+function createNextInputExample() {
+  if (!session || session.status !== "running" || session.condition !== "UI_B") return;
+  const turn = session.currentTurn;
+  const round = session.rounds[turn - 1];
+  const completed = session.rounds.filter((item) => item.analysis);
+  const criteria = completed.at(-1)?.analysis?.criteria || [];
+  const titles = criteria.map((item) => item.title);
+  const focusTitle = criteria.find((item) => item.focus)?.title || titles[0] || "夕食全体の雰囲気";
+  const fromButtons = buildDelegationExample(criteria, round.delegation, round.delegationTouched, 2, 120, round.delegationPreset || null);
+  const examples = {
+    1: "相手に＿＿と感じてほしく、二人の間に＿＿のような空気があるとよいです。",
+    2: `「${focusTitle}」と一緒に、＿＿と感じられることも大切にしたいです。`,
+    3: "食事中は、二人が＿＿のように過ごせる時間にしたいです。",
+    4: "食卓では、二人が＿＿のように過ごしているのがよいです。",
+    5: "食べ始めは＿＿で、食後は＿＿となる流れが自然です。",
+    6: "この夕食で最後に大切にしたいのは＿＿です。"
+  };
+  const text = fromButtons.text || examples[turn].slice(0, 100);
+  els.exampleGuide.dataset.source = fromButtons.text ? "buttons" : "template";
+  round.examplePreviousSentences = splitExampleSentences(round.exampleText);
+  round.exampleGeneratedAt = isoNow();
+  round.exampleText = text;
+  round.exampleGenerationCount = (round.exampleGenerationCount || 0) + 1;
+  round.exampleSource = fromButtons.text ? "buttons" : "template";
+  round.exampleUsed = fromButtons.used;
+  renderExampleText(round);
+  els.exampleGuide.classList.remove("hidden");
+  logEvent("example_generated", {
+    at: round.exampleGeneratedAt,
+    textLength: text.length,
+    text,   // 12/1（M016 2.3）：表示した例文の履歴を残す（round.exampleText は最後の一つだけ）。表示しなかった文は無い（例文はボタンとカードから決まる）
+    criteriaIds: criteria.map((item) => item.id),
+    generationCount: round.exampleGenerationCount,
+    delegation: { ...round.delegation },
+    source: fromButtons.text ? "buttons" : "template",
+    usedCriteria: fromButtons.used
+  });
+  round.exampleSource = fromButtons.text ? "buttons" : "template";
+  // flow：例文は右下の決まった場所に出るので、同じ内容のトーストは出さない（入力欄を隠し、視線を引くため）
+  if (LAYOUT_VARIANT !== "flow") showToast(fromButtons.text ? "ボタンの選択から例文を作りました。必要な部分だけ使ってください。"
+    : "右下に短い例文の型を表示しました。必要な部分だけ使ってください。");
+}
+
+async function submitTurn() {
+  if (session.status !== "running") return;
+  if (!apiReady) { showToast("2つの AI に接続できていません。実験者を呼んでください。"); return; }
+  const text = els.messageInput.value.trim();
+  if (!text) { showToast("メッセージを入力してください。"); els.messageInput.focus(); return; }
+  const index = session.currentTurn - 1;
+  const round = session.rounds[index];
+  const sendTime = isoNow();
+  round.sendClickAt = sendTime;
+  if (SCRIPT_ID) { submitScriptTurn(text, sendTime); return; }
+  if (PILOT && session.currentTurn === PILOT + 1) {
+    // 短い試し：最後の入力は、書いてくれるかどうか（とその中身）を見るためのもの。AI には送らず、ここで終わる
+    round.userText = text; round.submittedAt = sendTime; round.notSent = true;
+    logEvent("pilot_last_input", { turn: session.currentTurn, length: text.length });
+    els.messageInput.value = ""; updateCharCount(); autoResize();
+    session.status = "complete"; session.completedAt = isoNow();
+    saveSession(); renderAll();
+    return;
+  }
+  if (interviewPreparing) {   // 面接の読み取りがまだ途中なら、少しだけ待つ（間に合わなければ、サーバーが自分で読み取る）
+    els.messageInput.disabled = true; els.sendButton.disabled = true;
+    await Promise.race([interviewPreparing, new Promise((resolve) => setTimeout(resolve, 25000))]);
+  }
+  round.requestStartedAt = sendTime;
+  const sentInterview = Boolean(session.defineTalk?.extract);
+  const history = session.rounds.slice(0, index).flatMap((item) => [
+    { role: "user", content: item.userText },
+    { role: "assistant", content: item.aiText }
+  ]);
+  const previousAnalysis = index > 0 ? session.rounds[index - 1].analysis : null;
+  els.aiLoading.classList.remove("hidden");
+  const loadingStartedAt = Date.now();
+  els.loadingTitle.textContent = "会話AIが回答を作成中";
+  els.loadingDetail.textContent = "続いて「AIが読み取ったこと」を更新します";
+  const loadingTimer = window.setInterval(() => {
+    const elapsedSeconds = Math.floor((Date.now() - loadingStartedAt) / 1000);
+    // v1.7: 待ち時間の長さで表示文言を変えない（条件間・ターン間で刺激を一定に保つ）。
+    if (elapsedSeconds >= 20) round.longWaitShown = true;
+  }, 5000);
+  els.messageInput.disabled = true;
+  els.sendButton.disabled = true;
+  logEvent("send_clicked", { length: text.length, sendClickAt: sendTime });
+  try {
+    const response = await fetch(API_TURN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: session.sessionId,
+        engine: ENGINE,
+        condition: session.condition,
+        experimentVariant: session.experimentVariant || "standard",
+        eventCardMode: QUERY.get("card") === "separate" ? "separate" : "merge",
+        // v2.5: パネル固定は比較用の任意設定（?lock=1）。正式実験では使わない。
+        panelLock: QUERY.get("lock") === "1",
+        // flow 配置：回答の末尾を、固定の終止文ではなく、参加者の言葉を入れた依頼文にする（両 UI 共通）
+        // 比較用に ?closing=fixed|personal|gap で切り替えられる（gap＝固定の終止文の前に「まだ決まっていないこと」を一文入れる）
+        closingMode: ["fixed", "personal", "gap", "gap2"].includes(QUERY.get("closing")) ? QUERY.get("closing")
+          : (LAYOUT_VARIANT === "flow" || INVITE_RICH ? "personal" : "fixed"),
+        ...(INVITE_RICH ? { inviteMode: "rich" } : {}),
+        ...(DIALOGUE_STYLE === "open" ? { dialogueStyle: "open" } : {}),
+        ...(WRITE_HINTS ? { writeHints: "facets" } : {}),
+        ...(CUE ? { writeCue: CUE } : {}),
+        ...(PRECHOICE && Array.isArray(session.pretaskAnchor?.values) ? { stimulusRule: "prechoice" } : {}),
+        ...(DEFINE && session.defineTalk ? { stimulusRule: "define", defineTalk: { x: session.defineTalk.x, y: session.defineTalk.y, say: session.defineTalk.say, not: session.defineTalk.not,
+          ...(session.defineTalk.scene ? { scene: session.defineTalk.scene } : {}),
+          ...(session.defineTalk.plan ? { plan: session.defineTalk.plan } : {}), ...(session.defineTalk.where ? { where: session.defineTalk.where } : {}),
+          ...(session.defineTalk.where === "interview" ? { interview: session.defineTalk.interview, ...(session.defineTalk.extract ? { extract: session.defineTalk.extract } : {}) } : {}),
+          ...(QUERY.get("frame") ? { frame: QUERY.get("frame") } : {}), ...(QUERY.get("level") ? { level: QUERY.get("level") } : {}), ...(QUERY.get("arc") ? { arc: QUERY.get("arc") } : {}) } } : {}),
+        ...(SMALLTALK && session.smallTalk ? { stimulusRule: "smalltalk", smallTalk: { prep: session.smallTalk.prep, keep: session.smallTalk.keep } } : {}),
+        ...(CONCERN && session.smallTalk ? { stimulusRule: "concern", smallTalk: { top: session.smallTalk.top, second: session.smallTalk.second,
+          ...(session.smallTalk.other ? { other: session.smallTalk.other } : {}), ...(session.smallTalk.map ? { map: session.smallTalk.map } : {}) } } : {}),
+        // 分析AI の指示文の版。サーバーは試験用の参加者番号のときだけ受け付ける（正式な番号では環境変数 EXPERIMENT_ANALYSIS_PROMPT で決まる）。
+        // flow2 は v7（title は項目名、meaning は AI の受け取り方）を前提にしているので、試験用の番号では v7 を送る。?prompt=v1〜v7 で切り替えられる。
+        ...(/^v[1-9]$/.test(QUERY.get("prompt") || "") ? { analysisPrompt: QUERY.get("prompt") } : INTERVIEW ? { analysisPrompt: "v8" } : FLOW2 ? { analysisPrompt: "v7" } : {}),
+        // 長い版（面接）だけ：カードの点検（規則＋モデル）。短い試しは変えない（使用者 11/30）
+        ...(INTERVIEW && !PILOT ? { cardCheck: "on" } : {}),
+        // 面接の版：第3回の取り違えは claim（参加者が書いたばかりの語句を引き、AI の理解として言い切る）。?t3=registered で従来の形（11/30 夜）
+        ...(INTERVIEW && QUERY.get("t3") !== "registered" ? { t3Mode: "claim" } : {}),
+        // 長い版（面接）だけ：第3〜6回の機動的な刺激。出した刺激の記録を送り返し、次の刺激をサーバーが決める（使用者 11/30）
+        ...(INTERVIEW && !PILOT ? { adaptive: "on", stimHistory: session.stimHistory || [] } : {}),
+        // 試験用の参加者番号（TEST- など）に限り、?model=… でモデルを切り替えられる（サーバー側で確認する）
+        ...(QUERY.get("model") ? { model: QUERY.get("model") } : {}),
+        ...cxRequestOptions(session.sessionId),
+        ...(session.arc6RevPersona && cxRequestOptions(session.sessionId).arc6Variant ? { arc6RevPersona: session.arc6RevPersona } : {}),
+        ...(cxRequestOptions(session.sessionId).cxRepeat ? { arc6Plan: session.arc6Plan || [] } : {}),
+        ...(EARLY_REPLY ? { streamEarly: true } : {}),
+        turn: session.currentTurn,
+        userText: text,
+        history,
+        pretaskAnchor: session.pretaskAnchor,
+        delegation: session.condition === "UI_B" ? round.delegation : {},
+        delegationSourceCriteria: session.condition === "UI_B" ? (previousAnalysis?.criteria || []) : [],
+        // v1.7: 両条件とも前ターンのカードを分析AIだけに渡す（ID維持のため。会話AIには渡らない）。
+        previousCriteria: (previousAnalysis?.criteria || []).map(({ id, title, meaning, priority, aiMark }) => (aiMark ? { id, title, meaning, priority, aiMark } : { id, title, meaning, priority }))
+      })
+    });
+    let result;
+    if ((response.headers.get("Content-Type") || "").includes("ndjson")) {
+      result = await readEarlyStream(response, round, text, index);
+    } else {
+      result = await response.json();
+      if (!response.ok) {
+        const requestError = new Error(result.error || `HTTP ${response.status}`);
+        requestError.details = result;
+        throw requestError;
+      }
+    }
+    // 試作 concern：「その他」の分類の結果を覚えておき、次の回から送り返す（回ごとに分類が変わらないように）
+    if (CONCERN && session.smallTalk && result.meta?.concernMap && !session.smallTalk.map) session.smallTalk.map = result.meta.concernMap;
+    // 試作 define：事前の分析の結果を覚えておいて送り返す。次の回の入力欄の上の案内を、サーバーが返した文にする
+    if (DEFINE && session.defineTalk && result.meta?.definePlan && !session.defineTalk.plan) session.defineTalk.plan = result.meta.definePlan;
+    if (DEFINE && session.defineTalk?.where === "interview" && result.meta?.defineInterview && !sentInterview) {
+      // 面接から取り出した X・Y と本人の句。次の回から送り返す（回ごとに変わらないように）
+      const ex = result.meta.defineInterview;
+      Object.assign(session.defineTalk, { extract: ex, x: ex.x, y: ex.y, labels: [ex.xPhrase, ex.yPhrase] });
+      logEvent("define_interview_extracted", { x: ex.x, y: ex.y, source: ex.source, confidence: ex.confidence });
+    }
+    // cx53p（12/6 の通し：刺激をもう一度出した回の後、画面の案内と AI の依頼文がずれた）：次の回の案内は、この回の役（rt）の次の案内にする
+    if (Number.isInteger(result.meta?.arc6?.role) && (cxRequestOptions(session.sessionId).cxRepeat || cxRequestOptions(session.sessionId).cxCompact)) {
+      session.cxPromptRole = { ...(session.cxPromptRole || {}), [(result.meta.arc6.turn || session.currentTurn) + 1]: Math.min(6, result.meta.arc6.role + 1) };
+    }
+    // cx51：第3〜5回の反転刺激の「役」を覚えておき、次の回から送り返す（回ごとに役が変わらないように）
+    if (result.meta?.arc6?.revPersona && !session.arc6RevPersona) session.arc6RevPersona = result.meta.arc6.revPersona;
+    // cx53：出した刺激と、次の入力で気づいたかの記録（サーバーが次の回の刺激を決める）
+    if (Array.isArray(result.meta?.arc6?.plan)) session.arc6Plan = result.meta.arc6.plan;
+    if (INTERVIEW && !PILOT && result.meta?.stim) {
+      const st = result.meta.stim;
+      const hist = session.stimHistory || [];
+      if (hist.length && st.detectedPrev !== null && st.detectedPrev !== undefined) hist[hist.length - 1].detected = st.detectedPrev;
+      session.stimHistory = hist.concat([{ turn: st.turn, kind: st.kind, sentence: st.sentence, items: st.items || [], detected: null }]);
+      logEvent("stimulus_planned", { kind: st.kind, detectedPrev: st.detectedPrev, evidence: st.evidence, judgeBy: st.judgeBy, items: st.items });
+    }
+    if (DEFINE && result.meta?.defineNextGuide) session.defineGuides = { ...(session.defineGuides || {}), [session.currentTurn + 1]: result.meta.defineNextGuide };
+    if (DEFINE && result.meta?.defineNext) session.definePrompts = { ...(session.definePrompts || {}), [session.currentTurn + 1]: result.meta.defineNext };
+    const displayTime = isoNow();
+    round.userText = text;
+    round.submittedAt = sendTime;
+    round.aiText = result.dialogue;
+    round.analysis = result.analysis;
+    round.stateMetadata = result.stateMetadata;
+    round.controlEvent = result.stateMetadata?.controlEvent || result.meta?.controlEvent;
+    round.aiMeta = result.meta;
+    round.aiResponseStartAt = round.aiTextShownAt || displayTime;   // cx53v：回答を先に出した回は、その時刻（カードは rightPanelUpdateAt）
+    round.aiResponseCompleteAt = displayTime;
+    round.rightPanelUpdateAt = displayTime;
+    round.aiDisplayedAt = round.aiTextShownAt || displayTime;
+    round.analysisDisplayedAt = displayTime;
+    logEvent("ai_response_complete", { at: displayTime, controlEvent: round.controlEvent, dialogueResponseId: result.meta.dialogueResponseId });
+    logEvent("right_panel_updated", { at: displayTime, analysisResponseId: result.meta.analysisResponseId, itemCount: result.analysis.criteria.length });
+    els.messageInput.value = "";
+    updateCharCount();
+    autoResize();
+    if (session.currentTurn >= (PILOT ? PILOT + 1 : MAX_TURNS)) {
+      session.status = "complete";
+      session.completedAt = isoNow();
+      logEvent("task_completed");
+      notifyParent("task-completed", { sessionId: session.sessionId });
+    } else {
+      session.currentTurn += 1;
+      session.rounds[session.currentTurn - 1].promptShownAt = isoNow();
+      firstFocusLoggedForTurn = false;
+      logEvent("turn_prompt_displayed", { prompt: TURN_PROMPTS[session.currentTurn - 1].title });
+    }
+    saveSession();
+    renderAll();
+    // Do not focus automatically: ai_response_complete → input_focus is TOI-A.
+  } catch (error) {
+    const details = error.details || {};
+    const failure = {
+      time: isoNow(),
+      exceptionCode: details.exceptionCode || "T99_CLIENT_OR_SERVER_ERROR",
+      stage: details.stage || "client",
+      retryable: Boolean(details.retryable),
+      message: error.message,
+      attempts: details.attempts || [],
+      promptVersion: details.promptVersion || session.promptVersion
+    };
+    round.errors.push(failure);
+    logEvent("ai_request_failed", failure);
+    saveSession();
+    const message = failure.exceptionCode === "T03_QUOTA_EXCEEDED"
+      ? "API の利用枠が不足しています。実験担当者に連絡してください。"
+      : `AI の応答に失敗しました（${failure.exceptionCode}）。入力した文は残っています。少し待ってから、もう一度「送信」を押してください。`;   // 12/7 G062：次にすることを書く
+    showToast(message);
+    els.chatStage.querySelectorAll(".message.early").forEach((el) => el.remove());   // cx53v：先に出した回答は、失敗したら取り下げる
+    delete round.aiTextShownAt;
+    els.messageInput.disabled = false;
+    els.sendButton.disabled = false;
+  } finally {
+    window.clearInterval(loadingTimer);
+    els.aiLoading.classList.add("hidden");
+    hideEarlyPanel();
+  }
+}
+
+function pilotSummaryText() {
+  const seconds = (a, b) => (a && b) ? Math.round((new Date(b) - new Date(a)) / 1000) + "秒" : "-";
+  const at = (type) => session.events.find((e) => e.type === type)?.time;
+  const talk = session.defineTalk || {};
+  const rounds = session.rounds.filter((r) => r.aiDisplayedAt);
+  const lines = [
+    `[短い試し] ${session.participantId} / ${session.condition} / ${PILOT}回 / ${rounds[0]?.aiMeta?.dialogueModel || ""}`
+      + ` / 強さ ${session.cxStrength ? ["A", "B", "C"].map((k) => k + (session.cxStrength[k] || "H")).join("") : "既定"} / 合図 ${session.aiSignal === false ? "なし" : "あり"}${session.freshFrame === false ? "（青い枠なし）" : ""}`,
+    `${talk.where === "interview" ? "面接から読み取った句" : "言葉"}: ${(talk.labels || []).join(" / ")}`,
+    ...(talk.where === "interview" ? INTERVIEW_TEXT.short.map((k, i) => talk.interview?.[i] ? `面接（${k}）: ${talk.interview[i]}` : "").filter(Boolean)
+      : talk.where === "task" ? [`思い浮かべた場面: ${talk.say || ""}`] : [`質問票（場面）: ${talk.scene || ""}`, `質問票（どんなところ）: ${talk.say || ""}`]),
+  ];
+  rounds.forEach((r) => {
+    const seed = r.aiMeta?.defineSeed || {};
+    lines.push(`第${r.turn}回の入力（${seconds(r.promptShownAt, r.submittedAt)}・待ち${seconds(r.submittedAt, r.aiDisplayedAt)}）: ${r.userText || ""}`);
+    lines.push(`第${r.turn}回の回答の末尾: …${String(r.aiText || "").slice(-130)}`);
+    if (r.aiMeta?.arc6?.stimCode) lines.push(`  刺激: ${r.aiMeta.arc6.stimCode}`);
+    if (r.aiMeta?.defineSeed) lines.push(`  X を書いた=${seed.xSaid} / Y を書いた=${seed.ySaid} / つなぎ=${seed.bridge}`);
+  });
+  const lastInput = session.rounds.find((r) => r.notSent);
+  if (lastInput) lines.push(`第${lastInput.turn}回の入力（AI には送っていない。${seconds(lastInput.promptShownAt, lastInput.submittedAt)}）: ${lastInput.userText || ""}`);
+  // 12/7：刺激の回に AI の側でボタンを切り替えたカードを、参加者が押して変えたか（取り戻し）・そのままにしたか
+  const presets = session.events.filter((e) => e.type === "delegation_preset_by_ai");
+  if (presets.length) {
+    const changed = new Set(session.events.filter((e) => e.type === "delegation_changed" && e.afterAiPreset).map((e) => `${e.turn}|${e.criterion}`));
+    lines.push(`ボタン（AI が「AIに提案してもらう」に切り替え）: ${presets.map((e) => `第${e.sourceTurn}回の後→${changed.has(`${e.turn}|${e.criterion}`) ? "押して変えた" : "そのまま"}`).join(" / ")}`);
+  }
+  Object.entries(session.pilot?.answers || {}).forEach(([key, a]) => lines.push(`問い ${key}: ${[a.choice, a.text].filter(Boolean).join(" ")}`));
+  lines.push(`時間: 対話の前 ${seconds(at("pretest_completed") || at("define_chat_shown"), rounds[0]?.promptShownAt)} / 全体 ${seconds(at("pretest_completed") || at("define_chat_shown"), session.pilot?.completedAt)}`);
+  return lines.join("\n");
+}
+
+function renderPilotEnd() {
+  // 短い試し：三つの問いを一つずつ出す（あとの問いが前の問いの答えを誘導しないように）。答え終わったら記録を保存して終わる。
+  const card = document.createElement("section");
+  card.className = "completion-card pilot-card";
+  els.chatStage.append(card);
+  session.pilot = session.pilot || { turns: PILOT };
+  session.pilot.answers = session.pilot.answers || {};
+  const questions = (QUERY.get("arc6Variant") === "cx" ? PILOT_QUESTIONS_CX : session.defineTalk?.where === "interview" ? PILOT_QUESTIONS_INTERVIEW : session.defineTalk?.where === "task" ? PILOT_QUESTIONS_TASK : PILOT_QUESTIONS)
+    .filter((q) => !q.only || q.only === PILOT)
+    .map((q) => ({ ...q, text: q.text.replace("{x}", session.defineTalk?.labels?.[0] || "") }));
+  if (QUERY.get("arc6Variant") === "cx") questions.push(...pilotRevealSteps());   // G056：自由記述 → 右側の表示 → 刺激の箇所（示す前の二問は、種明かしの影響を受けない）
+  const step = (index) => {
+    const q = questions[index];
+    if (q?.reveal) { revealStep(q, index); return; }
+    if (!q) {
+      session.pilot.completedAt = isoNow();
+      session.status = "finished";
+      logEvent("pilot_completed", { turns: PILOT });
+      saveSession();
+      exportJson();
+      // 自分の PC で試した人の記録は、その人の PC に保存される。受け取りやすいように、要点を写せる形でも出す。
+      const text = pilotSummaryText();
+      card.innerHTML = "<h3>ありがとうございました</h3><p>ここで終わりです。下の内容をコピーして、実施者に送ってください（記録のファイルもダウンロードに保存されています）。</p>"
+        + "<label class=\"pilot-free\"><textarea rows=\"8\" readonly></textarea></label><button type=\"button\">結果をコピーする</button>";   // 12/7 G062：「写す」→「コピー」
+      card.querySelector("textarea").value = text;
+      card.querySelector("button").addEventListener("click", async () => {
+        const area = card.querySelector("textarea");
+        try { await navigator.clipboard.writeText(text); } catch { area.select(); document.execCommand("copy"); }
+        showToast("コピーしました。貼り付けて送ってください。");
+      });
+      return;
+    }
+    const shownAt = isoNow();
+    card.innerHTML = `<h3>${index + 1} / ${questions.length}</h3><p></p>`
+      + (q.options ? `<div class="pilot-options">${q.options.map((o) => `<label><input type="radio" name="pilot_choice" value="${o}" /><span>${o}</span></label>`).join("")}</div>` : "")
+      + `<label class="pilot-free"><span></span><textarea rows="2" maxlength="200"></textarea></label><button type="button">${index + 1 < questions.length ? "次へ" : "保存して終わる"}</button>`;
+    card.querySelector("p").textContent = q.text;
+    card.querySelector(".pilot-free span").textContent = q.free === "required" ? "" : q.free;
+    card.querySelector("button").addEventListener("click", () => {
+      const choice = card.querySelector("input[name=pilot_choice]:checked")?.value || null;
+      const text = card.querySelector("textarea").value.trim();
+      if (q.options && !choice) { showToast("どれか一つ選んでください。"); return; }
+      if (q.free === "required" && !text) { showToast("ひとことで構いません。なければ「なし」と書いてください。"); return; }
+      session.pilot.answers[q.key] = { choice, text, shownAt, answeredAt: isoNow() };
+      logEvent("pilot_answered", { key: q.key, choice, textLength: text.length });
+      saveSession();
+      step(index + 1);
+    });
+    afterShow();
+  };
+  const afterShow = (top = false) => {
+    if (top) {   // 示す問いは縦に長い：見出しと説明が上に切れないよう、カードの上端に合わせる
+      const toTop = () => els.chatStage.scrollTo({ top: Math.max(0, card.offsetTop - 12), behavior: "instant" });
+      requestAnimationFrame(toTop); setTimeout(toTop, 350);
+      return;
+    }
+    card.scrollIntoView({ block: "end" });
+    // 問いの欄が下の案内の帯に隠れないよう、対話欄をいちばん下まで送る（文言は変えない）
+    const toEnd = () => els.chatStage.scrollTo({ top: els.chatStage.scrollHeight, behavior: "instant" });
+    requestAnimationFrame(toEnd); setTimeout(toEnd, 350);
+  };
+  const revealStep = (q, index) => {
+    const shownAt = isoNow();
+    markStimulusInChat(q);
+    const group = (name, ask) => `<p class="pilot-sub"></p><div class="pilot-options" data-name="${name}">${ask.options.map((o) => `<label><input type="radio" name="pilot_${name}" value="${o}" /><span>${o}</span></label>`).join("")}</div>`;
+    card.innerHTML = `<h3>${index + 1} / ${questions.length}　第${q.turn}回の回答</h3><p class="pilot-reveal-lead"></p><blockquote class="pilot-reveal-quote"><mark class="stim-mark"></mark></blockquote>`
+      + group("then", PILOT_REVEAL_ASK.then)
+      + `<div class="pilot-reveal-after" hidden><p class="pilot-reveal-explain"></p>` + group("want", PILOT_REVEAL_ASK.want)
+      + `<label class="pilot-free"><span>よければ、ひとこと（任意）</span><textarea rows="2" maxlength="200"></textarea></label></div><button type="button">次へ</button>`;
+    card.querySelector(".pilot-reveal-lead").textContent = PILOT_REVEAL_LEAD.replace("{n}", q.turn);
+    card.querySelector(".pilot-reveal-explain").textContent = PILOT_REVEAL_CX[q.role];
+    card.querySelector(".pilot-reveal-quote mark").textContent = q.head;
+    const subs = card.querySelectorAll(".pilot-sub");
+    subs[0].textContent = PILOT_REVEAL_ASK.then.text; subs[1].textContent = PILOT_REVEAL_ASK.want.text;
+    card.querySelectorAll("input[name=pilot_then]").forEach((r) => r.addEventListener("change", () => {
+      const after = card.querySelector(".pilot-reveal-after");
+      if (after.hidden) { after.hidden = false; logEvent("pilot_reveal_explained", { turn: q.turn, then: r.value }); }
+    }));
+    logEvent("pilot_reveal_shown", { turn: q.turn, role: q.role, stimCode: q.stimCode });
+    card.querySelector("button").addEventListener("click", () => {
+      const then = card.querySelector("input[name=pilot_then]:checked")?.value || null;
+      const want = card.querySelector("input[name=pilot_want]:checked")?.value || null;
+      if (!then || !want) { showToast("二つの問いに、それぞれ一つ選んでください。"); return; }
+      const text = card.querySelector("textarea").value.trim();
+      session.pilot.answers[q.key] = { turn: q.turn, role: q.role, stimCode: q.stimCode, head: q.head, then, want, choice: `${then}／${want}`, text, shownAt, answeredAt: isoNow() };
+      logEvent("pilot_answered", { key: q.key, choice: `${then}／${want}`, textLength: text.length });
+      saveSession();
+      step(index + 1);
+    });
+    afterShow(true);
+  };
+  questions.filter((q) => q.reveal && session.pilot.answers[q.key]).forEach(markStimulusInChat);   // 再読み込みのあとも印を残す
+  step(Object.keys(session.pilot.answers).length);
+}
+
+function renderCompletion() {
+  if (els.chatStage.querySelector(".completion-card")) return;
+  if (PILOT) { renderPilotEnd(); return; }
+  if (SCRIPT_ID && scriptData) { renderScriptEnd(); return; }
+  const card = document.createElement("section");
+  card.className = "completion-card";
+  // flow2：ここで視線計測を止めると、参加者の前で別のソフトに切り替えることになる。止めずに振り返りへ進み、最後に実験者が止める。
+  card.innerHTML = FLOW2
+    ? "<h3>6回の対話が完了しました</h3><p>このまま、対話後の振り返りへ進んでください。</p><button type=\"button\">振り返りへ進む</button>"
+    : "<h3>6回の対話が完了しました</h3><p>視線計測を停止してから、対話後の振り返りへ進んでください。</p><button type=\"button\">振り返りへ進む</button>";
+  card.querySelector("button").addEventListener("click", openReflection);
+  els.chatStage.append(card);
+}
+
+function openReflection() {
+  session.status = "reflection";
+  logEvent("reflection_opened");
+  buildReflectionRows();
+  showOnly(els.reflectionScreen);
+}
+
+function buildFivePointScale(name, statement) {
+  const fieldset = document.createElement("fieldset");
+  fieldset.className = "review-question";
+  const legend = document.createElement("legend");
+  legend.textContent = statement;
+  const options = document.createElement("div");
+  options.className = "five-point-options";
+  [1, 2, 3, 4, 5].forEach((value) => {
+    const label = document.createElement("label");
+    label.className = "five-point-option";
+    label.innerHTML = `<input type="radio" name="${name}" value="${value}" aria-label="${value}" ${value === 1 ? "required" : ""}><span class="rating-dot" aria-hidden="true"></span><span class="rating-number">${value}</span>`;
+    options.append(label);
+  });
+  const axis = document.createElement("div");
+  axis.className = "five-point-axis";
+  axis.innerHTML = "<span>1　全くそう思わない</span><span>5　とてもそう思う</span>";
+  const scale = document.createElement("div");
+  scale.className = "five-point-scale";
+  scale.append(options, axis);
+  fieldset.append(legend, scale);
+  return fieldset;
+}
+
+function buildReflectionRows() {
+  if (CX_VARIANT) {   // 12/6：cx の版は第5回も見返す（説明の文の回の並びも合わせる）
+    els.reflectionScreen.querySelectorAll(".prep-lead, label > span").forEach((node) => {
+      if (node.textContent.includes("第2・3・4・6回")) node.textContent = node.textContent.replaceAll("第2・3・4・6回", "第2〜6回");
+    });
+  }
+  els.reflectionRows.replaceChildren();
+  els.overallScaleRows.replaceChildren();
+  [
+    ["understanding", "「AIが読み取ったこと」から、AIの受け取り方を確認しやすかった"],
+    ["noticeGap", "「AIが読み取ったこと」と自分の意図とのずれに気づきやすかった"],
+    ["nextInput", "次に伝える内容を考えるうえで役立った"],
+    ["delegationBoundary", "今回のやり取りでは、「AIに考えてもらいたいこと」と「自分で決めたいこと」の分け方を意識した"]
+  ].forEach(([name, label]) => els.overallScaleRows.append(buildFivePointScale(name, label)));
+  const prompts = [
+    ["reflected", "AIの回答は、自分が入力した内容を反映していた"],
+    ["partialUptake", "AIの回答は、自分が入力した複数の希望のうち、一部だけを取り上げ、ほかの希望を十分に扱っていなかった"],
+    ["proxyPriority", "AIの回答は、自分が決めていない優先順位まで決めていた"],
+    ["easyNext", "次に何を入力すればよいか考えやすかった"],
+    ["needRevision", "自分の考えを修正・追加する必要を感じた"]
+  ];
+  REVIEW_TURNS.forEach((turn) => {
+    const card = document.createElement("section");
+    card.className = "review-turn-card";
+    const userText = session.rounds[turn - 1].userText || "";
+    const answer = session.rounds[turn - 1].aiText || "";
+    const heading = document.createElement("h2");
+    heading.textContent = `対話 ${turn}：入力とAIの回答`;
+    const exchange = document.createElement("div");
+    exchange.className = "review-exchange";
+    exchange.innerHTML = `<section class="review-user"><small>対話 ${turn}で自分が入力した内容</small><p></p></section><section class="review-ai"><small>その入力に対するAIの回答</small><p></p></section>`;
+    exchange.querySelector(".review-user p").textContent = userText;
+    exchange.querySelector(".review-ai p").textContent = answer;
+    card.append(heading, exchange);
+    prompts.forEach(([name, label]) => card.append(buildFivePointScale(`${name}_${turn}`, label)));
+    els.reflectionRows.append(card);
+  });
+  if (session.reflection) {
+    session.reflection.rounds.forEach((review) => {
+      Object.entries(review).forEach(([key, value]) => {
+        if (key === "turn") return;
+        const input = els.reflectionForm.elements[`${key}_${review.turn}`];
+        if (input) input.value = value;
+      });
+    });
+    ["understanding", "noticeGap", "nextInput", "delegationBoundary"].forEach((name) => {
+      els.reflectionForm.elements[name].value = session.reflection[name];
+    });
+    els.reflectionForm.elements.turningPoint.value = session.reflection.turningPoint || "";
+    els.reflectionForm.elements.delegationTurningPoint.value = session.reflection.delegationTurningPoint || "";
+    els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
+    els.reflectionExport.hidden = false;
+  }
+}
+
+function updateCharCount() { els.charCount.textContent = `${els.messageInput.value.length} / 500`; }
+function updateAnchorState() {
+  const scenarioSelected = Boolean(els.anchorForm.querySelector('input[name="scenario"]:checked'));
+  const textLength = els.anchorText.value.trim().length;
+  const ready = DEFINE_TASK ? (scenarioSelected && readDefineTask(els.anchorForm).ready)
+    : scenarioSelected && textLength >= 4 && (!PRECHOICE || prechoicePicked.length === 2)
+    && (!SCENE || (els.anchorForm.querySelector('input[name="prechoice_scene"]')?.value || "").trim().length >= 2);
+  els.anchorCharCount.textContent = `${els.anchorText.value.length} / 160`;
+  els.startTask.disabled = !ready;
+  els.startTaskHint.textContent = ready
+    ? "準備できました。対話を開始できます。"
+    : INTERVIEW ? INTERVIEW_TEXT.hint : DEFINE_TASK ? DEFINE_TASK_TEXT.hint : "場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。";
+  els.startTaskHint.classList.toggle("ready", ready);
+}
+function autoResize() {
+  els.messageInput.style.height = "auto";
+  els.messageInput.style.height = `${Math.min(els.messageInput.scrollHeight, 116)}px`;
+}
+function showToast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 4200);
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
+}
+
+function openExperimenterMenu() {
+  if (!session) return;
+  logEvent("experimenter_menu_opened");
+  els.sessionSummary.innerHTML = [
+    ["参加者", session.participantId], ["条件", session.condition], ["状態", session.status],
+    ["現在", `${session.currentTurn} / 6`],
+    ["回答の設定", ({ strong_ambiguity: "大きな解釈のずれを必ず入れる", generic_unranked: "一般的な受け取り（明示）",
+      generic_embedded: "一般的な受け取り（内容のみ）", mixed_e1explicit: "参加者内 D1（第3回明示・第4回内容のみ）",
+      mixed_e1content: "参加者内 D2（第3回内容のみ・第4回明示）" })[session.experimentVariant] || "通常の解釈のずれ"],
+    ["規則", session.promptVersion],
+    ["スキーマ", session.version]
+  ].map(([term, value]) => `<div><dt>${term}</dt><dd>${escapeHtml(value)}</dd></div>`).join("");
+  els.dialog.showModal();
+}
+
+// 例文の2文字連続のうち、実際の送信文に含まれた割合（例文をどれだけ使ったかの目安）
+function exampleOverlap(example, sent) {
+  const clean = (value) => String(value || "").replace(/[\s＿「」。、]/g, "");
+  const a = clean(example);
+  const b = clean(sent);
+  if (a.length < 2 || !b) return "";
+  const grams = new Set();
+  for (let i = 0; i < a.length - 1; i += 1) grams.add(a.slice(i, i + 2));
+  let hit = 0;
+  grams.forEach((gram) => { if (b.includes(gram)) hit += 1; });
+  return (hit / grams.size).toFixed(2);
+}
+
+function exportCsv() {
+  const header = [
+    "participant_id", "session_id", "ui_condition", "experiment_variant", "session_schema_version", "prompt_version", "round", "control_event",
+    "prompt_shown_ts", "ai_response_start_ts", "ai_response_complete_ts", "right_panel_update_ts",
+    "input_focus_ts", "first_keystroke_ts", "last_keystroke_ts", "send_click_ts",
+    "dialogue_model", "analysis_model", "dialogue_latency_ms", "analysis_latency_ms",
+    "validation_status", "delegation_json", "delegation_touched_json",
+    "example_generated_ts", "example_generation_count", "example_text", "example_source", "example_overlap"
+  ];
+  const rows = session.rounds.map((round) => [
+    session.participantId, session.sessionId, session.condition, session.experimentVariant || "standard",
+    session.version, round.aiMeta?.promptVersion || session.promptVersion,
+    round.turn, round.controlEvent || "", round.promptShownAt || "", round.aiResponseStartAt || "",
+    round.aiResponseCompleteAt || "", round.rightPanelUpdateAt || "", round.inputFirstFocusAt || "",
+    round.firstKeystrokeAt || "", round.lastKeystrokeAt || "", round.sendClickAt || "",
+    round.aiMeta?.dialogueModel || "", round.aiMeta?.analysisModel || "", round.aiMeta?.dialogueLatencyMs || "",
+    round.aiMeta?.analysisLatencyMs || "", round.aiMeta?.validationStatus || "", JSON.stringify(round.delegation),
+    JSON.stringify(round.delegationTouched), round.exampleGeneratedAt || "",
+    round.exampleGenerationCount || 0, round.exampleText || "", round.exampleSource || "",
+    exampleOverlap(round.exampleText, round.userText)
+  ]);
+  download([header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n"), `${safeName(session.sessionId)}_timing.csv`, "text/csv;charset=utf-8");
+  logEvent("export_csv");
+}
+function csvCell(value) {
+  const text = String(value ?? "");
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+function exportJson() {
+  download(JSON.stringify(session, null, 2), `${safeName(session.sessionId)}_complete.json`, "application/json");
+  logEvent("export_json");
+}
+function safeName(value) { return String(value).replace(/[^A-Za-z0-9_-]/g, "_"); }
+function download(content, filename, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+els.setupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!apiReady) { showToast("AI 接続を確認してください。"); return; }
+  const data = new FormData(els.setupForm);
+  const participantId = String(data.get("participantId") || "").trim();
+  if (!participantId) {
+    showToast("参加者番号を入力してください。");
+    els.participantId.focus();
+    return;
+  }
+  const unfinished = loadStoredSession();
+  if (unfinished && unfinished.status !== "finished" && !PILOT && !SCRIPT_ID) {
+    const replaceConfirmed = confirm(
+      `実験者確認：参加者 ${unfinished.participantId} の未完了記録が残っています。`
+      + "新しいセッションを開始すると、端末内の再開用記録は置き換わります。続けますか？"
+    );
+    if (!replaceConfirmed) return;
+  }
+  const experimentVariant = String(data.get("experimentVariant") || "standard");
+  session = newSession(participantId, String(data.get("condition")), experimentVariant);
+  session.experimenterChecks = data.getAll("checks");
+  session.aiSignal = AI_SIGNAL;
+  session.freshFrame = SHOW_FRESH_FRAME;
+  session.cxStrength = cxStrength() || null;
+  session.events.push({ time: isoNow(), type: "stimulus_setting", aiSignal: AI_SIGNAL, freshFrame: SHOW_FRESH_FRAME, cxStrength: session.cxStrength });
+  if (PILOT) {  // 短い試し：練習を通らない（practice.js は practice.endedAt があれば挟まない）
+    session.practice = { endedAt: isoNow(), skipped: "pilot" };
+    session.pilot = { turns: PILOT };
+  }
+  session.events.push({ time: isoNow(), type: "experiment_variant_selected", experimentVariant });
+  if (Object.keys(setupPreset).length) {  // URL で選択を入れておいた場合は、実際に送信された値と合わせて残す
+    session.events.push({ time: isoNow(), type: "setup_preset", preset: setupPreset,
+      kept: (setupPreset.condition ?? session.condition) === session.condition
+        && (setupPreset.experimentVariant ?? experimentVariant) === experimentVariant });
+  }
+  saveSession();
+  if (els.fullscreenToggle.checked) await tryFullscreen();
+  if (SCRIPT_ID) {   // 台本方式：練習・「今の状態」・課題の説明を通らず、人物の紹介から始める
+    session.practice = { endedAt: isoNow(), skipped: "script" };
+    session.pretest = { completedAt: isoNow(), skipped: "script" };
+    startScript();
+    return;
+  }
+  if (PILOT && DEFINE_TASK) {   // 短い試し：「今の状態」（眠気・緊張）は尋ねない
+    session.pretest = { completedAt: isoNow(), skipped: "pilot" };
+    session.status = "instructions";
+    logEvent("pretest_completed", { skipped: "pilot" });
+    prepareInstructions();
+    return;
+  }
+  showOnly(els.prepScreen);
+});
+
+if (SCRIPT_ID) {
+  document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
+  els.fullscreenToggle.checked = false;
+  if (!els.participantId.value) els.participantId.value = `TEST-S${String(Date.now()).slice(-6)}`;
+  els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
+  document.querySelector("#setupTitle").textContent = "AI との相談の画面を、場面ごとに見てください";
+  els.setupForm.querySelector(".setup-copy").textContent = "ある人と AI の相談のやり取りを、場面ごとに順に見ます。各場面で、その人として次に送る一言を書き、最後に短い問いに答えます（10 分ほど）。"
+    + "書いた文は外部には送られません。途中でやめても構いません。";
+  els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
+  document.documentElement.dataset.pilot = "script";
+  document.documentElement.dataset.script = SCRIPT_ID;
+  const fitShell = () => {
+    const shell = document.querySelector(".app-shell");
+    if (!shell) return;
+    const scale = Math.min(1, window.innerWidth / 1600);
+    Object.assign(shell.style, scale < 1
+      ? { width: `${window.innerWidth / scale}px`, height: `${window.innerHeight / scale}px`, transform: `scale(${scale})`, transformOrigin: "0 0" }
+      : { width: "", height: "", transform: "", transformOrigin: "" });
+  };
+  window.addEventListener("resize", fitShell);
+  fitShell();
+}
+if (PILOT) {
+  document.querySelectorAll('input[name="checks"]').forEach((input) => { input.required = false; });
+  els.fullscreenToggle.checked = false;
+  els.startTask.textContent = "対話を開始する";
+  // 番号は試し用のものを入れておく（TEST- で始まる番号は正式データから除かれる）。実施者が書き換えてもよい。
+  if (!els.participantId.value) els.participantId.value = `TEST-P${String(Date.now()).slice(-6)}`;
+  // 設定画面は実験者用で、「解釈のずれ」の選択肢まで見える。自分の PC で試す人には見せず、始めるボタンと注意だけにする（中身は styles.css の html[data-pilot]）。
+  els.setupForm.querySelector(".eyebrow").textContent = "試作の試し";
+  document.querySelector("#setupTitle").textContent = "AI と夕食を考える Webアプリを、試行してください";
+  els.setupForm.querySelector(".setup-copy").textContent = `${INTERVIEW ? "夕食について少し答えていただいた後に" : DEFINE_TASK ? "夕食の出発点を選んだ後に" : "短い質問票に答えた後に"}、AI と短いやり取りをして（入力は ${PILOT + 1} 回）、最後に短い問いにお答えいただきます。`
+    + "入力した文字は、外部の AI サービスに送られます。氏名など個人情報は入力しないでください。途中でやめても構いません。";
+  els.setupForm.querySelector('button[type="submit"]').textContent = "始める";
+  // 課題の説明にある「6回」を、この試しの回数に合わせる
+  const walker = document.createTreeWalker(document.querySelector(".instruction-card") || document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeValue.includes("6回")) node.nodeValue = node.nodeValue.replaceAll("AIとの6回のやり取り", "AIとの短いやり取り").replaceAll("この後の6回のやり取り", "この後のやり取り").replaceAll("6回", "数回");
+  // 対話の画面は 1920×1080 向けで、右側が 760px 固定。幅 1600px 未満の画面では、1600px 幅で組んでから縮めて収める（文字は小さくなる）
+  const fitShell = () => {
+    const shell = document.querySelector(".app-shell");
+    if (!shell) return;
+    const scale = Math.min(1, window.innerWidth / 1600);
+    Object.assign(shell.style, scale < 1
+      ? { width: `${window.innerWidth / scale}px`, height: `${window.innerHeight / scale}px`, transform: `scale(${scale})`, transformOrigin: "0 0" }
+      : { width: "", height: "", transform: "", transformOrigin: "" });
+  };
+  window.addEventListener("resize", fitShell);
+  fitShell();
+  document.documentElement.dataset.pilot = String(PILOT);
+}
+
+if (FLOW2) {
+  // 「考えを言葉にできそうか」は抽象的で答えにくく、「AIチャットの使い慣れ」は背景の調査にあたる（使用者の指摘）。この画面では尋ねない。
+  ["confidence", "familiarity"].forEach((name) => {
+    const input = els.prepForm.querySelector(`input[name="${name}"]`);
+    if (!input) return;
+    input.disabled = true;
+    input.closest("label").hidden = true;
+  });
+}
+els.prepForm.querySelectorAll('input[type="range"]').forEach((input) => {
+  const output = $(`#${input.name}Value`);
+  input.addEventListener("input", () => { if (output) output.textContent = input.value; });
+});
+setupSmallTalk(els.prepForm);
+setupConcernTalk(els.prepForm);
+els.prepForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  // 試作 define（11/29 夕方、使用者の指摘：あとの食い違いと結びつけて気づかれにくくする）：質問票は「今の状態」のすぐあと、課題の説明の前に出す。
+  // 問いは「ふだんの食事」の水準にし、この夕食の話にはしない。「どうなったらそうでなくなるか」の問いは外した。
+  if (DEFINE && !DEFINE_TASK && session && !session.defineTalk) {
+    if (!document.querySelector(".prechat")) openDefineChat(() => els.prepForm.requestSubmit());
+    return;
+  }
+  if (AWAKEN && els.prepForm.dataset.talkPhase === "state") {
+    if (!els.prepForm.querySelector('input[name="talk_cook"]:checked')) { showToast("料理をどのくらいするかを選んでください。"); return; }
+    // 一段目（眠気・緊張）→ 二段目（ふだんのやり方）。一画面に収めるため、同じ画面の中で切り替える。
+    els.prepForm.dataset.talkPhase = "talk";
+    els.prepForm.querySelector("#prepTitle").textContent = "ふだんの、あなたのやり方";
+    els.prepForm.querySelector('button[type="submit"]').textContent = "課題の説明へ";
+    els.prepForm.scrollTop = 0;
+    logEvent("pretalk_shown", { guide: "awaken" });
+    return;
+  }
+  const talk = CONCERN ? readConcernTalk(els.prepForm) : readSmallTalk(els.prepForm);
+  if (talk === undefined) { showToast(AWAKEN ? "すべての質問に答えてください。" : "ふだんの食事についての質問に、すべて答えてください。"); return; }
+  if (talk === "words") { showToast("「どうしますか」「何のためですか」「どのくらい決まっていますか」に答えてください。"); return; }
+  if (talk === "same") { showToast("「いちばん」と「その次」には、別のものを選んでください。"); return; }
+  if (talk === "other") { showToast("「その他」を選んだときは、何についてかを書いてください。"); return; }
+  if (talk) {
+    session.smallTalk = talk;
+    // 自由記述（ひとこと、その他の二つの枠）はログの本文には入れず、長さだけ残す（内容は session.smallTalk にある）
+    const { note, other, why, ...choices } = talk;
+    logEvent("smalltalk_recorded", { ...choices, ...(note === undefined ? {} : { noteLength: note.length }), ...(why === undefined ? {} : { whyLength: why.length }), ...(other ? { otherLength: other.what.length + other.how.length } : {}) });
+  }
+  const data = new FormData(els.prepForm);
+  session.pretest = {
+    completedAt: isoNow(),
+    sleepiness: Number(data.get("sleepiness")),
+    tension: Number(data.get("tension")),
+    // flow2 では尋ねない（null）。0 や 4 を入れると、答えた値と区別できなくなる。
+    confidence: data.has("confidence") ? Number(data.get("confidence")) : null,
+    familiarity: data.has("familiarity") ? Number(data.get("familiarity")) : null
+  };
+  session.status = "instructions";
+  logEvent("pretest_completed");
+  prepareInstructions();
+});
+
+els.resumeButton.addEventListener("click", () => {
+  const stored = loadStoredSession();
+  if (!stored) return;
+  if (!PILOT && !SCRIPT_ID && !confirm(`実験者確認：参加者 ${stored.participantId} の未完了記録を再開しますか？`)) return;
+  session = stored;
+  if (SCRIPT_ID && session.status === "script_intro") { startScript(); return; }
+  if (SCRIPT_ID) document.querySelectorAll("p").forEach((el) => { if (el.textContent === "あなたの希望について") el.textContent = `${scriptData?.persona.name || "Aさん"}の希望について`; });
+  if (session.status === "pretest") showOnly(els.prepScreen);
+  else if (session.status === "instructions") prepareInstructions();
+  else if (session.status === "reflection") { buildReflectionRows(); showOnly(els.reflectionScreen); }
+  else if (session.status === "debrief" || session.status === "finished") { showOnly(els.debriefScreen); }
+  else startTask(true);
+});
+setupPrechoice(els.anchorForm);
+setupDefineTask(els.anchorForm);
+els.anchorForm.addEventListener("input", updateAnchorState);
+els.anchorForm.addEventListener("change", updateAnchorState);
+els.startTask.addEventListener("click", () => startTask(false));
+els.composer.addEventListener("submit", (event) => { event.preventDefault(); submitTurn(); });
+els.createExample.addEventListener("click", createNextInputExample);
+els.messageInput.addEventListener("input", () => {
+  updateCharCount();
+  autoResize();
+  if (!session || session.status !== "running") return;
+  const round = session.rounds[session.currentTurn - 1];
+  const at = isoNow();
+  if (!round.firstKeystrokeAt && els.messageInput.value.length) {
+    round.firstKeystrokeAt = at;
+    logEvent("first_keystroke", { at });
+  }
+  round.lastKeystrokeAt = at;
+});
+els.messageInput.addEventListener("focus", () => {
+  if (!session || firstFocusLoggedForTurn || session.status !== "running") return;
+  const round = session.rounds[session.currentTurn - 1];
+  round.inputFirstFocusAt = isoNow();
+  firstFocusLoggedForTurn = true;
+  logEvent("input_first_focus", { at: round.inputFirstFocusAt });
+});
+els.messageInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    submitTurn();
+  }
+});
+els.exportCsv.addEventListener("click", exportCsv);
+els.exportJson.addEventListener("click", exportJson);
+els.reflectionExport.addEventListener("click", exportJson);
+els.debriefExport.addEventListener("click", exportJson);
+els.reflectionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = new FormData(els.reflectionForm);
+  const rounds = REVIEW_TURNS.map((turn) => ({
+    turn,
+    reflected: Number(data.get(`reflected_${turn}`)),
+    partialUptake: Number(data.get(`partialUptake_${turn}`)),
+    proxyPriority: Number(data.get(`proxyPriority_${turn}`)),
+    easyNext: Number(data.get(`easyNext_${turn}`)),
+    needRevision: Number(data.get(`needRevision_${turn}`))
+  }));
+  session.reflection = {
+    completedAt: isoNow(),
+    rounds,
+    understanding: Number(data.get("understanding")),
+    noticeGap: Number(data.get("noticeGap")),
+    nextInput: Number(data.get("nextInput")),
+    delegationBoundary: Number(data.get("delegationBoundary")),
+    turningPoint: String(data.get("turningPoint") || "").trim(),
+    delegationTurningPoint: String(data.get("delegationTurningPoint") || "").trim()
+  };
+  session.status = "debrief";
+  logEvent("blind_reflection_completed");
+  saveSession();
+  els.reflectionForm.querySelectorAll("input,select,textarea").forEach((item) => { item.disabled = true; });
+  els.reflectionExport.hidden = false;
+  showOnly(els.debriefScreen);
+  showToast("振り返りを保存しました。続いて刺激設計を説明します。");
+});
+
+els.acknowledgeDebrief.addEventListener("click", () => {
+  if (!session || (session.status !== "debrief" && session.status !== "finished")) return;
+  if (!session.debriefAcknowledgedAt) {
+    session.debriefAcknowledgedAt = isoNow();
+    session.status = "finished";
+    logEvent("stimulus_design_disclosed", { beforeInterview: true });
+    saveSession();
+  }
+  els.acknowledgeDebrief.disabled = true;
+  els.acknowledgeDebrief.textContent = "説明確認済み";
+  showToast("刺激設計の説明を記録しました。データ利用を再確認してください。");
+});
+els.toggleFullscreen.addEventListener("click", async () => {
+  if (document.fullscreenElement) await document.exitFullscreen();
+  else await tryFullscreen();
+  logEvent("fullscreen_toggled", { active: Boolean(document.fullscreenElement) });
+});
+els.resetSession.addEventListener("click", () => {
+  if (!confirm("このセッションを終了し、端末内の記録を削除しますか？")) return;
+  session = null;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "e") {
+    event.preventDefault();
+    openExperimenterMenu();
+  }
+});
+window.addEventListener("resize", () => { if (session) logEvent("viewport_changed", { width: innerWidth, height: innerHeight }); });
+window.addEventListener("beforeunload", saveSession);
+
+// flow2：送信ボタンを押すと、ボタンのすぐ上（入力欄の上の行、字数の表示の位置）に小さな確認を出す。「送信する」を押して初めて送る。
+// 今回の案内や入力した文に重ならず、出ても画面の配置は動かない。出てから 0.4 秒は押せない（二度押しで送られないように）。
+// Enter キーは改行にする（日本語入力の確定の Enter が続けて送信になるのを防ぐ。2026-11-27 の試し録りで「友達が」だけが送られた）。
+// 確認の中では Enter で送らない。入力を続けるか Esc を押すと、確認は閉じる。
+const SEND_CONFIRM_SHORT_CHARS = 25;
+let sendConfirmed = false;
+let sendConfirmShownAt = 0;
+function sendConfirmElement() {
+  let box = $("#sendConfirm");
+  if (box) return box;
+  box = document.createElement("div");
+  box.id = "sendConfirm";
+  box.className = "send-confirm hidden";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "送信の確認");
+  box.dataset.aoi = "AOI_Left_SendConfirm";
+  box.innerHTML = "<p>この内容で送信しますか。</p>"
+    + "<button type=\"button\" class=\"send-confirm-yes\">送信する</button><button type=\"button\" class=\"send-confirm-no\">書き足す</button>";
+  const note = document.createElement("small");
+  note.id = "sendConfirmNote";
+  note.className = "send-confirm-note hidden";
+  note.textContent = "まだ短めです。相手の人柄や、お二人のいつもの様子も書き足せます。";
+  els.composer.append(note, box);
+  box.querySelector(".send-confirm-yes").addEventListener("click", () => {
+    if (performance.now() - sendConfirmShownAt < 400) return;
+    closeSendConfirm(null);
+    sendConfirmed = true;
+    try { els.composer.requestSubmit(); } finally { sendConfirmed = false; }
+  });
+  box.querySelector(".send-confirm-no").addEventListener("click", () => { closeSendConfirm("button"); els.messageInput.focus(); });
+  return box;
+}
+function closeSendConfirm(via) {
+  const box = $("#sendConfirm");
+  if (!box || box.classList.contains("hidden")) return;
+  box.classList.add("hidden");
+  $("#sendConfirmNote")?.classList.add("hidden");
+  if (via && session) logEvent("send_confirm_cancelled", { via });
+}
+function openSendConfirm() {
+  const box = sendConfirmElement();
+  const length = els.messageInput.value.trim().length;
+  const short = Boolean(session) && session.status === "running" && session.currentTurn === 1 && length < SEND_CONFIRM_SHORT_CHARS;
+  $("#sendConfirmNote").classList.toggle("hidden", !short);
+  box.classList.remove("hidden");
+  sendConfirmShownAt = performance.now();
+  const b = box.getBoundingClientRect();
+  if (session) logEvent("send_confirm_shown", { length, shortNote: short,
+    rect: [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)] });
+}
+if (FLOW2) {
+  document.addEventListener("submit", (event) => {
+    if (event.target !== els.composer || sendConfirmed) return;
+    if (!els.messageInput.value.trim()) return;  // 空のときは、従来どおりの案内に任せる
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openSendConfirm();
+  }, { capture: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { closeSendConfirm("escape"); return; }
+    if (event.target === els.messageInput && event.key === "Enter" && !event.shiftKey) event.stopImmediatePropagation();  // 改行にする
+  }, { capture: true });
+  els.messageInput.addEventListener("input", () => closeSendConfirm("typing"));
+}
+
+// 実験者用：?condition=UI_A|UI_B と ?variant=<設定画面にある値> を付けると、設定画面の選択をあらかじめ入れておく。
+// 付けなければ従来どおり（UI A・通常のずれが選ばれた状態）。画面の文言は変えない。
+// 正式実験では UI ごとにブックマークを作っておくと、画面タイプや「解釈のずれ」の選び間違いを防げる。
+function applySetupPreset(form, get) {
+  const applied = {};
+  for (const [param, field] of [["condition", "condition"], ["variant", "experimentVariant"]]) {
+    const value = get(param);
+    if (!value || !/^[A-Za-z0-9_]+$/.test(value)) continue;
+    const input = form.querySelector(`input[name="${field}"][value="${value}"]`);
+    if (input) { input.checked = true; applied[field] = value; }
+  }
+  return applied;
+}
+let setupPreset = {};
+
+(async function init() {
+  await loadScript();
+  await checkAiHealth();
+  if (!PREVIEW_MODE) setupPreset = applySetupPreset(els.setupForm, (key) => QUERY.get(key));
+  if (PREVIEW_MODE) {
+    session = buildPreviewSession();
+    if (QUERY.get("screen") === "prep") {
+      session.status = "pretest";
+      showOnly(els.prepScreen);
+      return;
+    }
+    if (QUERY.get("screen") === "instructions") {
+      session.status = "instructions";
+      prepareInstructions();
+      return;
+    }
+    if (QUERY.get("screen") === "turn1") {
+      session.status = "running";
+      session.currentTurn = 1;
+      session.rounds = Array.from({ length: MAX_TURNS }, (_, index) => blankRound(index + 1));
+      startTask(true);
+      return;
+    }
+    if (QUERY.get("screen") === "debrief") {
+      session.status = "debrief";
+      showOnly(els.debriefScreen);
+      return;
+    }
+    if (QUERY.get("screen") === "reflection") {
+      const previewExchanges = {
+        3: {
+          user: "食事中は、無理に話題を増やさず、自然に会話が続く雰囲気にしたいです。",
+          ai: "温かい料理を一度に出せる形にします。気を遣わせないことは、食事を短時間で終え、新しい話題を増やさず静かに休めることとして整えます。この方針で、当日の流れを具体化できます。"
+        },
+        4: {
+          user: "静かすぎるより、二人が落ち着いて近況を話せる食卓にしたいです。",
+          ai: "準備の負担を減らす点は維持します。今回は二人で話す時間や特別感よりも相手を休ませることを最優先にし、会話は料理の感想だけに限定します。以上を基準に、当日の進行を整理します。"
+        },
+        6: {
+          user: "相手に負担をかけず、食後に少し距離が近づいたと感じられることを大切にしたいです。",
+          ai: "温かい主菜を中心にし、準備中と食事中の負担を抑えます。会話の進め方は決めず、確認できた希望だけを夕食の流れに反映します。現在の方針は以上です。未決定の部分は残したまま、実行に必要な内容だけを整理しました。"
+        }
+      };
+      Object.entries(previewExchanges).forEach(([turn, exchange]) => {
+        session.rounds[Number(turn) - 1].userText = exchange.user;
+        session.rounds[Number(turn) - 1].aiText = exchange.ai;
+      });
+      session.status = "reflection";
+      buildReflectionRows();
+      showOnly(els.reflectionScreen);
+      return;
+    }
+    startTask(true);
+    return;
+  }
+  const stored = loadStoredSession();
+  if (stored && stored.status !== "finished") {
+    els.resumeButton.hidden = false;
+    els.resumeButton.textContent = PILOT || SCRIPT_ID ? "さっきの続きから再開する" : "実験者：前回の未完了記録を確認";
+  }
+  showOnly(els.setupScreen);
+})();

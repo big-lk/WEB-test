@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameTrace · 手势取景</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 40%22%3E%3Cpath d=%22M6 26V8h16M34 14v18H18%22 fill=%22none%22 stroke=%22%23EEAF1C%22 stroke-width=%225%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./css/app.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="home">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 26V8h16" /><path d="M34 14v18H18" /></svg><span>FrameTrace</span></div>
+    <div class="topr">
+      <div class="seg" id="langSeg" role="group" aria-label="Language"><button data-lang="zh">中</button><button data-lang="ja">日</button><button data-lang="en">EN</button></div>
+      <button class="ghost" id="btnSettings" data-t="settings"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kick">MR PHOTOGRAPHY · HAND-FRAMED</p>
+      <h1 data-t="tagline"></h1>
+      <p class="lead" data-t="lead"></p>
+      <div class="modes">
+        <button class="mode" id="mSim"><span class="mi"><svg viewBox="0 0 48 48"><rect x="8" y="12" width="32" height="24" rx="2"/><path d="M14 30V18h9M34 18v12h-9"/></svg></span><b data-t="modeSim"></b><small data-t="modeSimd"></small></button>
+        <button class="mode" id="mXR"><span class="mi"><svg viewBox="0 0 48 48"><path d="M8 18h32a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-4-5h-6l-4 5H8a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z"/></svg></span><b data-t="modeXR"></b><small data-t="modeXRd"></small><em id="xrState"></em></button>
+        <button class="mode" id="mCam"><span class="mi"><svg viewBox="0 0 48 48"><rect x="6" y="14" width="26" height="20" rx="3"/><path d="M32 21l10-5v16l-10-5z"/></svg></span><b data-t="modeCam"></b><small data-t="modeCamd"></small><em id="camState"></em></button>
+      </div>
+      <p class="note" id="embedNote" hidden data-t="embedNote"></p>
+    </section>
+
+    <section class="how">
+      <h2 data-t="how"></h2>
+      <ol class="steps">
+        <li><b data-t="s1"></b><span data-t="s1d"></span></li><li><b data-t="s2"></b><span data-t="s2d"></span></li><li><b data-t="s3"></b><span data-t="s3d"></span></li><li><b data-t="s4"></b><span data-t="s4d"></span></li><li><b data-t="s5"></b><span data-t="s5d"></span></li>
+      </ol>
+    </section>
+
+    <section class="gal">
+      <div class="galh"><h2 data-t="traces"></h2><span class="count" id="galCount"></span><span class="sp"></span>
+        <label class="ghost filebtn"><span data-t="import"></span><input type="file" id="fileImport" accept="application/json,.json" hidden></label>
+        <button class="ghost dl" id="btnExport" data-t="export"></button><button class="ghost" id="btnClear" data-t="clearAll"></button></div>
+      <p class="note" id="persistNote" hidden data-t="notPersist"></p>
+      <p class="note" id="galMsg" hidden></p>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="galEmpty" data-t="tracesEmpty"></p>
+    </section>
+    <footer><p data-t="limits"></p></footer>
+  </main>
+</div>
+
+<div id="stage" hidden>
+  <canvas id="gl"></canvas>
+  <div class="st-top"><button class="pill" id="btnBack">← <span data-t="back"></span></button><div class="chip" id="hint"></div><button class="pill" id="btnFlip" hidden data-t="flip"></button></div>
+  <aside class="st-side" id="side" hidden><h3 data-t="place"></h3><select id="locSel"></select><h3 data-t="device"></h3><select id="devSel"></select><h3 data-t="nearby"></h3><div id="nearList"></div>
+    <h3 data-t="season"></h3><div class="seg" id="seasonSeg"></div></aside>
+  <div class="pad" id="pad" hidden><button data-k="w">▲</button><div><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button></div></div>
+  <div class="credit" id="credit" hidden></div>
+  <button class="toast" id="toast" hidden><img alt=""><span></span></button>
+  <div class="busy" id="busy" hidden><div class="spin"></div><p></p></div>
+</div>
+
+<dialog id="viewer"><div class="vw"><div class="vimg" id="vImg"></div>
+  <div class="vmeta"><div class="vrow" id="vBadges"></div><dl id="vInfo"></dl>
+    <label class="switch"><input type="checkbox" id="vShare"><span data-t="share"></span></label><p class="note" data-t="shareHint"></p>
+    <div class="vbtn"><a class="ghost dl" id="vDl" data-t="download"></a><button class="ghost danger" id="vDel" data-t="del"></button><span class="sp"></span><button class="solid" id="vClose" data-t="close"></button></div></div></div></dialog>
+
+<dialog id="settings"><form method="dialog" class="setw"><h2 data-t="settings"></h2>
+  <label><span data-t="dwell"></span><input type="range" id="sDwell" min="0.5" max="2" step="0.1"><output></output></label>
+  <label><span data-t="device"></span><select id="sDevice"></select></label>
+  <label><span data-t="aspect"></span><select id="sAspect"></select></label>
+  <label class="switch"><input type="checkbox" id="sThirds"><span data-t="thirds"></span></label>
+  <label class="switch"><input type="checkbox" id="sSound"><span data-t="sound"></span></label>
+  <label class="switch"><input type="checkbox" id="sStrict"><span data-t="strict"></span></label>
+  <label class="switch"><input type="checkbox" id="sGhosts"><span data-t="ghosts"></span></label>
+  <label><span data-t="camFov"></span><input type="range" id="sCamFov" min="45" max="95" step="1"><output></output></label>
+  <h3 data-t="xrCal"></h3>
+  <label><span data-t="xrHfov"></span><input type="range" id="sXrHfov" min="55" max="110" step="1"><output></output></label>
+  <label><span data-t="xrOffX"></span><input type="range" id="sXrOffX" min="-0.06" max="0.06" step="0.002"><output></output></label>
+  <label><span data-t="xrOffY"></span><input type="range" id="sXrOffY" min="-0.08" max="0.08" step="0.002"><output></output></label>
+  <label><span data-t="xrPitch"></span><input type="range" id="sXrPitch" min="-25" max="25" step="0.5"><output></output></label>
+  <label><span data-t="xrYaw"></span><input type="range" id="sXrYaw" min="-15" max="15" step="0.5"><output></output></label>
+  <div class="vbtn"><span class="sp"></span><button class="solid" data-t="close"></button></div></form></dialog>
+
+<dialog id="xrSheet"><div class="setw"><h2 data-t="xrSheet"></h2>
+  <p data-t="xrStep1"></p><div class="vbtn"><button class="ghost" id="xrAllow" data-t="xrAllow"></button><select id="xrCamSel" hidden></select></div>
+  <video id="xrPreview" playsinline muted hidden></video>
+  <p class="note" data-t="xrSkip"></p><p class="note" id="xrErr" hidden></p>
+  <div class="vbtn"><button class="ghost" id="xrCancel" data-t="close"></button><span class="sp"></span><button class="solid" id="xrGo" data-t="xrStep2"></button></div></div></dialog>
+
+<video id="camVideo" playsinline muted hidden></video>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

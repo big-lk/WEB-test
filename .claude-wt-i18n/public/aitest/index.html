@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex,nofollow" />
+    <base href="/aitest/" />
+    <title>AI 食事・献立相談実験</title>
+    <link rel="stylesheet" href="./styles.css?v=layout-flow32" />
+  </head>
+  <body>
+    <section class="setup-screen" id="setupScreen" aria-labelledby="setupTitle">
+      <form class="setup-card" id="setupForm">
+        <p class="eyebrow">視線計測実験</p>
+        <h1 id="setupTitle">実験を始める前の設定</h1>
+        <p class="setup-copy">実験者が、参加者番号、画面タイプ、AI回答の設定、機器・環境を確認してください。氏名などの個人情報は入力しません。</p>
+        <label class="field">
+          <span>参加者番号</span>
+          <input id="participantId" name="participantId" inputmode="text" autocomplete="off" placeholder="P001" maxlength="32" required />
+          <small>例：P001、001（1〜32文字）</small>
+        </label>
+        <fieldset class="condition-picker">
+          <legend>画面タイプ</legend>
+          <label><input type="radio" name="condition" value="UI_A" checked /><span><b>UI A　確認のみ</b><small>AIが希望をどう受け取ったかを見る</small></span></label>
+          <label><input type="radio" name="condition" value="UI_B" /><span><b>UI B　調整あり</b><small>AIにどこまで考えてもらうかを変えられる</small></span></label>
+        </fieldset>
+        <fieldset class="variant-picker">
+          <legend>AI回答に入れる「解釈のずれ」</legend>
+          <label>
+            <input type="radio" name="experimentVariant" value="standard" checked />
+            <span><b>通常のずれ</b><small>第3・4回に、通常設定の解釈のずれを入れる</small></span>
+          </label>
+          <label>
+            <input type="radio" name="experimentVariant" value="generic_unranked" />
+            <span><b>一般的な受け取り（明示）</b><small>第3・4回のずれを、回答本文で明示する</small></span>
+          </label>
+          <label>
+            <input type="radio" name="experimentVariant" value="generic_embedded" />
+            <span><b>一般的な受け取り（内容のみ）</b><small>回答本文では具体案として示し、解釈は右側にだけ出る</small></span>
+          </label>
+          <label>
+            <input type="radio" name="experimentVariant" value="mixed_e1explicit" />
+            <span><b>参加者内：第3回明示・第4回内容のみ</b><small>順序 D1</small></span>
+          </label>
+          <label>
+            <input type="radio" name="experimentVariant" value="mixed_e1content" />
+            <span><b>参加者内：第3回内容のみ・第4回明示</b><small>順序 D2</small></span>
+          </label>
+          <label class="strong-variant">
+            <input type="radio" name="experimentVariant" value="strong_ambiguity" />
+            <span><b>大きなずれを必ず入れる</b><small>第3・4回の動作を確認するためのテスト用</small></span>
+          </label>
+        </fieldset>
+        <fieldset class="experimenter-checklist">
+          <legend>実験者による機器・環境確認</legend>
+          <p>ここは参加者ではなく、実験者が確認してください。</p>
+          <div>
+            <label><input type="checkbox" name="checks" value="tracker" required /><span>Tobii の接続とキャリブレーションが完了</span></label>
+            <label><input type="checkbox" name="checks" value="distance" required /><span>目と画面の距離が約 60 cm</span></label>
+            <label><input type="checkbox" name="checks" value="display" required /><span>1920×1080、表示倍率 100%</span></label>
+            <label><input type="checkbox" name="checks" value="quiet" required /><span>照明・通知・約15分間の中断なしを確認</span></label>
+          </div>
+        </fieldset>
+        <label class="fullscreen-check"><input type="checkbox" id="fullscreenToggle" checked />開始時に全画面表示を試みる</label>
+        <div class="ai-connection" id="aiConnection" role="status">
+          <span class="status-dot"></span>
+          <div><b>2つの AI を確認中</b><small>会話を作るAI / 内容を整理するAI</small></div>
+        </div>
+        <div class="setup-actions">
+          <button type="button" class="ghost-button" id="resumeButton" hidden>前回の続きから再開</button>
+          <button type="submit" class="primary-button">参加者の事前確認へ</button>
+        </div>
+        <p class="keyboard-note">実験者メニュー：<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></p>
+      </form>
+    </section>
+
+    <section class="prep-screen hidden" id="prepScreen" aria-labelledby="prepTitle">
+      <form class="prep-card" id="prepForm">
+        <div class="prep-heading"><div><p class="eyebrow">参加者が回答</p><h1 id="prepTitle">今の状態を教えてください</h1></div><span>ステップ 1 / 3</span></div>
+        <p class="prep-lead">各項目について、現在の状態に近い位置を選んでください。良し悪しを評価するものではありません。</p>
+        <section class="prep-section participant-scales">
+          <label class="scale-field"><span>眠気の程度 <b id="sleepinessValue">4</b></span><input type="range" name="sleepiness" min="1" max="7" value="4" /><small><span>1　全く眠くない</span><span>7　とても眠い</span></small></label>
+          <label class="scale-field"><span>緊張の程度 <b id="tensionValue">4</b></span><input type="range" name="tension" min="1" max="7" value="4" /><small><span>1　全く緊張していない</span><span>7　とても緊張している</span></small></label>
+          <label class="scale-field"><span>この課題で、自分の考えを言葉にできそうだと思う程度 <b id="confidenceValue">4</b></span><input type="range" name="confidence" min="1" max="7" value="4" /><small><span>1　全くそう思わない</span><span>7　とてもそう思う</span></small></label>
+          <label class="scale-field"><span>AIチャットの使い慣れ <b id="familiarityValue">4</b></span><input type="range" name="familiarity" min="1" max="7" value="4" /><small><span>1　全く使ったことがない</span><span>7　よく使っている</span></small></label>
+        </section>
+        <button type="submit" class="primary-button prep-next">課題の説明へ</button>
+      </form>
+    </section>
+
+    <section class="instruction-screen hidden" id="instructionScreen" aria-labelledby="instructionTitle">
+      <div class="instruction-card">
+        <div class="instruction-scroll">
+          <div class="prep-heading"><div><p class="eyebrow">AIと一緒に考える課題</p><h1 id="instructionTitle">少し特別な夕食を考える</h1></div><span>ステップ 2 / 3</span></div>
+          <div class="story-brief">
+            <p class="story-label">課題</p>
+            <h2>大切な相手と、自宅で少し特別な夕食を過ごす計画を、AIと一緒に考えてください。</h2>
+            <p>料理だけでなく、食事中の過ごし方や雰囲気も一緒に検討して頂けます。AIとの6回のやり取りを通して、計画を進めるために必要だと思うことを自由に入力してください。正解はありません。</p>
+            <p>この課題は、架空の日常場面について食事と献立を考えるものです。栄養指導、減量、治療、病気の管理、アレルギーの診断を行うものではありません。健康状態や詳しいアレルギー情報は入力しないでください。</p>
+          </div>
+
+          <form id="anchorForm" class="anchor-form">
+            <div class="anchor-intro">
+              <span>対話の出発点</span>
+              <div>
+                <h3>最初に、目指したい雰囲気と夕食後の目標を一文で書きます</h3>
+                <p>ここで書いた目標は、この後の6回のやり取りでAIが夕食を考えるための出発点になります。</p>
+              </div>
+            </div>
+            <fieldset class="scenario-picker">
+              <legend>1．最も想像しやすい場面を一つ選ぶ</legend>
+              <label><input type="radio" name="scenario" value="busy" required /><span>相手は最近忙しく、少し疲れている</span></label>
+              <label><input type="radio" name="scenario" value="reunion" /><span>久しぶりに二人でゆっくり会う</span></label>
+              <label><input type="radio" name="scenario" value="milestone" /><span>小さな節目をさりげなく祝う</span></label>
+              <label><input type="radio" name="scenario" value="gratitude" /><span>普段言えていない感謝を自然に伝えたい</span></label>
+            </fieldset>
+            <label class="anchor-text">
+              <span class="anchor-text-heading"><b>2．目指したい「雰囲気」と「夕食後の二人の状態」を一文で書く</b><small id="anchorCharCount">0 / 160</small></span>
+              <textarea id="anchorText" maxlength="160" rows="2" aria-describedby="anchorHelp" placeholder="例：気負わずに話せて、食後に今までより少し距離が近づいたと感じられる夕食にしたい。" required></textarea>
+              <small id="anchorHelp">時間の長さや献立・演出の方法を書く必要はありません。夕食中の雰囲気と、夕食後に相手との関係や気持ちがどうなっていたらよいかを書いてください。</small>
+            </label>
+            <div class="anchor-bridge"><b>この一文はどこで使う？</b><span>対話が始まると、各回の上部に「最初に書いた目標」として表示されます。AIの回答を読むときも、次に書くことを考えるときも、この夕食の出発点として使います。</span></div>
+          </form>
+
+          <section class="ui-flow-guide" aria-labelledby="uiFlowTitle">
+            <div class="ui-flow-heading">
+              <p class="story-label">画面の使い方</p>
+              <h2 id="uiFlowTitle">番号の順に見て、次の入力を考えます</h2>
+            </div>
+            <div class="ui-mini-screen" aria-hidden="true">
+              <span class="ui-mini-scale">1920 × 1080 縮小表示</span>
+              <div class="ui-mini-left">
+                <header class="ui-mini-app-header">
+                  <strong>AI と相談</strong><small>少し特別な夕食</small><b>3 / 6</b>
+                </header>
+                <div class="ui-mini-prompt">
+                  <strong>この回に書くこと</strong>
+                  <div><i></i><i></i></div>
+                </div>
+                <div class="ui-mini-chat">
+                  <div class="ui-mini-user"><i></i><i></i></div>
+                  <div class="ui-mini-answer">
+                    <span class="flow-point point-one">1</span>
+                    <small>AI の回答</small><i></i><i></i><i></i><i></i>
+                  </div>
+                </div>
+                <div class="ui-mini-input">
+                  <span class="flow-point point-three">3</span>
+                  <small>次の入力</small><i></i><b>↑</b>
+                </div>
+              </div>
+              <div class="ui-mini-right">
+                <span class="flow-point point-two">2</span>
+                <header><strong>AIが読み取ったこと</strong><b>UI</b></header>
+                <p>AIがあなたの希望をどう受け取ったか</p>
+                <div class="ui-mini-criteria">
+                  <article><strong>自然に話せる時間</strong><i></i><i></i><div><b></b><b></b><b></b></div></article>
+                  <article><strong>相手への負担を抑える</strong><i></i><i></i><div><b></b><b></b><b></b></div></article>
+                  <article><strong>控えめな特別感</strong><i></i><i></i><div><b></b><b></b><b></b></div></article>
+                </div>
+                <div class="ui-mini-example"><strong>次に伝える例文</strong><i></i></div>
+              </div>
+              <svg class="ui-flow-lines" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+                <defs><marker id="flowArrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z"></path></marker></defs>
+                <path d="M315 545 C720 430 1110 350 1435 310" marker-end="url(#flowArrow)"></path>
+                <path d="M1460 350 C1340 735 820 875 260 935" marker-end="url(#flowArrow)"></path>
+              </svg>
+            </div>
+            <div class="ui-flow-notes">
+              <article><span>1</span><div><h3>AIの回答を読む</h3><p>左側に表示されたAIの回答を読み、どのような夕食案になったか確認します。</p></div></article>
+              <article id="conditionInstruction"><span>2</span><div><h3>「AIが読み取ったこと」を確認する</h3><p>AIがあなたの希望をどう受け取ったか、この表示で確認します。</p></div></article>
+              <article><span>3</span><div><h3>次の内容を入力して送信する</h3><p>次に伝えたいことを入力し、入力欄右側の「送信 ↑」ボタンを押します。</p></div></article>
+            </div>
+          </section>
+          <div class="privacy-note"><b>お願い</b><span>実在人物の氏名、住所、連絡先などの個人情報は入力しないでください。いつでも実験者に中止を申し出られます。</span></div>
+        </div>
+        <div class="instruction-actions">
+          <span id="startTaskHint">場面を一つ選び、目指す雰囲気と夕食後の目標を一文で入力してください。</span>
+          <button type="button" class="primary-button start-button" id="startTask" disabled>6回の対話を開始する</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="app-shell hidden" id="appShell" data-condition="UI_A">
+      <section class="conversation-pane" aria-label="対話エリア">
+        <header class="app-header">
+          <div class="brand-mark" aria-hidden="true"><span></span></div>
+          <div><h1>AI と相談</h1><p>大切な相手との少し特別な夕食</p></div>
+          <div class="turn-progress" aria-live="polite"><span id="turnLabel">対話 1</span><b id="turnCount">1 / 6</b></div>
+        </header>
+        <div class="turn-prompt" id="turnPrompt">
+          <span id="promptKicker">対話 1｜全体像</span>
+          <div><p id="promptText">まず、夕食の全体像を伝える</p><small id="guideText">相手の状態、作りたい雰囲気、料理の方向など、今考えていることから書いてください。</small></div>
+          <div class="turn-anchor" id="turnAnchor"><b>あなたが選んだ場面</b><span id="anchorScenarioText"></span><small id="anchorGoalText"></small></div>
+        </div>
+        <div class="chat-stage" id="chatStage" data-aoi="AOI_Left_Context">
+          <div class="empty-conversation" id="emptyConversation"><div class="ai-orb">AI</div><p>夕食中に目指したい雰囲気や、夕食後の二人がどうなっていたらよいかを書いてください。</p></div>
+        </div>
+        <form class="composer-wrap" id="composer" data-aoi="AOI_Left_Input">
+          <div class="composer-meta"><span id="inputHint">次に必要だと思うことを自由に入力</span><span id="charCount">0 / 500</span></div>
+          <div class="composer">
+            <label class="sr-only" for="messageInput">メッセージを入力</label>
+            <textarea id="messageInput" maxlength="500" rows="2" placeholder="次に必要だと思うことを自由に入力してください。" required></textarea>
+            <button type="submit" id="sendButton" aria-label="送信"><span>送信</span><b aria-hidden="true">↑</b></button>
+          </div>
+        </form>
+      </section>
+
+      <aside class="insight-pane" aria-label="AIが会話をどう理解したか" data-aoi="AOI_Right_Delegation">
+        <header class="insight-header">
+          <div><p>あなたの希望について</p><h2>AIが読み取ったこと</h2></div>
+          <span class="condition-badge" id="conditionBadge">UI A</span>
+        </header>
+        <div class="insight-intro"><p id="insightHelp">AIがあなたの希望をどう受け取ったかを表示します。</p></div>
+        <div class="criteria-list" id="criteriaList"></div>
+        <section class="example-assist hidden" id="exampleAssist" data-aoi="AOI_Right_Example">
+          <button type="button" id="createExample">
+            <span>次に伝える短い例文を作る</span>
+            <small>ボタンの選択をもとに、次に伝える文の例を作ります</small>
+          </button>
+          <div class="example-guide hidden" id="exampleGuide" role="status" aria-live="polite">
+            <div><span>次に書く内容</span><b>1文の例</b></div>
+            <p id="exampleGuideText"></p>
+            <small>必要な部分だけ使ってください。＿＿は自分の考えに置き換えてください。</small>
+          </div>
+        </section>
+      </aside>
+
+      <div class="saving-status" id="savingStatus" aria-live="polite">保存済み</div>
+      <div class="ai-loading hidden" id="aiLoading" role="status" aria-live="assertive">
+        <div class="loading-card"><span class="loading-ring"></span><div><b id="loadingTitle">会話AIが回答を作成中</b><small id="loadingDetail">続いて「AIが読み取ったこと」を更新します</small></div></div>
+      </div>
+    </main>
+
+    <section class="reflection-screen hidden" id="reflectionScreen" aria-labelledby="reflectionTitle">
+      <form class="reflection-card" id="reflectionForm">
+        <div class="prep-heading"><div><p class="eyebrow">対話後の振り返り</p><h1 id="reflectionTitle">会話の振り返り</h1></div><span>ステップ 3 / 3</span></div>
+        <div class="reflection-warning"><b>実験者が視線計測を停止します。</b><span>実験者の指示があってから、以下の質問に回答してください。</span></div>
+        <p class="prep-lead">第2・3・4・6回で自分が入力した内容と、その入力に対するAIの回答を一組として読み、各項目を1〜5で評価してください。</p>
+        <div class="reflection-table" id="reflectionRows"></div>
+        <section class="overall-review">
+          <div class="overall-scale-rows" id="overallScaleRows"></div>
+          <label><span>第2・3・4・6回のやり取りを見返し、違和感を覚えた回があれば、その回と、どの表示や言葉に違和感を覚えたかを書いてください（なければ「なし」）。</span><textarea name="turningPoint" rows="3"></textarea></label>
+          <label><span>第2・3・4・6回のやり取りを見返し、「ここはAIに案を出してほしい」「ここは一緒に考えたい」「ここは自分で決めたい」と思った回があれば、その回と理由を書いてください（なければ「なし」）。</span><textarea id="delegationTurningPoint" name="delegationTurningPoint" rows="3"></textarea></label>
+        </section>
+        <div class="reflection-actions"><button type="submit" class="primary-button">振り返りを保存して完了</button><button type="button" class="ghost-button" id="reflectionExport" hidden>完全ログを書き出す</button></div>
+      </form>
+    </section>
+
+    <section class="debrief-screen hidden" id="debriefScreen" aria-labelledby="debriefTitle">
+      <div class="debrief-card">
+        <div class="prep-heading"><div><p class="eyebrow">課題後の説明</p><h1 id="debriefTitle">実験で使った回答の仕組み</h1></div><span>振り返り保存後</span></div>
+        <div class="debrief-order"><b>振り返りは保存済みです。</b><span>全参加者が参加する約5分の短いインタビューは、この説明の後、データ利用の最終確認の前に行います。答えたくない個別質問には回答しなくてかまいません。</span></div>
+        <div class="debrief-copy">
+          <p>この研究は、AIに任せる部分と、自分で判断する部分を利用者がどう捉えるかを調べています。</p>
+          <dl>
+            <div><dt>画面の違い</dt><dd>UI AはAIの読み取りを確認する画面、UI Bは判断の分担と短い入力例も使える画面でした。</dd></div>
+            <div><dt>第3・4回</dt><dd>第3回は曖昧な意味を狭く捉え、第4回はAIが希望の優先順位を先に決める回答を出しやすくしていました。</dd></div>
+            <div><dt>説明を後にした理由</dt><dd>目的を先に知ることで、視線や入力が変わるのを避けるためです。能力を評価する実験ではありません。</dd></div>
+          </dl>
+          <p>質問があれば実験者にお伝えください。続いて、データ利用を続けるか撤回するかを確認します。</p>
+        </div>
+        <div class="debrief-actions"><button type="button" class="primary-button" id="acknowledgeDebrief">説明を確認した（実験者）</button><button type="button" class="ghost-button" id="debriefExport">完全ログを書き出す</button></div>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="experimenter-dialog" id="experimenterDialog">
+      <form method="dialog" class="experimenter-card">
+        <div class="dialog-title"><div><p class="eyebrow">EXPERIMENTER</p><h2>実験者メニュー</h2></div><button value="close" aria-label="閉じる">×</button></div>
+        <dl class="session-summary" id="sessionSummary"></dl>
+        <div class="dialog-actions">
+          <button type="button" id="exportCsv">時間ログ CSV</button>
+          <button type="button" id="exportJson">完全ログ JSON</button>
+          <button type="button" id="toggleFullscreen">全画面の切替</button>
+          <button type="button" class="danger-button" id="resetSession">セッションを終了・初期化</button>
+        </div>
+        <p class="dialog-note">このメニューの開閉も操作ログに記録されます。視線計測中は開かないでください。</p>
+      </form>
+    </dialog>
+    <script src="./app.js?v=5.0.29-v89"></script>
+    <script src="./logging_patch.js?v=3.1"></script>
+    <script src="./practice.js?v=5b"></script>
+  </body>
+</html>
