@@ -3404,7 +3404,7 @@ def you_form(x: str) -> str:
 
 STATE_FALLTHRU_ON = os.environ.get("EXPERIMENT_STATE_FALLTHRU", "1") != "0"
 T6_BRACKET_GUARD_ON = os.environ.get("EXPERIMENT_T6_BRACKET_GUARD", "1") != "0"
-Q5_USABLE_HINT_ON = os.environ.get("EXPERIMENT_Q5_USABLE_HINT", "1") != "0"
+Q5_USABLE_HINT_ON = os.environ.get("EXPERIMENT_Q5_USABLE_HINT", "0") == "1"   # c33h13：B12・B13 で一度目 70%（B10・B11 は 90%）、not_current_candidate 1→10・not_reversed 3→18。既定で外す
 T6_SENT_DUP_ON = os.environ.get("EXPERIMENT_T6_SENT_DUP", "1") != "0"
 CP_KANJI_ON = os.environ.get("EXPERIMENT_CP_KANJI", "1") != "0"
 T6_SUPPL_DUP_ON = os.environ.get("EXPERIMENT_T6_SUPPL_DUP", "1") != "0"
