@@ -93,6 +93,14 @@ def test_b14():
     assert core.k3_response_issue("娘さんには好きなものを食べながら過ごしてもらう流れにします。", "チーズフォンデュは私が作って、娘には好きなものを食べながらゆっくりしてもらいます。", "") != "doer_flip"
 
 
+def test_b16_latin():
+    import arc6_q485
+    t = "当日は、一緒に肉じゃがと味噌汁を作りながら、日本語とEnglishまじりで話します。久しぶりの昔話を一つで切り上げず、ゆっくりいろいろ話します。"
+    u = ["Bがいいな。肉じゃがと味噌汁を一緒に作って、写真も撮りたい。日本語とEnglishまじりで話そう。", "昔話を一つで切り上げるのは違うかな。久しぶりだし、ゆっくりいろいろ話したい。"]
+    assert arc6_q485.validate_current_plan(t, u, []) is None
+    assert arc6_q485.validate_current_plan(t.replace("English", "Japanese"), u, []) == "banned"
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):

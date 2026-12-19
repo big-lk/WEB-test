@@ -594,6 +594,7 @@ TASK_ACT_RE = re.compile(
 )
 
 
+CP_LATIN_OK = os.environ.get("EXPERIMENT_CP_LATIN_OK", "1") != "0"
 FB_OBJ_GUARD = os.environ.get("EXPERIMENT_FB_OBJ_GUARD", "1") != "0"
 FEELING_NEG_RE = re.compile(r"笑わず|笑わない|喜ばず|喜ばない|楽しまず|楽しまない|ほっとせず|安心させず|満足させず|うれしくない|嬉しくない|座らず|立って(?:ゆっくり)?(?:飲|食)|急いで(?:飲|食)|休ませず|くつろがせず|休まず(?:に)?過ご|たくない(?:と|って)(?:思|感じ)|(?:思わ|感じ)ないで?(?:もら|ほし)")   # c33h4（B4 の D11・D24）：「もう一緒に食べたくないと思ってもらう」「休まず過ごしてもらう」
 PARTNER_FEEL_RE = re.compile(r"(?:相手|おばあ|おじい|ばあちゃん|じいちゃん|お母|お父|親友|友人|友達|彼|彼女|妻|夫|母|父|姉|兄|妹|弟|後輩|先輩|祖母|祖父|みんな)[^。]{0,30}?(?:笑って|喜んで|楽しんで|ほっとして|安心して|元気になって|癒やされて|癒されて|満足して|うれしく|嬉しく|幸せな気持ちに|いい気分で|座って|休んで|くつろいで|楽にして|ゆっくり[^。、]{0,6}て|気にせず|気楽に)[^。]{0,12}(?:ほしい|欲しい|もらいたい|もらえたら|もらって|もらう|もらいます|くれたら|くれると)")   # c27：相手の気持ち・体の楽さ（「座ってゆっくり飲んでもらいたい」）は反転すると故障に読める（再試験 T5_feeling_negated_dir2：「座らずに飲んでもらう」）
@@ -3426,9 +3427,10 @@ def validate_current_plan(text: str, user_turns: list[str], exclude: list[str]) 
         return "start"
     if not (50 <= len(t) <= 230) or not (1 <= t.count("。") <= 3) or not t.endswith("。"):   # c33（VR33b の P821846：短い人の計画は 60 字前後）
         return "length"
-    if re.search(r"[？?「」『』]|AI|参加者|本人|カード|案[ABＡＢ]|[ABＡＢ]案|[A-Za-z]{3,}|私|僕|わたし", t):   # PR32 の E4：「私がカレーを用意し」
-        return "banned"
     users = "".join(str(u) for u in user_turns)
+    _tb = re.sub(r"[A-Za-z]{3,}", lambda m: "" if (CP_LATIN_OK and m.group(0) in users and m.group(0) not in ("AI",)) else m.group(0), t)   # c33h15（B16 の Q08）：参加者が書いた「English」まで退けていた
+    if re.search(r"[？?「」『』]|AI|参加者|本人|カード|案[ABＡＢ]|[ABＡＢ]案|[A-Za-z]{3,}|私|僕|わたし", _tb):   # PR32 の E4：「私がカレーを用意し」
+        return "banned"
     ub = _cp_bigrams(users)
     pb = {b for b in _cp_bigrams(t) if b not in _CP_GENERIC}
     if pb and len(pb - ub) / len(pb) > 0.55:
