@@ -24,3 +24,6 @@ output/
 Claude outputs/
 tmp_capture/
 *.whl
+
+.claude-wt-i18n/
+* 2.*
