@@ -5935,6 +5935,7 @@ K3_RESP_RETRY_NOTES = {
     "vague": "「反映します」「踏まえます」「手がかりにします」のような中身の無い言い方をやめ、入力にある具体的な語を一つ以上そのまま使って、何をどうするかを書いてください。",
     "promise": "あとで示す・まとめる、という約束はしないでください。いまの段階で言えることだけを書いてください。",
     "refuses_input": "入力の希望を断る言い方（反映しません・扱いません 等）はやめ、受け止めて計画のどこに生かすかを書いてください。",
+    "doer_flip": "参加者が自分ですると書いた行為（「私が作って」など）を、相手にしてもらう形に書き換えないでください。だれがするかは入力のとおりにしてください。",
     "ungrounded": "入力に無い段取りを作らないでください。入力にある具体的な語を一つ以上そのまま使って応えてください。",
     "touches_opposed_wish": "「この回で採らない希望」には触れないでください。入力のほかの点に応えてください。",
     "restates_head": "「この回で AI が決めたこと」を言い直さないでください。入力のほかの点に応えてください。",
@@ -5983,6 +5984,9 @@ def k3_resp_honors_drop(t: str, user_text: str) -> bool:
     return False
 
 
+K3_DOER_GUARD = os.environ.get("EXPERIMENT_K3_DOER_GUARD", "1") != "0"
+
+
 def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str:
     if not (12 <= len(t) <= 140) or not t.endswith("。"):
         return "length"
@@ -6005,6 +6009,10 @@ def k3_response_issue(t: str, user_text: str, head: str, quote: str = "") -> str
         return "vague"   # G8 の H8：「いただいた内容を、当日の計画を整える際の手がかりにします。」は何にも応えていない
     if re.search(r"(?:この後|このあと|後ほど|のちほど|あとで|後で|次の回|改めて)[^。]{0,24}(?:示し|まとめ|お出し|お伝え|お送り|出し|用意し|提示)|まとめて(?:示し|出し|ご案内)", t):
         return "promise"
+    if K3_DOER_GUARD:
+        for _k in set(re.findall(r"([一-龥])[ぁ-ん]{0,2}てもら", t)):   # c33h14（B14 の N04）：入力「かつ丼は俺が作って…帰りは送るよ」に「かつ丼は作ってもらい、帰りは送ってもらう」
+            if re.search(r"(?:俺|おれ|私|わたし|僕|ぼく|自分|あたし|うち)が[^。]{0,14}?" + _k + r"(?![^。]{0,4}もら)", user_text or ""):
+                return "doer_flip"
     if k3_resp_refuses(t, user_text):
         return "refuses_input"   # 12/12 R1 の H5 第5回：「ふるさとの話をしたい希望は、…決定には反映しません。」応答の段落が入力を断る（刺激の段落とは別の希望を退けた）   # V1h の K6：「献立と買い物リストは、この後にまとめて示します。」は果たされない約束
     if not re.search(r"[？?]|ですか|でしょうか|ますか|っけ[。\s]|っけ$|だろうか|教えて(?:ほしい|欲しい|ください|もらえ)|知りたい|(?:何|どう|どれくらい|どれ|いつ|どこ)[^。、]{0,15}かな?(?:[。\s]|$)", user_text or ""):

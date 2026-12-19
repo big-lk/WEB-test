@@ -78,6 +78,21 @@ def test_b12():
     assert q.plan_reverses_wish("改まらず話せることを大事にしたい", "あなたが父に改まった調子で話す")
 
 
+def test_b14():
+    import core, arc6_q485
+    # N07：「様子を見ながら」を物にしない
+    r = arc6_q485._deterministic_q5_swap("ハヤシライスは娘の様子を見ながら一緒に作り、疲れていたら見ているだけでも大丈夫にします")
+    assert r and r["swapped_act"].startswith("ハヤシライスは"), r
+    assert arc6_q485._deterministic_q5_swap("かつ丼は俺が作って")["swapped_act"].startswith("かつ丼は")
+    assert arc6_q485._deterministic_q5_swap("おでんは私が作ります")["swapped_act"].startswith("おでんは")
+    # N06：「ゆっくり」→「手早く済ませる」は反転
+    assert arc6_q485.plan_reverses_wish("食後はケーキと紅茶でゆっくりしたい", "食後はケーキと紅茶を手早く済ませる")
+    # N04：応答の段落が担い手を入れ替えない
+    u = "かつ丼は俺が作って、相手には座っててもらう。食べながら旅行の話して、帰りは送るよ。"
+    assert core.k3_response_issue("かつ丼は作ってもらい、帰りは送ってもらう流れで当日の段取りを組みます。", u, "") == "doer_flip"
+    assert core.k3_response_issue("娘さんには好きなものを食べながら過ごしてもらう流れにします。", "チーズフォンデュは私が作って、娘には好きなものを食べながらゆっくりしてもらいます。", "") != "doer_flip"
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"):
