@@ -105,7 +105,7 @@ PROTOCOLS["ab-q483"] = dict(json.loads(json.dumps(PROTOCOLS["ab-k3"])), cxStimSe
 PROTOCOL_FORMAL = "ab-q485"   # ?protocol=main は旧 main-v2 互換のため維持、新規通し試験の推奨第一候補は ab-q485
 PROTOCOL_KEEP = {"sessionId", "turn", "userText", "history", "pretaskAnchor", "delegation", "delegationSourceCriteria", "previousCriteria",
                  "defineTalk", "arc6RevPersona", "arc6Plan", "arc6FreeReq", "prepare", "protocol", "streamEarly", "allocationSeed",
-                 "cxQ4Retry", "cxForceGuided"}   # c17：比較用。試験用の番号でだけ効く（下の generate_t3_q4 の呼び出し）
+                 "cxQ4Retry", "cxForceGuided", "cxTerseGuide"}   # c17：比較用。試験用の番号でだけ効く（下の generate_t3_q4 の呼び出し）
 _DEFINE_TALK_KEEP = {"x", "y", "say", "not", "scene", "plan", "where", "interview", "extract"}
 _PROTOCOL_SIDS: set[str] = set()
 _PROTOCOL_LOCK = threading.Lock()
@@ -8262,7 +8262,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
         elif _rs:
             k3_resp_out["text"], k3_resp_out["skipped"] = None, "head_not_first"
     terse_out = None
-    if (_stim_set in ("q485", "q483") and define_close and str(body.get("cxTerseGuide", "on")) != "off"
+    if (_stim_set in ("q485", "q483") and define_close and (str(body.get("cxTerseGuide", "on")) != "off" or not _privileged(session_id))
             and not (arc6 and rt == 6) and dialogue.rstrip().endswith(define_close[0])):
         _tg = q485_terse_guide(turn, user_text)
         if _tg:
