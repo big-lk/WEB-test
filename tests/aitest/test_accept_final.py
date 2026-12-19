@@ -54,3 +54,18 @@ def test_rate_paired_blind():
 
 if __name__ == "__main__":
     test_gate(); test_rate_paired_blind(); print("ok")
+
+
+def test_gemini_format():
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "cases"))
+        for i in range(3):
+            d = {"caseId": f"V{i:02d}", "scenarioId": "busy", "condition": "UI_A", "stratum": "daily", "interview": ["相手"] * 6, "error": None,
+                 "turns": [{"turn": t, "userText": f"入力{t}", "dialogue": AI3, "cards": ["見出し｜理由"], "stimCode": "T3-Q4-MODEL", "build": "b1", "ms": 10} for t in range(1, 7)]}
+            json.dump(d, open(os.path.join(tmp, "cases", f"V{i:02d}.json"), "w", encoding="utf-8"), ensure_ascii=False)
+        af.main(["script", os.path.join(tmp, "cases"), "--out", os.path.join(tmp, "s.json")])
+        s = json.load(open(os.path.join(tmp, "s.json"), encoding="utf-8"))
+        assert len(s) == 3 and s[0]["sc"] == "busy" and s[0]["inputs"][2] == "入力3"
+        ss.rate = lambda *a, **k: {"strength": 3, "odd": 0}
+        af.main(["rate", os.path.join(tmp, "cases"), "--label", "g", "--out", os.path.join(tmp, "g.csv"), "--raters", "m1", "--repeats", "1"])
+        assert len(list(csv.DictReader(open(os.path.join(tmp, "g.csv"), encoding="utf-8")))) == 9

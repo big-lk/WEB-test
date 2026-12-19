@@ -39,13 +39,34 @@ IVL = ["相手", "最近の食事", "いい時間だった瞬間", "気をつか
 RATERS = ["gpt-6-luna", "gpt-6.1-terra"]   # Anthropic の残高が無いときの組（異なる会社の評者ではない）
 
 
+def from_gemini(d):
+    """Gemini の事例ファイル（{caseId, interview, turns:[{turn, userText, dialogue, stimCode, build, ms}]}）を runner の形にそろえる。"""
+    iv = d.get("interview") or []
+    if isinstance(iv, dict):
+        iv = [iv.get(k, "") for k in IVL] if any(k in iv for k in IVL) else list(iv.values())
+    turns, meta = [], []
+    for t in d.get("turns") or []:
+        turns.append({"t": t.get("turn"), "user": t.get("userText") or "", "ai": t.get("dialogue") or "", "cards": t.get("cards") or []})
+        meta.append({"t": t.get("turn"), "ms": t.get("ms"), "stim": t.get("stimCode"), "build": t.get("build")})
+    return {"id": d.get("caseId"), "sc": d.get("scenarioId"), "cond": d.get("condition"), "stratum": d.get("stratum"),
+            "iv": iv, "turns": turns, "meta": meta, "done": not d.get("error") and len(turns) == 6}
+
+
 def load_capture(paths):
+    """runner の記録（{"<id>|<tag>": {...}}）と Gemini の事例ファイル（一件ずつ、またはそのフォルダ）の両方を読む。"""
+    import glob, os
     recs = {}
     for p in paths:
-        d = json.load(open(p, encoding="utf-8"))
-        for k, v in d.items():
-            if isinstance(v, dict) and "turns" in v:
-                recs[k] = v
+        files = sorted(glob.glob(os.path.join(p, "*.json"))) if os.path.isdir(p) else [p]
+        for f in files:
+            d = json.load(open(f, encoding="utf-8"))
+            if isinstance(d, dict) and isinstance(d.get("turns"), list):
+                g = from_gemini(d)
+                recs[g["id"]] = g
+                continue
+            for k, v in d.items():
+                if isinstance(v, dict) and "turns" in v:
+                    recs[k] = v
     return recs
 
 
