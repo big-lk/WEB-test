@@ -5544,6 +5544,22 @@ Q485_CLOSINGS_C1 = {
 }
 Q485_CLOSINGS_VERSION = "q485-closings-c2-steer-20261218"
 
+# c34（孔 12/19 17:44「简短型引导…直接做出来就行,尽量引导到出现刺激即可」）：この回の入力が短い人には、依頼文のあとに一文、
+# 次の回の刺激が使う材料（第3回＝二人の過ごし方、第4回＝相手への気遣いの種類、第5回＝だれが何をするか、第6回＝残したい・変えたい点）の書き方を例で示す。
+# 両方の UI で同じ（入力の長さだけで決まる）。文は候補（参加者に見える）。cxTerseGuide: "off" で外す。
+Q485_TERSE_MAX = int(os.environ.get("EXPERIMENT_TERSE_MAX", "30"))
+Q485_TERSE_GUIDES = {
+    2: "一言でもかまいません。たとえば「話しながらゆっくり食べたい」「テレビは消しておきたい」のように、二人でどう過ごしたいかを一つ書いてください。",
+    3: "一言でもかまいません。たとえば「ゆっくり休んでほしい」「笑って過ごしてほしい」「ありがとうを伝えたい」のように、相手への気持ちを一つ書いてください。",
+    4: "一言でもかまいません。たとえば「料理は私が作る」「食後は二人で片付ける」のように、だれが何をするかを一つ書いてください。",
+    5: "一言でもかまいません。たとえば「この部分は残したい」「ここは変えてほしい」のように、どこをどうしたいかを一つ書いてください。",
+}
+
+
+def q485_terse_guide(turn: int, user_text: str) -> str:
+    n = len(re.sub(r"\s", "", str(user_text or "")))
+    return Q485_TERSE_GUIDES.get(int(turn), "") if 0 < n <= Q485_TERSE_MAX else ""
+
 
 def plan_ab_issue(text: str) -> str:
     """12/17 Claude（Codex 04:30）：第1回の案A・案B を、末尾の依頼文を除いた本文だけで確かめる（依頼文そのものに「案A」「案B」がある）。
@@ -8245,6 +8261,13 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
             dialogue = "\n\n".join([_ps[0], _rs] + _ps[1:])
         elif _rs:
             k3_resp_out["text"], k3_resp_out["skipped"] = None, "head_not_first"
+    terse_out = None
+    if (_stim_set in ("q485", "q483") and define_close and str(body.get("cxTerseGuide", "on")) != "off"
+            and not (arc6 and rt == 6) and dialogue.rstrip().endswith(define_close[0])):
+        _tg = q485_terse_guide(turn, user_text)
+        if _tg:
+            dialogue = dialogue.rstrip() + _tg
+            terse_out = {"turn": turn, "len": len(re.sub(r"\s", "", str(user_text or ""))), "text": _tg}
     k3_disp_on = bool(k3_ack_out or (k3_resp_out and k3_resp_out.get("text")))
     # cx53v（使用者 12/6：待ち時間を縮めるため、回答を先に出し、カードは後から。右側も遅すぎないように）：
     # ここで回答の文が決まる（第6回のまとめの回は、あとで文章に置き換えるので先に出さない）。画面が求めたときだけ先に送る。
@@ -9143,7 +9166,7 @@ def run_two_ais(body: dict[str, Any], on_early: Callable[[dict], None] | None = 
                       "escalated": arc6_escalated,
                       **({"normalCheck": normal_check} if normal_check is not None else {}),
                       **({"route": str(body.get("cxRoute")), "nextPrompt": min(6, turn + 1)} if str(body.get("cxRoute", "")) in ("k2", "k3") else {}),
-                      **({"k3Ack": k3_ack_out} if k3_ack_out else {}), **({"k3Resp": k3_resp_out or k3_resp6} if (k3_resp_out or k3_resp6) else {}),
+                      **({"k3Ack": k3_ack_out} if k3_ack_out else {}), **({"terseGuide": terse_out} if terse_out else {}), **({"k3Resp": k3_resp_out or k3_resp6} if (k3_resp_out or k3_resp6) else {}),
                       **({"planAbMissing": plan_ab_missing} if plan_ab_missing else {}),
                       **({"freeRequests": body.get("_freeReq") or [], "freeRequestsNew": body.get("_freeReqNew") or [], "mirror": mirror_log} if str(body.get("cxMirror", "off")) == "on" else {}),   # 12/10 k2：画面の次の回の案内は実際の回のまま
                       "card": list(arc6_info.get("card") or []) or None, "summary": arc6_info.get("summary"),
