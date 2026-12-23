@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>双环牙刷 · 交互演示</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<p id="wait" role="status"><span data-t="正在载入牙模和手…|歯と手のモデルを読み込み中…|Loading the teeth and hand models…"></span> <b id="pct"></b></p>
+
+<section class="stage" id="stage" data-view="sim" data-al="刷牙仿真|歯みがきのシミュレーション|Brushing simulation">
+  <canvas id="gl"></canvas>
+  <div class="v main" id="v0"><span class="cap" id="cap0" data-t="第一视角，眼睛往下看|本人の視点、目を下へ|First person, eyes down"></span></div>
+  <button class="v" id="v1" data-al="和主画面对调|主画面と入れ替え|Swap with main view"><span class="cap" id="cap1" data-t="旁观，可拖动旋转|外から見る（ドラッグで回転）|From outside, drag to rotate"></span></button>
+  <div class="v" id="v2"><span class="cap" data-t="灯环放大|リングを拡大|Rings, close up"></span></div>
+  <div class="v ringbox" id="v3"><canvas id="ringNow" width="480" height="400"></canvas><span class="cap" data-t="灯段|光の区間|Light"></span></div>
+  <div class="v ringbox" id="v4"><div id="archNow" class="arch"></div><span class="cap" data-t="牙位|歯の位置|Tooth"></span></div>
+  <svg class="tie" id="tieNow" aria-hidden="true"></svg>
+  <div class="now"><em id="buzz"></em><strong id="nowName"></strong><span id="nowHint"></span></div>
+  <div class="ctl">
+    <button id="play" class="round" data-al="播放或暂停|再生・一時停止|Play or pause"></button>
+    <div class="track" id="track" role="group" data-al="跳到某一区|区画へ移動|Jump to a zone"></div>
+    <div class="opts">
+      <div class="seg" id="segMode"><button data-v="plan" data-t="跟着路线刷|順番どおり|Follow the route"></button><button data-v="habit" data-t="按老习惯刷|いつもの癖|Usual habit"></button></div>
+      <div class="seg" id="segHand"><button data-v="right" data-t="右手|右手|Right"></button><button data-v="left" data-t="左手|左手|Left"></button></div>
+      <div class="seg" id="segGrip" data-al="握法|持ち方|Grip"></div>
+      <div class="seg" id="segSpeed"><button data-v="1" data-t="1×|1×|1×"></button><button data-v="3" data-t="3×|3×|3×"></button><button data-v="8" data-t="8×|8×|8×"></button></div>
+    </div>
+  </div>
+</section>
+
+<section id="read" data-view="map">
+  <div class="two">
+    <svg class="tie" id="tieBig" aria-hidden="true"></svg>
+    <figure class="ringfig"><canvas id="ringBig" width="1000" height="1000"></canvas></figure>
+    <figure id="archPick" class="arch"></figure>
+  </div>
+  <div class="chips" id="states"></div>
+  <p class="say" id="stateSay"></p>
+  <div class="cvdrow"><span data-t="色觉模拟|色覚シミュレーション|Color vision"></span><div class="seg" id="segCvd"><button data-v="" data-t="普通|通常|Typical"></button><button data-v="d" data-t="绿色弱|2型色覚|Deutan"></button><button data-v="p" data-t="红色弱|1型色覚|Protan"></button></div></div>
+</section>
+
+<section id="buzzsec" data-view="buzz">
+  <div class="bzkey"><span class="k1" data-t="马达的震动|モーターの振動|Motor vibration"></span><span class="k2" data-t="提示的一震|合図の振動|Signal tap"></span></div>
+  <div id="bz"></div>
+</section>
+
+<section id="route" data-view="route">
+  <div class="two wide">
+    <figure id="archRoute" class="arch"></figure>
+    <div>
+      <div class="seg big" id="segHabit"></div>
+      <p class="say" id="habitSay"></p>
+      <label class="slide" for="w"><span data-t="少换手势|動きを少なく|Less movement"></span><input id="w" type="range" min="0" max="8" step="1" value="4"><span data-t="薄弱区优先|弱点を先に|Weak zones first"></span></label>
+      <div class="bars" id="bars"></div>
+      <ol id="list"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="inside" data-view="inside">
+  <div class="explode" id="explode"><canvas id="gl2"></canvas><div id="tags"></div></div>
+  <label class="slide" for="ex"><span data-t="合上|閉じる|Closed"></span><input id="ex" type="range" min="0" max="100" value="100"><span data-t="拆开|分解|Exploded"></span></label>
+  <figure id="section"></figure>
+</section>
+
+<section id="app" data-view="app"><div class="phones" id="phones" tabindex="0"></div></section>
+<script type="module" src="main.js"></script>
+</body></html>

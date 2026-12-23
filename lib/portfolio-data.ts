@@ -1,5 +1,6 @@
 import type { Market } from '../components/market-table'
 import type { Language } from '../components/language-context'
+import { toothbrushCase } from './toothbrush-case'
 
 export type Scenes = {
   layout: 'compare' | 'steps'
@@ -8,6 +9,9 @@ export type Scenes = {
   items: { img: string; letter?: string; title: string; level?: string; quote?: string; rows: string[] }[]
   foot?: string[][]
 }
+
+/** 可操作的演示：先显示海报图，点一下才载入（三维模型较大） */
+export type Embed = { src: string; poster: string; posterSmall: string; title: string; action: string; size: [number, number]; sizeSmall: [number, number] }
 
 export type PortfolioWork = {
   id: string
@@ -44,7 +48,8 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes }[]
+  /** first：放在“问题”之后、调研之前 */
+  modules?: { first?: boolean; kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes; embed?: Embed; embed2?: Embed; note?: string }[]
   market?: Market
   motto?: string
   /** 页头“关键证据”一行（第 9 轮） */
@@ -814,6 +819,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       href: '/works/fridge-timeline',
     },
+    toothbrushCase.en,
   ],
   ja: [
     {
@@ -1470,6 +1476,7 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       href: '/works/fridge-timeline',
     },
+    toothbrushCase.ja,
   ],
   zh: [
     {
@@ -2121,16 +2128,18 @@ export const portfolioWorks: Record<Language, PortfolioWork[]> = {
       ],
       href: '/works/fridge-timeline',
     },
+    toothbrushCase.zh,
   ],
 }
 
 export const workGroups = [
   { key: 'main', ids: ['taste-again', 'iiyodomi', 'co-creative-ai-training', 'smart-oven-timing', 'fridge-timeline'] },
-  { key: 'explore', ids: ['frametrace', 'transparent-driving-hud', 'alive-energy-link'] },
+  { key: 'explore', ids: ['frametrace', 'transparent-driving-hud', 'twin-ring-toothbrush', 'alive-energy-link'] },
   { key: 'other', ids: ['sapporo-tram', 'factory-planning', 'corporate-vi'] },
 ] as const
 const priorityWorkIds: string[] = workGroups.flatMap((group) => [...group.ids])
 const timelineWorkIds = [
+  'twin-ring-toothbrush',
   'co-creative-ai-training',
   'transparent-driving-hud',
   'frametrace',

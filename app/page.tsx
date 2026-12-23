@@ -134,6 +134,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     frametrace: '双手比框换算焦距并对照手机镜头，机位留给后来的人复拍。',
     'transparent-driving-hud': '按法规约束设计三种告知方案并在 VR 中实现，比较哪种让人学会自己看路；真人比较尚未开展。',
     'alive-energy-link': '一圈灯环连起插排、热水壶和微波炉，颜色同步显示功耗与状态。',
+    'twin-ring-toothbrush': '刷着的时候就看得到：正在刷的那处牙，对应的一段灯在嘴边闪，刷够变绿。概念与仿真，未做样机。',
     'factory-planning': '用 C4D 效果图和工程师对齐厂区规划，并设计 Logo 与精简 VI。',
     'sapporo-tram': '旧车讲企业的过去、新车讲下一步，为 50 家企业各画一对车身广告。',
     'corporate-vi': '本科企业形象课程作业：图形标志与 43 页 VI 手册。',
@@ -147,6 +148,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     frametrace: '両手の枠を換算焦点距離にしてスマホのレンズと照合。撮影位置は残り、次の人が撮り直せる。',
     'transparent-driving-hud': '法規上の制約を踏まえた 3 つの通知方式を VR に実装し、自分で道路を見る力が育つかを比べる。参加者による比較は未実施。',
     'alive-energy-link': '光のリングで電源タップ・電気ケトル・電子レンジをつなぎ、色で消費電力と状態を示す。',
+    'twin-ring-toothbrush': '磨いている最中に見える。いまの歯に対応する光が口もとの柄で点滅し、足りたら緑に。概念とシミュレーションまで。',
     'factory-planning': 'C4D の完成予想図で工場の計画をエンジニアとすり合わせ、ロゴと簡潔な VI も設計。',
     'sapporo-tram': '旧型車に企業の歩み、新型車に次の一歩。50社それぞれに二両の車体広告を提案。',
     'corporate-vi': '学部の CI 課題：シンボルマークと 43 ページの VI マニュアル。',
@@ -160,6 +162,7 @@ const homeTeasers: Record<string, Record<string, string>> = {
     frametrace: 'Hand-frame to equivalent focal length, checked against your phone; the spot stays for the next person.',
     'transparent-driving-hud': 'Three cue schemes designed around regulatory constraints and built in VR, to compare which helps people learn to watch the road; participant testing has not started.',
     'alive-energy-link': 'One light ring links power strip, kettle and microwave; color shows power use and state.',
+    'twin-ring-toothbrush': 'See it while you brush: the light for the place you are on blinks by your mouth, then turns green. Concept and simulation only.',
     'factory-planning': 'C4D renderings to align factory planning with engineers, plus a company logo and compact VI.',
     'sapporo-tram': 'The old car shows a company’s past, the new car its next step: paired wraps for 50 companies.',
     'corporate-vi': 'Undergraduate CI coursework: a symbol mark and a 43-page VI manual.',
@@ -174,7 +177,7 @@ const readerPaths: Record<string, { title: string; note: string; more: string; m
   zh: {
     title: '从哪里看起',
     note: '按你的来意，30 秒内找到想看的。',
-    more: '另外 6 个项目',
+    more: '另外 7 个项目',
     moreNote: '探索性概念、校地合作、企业实习与课程',
     paths: [
       { who: '招聘 / HR', want: '学历、毕业时间、语言和求职方向，一页看完。', links: [['网页简历', '/resume'], ['下载 PDF 简历（中文）', RESUME_PDF]] },
@@ -186,7 +189,7 @@ const readerPaths: Record<string, { title: string; note: string; more: string; m
   ja: {
     title: 'どこから見るか',
     note: '目的別に、30 秒で目当ての情報へ。',
-    more: 'ほか 6 作品',
+    more: 'ほか 7 作品',
     moreNote: '探索的なコンセプト、地域連携、企業インターン、授業課題',
     paths: [
       { who: '採用ご担当の方', want: '学歴、修了予定、語学、志望職種を 1 ページで。', links: [['履歴書（Web）', '/resume'], ['履歴書 PDF（日本語版）をダウンロード', RESUME_PDF_JA]] },
@@ -198,7 +201,7 @@ const readerPaths: Record<string, { title: string; note: string; more: string; m
   en: {
     title: 'Where to start',
     note: 'Pick what you came for and find a starting point in about 30 seconds.',
-    more: 'Six more projects',
+    more: 'Seven more projects',
     moreNote: 'Explorations, a university–city project, an internship and coursework',
     paths: [
       { who: 'Recruiters', want: 'Education, graduation date, languages and target roles on one page.', links: [['Web résumé', '/resume'], ['Download PDF (Chinese)', RESUME_PDF]] },

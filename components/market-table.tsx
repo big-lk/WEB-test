@@ -88,7 +88,7 @@ export function MarketBlock({ m, lang, children }: { m: Market; lang: 'zh' | 'ja
             <div key={row[0]} className={`rounded-[12px] p-4 ring-1 ${ours ? 'bg-[#FBEFD0] ring-[#EEAF1C]/60 dark:bg-[#EEAF1C]/10' : 'bg-white/55 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/10'}`}>
               <h3 className="text-[15px] font-semibold">{row[0]}</h3>
               {row.slice(1).map((cell, i) => (
-                <p key={i} className="mt-1.5 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#A87A07]">{rest[i]}{l.colon}</span>{cell}</p>
+                <p key={i} className="mt-1.5 text-[14px] leading-6"><span className="text-[#886100] dark:text-[#EEAF1C]">{rest[i]}{l.colon}</span>{cell}</p>
               ))}
             </div>
           )
