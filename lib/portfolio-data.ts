@@ -48,7 +48,8 @@ export type PortfolioWork = {
   detailImage?: string
   gallery?: { image: string; alt: string; caption: string; wide?: boolean }[]
   videos?: { src: string; poster?: string; caption: string }[]
-  modules?: { kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes; embed?: Embed; embed2?: Embed; note?: string }[]
+  /** first：放在“问题”之后、调研之前 */
+  modules?: { first?: boolean; kicker?: string; title: string; text: string; stacked?: boolean; points?: string[]; layers?: { no: string; title: string; status: string; flow: string }[]; images: { src: string; alt: string; caption?: string; wide?: boolean; tall?: boolean; half?: boolean; small?: boolean }[]; video?: { src: string; poster?: string; caption?: string }; scenes?: Scenes; embed?: Embed; embed2?: Embed; note?: string }[]
   market?: Market
   motto?: string
   /** 页头“关键证据”一行（第 9 轮） */

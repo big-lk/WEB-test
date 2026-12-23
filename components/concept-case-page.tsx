@@ -95,9 +95,9 @@ const labels = {
 
 const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
   'twin-ring-toothbrush': {
-    en: 'Close-up render of the light rings: two rings separate inner from outer surfaces, and breaks in the body separate upper from lower teeth. Orange is not brushed yet; green is done.',
-    ja: '光のリングのレンダリング。2本のリングで歯の内側と外側を、ボディの切れ目で上下の歯を分ける。オレンジは未完了、緑は完了。',
-    zh: '灯环特写（渲染图）：两圈分内外侧，机身断口分上下牙。橙色是还没刷，绿色是刷够了。',
+    en: 'First-person simulation frame (lower right, inner). Bright orange is being brushed now, green is done, dim orange-red is not brushed yet.',
+    ja: '本人視点のシミュレーション画面（下の右奥・内側）。明るいオレンジがいま磨いている所、緑は完了、暗いオレンジは未完了。',
+    zh: '第一视角的仿真画面（下右内侧）：亮橙的一段正在刷，绿色是刷够了，暗橙红是还没刷。',
   },
   iiyodomi: {
     en: 'Screens from the web prototype. From left: today’s practice, a hint while speaking (reading of the next word), and the stall map and rhythm after a round; lower left, the always-on-top meeting window. Japanese content, Chinese interface.',
@@ -234,7 +234,7 @@ type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: 
 /** “方案包括”第 i 条对应的章节（modules 的下标）；没有对应章节则为 null，不加链接 */
 const partLinks: Record<string, (number | null)[]> = {
   'transparent-driving-hud': [0, 1, 2, 3],
-  'twin-ring-toothbrush': [0, 1, 3, 4],
+  'twin-ring-toothbrush': [0, 0, 1, 2],
   iiyodomi: [1, 2, 3, 4],
   'smart-oven-timing': [1, 1, 2, 3],
   'alive-energy-link': [0, 1, 2, 3],
@@ -342,7 +342,7 @@ function Chapter({ id, no, title, children }: { id: string; no: string; title: s
   return (
     <section id={id} data-chapter={id} className="scroll-mt-28 border-t border-black/[0.08] pt-10 first:border-t-0 first:pt-0 dark:border-white/10">
       <h2 className="flex items-baseline gap-4 text-[26px] font-semibold leading-snug tracking-[-0.015em]">
-        <span className="font-mono text-[13px] font-medium tracking-[0.1em] text-[#886100] dark:text-[#EEAF1C]">{no}</span>
+        <span className="shrink-0 font-mono text-[13px] font-medium tracking-[0.1em] text-[#886100] dark:text-[#EEAF1C]">{no}</span>
         <span>{title}</span>
       </h2>
       <div className="mt-6">{children}</div>
@@ -377,15 +377,48 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
   const modules = work.modules ?? []
   const chapters: { id: string; title: string }[] = [
     { id: 'problem', title: c.problem },
+    ...modules.flatMap((m, i) => m.first ? [{ id: `part-${i + 1}`, title: m.title }] : []),
     ...(work.research ? [{ id: 'research', title: work.research.title ?? c.research }] : []),
     { id: 'solution', title: c.solution },
-    ...modules.map((m, i) => ({ id: `part-${i + 1}`, title: m.title })),
+    ...modules.flatMap((m, i) => m.first ? [] : [{ id: `part-${i + 1}`, title: m.title }]),
     ...(work.gallery?.length ? [{ id: 'gallery', title: c.gallery }] : []),
     ...(work.market ? [{ id: 'market', title: work.market.title }] : []),
     ...(work.comparison ? [{ id: 'compare', title: work.comparison.title }] : []),
     { id: 'end', title: c.end },
   ]
   const no = (cid: string) => String(chapters.findIndex((x) => x.id === cid) + 1).padStart(2, '0')
+
+  const modulePart = (m: (typeof modules)[number], i: number) => (
+    <Chapter key={m.title} id={`part-${i + 1}`} no={no(`part-${i + 1}`)} title={m.title}>
+      {m.kicker ? <p className={`mb-3 font-mono text-[11px] tracking-[0.16em] text-[#656870] dark:text-[#A4A6AD] ${/[\u3040-\u9fff\uff00-\uffef]/.test(m.kicker) ? '' : 'uppercase'}`}>{m.kicker}</p> : null}
+      <P>{m.text}</P>
+      {m.points?.length ? (
+        <ul className="mt-4 grid max-w-[680px] gap-2">
+          {m.points.map((point) => (
+            <li key={point} className="grid grid-cols-[20px_1fr] text-[15px] leading-[1.85] text-[#3B3E46] dark:text-neutral-300">
+              <span aria-hidden="true" className="mt-[0.8em] size-1.5 rounded-full bg-[#EEAF1C]" /><span>{point}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {m.layers?.length ? (
+        <ol className="mt-8 grid gap-3 sm:grid-cols-3">
+          {m.layers.map((l, li) => (
+            <li key={l.no} className={`rounded-[14px] border p-5 ${li === 0 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/[0.08]' : 'border-dashed border-black/15 dark:border-white/15'}`}>
+              <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#886100] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#656870] dark:text-[#9A9CA3]">{l.status}</span></p>
+              <p className="mt-2 text-[17px] font-semibold">{l.title}</p>
+              <p className="mt-2 text-[14px] leading-7 text-[#3B3E46] dark:text-neutral-300">{l.flow}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {m.scenes ? <SceneCards s={m.scenes} /> : null}
+      {m.embed ? <DemoEmbed e={m.embed} /> : null}
+      {m.embed2 ? <DemoEmbed e={m.embed2} /> : null}
+      {m.note ? <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{m.note}</p> : null}
+      <Figures items={m.images} video={m.video} />
+    </Chapter>
+  )
 
   return (
     <main>
@@ -465,6 +498,8 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             <P lead>{work.question}</P>
           </Chapter>
 
+          {modules.map((m, i) => (m.first ? modulePart(m, i) : null))}
+
           {work.research ? (
             <Chapter id="research" no={no('research')} title={work.research.title ?? c.research}>
               <P>{work.research.sample}</P>
@@ -533,37 +568,7 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
             ) : null}
           </Chapter>
 
-          {modules.map((m, i) => (
-            <Chapter key={m.title} id={`part-${i + 1}`} no={no(`part-${i + 1}`)} title={m.title}>
-              {m.kicker ? <p className={`mb-3 font-mono text-[11px] tracking-[0.16em] text-[#656870] dark:text-[#A4A6AD] ${/[\u3040-\u9fff\uff00-\uffef]/.test(m.kicker) ? '' : 'uppercase'}`}>{m.kicker}</p> : null}
-              <P>{m.text}</P>
-              {m.points?.length ? (
-                <ul className="mt-4 grid max-w-[680px] gap-2">
-                  {m.points.map((point) => (
-                    <li key={point} className="grid grid-cols-[20px_1fr] text-[15px] leading-[1.85] text-[#3B3E46] dark:text-neutral-300">
-                      <span aria-hidden="true" className="mt-[0.8em] size-1.5 rounded-full bg-[#EEAF1C]" /><span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {m.layers?.length ? (
-                <ol className="mt-8 grid gap-3 sm:grid-cols-3">
-                  {m.layers.map((l, li) => (
-                    <li key={l.no} className={`rounded-[14px] border p-5 ${li === 0 ? 'border-[#EEAF1C]/60 bg-[#EEAF1C]/[0.08]' : 'border-dashed border-black/15 dark:border-white/15'}`}>
-                      <p className="flex items-baseline justify-between gap-2 font-mono text-[11px] tracking-[0.14em] text-[#886100] dark:text-[#EEAF1C]"><span>{l.no}</span><span className="text-[#656870] dark:text-[#9A9CA3]">{l.status}</span></p>
-                      <p className="mt-2 text-[17px] font-semibold">{l.title}</p>
-                      <p className="mt-2 text-[14px] leading-7 text-[#3B3E46] dark:text-neutral-300">{l.flow}</p>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-              {m.scenes ? <SceneCards s={m.scenes} /> : null}
-              {m.embed ? <DemoEmbed e={m.embed} /> : null}
-              {m.embed2 ? <DemoEmbed e={m.embed2} /> : null}
-              {m.note ? <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{m.note}</p> : null}
-              <Figures items={m.images} video={m.video} />
-            </Chapter>
-          ))}
+          {modules.map((m, i) => (m.first ? null : modulePart(m, i)))}
 
           {work.gallery?.length ? (
             <Chapter id="gallery" no={no('gallery')} title={c.gallery}>
