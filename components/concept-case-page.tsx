@@ -4,13 +4,14 @@ import { MarketBlock } from './market-table'
 import Link from 'next/link'
 import { openLightbox } from './lightbox'
 import { LazyVideo } from './lazy-video'
+import { DemoEmbed } from './demo-embed'
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from './language-context'
 import { portfolioWorks, type Scenes } from '../lib/portfolio-data'
 import KanseiSignature from './kansei-signature'
 import { kansei } from '../lib/kansei'
 
-type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing' | 'iiyodomi'
+type CaseId = 'co-creative-ai-training' | 'transparent-driving-hud' | 'fridge-timeline' | 'alive-energy-link' | 'factory-planning' | 'corporate-vi' | 'smart-oven-timing' | 'iiyodomi' | 'twin-ring-toothbrush'
 
 /** 条数写成文字：两条 / 二つ / two */
 function countWord(language: 'zh' | 'ja' | 'en', n: number) {
@@ -93,6 +94,11 @@ const labels = {
 }
 
 const visualNotes: Record<CaseId, Record<'en' | 'ja' | 'zh', string>> = {
+  'twin-ring-toothbrush': {
+    en: 'Close-up render of the light rings: two rings separate inner from outer surfaces, and breaks in the body separate upper from lower teeth. Orange is not brushed yet; green is done.',
+    ja: '光のリングのレンダリング。2本のリングで歯の内側と外側を、ボディの切れ目で上下の歯を分ける。オレンジは未完了、緑は完了。',
+    zh: '灯环特写（渲染图）：两圈分内外侧，机身断口分上下牙。橙色是还没刷，绿色是刷够了。',
+  },
   iiyodomi: {
     en: 'Screens from the web prototype. From left: today’s practice, a hint while speaking (reading of the next word), and the stall map and rhythm after a round; lower left, the always-on-top meeting window. Japanese content, Chinese interface.',
     ja: 'Web プロトタイプの画面。左から、今日の練習、話している途中のヒント（次の語の読み）、一回終えた後の詰まりとリズム。左下は会議中に常に最前面に表示する小窓。内容は日本語、画面の言語は中国語。',
@@ -228,6 +234,7 @@ type Fig = { src: string; alt: string; caption?: string; wide?: boolean; tall?: 
 /** “方案包括”第 i 条对应的章节（modules 的下标）；没有对应章节则为 null，不加链接 */
 const partLinks: Record<string, (number | null)[]> = {
   'transparent-driving-hud': [0, 1, 2, 3],
+  'twin-ring-toothbrush': [0, 1, 3, 4],
   iiyodomi: [1, 2, 3, 4],
   'smart-oven-timing': [1, 1, 2, 3],
   'alive-energy-link': [0, 1, 2, 3],
@@ -551,6 +558,9 @@ export function ConceptCasePage({ id }: { id: CaseId }) {
                 </ol>
               ) : null}
               {m.scenes ? <SceneCards s={m.scenes} /> : null}
+              {m.embed ? <DemoEmbed e={m.embed} /> : null}
+              {m.embed2 ? <DemoEmbed e={m.embed2} /> : null}
+              {m.note ? <p className="mt-4 max-w-[680px] text-[13px] leading-6 text-[#656870] dark:text-[#9A9CA3]">{m.note}</p> : null}
               <Figures items={m.images} video={m.video} />
             </Chapter>
           ))}
